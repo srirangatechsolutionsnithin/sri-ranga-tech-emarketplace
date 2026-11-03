@@ -1,0 +1,277 @@
+import crypto from 'node:crypto';
+import express from 'express';
+import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
+import rateLimit from 'express-rate-limit';
+import { z } from 'zod';
+import { config } from './config.js';
+import { pool, tx } from './db.js';
+import { computeQuotation, GSTIN_RE, stateFromGstin } from './gst.js';
+import { sha256, randomToken, safeEq, hashPassword, verifyPassword, passwordProblem, totpOk, can } from './security.js';
+
+const ah = fn => (req, res, next) => fn(req, res, next).catch(next);
+const fail = (res, code, error, detail) => res.status(code).json({ error, ...(detail ? { detail } : {}) });
+const parse = (schema, data, res) => { const r = schema.safeParse(data); if (!r.success) { fail(res, 400, 'invalid_request', r.error.issues.map(i => i.path.join('.') + ': ' + i.message)); return null; } return r.data; };
+const audit = (c, actor, action, entity, id, detail) => c.query('INSERT INTO audit_log(actor,action,entity,entity_id,detail) VALUES($1,$2,$3,$4,$5)', [actor, action, entity, id, detail ?? null]);
+const fy = (d = new Date()) => { const y = d.getUTCMonth() >= 3 ? d.getUTCFullYear() : d.getUTCFullYear() - 1; return `${y}-${String(y + 1).slice(2)}`; };
+const nextNo = async (c, key) => String((await c.query('INSERT INTO counters(key,val) VALUES($1,1) ON CONFLICT(key) DO UPDATE SET val=counters.val+1 RETURNING val', [key])).rows[0].val).padStart(4, '0');
+const email = (c, to, subject, body) => c.query('INSERT INTO outbox(to_email,subject,body) VALUES($1,$2,$3)', [to, subject, body]); // swap for SMTP/SES worker in production
+const DUMMY_HASH = await hashPassword('dummy-password-for-timing');
+const STAFF = r => r !== 'customer';
+
+export function createApp() {
+  const app = express();
+  app.disable('x-powered-by');
+  if (config.env === 'production') app.set('trust proxy', 1);
+  app.use(helmet({ contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } }, hsts: { maxAge: 31536000, includeSubDomains: true }, referrerPolicy: { policy: 'no-referrer' } }));
+  app.use((req, res, next) => { // CORS allowlist; credentials only for listed origins
+    const o = req.get('origin');
+    if (o && config.corsOrigins.includes(o)) { res.set({ 'Access-Control-Allow-Origin': o, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': 'content-type,x-csrf-token', 'Access-Control-Allow-Methods': 'GET,POST,PATCH,PUT,DELETE', Vary: 'Origin' }); }
+    if (req.method === 'OPTIONS') return res.sendStatus(204);
+    next();
+  });
+  app.get('/healthz', ah(async (_q, res) => { await pool.query('SELECT 1'); res.json({ ok: true }); }));
+
+  // Payment webhook: raw body so the HMAC is computed over exactly what the gateway signed. Idempotent by event id.
+  app.post('/api/v1/payments/webhook', express.raw({ type: 'application/json', limit: '100kb' }), ah(async (req, res) => {
+    const sig = req.get('x-signature') || '';
+    const expect = crypto.createHmac('sha256', config.webhookSecret || '').update(req.body).digest('hex');
+    if (!config.webhookSecret || !safeEq(sig, expect)) return fail(res, 401, 'bad_signature');
+    let ev; try { ev = JSON.parse(req.body.toString('utf8')); } catch { return fail(res, 400, 'invalid_request'); }
+    const e = parse(z.object({ id: z.string().min(1).max(100), event: z.string().max(50), order_id: z.string().uuid().optional(), amount_paise: z.number().int().optional() }).passthrough(), ev, res); if (!e) return;
+    const result = await tx(async c => {
+      const ins = await c.query('INSERT INTO payment_events(provider,event_id,payload) VALUES($1,$2,$3) ON CONFLICT DO NOTHING', ['gateway', e.id, ev]);
+      if (!ins.rowCount) return { duplicate: true };
+      if (e.event === 'payment.captured' && e.order_id) {
+        const u = await c.query(`UPDATE orders SET payment_status='paid', status=CASE WHEN status='pending_payment' THEN 'confirmed' ELSE status END WHERE id=$1 AND total_paise=$2 AND payment_status='unpaid'`, [e.order_id, e.amount_paise]);
+        await audit(c, null, u.rowCount ? 'payment.captured' : 'payment.mismatch', 'order', e.order_id, { event: e.id, amount: e.amount_paise });
+      }
+      return { duplicate: false };
+    });
+    res.json({ received: true, ...result });
+  }));
+
+  app.use(express.json({ limit: '100kb' }));
+  app.use(cookieParser());
+  app.use(ah(async (req, _res, next) => { // session lookup (opaque token, only its hash is stored)
+    const sid = req.cookies?.sid;
+    if (typeof sid === 'string' && sid.length < 100) {
+      const { rows } = await pool.query('SELECT u.id,u.email,u.role,s.csrf FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=$1 AND NOT s.revoked AND s.expires_at>now()', [sha256(sid)]);
+      if (rows[0]) req.user = rows[0];
+    }
+    next();
+  }));
+  app.use((req, res, next) => { // CSRF: authenticated unsafe requests must echo the per-session token
+    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || !req.user) return next();
+    if (!safeEq(req.get('x-csrf-token') || '', req.user.csrf)) return fail(res, 403, 'csrf');
+    next();
+  });
+  const auth = (req, res, next) => req.user ? next() : fail(res, 401, 'unauthenticated');
+  const need = perm => (req, res, next) => !req.user ? fail(res, 401, 'unauthenticated') : can(req.user.role, perm) ? next() : fail(res, 403, 'forbidden');
+  const authLimit = rateLimit({ windowMs: 15 * 60_000, limit: config.authRateMax, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } });
+  const apiLimit = rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } });
+  app.use('/api/', apiLimit);
+  const V = '/api/v1';
+
+  // ---------- Auth ----------
+  const gstinZ = z.string().trim().toUpperCase().regex(GSTIN_RE, 'invalid GSTIN');
+  app.post(`${V}/auth/register`, authLimit, ah(async (req, res) => {
+    const b = parse(z.object({ email: z.string().email().max(200), password: z.string().max(128), organisation: z.string().trim().min(1).max(200), phone: z.string().trim().max(20).optional(), gstin: gstinZ.optional() }).strict(), req.body, res); if (!b) return;
+    const problem = passwordProblem(b.password, b.email); if (problem) return fail(res, 400, 'weak_password', problem);
+    const hash = await hashPassword(b.password);
+    await tx(async c => {
+      const u = await c.query(`INSERT INTO users(email,password_hash,organisation,phone,gstin) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id`, [b.email, hash, b.organisation, b.phone ?? null, b.gstin ?? null]);
+      if (!u.rowCount) return; // do not reveal that the address is registered
+      const t = randomToken();
+      await c.query(`INSERT INTO tokens(hash,user_id,kind,expires_at) VALUES($1,$2,'verify',now()+interval '24 hours')`, [sha256(t), u.rows[0].id]);
+      await email(c, b.email, 'Verify your Sri Ranga Tech eMarket account', `Your verification code: ${t}`);
+      await audit(c, u.rows[0].id, 'user.register', 'user', u.rows[0].id);
+    });
+    res.status(202).json({ message: 'If the address can be registered, a verification email has been sent.' });
+  }));
+  app.post(`${V}/auth/verify-email`, authLimit, ah(async (req, res) => {
+    const b = parse(z.object({ token: z.string().max(100) }).strict(), req.body, res); if (!b) return;
+    const r = await pool.query(`UPDATE tokens SET used_at=now() WHERE hash=$1 AND kind='verify' AND used_at IS NULL AND expires_at>now() RETURNING user_id`, [sha256(b.token)]);
+    if (!r.rowCount) return fail(res, 400, 'invalid_token');
+    await pool.query('UPDATE users SET email_verified=true WHERE id=$1', [r.rows[0].user_id]);
+    res.json({ verified: true });
+  }));
+  app.post(`${V}/auth/login`, authLimit, ah(async (req, res) => {
+    const b = parse(z.object({ email: z.string().email().max(200), password: z.string().max(128), totp: z.string().regex(/^\d{6}$/).optional() }).strict(), req.body, res); if (!b) return;
+    const { rows } = await pool.query('SELECT * FROM users WHERE lower(email)=lower($1)', [b.email]);
+    const u = rows[0];
+    const ok = await verifyPassword(u?.password_hash ?? DUMMY_HASH, b.password);
+    const bad = () => fail(res, 401, 'invalid_credentials');
+    if (!u) return bad();
+    if (u.locked_until && u.locked_until > new Date()) return fail(res, 423, 'account_locked');
+    let pass = ok && u.email_verified;
+    if (pass && STAFF(u.role)) { if (!u.mfa_secret) return fail(res, 403, 'mfa_not_enrolled'); if (!b.totp) return fail(res, 401, 'mfa_required'); pass = totpOk(u.mfa_secret, b.totp); }
+    if (!pass) {
+      await pool.query(`UPDATE users SET failed_logins=failed_logins+1, locked_until=CASE WHEN failed_logins+1>=5 THEN now()+interval '15 minutes' ELSE locked_until END WHERE id=$1`, [u.id]);
+      await audit(pool, u.id, 'auth.login_failed', 'user', u.id);
+      return bad();
+    }
+    const sid = randomToken(), csrf = randomToken();
+    await pool.query(`UPDATE users SET failed_logins=0, locked_until=NULL WHERE id=$1`, [u.id]);
+    await pool.query(`INSERT INTO sessions(id,user_id,csrf,expires_at) VALUES($1,$2,$3,now()+interval '8 hours')`, [sha256(sid), u.id, csrf]);
+    await audit(pool, u.id, 'auth.login', 'user', u.id);
+    res.cookie('sid', sid, { httpOnly: true, secure: config.env === 'production', sameSite: 'lax', maxAge: 8 * 3600_000, path: '/' });
+    res.json({ csrfToken: csrf, role: u.role });
+  }));
+  app.post(`${V}/auth/logout`, auth, ah(async (req, res) => {
+    await pool.query('UPDATE sessions SET revoked=true WHERE id=$1', [sha256(req.cookies.sid)]);
+    res.clearCookie('sid', { path: '/' }); res.json({ ok: true });
+  }));
+  app.post(`${V}/auth/password-reset/request`, authLimit, ah(async (req, res) => {
+    const b = parse(z.object({ email: z.string().email().max(200) }).strict(), req.body, res); if (!b) return;
+    const u = (await pool.query('SELECT id FROM users WHERE lower(email)=lower($1)', [b.email])).rows[0];
+    if (u) { const t = randomToken(); await tx(async c => { await c.query(`INSERT INTO tokens(hash,user_id,kind,expires_at) VALUES($1,$2,'reset',now()+interval '30 minutes')`, [sha256(t), u.id]); await email(c, b.email, 'Reset your password', `Reset code (valid 30 minutes, single use): ${t}`); }); }
+    res.status(202).json({ message: 'If the address is registered, a reset email has been sent.' });
+  }));
+  app.post(`${V}/auth/password-reset/confirm`, authLimit, ah(async (req, res) => {
+    const b = parse(z.object({ token: z.string().max(100), password: z.string().max(128) }).strict(), req.body, res); if (!b) return;
+    const p = passwordProblem(b.password); if (p) return fail(res, 400, 'weak_password', p);
+    const hash = await hashPassword(b.password);
+    const ok = await tx(async c => {
+      const r = await c.query(`UPDATE tokens SET used_at=now() WHERE hash=$1 AND kind='reset' AND used_at IS NULL AND expires_at>now() RETURNING user_id`, [sha256(b.token)]);
+      if (!r.rowCount) return false;
+      const id = r.rows[0].user_id;
+      await c.query('UPDATE users SET password_hash=$1, failed_logins=0, locked_until=NULL WHERE id=$2', [hash, id]);
+      await c.query('UPDATE sessions SET revoked=true WHERE user_id=$1', [id]); // revoke every session
+      await audit(c, id, 'auth.password_reset', 'user', id); return true;
+    });
+    ok ? res.json({ ok: true }) : fail(res, 400, 'invalid_token');
+  }));
+  app.get(`${V}/me`, auth, ah(async (req, res) => {
+    const { rows } = await pool.query('SELECT id,email,role,organisation,phone,gstin FROM users WHERE id=$1', [req.user.id]); res.json(rows[0]);
+  }));
+
+  // ---------- Catalogue ----------
+  const pub = 'sku,kind,section,brand,model,name,description,hsn_sac,gst_bps,list_price_paise,availability,warranty';
+  app.get(`${V}/catalogue`, ah(async (req, res) => {
+    const q = parse(z.object({ q: z.string().max(100).optional(), section: z.string().max(80).optional(), brand: z.string().max(80).optional(), kind: z.enum(['product', 'service']).optional(), limit: z.coerce.number().int().min(1).max(50).default(24), offset: z.coerce.number().int().min(0).max(10000).default(0) }), req.query, res); if (!q) return;
+    const p = [], w = ['active']; const add = v => (p.push(v), '$' + p.length);
+    if (q.q) { const a = add(q.q); w.push(`(search @@ plainto_tsquery('simple',${a}) OR name % ${a} OR sku ILIKE '%'||${add(q.q.replace(/[\\%_]/g, '\\$&'))}||'%')`); }
+    for (const k of ['section', 'brand', 'kind']) if (q[k]) w.push(`${k}=${add(q[k])}`);
+    const lim = add(q.limit), off = add(q.offset);
+    const { rows } = await pool.query(`SELECT ${pub}, list_price_paise IS NULL AS quote_only FROM products WHERE ${w.join(' AND ')} ORDER BY ${q.q ? `similarity(name,$1) DESC,` : ''} name LIMIT ${lim} OFFSET ${off}`, p);
+    res.json({ items: rows });
+  }));
+  app.get(`${V}/catalogue/:sku`, ah(async (req, res) => {
+    const { rows } = await pool.query(`SELECT ${pub}, list_price_paise IS NULL AS quote_only FROM products WHERE sku=$1 AND active`, [req.params.sku.slice(0, 40)]);
+    rows[0] ? res.json(rows[0]) : fail(res, 404, 'not_found');
+  }));
+  app.put(`${V}/admin/products/:sku`, need('product:write'), ah(async (req, res) => {
+    const b = parse(z.object({ list_price_paise: z.number().int().min(0).nullable().optional(), availability: z.string().max(200).optional(), active: z.boolean().optional() }).strict(), req.body, res); if (!b) return;
+    const r = await tx(async c => {
+      const old = (await c.query('SELECT list_price_paise FROM products WHERE sku=$1 FOR UPDATE', [req.params.sku])).rows[0]; if (!old) return null;
+      await c.query(`UPDATE products SET list_price_paise=CASE WHEN $1 THEN $2 ELSE list_price_paise END, availability=COALESCE($3,availability), active=COALESCE($4,active) WHERE sku=$5`, ['list_price_paise' in b, b.list_price_paise ?? null, b.availability ?? null, b.active ?? null, req.params.sku]);
+      await audit(c, req.user.id, 'product.update', 'product', req.params.sku, { before: old.list_price_paise, change: b }); return true;
+    });
+    r ? res.json({ ok: true }) : fail(res, 404, 'not_found');
+  }));
+
+  // ---------- RFQ (customer-owned) ----------
+  const rfqZ = z.object({ items: z.array(z.object({ sku: z.string().max(40), qty: z.number().int().min(1).max(10000) }).strict()).min(1).max(100), delivery_location: z.string().trim().min(3).max(500), gstin: gstinZ.optional(), place_of_supply: z.string().regex(/^\d{2}$/).optional(), installation: z.boolean().default(false), notes: z.string().max(2000).optional() }).strict();
+  app.post(`${V}/rfqs`, auth, ah(async (req, res) => {
+    const b = parse(rfqZ, req.body, res); if (!b) return;
+    const pos = b.gstin ? stateFromGstin(b.gstin) : b.place_of_supply; if (!pos) return fail(res, 400, 'invalid_request', ['provide gstin or place_of_supply']);
+    const merged = new Map(); for (const i of b.items) merged.set(i.sku, (merged.get(i.sku) || 0) + i.qty);
+    const r = await tx(async c => {
+      const skus = [...merged.keys()];
+      const found = (await c.query('SELECT sku FROM products WHERE sku=ANY($1) AND active', [skus])).rows.length;
+      if (found !== skus.length) return null;
+      const number = `SRTS/RFQ/${fy()}/${await nextNo(c, 'rfq-' + fy())}`;
+      const id = (await c.query('INSERT INTO rfqs(number,user_id,delivery_location,gstin,place_of_supply,installation,notes) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id', [number, req.user.id, b.delivery_location, b.gstin ?? null, pos, b.installation, b.notes ?? null])).rows[0].id;
+      for (const [sku, qty] of merged) await c.query('INSERT INTO rfq_items(rfq_id,sku,qty) VALUES($1,$2,$3)', [id, sku, qty]);
+      await audit(c, req.user.id, 'rfq.create', 'rfq', id, { number }); return { id, number };
+    });
+    r ? res.status(201).json(r) : fail(res, 400, 'unknown_sku');
+  }));
+  const rfqFull = async (where, p) => { const r = (await pool.query(`SELECT * FROM rfqs WHERE ${where}`, p)).rows[0]; if (r) r.items = (await pool.query('SELECT i.sku,i.qty,p.name FROM rfq_items i JOIN products p USING(sku) WHERE rfq_id=$1', [r.id])).rows; return r; };
+  app.get(`${V}/rfqs`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT id,number,status,created_at FROM rfqs WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100', [req.user.id])).rows })));
+  app.get(`${V}/rfqs/:id`, auth, ah(async (req, res) => { // object-level authorisation: owner or permitted staff; otherwise indistinguishable 404
+    if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const staff = can(req.user.role, 'rfq:read');
+    const r = await rfqFull(staff ? 'id=$1' : 'id=$1 AND user_id=$2', staff ? [req.params.id] : [req.params.id, req.user.id]);
+    r ? res.json(r) : fail(res, 404, 'not_found');
+  }));
+  app.get(`${V}/admin/rfqs`, need('rfq:read'), ah(async (_q, res) => res.json({ items: (await pool.query('SELECT r.id,r.number,r.status,r.created_at,u.organisation,u.email FROM rfqs r JOIN users u ON u.id=r.user_id ORDER BY r.created_at DESC LIMIT 200')).rows })));
+
+  // ---------- Quotations ----------
+  const quoteZ = z.object({ lines: z.array(z.object({ sku: z.string().max(40), qty: z.number().int().min(1).max(10000), unit_price_paise: z.number().int().min(0).max(1e11) }).strict()).min(1).max(200), discount_paise: z.number().int().min(0).default(0), delivery_charge_paise: z.number().int().min(0).default(0), installation_charge_paise: z.number().int().min(0).default(0), valid_days: z.number().int().min(1).max(90).default(15), payment_terms: z.string().max(500).default('100% advance') }).strict();
+  app.post(`${V}/admin/rfqs/:id/quotations`, need('quotation:write'), ah(async (req, res) => {
+    const b = parse(quoteZ, req.body, res); if (!b) return;
+    if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const out = await tx(async c => {
+      const rfq = (await c.query('SELECT * FROM rfqs WHERE id=$1 FOR UPDATE', [req.params.id])).rows[0]; if (!rfq) return { code: 404 };
+      const prods = (await c.query('SELECT sku,name,hsn_sac,gst_bps FROM products WHERE sku=ANY($1)', [b.lines.map(l => l.sku)])).rows; const pm = new Map(prods.map(p => [p.sku, p]));
+      if (b.lines.some(l => !pm.has(l.sku))) return { code: 400, error: 'unknown_sku' };
+      const lines = b.lines.map(l => { const p = pm.get(l.sku); return { sku: l.sku, description: p.name, hsnSac: p.hsn_sac, qty: l.qty, unitPaise: l.unit_price_paise, gstBps: p.gst_bps }; }); // rate/HSN come from the database, never the client
+      const extra = []; if (b.installation_charge_paise) extra.push({ sku: null, description: 'Installation and configuration', hsnSac: '998734', qty: 1, unitPaise: b.installation_charge_paise, gstBps: config.extraGstBps });
+      if (b.delivery_charge_paise) extra.push({ sku: null, description: 'Delivery', hsnSac: 'TBC', qty: 1, unitPaise: b.delivery_charge_paise, gstBps: config.extraGstBps });
+      let calc; try { calc = computeQuotation({ lines, discountPaise: b.discount_paise, extraLines: extra, placeOfSupply: rfq.place_of_supply }); } catch { return { code: 400, error: 'invalid_discount' }; }
+      const prev = (await c.query('SELECT base_number, max(revision) r FROM quotations WHERE rfq_id=$1 GROUP BY base_number', [rfq.id])).rows[0];
+      const base = prev?.base_number ?? `SRTS/Q/${fy()}/${await nextNo(c, 'q-' + fy())}`, rev = (prev?.r ?? 0) + 1, number = rev === 1 ? base : `${base}-R${rev}`;
+      await c.query(`UPDATE quotations SET status='superseded' WHERE rfq_id=$1 AND status IN ('draft','sent')`, [rfq.id]);
+      const q = (await c.query(`INSERT INTO quotations(rfq_id,base_number,revision,number,valid_until,payment_terms,place_of_supply,discount_paise,taxable_paise,cgst_paise,sgst_paise,igst_paise,total_paise,created_by) VALUES($1,$2,$3,$4,current_date+$5::int,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`, [rfq.id, base, rev, number, b.valid_days, b.payment_terms, rfq.place_of_supply, calc.discountPaise, calc.taxable, calc.cgst, calc.sgst, calc.igst, calc.total, req.user.id])).rows[0].id;
+      for (const [i, l] of calc.lines.entries()) await c.query('INSERT INTO quotation_lines VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)', [q, i + 1, l.sku, l.description, l.hsnSac, l.qty, l.unitPaise, l.gstBps, l.taxable, l.cgst, l.sgst, l.igst]);
+      await c.query(`UPDATE rfqs SET status='quoted' WHERE id=$1`, [rfq.id]);
+      await audit(c, req.user.id, 'quotation.create', 'quotation', q, { number, total: calc.total }); return { code: 201, body: { id: q, number, total_paise: calc.total, intra_state: calc.intra } };
+    });
+    out.code === 201 ? res.status(201).json(out.body) : fail(res, out.code, out.error ?? 'not_found');
+  }));
+  app.post(`${V}/admin/quotations/:id/send`, need('quotation:write'), ah(async (req, res) => {
+    if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const r = await tx(async c => {
+      const q = (await c.query(`UPDATE quotations SET status='sent' WHERE id=$1 AND status='draft' RETURNING number, rfq_id`, [req.params.id])).rows[0]; if (!q) return false;
+      const u = (await c.query('SELECT u.email FROM rfqs r JOIN users u ON u.id=r.user_id WHERE r.id=$1', [q.rfq_id])).rows[0];
+      await email(c, u.email, `Quotation ${q.number}`, 'Your quotation is ready. Sign in to review and accept it.'); await audit(c, req.user.id, 'quotation.send', 'quotation', req.params.id); return true;
+    });
+    r ? res.json({ ok: true }) : fail(res, 409, 'not_a_draft');
+  }));
+  const quoteFull = async (id, userId) => { // userId null = staff view
+    const q = (await pool.query(`SELECT q.* FROM quotations q JOIN rfqs r ON r.id=q.rfq_id WHERE q.id=$1 ${userId ? `AND r.user_id=$2 AND q.status<>'draft'` : ''}`, userId ? [id, userId] : [id])).rows[0];
+    if (q) q.lines = (await pool.query('SELECT * FROM quotation_lines WHERE quotation_id=$1 ORDER BY line_no', [id])).rows; return q;
+  };
+  app.get(`${V}/quotations/:id`, auth, ah(async (req, res) => {
+    if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const q = await quoteFull(req.params.id, can(req.user.role, 'quotation:read') ? null : req.user.id); q ? res.json(q) : fail(res, 404, 'not_found');
+  }));
+  app.post(`${V}/quotations/:id/respond`, auth, ah(async (req, res) => {
+    const b = parse(z.object({ decision: z.enum(['accept', 'reject']) }).strict(), req.body, res); if (!b) return;
+    if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const r = await tx(async c => {
+      const q = (await c.query(`SELECT q.* FROM quotations q JOIN rfqs r ON r.id=q.rfq_id WHERE q.id=$1 AND r.user_id=$2 AND q.status='sent' FOR UPDATE OF q`, [req.params.id, req.user.id])).rows[0];
+      if (!q) return { code: 404 }; if (new Date(q.valid_until) < new Date(new Date().toDateString())) { await c.query(`UPDATE quotations SET status='expired' WHERE id=$1`, [q.id]); return { code: 409, error: 'expired' }; }
+      if (b.decision === 'reject') { await c.query(`UPDATE quotations SET status='rejected' WHERE id=$1`, [q.id]); await audit(c, req.user.id, 'quotation.reject', 'quotation', q.id); return { code: 200, body: { status: 'rejected' } }; }
+      await c.query(`UPDATE quotations SET status='accepted' WHERE id=$1`, [q.id]);
+      const o = (await c.query('INSERT INTO orders(user_id,quotation_id,total_paise) VALUES($1,$2,$3) RETURNING id', [req.user.id, q.id, q.total_paise])).rows[0];
+      await audit(c, req.user.id, 'quotation.accept', 'quotation', q.id, { order: o.id }); return { code: 200, body: { status: 'accepted', order_id: o.id } };
+    });
+    r.code === 200 ? res.json(r.body) : fail(res, r.code, r.error ?? 'not_found');
+  }));
+
+  // ---------- Orders ----------
+  app.get(`${V}/orders`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT id,status,payment_status,total_paise,created_at FROM orders WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100', [req.user.id])).rows })));
+  app.get(`${V}/admin/orders`, need('order:read'), ah(async (_q, res) => res.json({ items: (await pool.query('SELECT * FROM orders ORDER BY created_at DESC LIMIT 200')).rows })));
+  const NEXT = { pending_payment: ['confirmed', 'cancelled'], confirmed: ['processing', 'cancelled'], processing: ['dispatched'], dispatched: ['delivered'] };
+  app.patch(`${V}/admin/orders/:id/status`, need('order:write'), ah(async (req, res) => {
+    const b = parse(z.object({ status: z.enum(['confirmed', 'processing', 'dispatched', 'delivered', 'cancelled']) }).strict(), req.body, res); if (!b) return;
+    if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const r = await tx(async c => {
+      const o = (await c.query('SELECT status FROM orders WHERE id=$1 FOR UPDATE', [req.params.id])).rows[0]; if (!o) return 404;
+      if (!(NEXT[o.status] || []).includes(b.status)) return 409;
+      await c.query('UPDATE orders SET status=$1 WHERE id=$2', [b.status, req.params.id]); await audit(c, req.user.id, 'order.status', 'order', req.params.id, { from: o.status, to: b.status }); return 200;
+    });
+    r === 200 ? res.json({ ok: true }) : fail(res, r, r === 404 ? 'not_found' : 'invalid_transition');
+  }));
+  app.get(`${V}/admin/audit`, need('audit:read'), ah(async (_q, res) => res.json({ items: (await pool.query('SELECT * FROM audit_log ORDER BY id DESC LIMIT 200')).rows })));
+
+  app.use((_q, res) => fail(res, 404, 'not_found'));
+  app.use((err, req, res, _next) => { // safe errors: log server-side without secrets, never leak internals
+    if (err.type === 'entity.parse.failed' || err.type === 'entity.too.large') return fail(res, err.status || 400, 'invalid_request');
+    console.error(JSON.stringify({ level: 'error', path: req.path, msg: err.message })); fail(res, 500, 'server_error');
+  });
+  return app;
+}

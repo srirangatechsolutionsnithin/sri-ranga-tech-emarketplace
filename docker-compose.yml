@@ -1,0 +1,16 @@
+# Local development only. Set POSTGRES_PASSWORD and PAYMENT_WEBHOOK_SECRET in your shell or an untracked .env.
+services:
+  db:
+    image: postgres:16
+    environment: { POSTGRES_USER: emarket, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}", POSTGRES_DB: emarket }
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U emarket"], interval: 5s, retries: 10 }
+  api:
+    build: .
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      DATABASE_URL: "postgres://emarket:${POSTGRES_PASSWORD}@db:5432/emarket"
+      PAYMENT_WEBHOOK_SECRET: "${PAYMENT_WEBHOOK_SECRET:?set PAYMENT_WEBHOOK_SECRET}"
+      CORS_ORIGINS: "https://sri-ranga.com"
+    ports: ["127.0.0.1:4000:4000"]
+volumes: { pgdata: {} }
