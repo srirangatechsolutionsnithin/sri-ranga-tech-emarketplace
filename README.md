@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Sri Ranga Tech eMarket: API (phase 1 backend)
 
 Modular-monolith Node 22 + Express + PostgreSQL 16. The storefront is the separate single-file page; this API is what it will call.
@@ -37,3 +38,7 @@ Staff: `GET admin/rfqs` · `POST admin/rfqs/:id/quotations` · `POST admin/quota
 4. **Security gaps:** no TOTP replay protection or backup codes; no malware scanning (uploads not implemented); no DAST (OWASP ZAP) run yet; session/idle policy is fixed at 8 h; email-change and account-deletion flows (DPDP) not built. Run ZAP against staging and record results before launch. This is not an OWASP certification.
 5. **Data:** prices and availability come from the SKU master snapshot (retrieved 2026-10-30) and must be refreshed.
 6. **Deployment:** serve behind HTTPS reverse proxy at `/marketplace` or a subdomain; set `NODE_ENV=production`, `CORS_ORIGINS`, secrets from a manager; schedule `pg_dump` backups and test a restore.
+=======
+# sri-ranga-tech-emarketplace
+Source files of Sri Ranga Tech eMarketplace
+>>>>>>> 6834980cb047bdf88aeaf7f5e79fce1ee5ff8f85
