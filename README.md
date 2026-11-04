@@ -26,6 +26,12 @@ DATABASE_URL=postgres://.../emarket_test npm test   # WARNING: resets the public
 | Audit | auth, RFQ, quotation, price, order and payment events in `audit_log` |
 | Ops | Dockerfile, compose, CI (tests, npm audit, Semgrep, Gitleaks), health check, migrations |
 
+## Admin dashboard (added in 0.3)
+Open `http://localhost:4000/admin/` after `npm start`. It is served by the API itself (same origin, strict CSP with no inline scripts) and signs in with email, password and authenticator code.
+- Tabs follow the staff role (the server still enforces every permission): **Overview** (live counts), **RFQs & quotations** (open an RFQ, enter unit prices, create a draft quotation with GST calculated on the server, send it, open the PDF), **Orders & invoices** (advance status, issue the tax invoice, open the PDF), **Products** (edit list price, quote-only flag, availability), **Audit log**.
+- Over HTTPS in production the session cookie is `Secure`; do not expose `/admin` on plain HTTP.
+- Tested with API tests and a jsdom run of the real sign-in, RFQ and quotation flow. Not yet checked in real browsers or on phones.
+
 ## Documents (added in 0.2)
 Quotation and tax-invoice PDFs follow `SRTS_Quotation_Template_v01_MASTER.docx` and `SRTS_Invoice_Calculator_v01_MASTER.xlsx` (Sri Ranga palette, Caladea/Carlito fonts bundled in `assets/fonts`, logo in `assets/logo.png`).
 - **Quotation PDF** (`GET /quotations/:id/pdf`): A. Hardware, B. Services, C. Summary with CGST/SGST or IGST by slab, amount in words, D. What is included, E. Commercial terms, F. Acceptance. Number format `SRTS-QTN-YYYYMM-001` (revisions `-R2`); counter resets each month. Draft quotations are visible to staff only.
@@ -41,7 +47,7 @@ Quotation and tax-invoice PDFs follow `SRTS_Quotation_Template_v01_MASTER.docx` 
 Staff: `GET admin/rfqs` · `POST admin/rfqs/:id/quotations` · `POST admin/quotations/:id/send` · `GET admin/orders`, `PATCH admin/orders/:id/status` · `PUT admin/products/:sku` · `GET admin/audit`
 
 ## Known limitations and open items (not production-ready yet)
-1. **Not built:** admin web UI, customer web UI wiring, credit notes, refunds, datasheet and PO uploads, wishlist/compare/saved items on the server, support tickets, content management, WhatsApp, real email delivery (`outbox` table stands in for SMTP/SES), saved configurations, order tracking pages.
+1. **Not built:** customer web UI wiring, credit notes, refunds, datasheet and PO uploads, wishlist/compare/saved items on the server, support tickets, content management, WhatsApp, real email delivery (`outbox` table stands in for SMTP/SES), saved configurations, order tracking pages.
 2. **Payments:** needs merchant onboarding with Razorpay or similar, plus order creation and checkout. Webhook verification is done.
 3. **Tax review:** delivery charge SAC is `TBC`; installation and delivery use `EXTRA_GST_BPS` (18%). Vendor list prices do not state tax inclusion, so quotations take the price you enter as ex-GST. Have your CA confirm HSN/SAC and treatment of bundles.
 4. **Security gaps:** no TOTP replay protection or backup codes; no malware scanning (uploads not implemented); no DAST (OWASP ZAP) run yet; session/idle policy is fixed at 8 h; email-change and account-deletion flows (DPDP) not built. Run ZAP against staging and record results before launch. This is not an OWASP certification.

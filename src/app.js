@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
@@ -12,6 +14,7 @@ import { invoicePdf } from './documents/invoice.js';
 import { QUOTE_ISSUER } from './documents/issuer.js';
 import { sha256, randomToken, safeEq, hashPassword, verifyPassword, passwordProblem, totpOk, can } from './security.js';
 
+const ADMIN_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'admin');
 const ah = fn => (req, res, next) => fn(req, res, next).catch(next);
 const fail = (res, code, error, detail) => res.status(code).json({ error, ...(detail ? { detail } : {}) });
 const parse = (schema, data, res) => { const r = schema.safeParse(data); if (!r.success) { fail(res, 400, 'invalid_request', r.error.issues.map(i => i.path.join('.') + ': ' + i.message)); return null; } return r.data; };
@@ -35,6 +38,12 @@ export function createApp() {
     next();
   });
   app.get('/healthz', ah(async (_q, res) => { await pool.query('SELECT 1'); res.json({ ok: true }); }));
+
+  // Admin dashboard: static files served same-origin under /admin with a strict, route-specific CSP (no inline scripts).
+  app.use('/admin', (_q, res, next) => {
+    res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+    res.setHeader('Cache-Control', 'no-store'); next();
+  }, express.static(ADMIN_DIR, { index: 'index.html', dotfiles: 'deny' }));
 
   // Payment webhook: raw body so the HMAC is computed over exactly what the gateway signed. Idempotent by event id.
   app.post('/api/v1/payments/webhook', express.raw({ type: 'application/json', limit: '100kb' }), ah(async (req, res) => {
@@ -147,7 +156,7 @@ export function createApp() {
     ok ? res.json({ ok: true }) : fail(res, 400, 'invalid_token');
   }));
   app.get(`${V}/me`, auth, ah(async (req, res) => {
-    const { rows } = await pool.query('SELECT id,email,role,full_name,organisation,phone,gstin,billing_address,billing_state,billing_pincode FROM users WHERE id=$1', [req.user.id]); res.json(rows[0]);
+    const { rows } = await pool.query('SELECT id,email,role,full_name,organisation,phone,gstin,billing_address,billing_state,billing_pincode FROM users WHERE id=$1', [req.user.id]); res.json({ ...rows[0], csrfToken: req.user.csrf });
   }));
 
   // ---------- Catalogue ----------
@@ -192,7 +201,7 @@ export function createApp() {
     });
     r ? res.status(201).json(r) : fail(res, 400, 'unknown_sku');
   }));
-  const rfqFull = async (where, p) => { const r = (await pool.query(`SELECT * FROM rfqs WHERE ${where}`, p)).rows[0]; if (r) r.items = (await pool.query('SELECT i.sku,i.qty,p.name FROM rfq_items i JOIN products p USING(sku) WHERE rfq_id=$1', [r.id])).rows; return r; };
+  const rfqFull = async (where, p) => { const r = (await pool.query(`SELECT * FROM rfqs WHERE ${where}`, p)).rows[0]; if (r) r.items = (await pool.query('SELECT i.sku,i.qty,p.name,p.list_price_paise FROM rfq_items i JOIN products p USING(sku) WHERE rfq_id=$1', [r.id])).rows; return r; };
   app.get(`${V}/rfqs`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT id,number,status,created_at FROM rfqs WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100', [req.user.id])).rows })));
   app.get(`${V}/rfqs/:id`, auth, ah(async (req, res) => { // object-level authorisation: owner or permitted staff; otherwise indistinguishable 404
     if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
@@ -259,7 +268,7 @@ export function createApp() {
 
   // ---------- Orders ----------
   app.get(`${V}/orders`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT id,status,payment_status,total_paise,created_at FROM orders WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100', [req.user.id])).rows })));
-  app.get(`${V}/admin/orders`, need('order:read'), ah(async (_q, res) => res.json({ items: (await pool.query('SELECT * FROM orders ORDER BY created_at DESC LIMIT 200')).rows })));
+  app.get(`${V}/admin/orders`, need('order:read'), ah(async (_q, res) => res.json({ items: (await pool.query('SELECT o.*,u.organisation,i.id invoice_id,i.number invoice_number FROM orders o JOIN users u ON u.id=o.user_id LEFT JOIN invoices i ON i.order_id=o.id ORDER BY o.created_at DESC LIMIT 200')).rows })));
   const NEXT = { pending_payment: ['confirmed', 'cancelled'], confirmed: ['processing', 'cancelled'], processing: ['dispatched'], dispatched: ['delivered'] };
   app.patch(`${V}/admin/orders/:id/status`, need('order:write'), ah(async (req, res) => {
     const b = parse(z.object({ status: z.enum(['confirmed', 'processing', 'dispatched', 'delivered', 'cancelled']) }).strict(), req.body, res); if (!b) return;
@@ -273,6 +282,14 @@ export function createApp() {
   }));
   app.get(`${V}/admin/audit`, need('audit:read'), ah(async (_q, res) => res.json({ items: (await pool.query('SELECT * FROM audit_log ORDER BY id DESC LIMIT 200')).rows })));
 
+  // ---------- Admin dashboard data ----------
+  const staff = (req, res, next) => !req.user ? fail(res, 401, 'unauthenticated') : req.user.role === 'customer' ? fail(res, 403, 'forbidden') : next();
+  app.get(`${V}/admin/stats`, staff, ah(async (_q, res) => res.json((await pool.query(`SELECT
+    (SELECT count(*) FROM rfqs WHERE status='submitted') pending_rfqs, (SELECT count(*) FROM quotations WHERE status='draft') draft_quotations, (SELECT count(*) FROM quotations WHERE status='sent') open_quotations,
+    (SELECT count(*) FROM orders WHERE status NOT IN ('delivered','cancelled')) open_orders, (SELECT count(*) FROM orders WHERE payment_status='unpaid' AND status<>'cancelled') unpaid_orders,
+    (SELECT coalesce(sum(total_paise),0)::bigint FROM invoices) invoiced_paise, (SELECT count(*) FROM users WHERE role='customer') customers`)).rows[0])));
+  app.get(`${V}/admin/rfqs/:id/quotations`, need('quotation:read'), ah(async (req, res) => { if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found'); res.json({ items: (await pool.query('SELECT id,number,revision,status,total_paise,valid_until,created_at FROM quotations WHERE rfq_id=$1 ORDER BY revision DESC', [req.params.id])).rows }); }));
+
   // ---------- Profile ----------
   app.patch(`${V}/me`, auth, ah(async (req, res) => {
     const b = parse(z.object({ full_name: z.string().trim().max(120).optional(), organisation: z.string().trim().min(1).max(200).optional(), phone: z.string().trim().max(20).optional(), gstin: gstinZ.optional(), billing_address: z.string().trim().max(500).optional(), billing_state: z.string().regex(/^\d{2}$/).optional(), billing_pincode: z.string().regex(/^\d{6}$/).optional() }).strict(), req.body, res); if (!b) return;
@@ -281,7 +298,8 @@ export function createApp() {
   }));
 
   // ---------- Documents: quotation PDF, tax invoice ----------
-  const sendPdf = (res, buf, name) => { res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${name.replace(/[^A-Za-z0-9_-]/g, '-')}.pdf"`, 'Cache-Control': 'private, no-store' }); res.send(buf); };
+  // The PDF response overrides the API-wide default-src CSP, which would stop browsers rendering it inline.
+  const sendPdf = (res, buf, name) => { res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${name.replace(/[^A-Za-z0-9_-]/g, '-')}.pdf"`, 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "frame-ancestors 'none'" }); res.send(buf); };
   const isId = id => z.string().uuid().safeParse(id).success;
   app.get(`${V}/quotations/:id/pdf`, auth, ah(async (req, res) => {
     if (!isId(req.params.id)) return fail(res, 404, 'not_found');
