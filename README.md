@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # Sri Ranga Tech eMarket: API (phase 1 backend)
 
 Modular-monolith Node 22 + Express + PostgreSQL 16. The storefront is the separate single-file page; this API is what it will call.
@@ -27,18 +26,24 @@ DATABASE_URL=postgres://.../emarket_test npm test   # WARNING: resets the public
 | Audit | auth, RFQ, quotation, price, order and payment events in `audit_log` |
 | Ops | Dockerfile, compose, CI (tests, npm audit, Semgrep, Gitleaks), health check, migrations |
 
+## Documents (added in 0.2)
+Quotation and tax-invoice PDFs follow `SRTS_Quotation_Template_v01_MASTER.docx` and `SRTS_Invoice_Calculator_v01_MASTER.xlsx` (Sri Ranga palette, Caladea/Carlito fonts bundled in `assets/fonts`, logo in `assets/logo.png`).
+- **Quotation PDF** (`GET /quotations/:id/pdf`): A. Hardware, B. Services, C. Summary with CGST/SGST or IGST by slab, amount in words, D. What is included, E. Commercial terms, F. Acceptance. Number format `SRTS-QTN-YYYYMM-001` (revisions `-R2`); counter resets each month. Draft quotations are visible to staff only.
+- **Tax invoice** (`POST /admin/orders/:id/invoice`, `GET /invoices`, `/invoices/:id`, `/invoices/:id/pdf`): issued by Sri Ranga Tech Solutions; number `SRTS-INV-YYYYMM-001` (counter resets each month; see the 16-character GST note below); rounds off to the rupee; GST summary by slab; bank details and terms. One invoice per order. Issued invoices are immutable (database trigger).
+- Staff need `invoice:write` (finance manager, super admin) to issue; customers can only open their own.
+- Profile fields used on documents: `PATCH /me` (`full_name`, `billing_address`, `billing_state`, `billing_pincode`).
+- Run `npm run migrate` to apply `002_documents.sql`.
+- Both documents are issued by Sri Ranga Tech Solutions (+91 81477 19129, nithin@sri-ranga.com). Bank details (Union Bank of India) appear on invoices only; edit `src/documents/issuer.js` to change them.
+- **GST invoice number length:** GST Rule 46 allows at most 16 characters. `SRTS-INV-202611-001` is 19. Ask your CA; a compliant alternative is `SRTS-202611-001` (15). Change the one line in `src/app.js` that builds `number` for invoices. Batch, Mfg. and Exp. date columns are kept from the template and printed blank. Kannada text is not supported by the bundled fonts. Order `total_paise` is the unrounded quotation total while the invoice total is rounded to the rupee; reconcile payments against the invoice once checkout exists.
+
 ## API (`/api/v1`)
 `POST auth/register | auth/verify-email | auth/login | auth/logout | auth/password-reset/request | auth/password-reset/confirm` · `GET me` · `GET catalogue[?q,section,brand,kind,limit,offset]`, `GET catalogue/:sku` · `POST rfqs`, `GET rfqs`, `GET rfqs/:id` · `GET quotations/:id`, `POST quotations/:id/respond` · `GET orders` · `payments/webhook` (signed)
 Staff: `GET admin/rfqs` · `POST admin/rfqs/:id/quotations` · `POST admin/quotations/:id/send` · `GET admin/orders`, `PATCH admin/orders/:id/status` · `PUT admin/products/:sku` · `GET admin/audit`
 
 ## Known limitations and open items (not production-ready yet)
-1. **Not built:** admin web UI, customer web UI wiring, PDF quotations, GST invoices and credit notes, refunds, datasheet and PO uploads, wishlist/compare/saved items on the server, support tickets, content management, WhatsApp, real email delivery (`outbox` table stands in for SMTP/SES), saved configurations, order tracking pages.
+1. **Not built:** admin web UI, customer web UI wiring, credit notes, refunds, datasheet and PO uploads, wishlist/compare/saved items on the server, support tickets, content management, WhatsApp, real email delivery (`outbox` table stands in for SMTP/SES), saved configurations, order tracking pages.
 2. **Payments:** needs merchant onboarding with Razorpay or similar, plus order creation and checkout. Webhook verification is done.
 3. **Tax review:** delivery charge SAC is `TBC`; installation and delivery use `EXTRA_GST_BPS` (18%). Vendor list prices do not state tax inclusion, so quotations take the price you enter as ex-GST. Have your CA confirm HSN/SAC and treatment of bundles.
 4. **Security gaps:** no TOTP replay protection or backup codes; no malware scanning (uploads not implemented); no DAST (OWASP ZAP) run yet; session/idle policy is fixed at 8 h; email-change and account-deletion flows (DPDP) not built. Run ZAP against staging and record results before launch. This is not an OWASP certification.
 5. **Data:** prices and availability come from the SKU master snapshot (retrieved 2026-10-30) and must be refreshed.
 6. **Deployment:** serve behind HTTPS reverse proxy at `/marketplace` or a subdomain; set `NODE_ENV=production`, `CORS_ORIGINS`, secrets from a manager; schedule `pg_dump` backups and test a restore.
-=======
-# sri-ranga-tech-emarketplace
-Source files of Sri Ranga Tech eMarketplace
->>>>>>> 6834980cb047bdf88aeaf7f5e79fce1ee5ff8f85

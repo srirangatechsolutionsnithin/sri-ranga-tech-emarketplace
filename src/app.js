@@ -7,6 +7,9 @@ import { z } from 'zod';
 import { config } from './config.js';
 import { pool, tx } from './db.js';
 import { computeQuotation, GSTIN_RE, stateFromGstin } from './gst.js';
+import { quotationPdf } from './documents/quotation.js';
+import { invoicePdf } from './documents/invoice.js';
+import { QUOTE_ISSUER } from './documents/issuer.js';
 import { sha256, randomToken, safeEq, hashPassword, verifyPassword, passwordProblem, totpOk, can } from './security.js';
 
 const ah = fn => (req, res, next) => fn(req, res, next).catch(next);
@@ -14,7 +17,8 @@ const fail = (res, code, error, detail) => res.status(code).json({ error, ...(de
 const parse = (schema, data, res) => { const r = schema.safeParse(data); if (!r.success) { fail(res, 400, 'invalid_request', r.error.issues.map(i => i.path.join('.') + ': ' + i.message)); return null; } return r.data; };
 const audit = (c, actor, action, entity, id, detail) => c.query('INSERT INTO audit_log(actor,action,entity,entity_id,detail) VALUES($1,$2,$3,$4,$5)', [actor, action, entity, id, detail ?? null]);
 const fy = (d = new Date()) => { const y = d.getUTCMonth() >= 3 ? d.getUTCFullYear() : d.getUTCFullYear() - 1; return `${y}-${String(y + 1).slice(2)}`; };
-const nextNo = async (c, key) => String((await c.query('INSERT INTO counters(key,val) VALUES($1,1) ON CONFLICT(key) DO UPDATE SET val=counters.val+1 RETURNING val', [key])).rows[0].val).padStart(4, '0');
+const ym = () => { const d = new Date(); return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}`; }; // YYYYMM used in document numbers
+const nextNo = async (c, key, w = 4) => String((await c.query('INSERT INTO counters(key,val) VALUES($1,1) ON CONFLICT(key) DO UPDATE SET val=counters.val+1 RETURNING val', [key])).rows[0].val).padStart(w, '0');
 const email = (c, to, subject, body) => c.query('INSERT INTO outbox(to_email,subject,body) VALUES($1,$2,$3)', [to, subject, body]); // swap for SMTP/SES worker in production
 const DUMMY_HASH = await hashPassword('dummy-password-for-timing');
 const STAFF = r => r !== 'customer';
@@ -143,7 +147,7 @@ export function createApp() {
     ok ? res.json({ ok: true }) : fail(res, 400, 'invalid_token');
   }));
   app.get(`${V}/me`, auth, ah(async (req, res) => {
-    const { rows } = await pool.query('SELECT id,email,role,organisation,phone,gstin FROM users WHERE id=$1', [req.user.id]); res.json(rows[0]);
+    const { rows } = await pool.query('SELECT id,email,role,full_name,organisation,phone,gstin,billing_address,billing_state,billing_pincode FROM users WHERE id=$1', [req.user.id]); res.json(rows[0]);
   }));
 
   // ---------- Catalogue ----------
@@ -199,7 +203,7 @@ export function createApp() {
   app.get(`${V}/admin/rfqs`, need('rfq:read'), ah(async (_q, res) => res.json({ items: (await pool.query('SELECT r.id,r.number,r.status,r.created_at,u.organisation,u.email FROM rfqs r JOIN users u ON u.id=r.user_id ORDER BY r.created_at DESC LIMIT 200')).rows })));
 
   // ---------- Quotations ----------
-  const quoteZ = z.object({ lines: z.array(z.object({ sku: z.string().max(40), qty: z.number().int().min(1).max(10000), unit_price_paise: z.number().int().min(0).max(1e11) }).strict()).min(1).max(200), discount_paise: z.number().int().min(0).default(0), delivery_charge_paise: z.number().int().min(0).default(0), installation_charge_paise: z.number().int().min(0).default(0), valid_days: z.number().int().min(1).max(90).default(15), payment_terms: z.string().max(500).default('100% advance') }).strict();
+  const quoteZ = z.object({ lines: z.array(z.object({ sku: z.string().max(40), qty: z.number().int().min(1).max(10000), unit_price_paise: z.number().int().min(0).max(1e11) }).strict()).min(1).max(200), discount_paise: z.number().int().min(0).default(0), delivery_charge_paise: z.number().int().min(0).default(0), installation_charge_paise: z.number().int().min(0).default(0), valid_days: z.number().int().min(1).max(90).default(15), payment_terms: z.string().max(500).default('50% advance with order  •  40% on delivery / installation  •  10% on handover.'), subject: z.string().max(300).optional(), attention: z.string().max(120).optional(), hardware_days: z.number().int().min(0).max(365).optional(), install_days: z.number().int().min(0).max(365).optional(), workmanship_months: z.number().int().min(0).max(120).optional() }).strict();
   app.post(`${V}/admin/rfqs/:id/quotations`, need('quotation:write'), ah(async (req, res) => {
     const b = parse(quoteZ, req.body, res); if (!b) return;
     if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
@@ -212,10 +216,11 @@ export function createApp() {
       if (b.delivery_charge_paise) extra.push({ sku: null, description: 'Delivery', hsnSac: 'TBC', qty: 1, unitPaise: b.delivery_charge_paise, gstBps: config.extraGstBps });
       let calc; try { calc = computeQuotation({ lines, discountPaise: b.discount_paise, extraLines: extra, placeOfSupply: rfq.place_of_supply }); } catch { return { code: 400, error: 'invalid_discount' }; }
       const prev = (await c.query('SELECT base_number, max(revision) r FROM quotations WHERE rfq_id=$1 GROUP BY base_number', [rfq.id])).rows[0];
-      const base = prev?.base_number ?? `SRTS/Q/${fy()}/${await nextNo(c, 'q-' + fy())}`, rev = (prev?.r ?? 0) + 1, number = rev === 1 ? base : `${base}-R${rev}`;
+      const base = prev?.base_number ?? `SRTS-QTN-${ym()}-${await nextNo(c, 'qtn-' + ym(), 3)}`, rev = (prev?.r ?? 0) + 1, number = rev === 1 ? base : `${base}-R${rev}`;
       await c.query(`UPDATE quotations SET status='superseded' WHERE rfq_id=$1 AND status IN ('draft','sent')`, [rfq.id]);
       const q = (await c.query(`INSERT INTO quotations(rfq_id,base_number,revision,number,valid_until,payment_terms,place_of_supply,discount_paise,taxable_paise,cgst_paise,sgst_paise,igst_paise,total_paise,created_by) VALUES($1,$2,$3,$4,current_date+$5::int,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`, [rfq.id, base, rev, number, b.valid_days, b.payment_terms, rfq.place_of_supply, calc.discountPaise, calc.taxable, calc.cgst, calc.sgst, calc.igst, calc.total, req.user.id])).rows[0].id;
       for (const [i, l] of calc.lines.entries()) await c.query('INSERT INTO quotation_lines VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)', [q, i + 1, l.sku, l.description, l.hsnSac, l.qty, l.unitPaise, l.gstBps, l.taxable, l.cgst, l.sgst, l.igst]);
+      await c.query('UPDATE quotations SET subject=$1,attention=$2,hardware_days=$3,install_days=$4,workmanship_months=$5 WHERE id=$6', [b.subject ?? null, b.attention ?? null, b.hardware_days ?? null, b.install_days ?? null, b.workmanship_months ?? null, q]);
       await c.query(`UPDATE rfqs SET status='quoted' WHERE id=$1`, [rfq.id]);
       await audit(c, req.user.id, 'quotation.create', 'quotation', q, { number, total: calc.total }); return { code: 201, body: { id: q, number, total_paise: calc.total, intra_state: calc.intra } };
     });
@@ -267,6 +272,48 @@ export function createApp() {
     r === 200 ? res.json({ ok: true }) : fail(res, r, r === 404 ? 'not_found' : 'invalid_transition');
   }));
   app.get(`${V}/admin/audit`, need('audit:read'), ah(async (_q, res) => res.json({ items: (await pool.query('SELECT * FROM audit_log ORDER BY id DESC LIMIT 200')).rows })));
+
+  // ---------- Profile ----------
+  app.patch(`${V}/me`, auth, ah(async (req, res) => {
+    const b = parse(z.object({ full_name: z.string().trim().max(120).optional(), organisation: z.string().trim().min(1).max(200).optional(), phone: z.string().trim().max(20).optional(), gstin: gstinZ.optional(), billing_address: z.string().trim().max(500).optional(), billing_state: z.string().regex(/^\d{2}$/).optional(), billing_pincode: z.string().regex(/^\d{6}$/).optional() }).strict(), req.body, res); if (!b) return;
+    await tx(async c => { await c.query('UPDATE users SET full_name=COALESCE($1,full_name),organisation=COALESCE($2,organisation),phone=COALESCE($3,phone),gstin=COALESCE($4,gstin),billing_address=COALESCE($5,billing_address),billing_state=COALESCE($6,billing_state),billing_pincode=COALESCE($7,billing_pincode) WHERE id=$8', [b.full_name ?? null, b.organisation ?? null, b.phone ?? null, b.gstin ?? null, b.billing_address ?? null, b.billing_state ?? null, b.billing_pincode ?? null, req.user.id]); await audit(c, req.user.id, 'profile.update', 'user', req.user.id); });
+    res.json({ ok: true });
+  }));
+
+  // ---------- Documents: quotation PDF, tax invoice ----------
+  const sendPdf = (res, buf, name) => { res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${name.replace(/[^A-Za-z0-9_-]/g, '-')}.pdf"`, 'Cache-Control': 'private, no-store' }); res.send(buf); };
+  const isId = id => z.string().uuid().safeParse(id).success;
+  app.get(`${V}/quotations/:id/pdf`, auth, ah(async (req, res) => {
+    if (!isId(req.params.id)) return fail(res, 404, 'not_found');
+    const q = await quoteFull(req.params.id, can(req.user.role, 'quotation:read') ? null : req.user.id); if (!q) return fail(res, 404, 'not_found');
+    const kinds = new Map((await pool.query('SELECT sku,kind FROM products WHERE sku=ANY($1)', [q.lines.map(l => l.sku).filter(Boolean)])).rows.map(r => [r.sku, r.kind]));
+    q.lines = q.lines.map(l => ({ ...l, kind: l.sku ? kinds.get(l.sku) : 'service' }));
+    const x = (await pool.query('SELECT r.number ref,r.gstin,r.delivery_location,u.organisation,u.full_name,u.email,u.phone,u.billing_address,c.full_name prep FROM rfqs r JOIN users u ON u.id=r.user_id LEFT JOIN users c ON c.id=$2 WHERE r.id=$1', [q.rfq_id, q.created_by])).rows[0];
+    sendPdf(res, await quotationPdf({ q, client: { name: x.organisation || x.email, attention: q.attention || x.full_name, address: x.billing_address || x.delivery_location, phone: x.phone, email: x.email, gstin: x.gstin }, preparedBy: x.prep || QUOTE_ISSUER.preparedBy, ref: x.ref, site: x.delivery_location }), q.number);
+  }));
+  const invZ = z.object({ po_no: z.string().max(60).optional(), po_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), transport_mode: z.string().max(60).optional(), despatch_note: z.string().max(300).optional() }).strict();
+  app.post(`${V}/admin/orders/:id/invoice`, need('invoice:write'), ah(async (req, res) => {
+    const b = parse(invZ, req.body, res); if (!b) return; if (!isId(req.params.id)) return fail(res, 404, 'not_found');
+    const r = await tx(async c => {
+      const o = (await c.query('SELECT * FROM orders WHERE id=$1 FOR UPDATE', [req.params.id])).rows[0]; if (!o) return { code: 404 };
+      if (o.status === 'cancelled') return { code: 409, error: 'order_cancelled' };
+      if ((await c.query('SELECT 1 FROM invoices WHERE order_id=$1', [o.id])).rowCount) return { code: 409, error: 'already_invoiced' };
+      const q = (await c.query('SELECT * FROM quotations WHERE id=$1', [o.quotation_id])).rows[0];
+      const rf = (await c.query('SELECT r.*,u.organisation,u.email,u.billing_address FROM rfqs r JOIN users u ON u.id=r.user_id WHERE r.id=$1', [q.rfq_id])).rows[0];
+      const ls = (await c.query('SELECT * FROM quotation_lines WHERE quotation_id=$1 ORDER BY line_no', [q.id])).rows;
+      const gross = ls.reduce((s, l) => s + l.qty * l.unit_paise, 0), total = Math.floor((q.total_paise + 50) / 100) * 100, now = new Date();
+      const number = `SRTS-INV-${ym()}-${await nextNo(c, 'inv-' + ym(), 3)}`;
+      const id = (await c.query('INSERT INTO invoices(number,order_id,user_id,buyer_name,buyer_address,buyer_state_code,buyer_gstin,po_no,po_date,transport_mode,despatch_note,place_of_supply,gross_paise,discount_paise,taxable_paise,cgst_paise,sgst_paise,igst_paise,round_off_paise,total_paise,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21) RETURNING id',
+        [number, o.id, o.user_id, rf.organisation || rf.email, rf.billing_address || rf.delivery_location, rf.place_of_supply, rf.gstin, b.po_no ?? null, b.po_date ?? null, b.transport_mode ?? null, b.despatch_note ?? null, q.place_of_supply, gross, q.discount_paise, q.taxable_paise, q.cgst_paise, q.sgst_paise, q.igst_paise, total - q.total_paise, total, req.user.id])).rows[0].id;
+      for (const l of ls) await c.query('INSERT INTO invoice_lines VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)', [id, l.line_no, l.description, l.hsn_sac, l.qty, l.unit_paise, l.qty * l.unit_paise, l.gst_bps, l.taxable_paise, l.cgst_paise, l.sgst_paise, l.igst_paise]);
+      await audit(c, req.user.id, 'invoice.issue', 'invoice', id, { number, total }); return { code: 201, body: { id, number, total_paise: total } };
+    });
+    r.code === 201 ? res.status(201).json(r.body) : fail(res, r.code, r.error ?? 'not_found');
+  }));
+  const invFull = async (id, userId) => { const i = (await pool.query(`SELECT * FROM invoices WHERE id=$1 ${userId ? 'AND user_id=$2' : ''}`, userId ? [id, userId] : [id])).rows[0]; if (i) i.lines = (await pool.query('SELECT * FROM invoice_lines WHERE invoice_id=$1 ORDER BY line_no', [id])).rows; return i; };
+  app.get(`${V}/invoices`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT id,number,issued_on,total_paise FROM invoices WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100', [req.user.id])).rows })));
+  app.get(`${V}/invoices/:id`, auth, ah(async (req, res) => { if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const i = await invFull(req.params.id, can(req.user.role, 'invoice:read') ? null : req.user.id); i ? res.json(i) : fail(res, 404, 'not_found'); }));
+  app.get(`${V}/invoices/:id/pdf`, auth, ah(async (req, res) => { if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const i = await invFull(req.params.id, can(req.user.role, 'invoice:read') ? null : req.user.id); if (!i) return fail(res, 404, 'not_found'); sendPdf(res, await invoicePdf({ inv: i, lines: i.lines }), i.number); }));
 
   app.use((_q, res) => fail(res, 404, 'not_found'));
   app.use((err, req, res, _next) => { // safe errors: log server-side without secrets, never leak internals
