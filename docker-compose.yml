@@ -5,6 +5,8 @@ services:
     environment: { POSTGRES_USER: emarket, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}", POSTGRES_DB: emarket }
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U emarket"], interval: 5s, retries: 10 }
+    ports:
+      - "127.0.0.1:5432:5432"
   api:
     build: .
     depends_on: { db: { condition: service_healthy } }
