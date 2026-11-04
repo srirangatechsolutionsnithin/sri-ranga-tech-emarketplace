@@ -1,3 +1,5 @@
+import 'dotenv/config';
+
 const e = process.env;
 export const config = {
   env: e.NODE_ENV || 'development',
