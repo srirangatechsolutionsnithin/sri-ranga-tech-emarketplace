@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><title>My Account | Sri Ranga Tech eMarket</title>
+<link rel="icon" href="logo.png"><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="account.css"></head><body>
+<div class="orbs" aria-hidden="true"><i></i><i></i><i></i></div>
+<section id="auth" class="wrapc" hidden><div class="glass login"><img src="logo.png" alt="Sri Ranga Tech Solutions" width="84" height="84"><h1>Sri Ranga Tech eMarket</h1>
+<div class="tabs" role="tablist"><button data-a="login" class="on">Sign in</button><button data-a="register">Create account</button><button data-a="forgot">Forgot password</button></div>
+<form id="f-login" data-form="login"><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button class="btn">Sign in</button></form>
+<form id="f-register" data-form="register" hidden><label>Organisation<input name="organisation" required autocomplete="organization"></label><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Phone<input name="phone" type="tel" autocomplete="tel"></label><label>GSTIN (optional)<input name="gstin" maxlength="15"></label><label>Password (12+ characters)<input name="password" type="password" minlength="12" required autocomplete="new-password"></label><button class="btn">Create account</button></form>
+<form id="f-forgot" data-form="forgot" hidden><label>Email<input name="email" type="email" required autocomplete="username"></label><button class="btn">Send reset link</button></form>
+<form id="f-reset" data-form="reset" hidden><label>New password (12+ characters)<input name="password" type="password" minlength="12" required autocomplete="new-password"></label><button class="btn">Set new password</button></form>
+<div id="amsg" class="msg" role="alert"></div><p class="muted">Sri Ranga staff? <a href="/admin/">Admin sign-in</a></p></div></section>
+<div id="app" hidden><header class="glass bar"><div class="brand"><img src="logo.png" alt="" width="40" height="40"><b>My Account</b></div><nav id="nav" aria-label="Sections"></nav><div class="who"><span id="who" class="muted"></span><button class="btn o s" id="out">Sign out</button></div></header>
+<main id="view"></main><div id="toast" role="status" aria-live="polite"></div></div>
+<dialog id="dlg" class="glass"></dialog><script src="account.js"></script></body></html>

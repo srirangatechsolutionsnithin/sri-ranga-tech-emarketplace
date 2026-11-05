@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { config } from './config.js';
 import { pool, tx } from './db.js';
 import { computeQuotation, GSTIN_RE, stateFromGstin } from './gst.js';
+import { enabled as payOn, createOrder, verifyCheckout, verifyWebhook as rzVerify } from './payments.js';
 import { quotationPdf } from './documents/quotation.js';
 import { invoicePdf } from './documents/invoice.js';
 import { QUOTE_ISSUER } from './documents/issuer.js';
@@ -22,7 +23,16 @@ const audit = (c, actor, action, entity, id, detail) => c.query('INSERT INTO aud
 const fy = (d = new Date()) => { const y = d.getUTCMonth() >= 3 ? d.getUTCFullYear() : d.getUTCFullYear() - 1; return `${y}-${String(y + 1).slice(2)}`; };
 const ym = () => { const d = new Date(); return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}`; }; // YYYYMM used in document numbers
 const nextNo = async (c, key, w = 4) => String((await c.query('INSERT INTO counters(key,val) VALUES($1,1) ON CONFLICT(key) DO UPDATE SET val=counters.val+1 RETURNING val', [key])).rows[0].val).padStart(w, '0');
-const email = (c, to, subject, body) => c.query('INSERT INTO outbox(to_email,subject,body) VALUES($1,$2,$3)', [to, subject, body]); // swap for SMTP/SES worker in production
+// Queue only; scripts/send-mail.js delivers it (SMTP). `link` becomes the button in the branded email.
+const email = (c, to, subject, body, link = null) => c.query('INSERT INTO outbox(to_email,subject,body,link) VALUES($1,$2,$3,$4)', [to, subject, body, link]);
+// Record money received (idempotent per gateway payment id) and mark the order paid only if the amount matches the order.
+async function markPaid(c, { orderId, paymentId, amount, provider }) {
+  const ins = await c.query('INSERT INTO payments(provider,gateway_payment_id,order_id,amount_paise) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING', [provider, paymentId, orderId, amount]);
+  if (!ins.rowCount) return 'duplicate';
+  const u = await c.query(`UPDATE orders SET payment_status='paid', status=CASE WHEN status='pending_payment' THEN 'confirmed' ELSE status END WHERE id=$1 AND total_paise=$2 AND payment_status='unpaid'`, [orderId, amount]);
+  await audit(c, null, u.rowCount ? 'payment.captured' : 'payment.mismatch', 'order', orderId, { provider, payment: paymentId, amount });
+  return u.rowCount ? 'paid' : 'mismatch';
+}
 const DUMMY_HASH = await hashPassword('dummy-password-for-timing');
 const STAFF = r => r !== 'customer';
 
@@ -45,8 +55,26 @@ export function createApp() {
     res.setHeader('Cache-Control', 'no-store'); next();
   }, express.static(ADMIN_DIR, { index: 'index.html', dotfiles: 'deny' }));
 
+  app.use('/account', (_q, res, next) => { // customer portal, same CSP rules as the admin
+    res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' https://checkout.razorpay.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://cdn.razorpay.com; connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com; frame-src https://api.razorpay.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"); // Razorpay Checkout needs these hosts
+    res.setHeader('Cache-Control', 'no-store'); next();
+  }, express.static(path.join(ADMIN_DIR, '..', 'account'), { index: 'index.html', dotfiles: 'deny' }));
+
   // Payment webhook: raw body so the HMAC is computed over exactly what the gateway signed. Idempotent by event id.
   app.post('/api/v1/payments/webhook', express.raw({ type: 'application/json', limit: '100kb' }), ah(async (req, res) => {
+    if (!Buffer.isBuffer(req.body)) return fail(res, 400, 'invalid_request'); // wrong or missing content-type
+    if (req.get('x-razorpay-signature')) { // Razorpay webhook: signed with the webhook secret, deduplicated by x-razorpay-event-id
+      if (!rzVerify(req.body, req.get('x-razorpay-signature'))) return fail(res, 401, 'bad_signature');
+      let ev; try { ev = JSON.parse(req.body.toString('utf8')); } catch { return fail(res, 400, 'invalid_request'); }
+      const eid = (req.get('x-razorpay-event-id') || '').slice(0, 100); if (!eid) return fail(res, 400, 'invalid_request');
+      const pe = ev?.payload?.payment?.entity;
+      const out = await tx(async c => {
+        if (!(await c.query('INSERT INTO payment_events(provider,event_id,payload) VALUES($1,$2,$3) ON CONFLICT DO NOTHING', ['razorpay', eid, ev])).rowCount) return { duplicate: true };
+        if (['payment.captured', 'order.paid'].includes(ev.event) && pe?.order_id && pe?.id) { const o = (await c.query('SELECT id FROM orders WHERE gateway_order_id=$1', [pe.order_id])).rows[0]; if (o) await markPaid(c, { orderId: o.id, paymentId: pe.id, amount: pe.amount, provider: 'razorpay' }); }
+        return { duplicate: false };
+      });
+      return res.json({ received: true, ...out });
+    }
     const sig = req.get('x-signature') || '';
     const expect = crypto.createHmac('sha256', config.webhookSecret || '').update(req.body).digest('hex');
     if (!config.webhookSecret || !safeEq(sig, expect)) return fail(res, 401, 'bad_signature');
@@ -97,7 +125,7 @@ export function createApp() {
       if (!u.rowCount) return; // do not reveal that the address is registered
       const t = randomToken();
       await c.query(`INSERT INTO tokens(hash,user_id,kind,expires_at) VALUES($1,$2,'verify',now()+interval '24 hours')`, [sha256(t), u.rows[0].id]);
-      await email(c, b.email, 'Verify your Sri Ranga Tech eMarket account', `Your verification code: ${t}`);
+      await email(c, b.email, 'Verify your Sri Ranga Tech eMarket account', `Your verification code: ${t}`, `${config.publicUrl}/account/#verify=${t}`);
       await audit(c, u.rows[0].id, 'user.register', 'user', u.rows[0].id);
     });
     res.status(202).json({ message: 'If the address can be registered, a verification email has been sent.' });
@@ -138,7 +166,7 @@ export function createApp() {
   app.post(`${V}/auth/password-reset/request`, authLimit, ah(async (req, res) => {
     const b = parse(z.object({ email: z.string().email().max(200) }).strict(), req.body, res); if (!b) return;
     const u = (await pool.query('SELECT id FROM users WHERE lower(email)=lower($1)', [b.email])).rows[0];
-    if (u) { const t = randomToken(); await tx(async c => { await c.query(`INSERT INTO tokens(hash,user_id,kind,expires_at) VALUES($1,$2,'reset',now()+interval '30 minutes')`, [sha256(t), u.id]); await email(c, b.email, 'Reset your password', `Reset code (valid 30 minutes, single use): ${t}`); }); }
+    if (u) { const t = randomToken(); await tx(async c => { await c.query(`INSERT INTO tokens(hash,user_id,kind,expires_at) VALUES($1,$2,'reset',now()+interval '30 minutes')`, [sha256(t), u.id]); await email(c, b.email, 'Reset your password', `Reset code (valid 30 minutes, single use): ${t}`, `${config.publicUrl}/account/#reset=${t}`); }); }
     res.status(202).json({ message: 'If the address is registered, a reset email has been sent.' });
   }));
   app.post(`${V}/auth/password-reset/confirm`, authLimit, ah(async (req, res) => {
@@ -240,7 +268,7 @@ export function createApp() {
     const r = await tx(async c => {
       const q = (await c.query(`UPDATE quotations SET status='sent' WHERE id=$1 AND status='draft' RETURNING number, rfq_id`, [req.params.id])).rows[0]; if (!q) return false;
       const u = (await c.query('SELECT u.email FROM rfqs r JOIN users u ON u.id=r.user_id WHERE r.id=$1', [q.rfq_id])).rows[0];
-      await email(c, u.email, `Quotation ${q.number}`, 'Your quotation is ready. Sign in to review and accept it.'); await audit(c, req.user.id, 'quotation.send', 'quotation', req.params.id); return true;
+      await email(c, u.email, `Quotation ${q.number}`, 'Your quotation is ready. Sign in to review and accept it.', `${config.publicUrl}/account/#quotes`); await audit(c, req.user.id, 'quotation.send', 'quotation', req.params.id); return true;
     });
     r ? res.json({ ok: true }) : fail(res, 409, 'not_a_draft');
   }));
@@ -260,15 +288,41 @@ export function createApp() {
       if (!q) return { code: 404 }; if (new Date(q.valid_until) < new Date(new Date().toDateString())) { await c.query(`UPDATE quotations SET status='expired' WHERE id=$1`, [q.id]); return { code: 409, error: 'expired' }; }
       if (b.decision === 'reject') { await c.query(`UPDATE quotations SET status='rejected' WHERE id=$1`, [q.id]); await audit(c, req.user.id, 'quotation.reject', 'quotation', q.id); return { code: 200, body: { status: 'rejected' } }; }
       await c.query(`UPDATE quotations SET status='accepted' WHERE id=$1`, [q.id]);
-      const o = (await c.query('INSERT INTO orders(user_id,quotation_id,total_paise) VALUES($1,$2,$3) RETURNING id', [req.user.id, q.id, q.total_paise])).rows[0];
+      const o = (await c.query('INSERT INTO orders(user_id,quotation_id,total_paise) VALUES($1,$2,$3) RETURNING id', [req.user.id, q.id, Math.floor((q.total_paise + 50) / 100) * 100])).rows[0];
       await audit(c, req.user.id, 'quotation.accept', 'quotation', q.id, { order: o.id }); return { code: 200, body: { status: 'accepted', order_id: o.id } };
     });
     r.code === 200 ? res.json(r.body) : fail(res, r.code, r.error ?? 'not_found');
   }));
 
+  app.get(`${V}/quotations`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT q.id,q.number,q.status,q.total_paise,q.valid_until,r.number rfq_number FROM quotations q JOIN rfqs r ON r.id=q.rfq_id WHERE r.user_id=$1 AND q.status<>'draft' ORDER BY q.created_at DESC LIMIT 100`, [req.user.id])).rows })));
+
   // ---------- Orders ----------
-  app.get(`${V}/orders`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT id,status,payment_status,total_paise,created_at FROM orders WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100', [req.user.id])).rows })));
+  app.get(`${V}/orders`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT o.id,o.status,o.payment_status,o.total_paise,o.created_at,i.id invoice_id,i.number invoice_number FROM orders o LEFT JOIN invoices i ON i.order_id=o.id WHERE o.user_id=$1 ORDER BY o.created_at DESC LIMIT 100', [req.user.id])).rows })));
   app.get(`${V}/admin/orders`, need('order:read'), ah(async (_q, res) => res.json({ items: (await pool.query('SELECT o.*,u.organisation,i.id invoice_id,i.number invoice_number FROM orders o JOIN users u ON u.id=o.user_id LEFT JOIN invoices i ON i.order_id=o.id ORDER BY o.created_at DESC LIMIT 200')).rows })));
+  // ---------- Online payment (Razorpay) ----------
+  app.get(`${V}/payments/config`, (_q, res) => res.json({ enabled: payOn(), provider: payOn() ? 'razorpay' : null }));
+  const ownOrder = async (id, uid) => (await pool.query('SELECT * FROM orders WHERE id=$1 AND user_id=$2', [id, uid])).rows[0];
+  app.post(`${V}/orders/:id/pay`, auth, ah(async (req, res) => {
+    if (!payOn()) return fail(res, 503, 'payments_not_configured'); if (!isId(req.params.id)) return fail(res, 404, 'not_found');
+    const o = await ownOrder(req.params.id, req.user.id); if (!o) return fail(res, 404, 'not_found');
+    if (o.payment_status !== 'unpaid' || o.status !== 'pending_payment') return fail(res, 409, 'not_payable');
+    let gid = o.gateway_order_id;
+    if (!gid) {
+      let g; try { g = await createOrder({ amountPaise: o.total_paise, receipt: o.id.replace(/-/g, '').slice(0, 24), notes: { order_id: o.id } }); } catch (e) { if (e.gateway) return fail(res, 502, 'gateway_error'); throw e; }
+      gid = (await pool.query('UPDATE orders SET gateway_order_id=COALESCE(gateway_order_id,$1) WHERE id=$2 RETURNING gateway_order_id', [g.id, o.id])).rows[0].gateway_order_id; // concurrent requests converge on one gateway order
+    }
+    const u = (await pool.query('SELECT email,full_name,phone FROM users WHERE id=$1', [req.user.id])).rows[0];
+    res.json({ key_id: config.razorpay.keyId, gateway_order_id: gid, amount_paise: o.total_paise, currency: 'INR', name: 'Sri Ranga Tech Solutions', description: `Order ${o.id.slice(0, 8)}`, prefill: { email: u.email, ...(u.full_name ? { name: u.full_name } : {}), ...(u.phone ? { contact: u.phone } : {}) } });
+  }));
+  app.post(`${V}/orders/:id/pay/verify`, auth, ah(async (req, res) => {
+    const b = parse(z.object({ razorpay_payment_id: z.string().max(64), razorpay_order_id: z.string().max(64), razorpay_signature: z.string().max(128) }).strict(), req.body, res); if (!b) return;
+    if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const o = await ownOrder(req.params.id, req.user.id); if (!o) return fail(res, 404, 'not_found');
+    if (!o.gateway_order_id || o.gateway_order_id !== b.razorpay_order_id) return fail(res, 400, 'order_mismatch');
+    if (!verifyCheckout(b.razorpay_order_id, b.razorpay_payment_id, b.razorpay_signature)) return fail(res, 400, 'bad_signature');
+    const r = await tx(c => markPaid(c, { orderId: o.id, paymentId: b.razorpay_payment_id, amount: o.total_paise, provider: 'razorpay' }));
+    r === 'mismatch' ? fail(res, 409, 'amount_mismatch') : res.json({ paid: true });
+  }));
+
   const NEXT = { pending_payment: ['confirmed', 'cancelled'], confirmed: ['processing', 'cancelled'], processing: ['dispatched'], dispatched: ['delivered'] };
   app.patch(`${V}/admin/orders/:id/status`, need('order:write'), ah(async (req, res) => {
     const b = parse(z.object({ status: z.enum(['confirmed', 'processing', 'dispatched', 'delivered', 'cancelled']) }).strict(), req.body, res); if (!b) return;

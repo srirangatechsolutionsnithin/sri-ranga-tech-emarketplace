@@ -1,0 +1,120 @@
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const inr = p => '₹' + (p / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const day = d => new Date(d).toLocaleDateString('en-IN', { dateStyle: 'medium' });
+const STATES = { '29': 'Karnataka', '27': 'Maharashtra', '33': 'Tamil Nadu', '36': 'Telangana', '32': 'Kerala', '37': 'Andhra Pradesh', '07': 'Delhi', '24': 'Gujarat', '09': 'Uttar Pradesh', '19': 'West Bengal', '08': 'Rajasthan', '03': 'Punjab', '06': 'Haryana', '23': 'Madhya Pradesh', '21': 'Odisha', '10': 'Bihar', '30': 'Goa' };
+const stateOpts = sel => Object.entries(STATES).map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${v}</option>`).join('');
+const TABS = { home: 'Home', new: 'Request a quote', rfqs: 'My requests', quotes: 'Quotations', orders: 'Orders', invoices: 'Invoices', profile: 'Profile' };
+let csrf = '', me = null, tab = 'home', items = [];
+async function api(method, path, body) {
+  const r = await fetch('/api/v1' + path, { method, credentials: 'same-origin', headers: { 'content-type': 'application/json', ...(csrf ? { 'x-csrf-token': csrf } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  let j = null; try { j = await r.json(); } catch { /* empty */ }
+  if (!r.ok) { if (r.status === 401 && !path.startsWith('/auth')) showAuth(); throw Object.assign(new Error(j?.error || 'error_' + r.status), { detail: j?.detail }); }
+  return j;
+}
+const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2800); };
+const fail = e => toast('Error: ' + e.message + (e.detail ? ' (' + [].concat(e.detail).join('; ') + ')' : ''));
+const pill = s => `<span class="pill ${esc(s)}">${esc(String(s).replace(/_/g, ' '))}</span>`;
+const amsg = (m, ok) => { const e = $('#amsg'); e.textContent = m; e.className = 'msg ' + (ok ? 'ok' : 'err'); };
+function showAuth(which = 'login') { $('#app').hidden = true; $('#auth').hidden = false; csrf = ''; me = null; document.querySelectorAll('[data-form]').forEach(f => { f.hidden = f.dataset.form !== which; }); document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.a === which)); }
+document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { amsg(''); showAuth(b.dataset.a); } });
+const ERR = { invalid_credentials: 'Email or password is incorrect, or the email is not verified yet.', account_locked: 'Too many attempts. Try again in 15 minutes.', rate_limited: 'Too many attempts. Please wait a few minutes.', weak_password: 'That password is too weak.', mfa_required: 'This is a staff account. Please use the Admin sign-in.', invalid_token: 'This link is invalid or has expired.' };
+document.querySelectorAll('[data-form]').forEach(f => f.addEventListener('submit', async e => {
+  e.preventDefault(); const v = Object.fromEntries([...new FormData(f)].filter(([, x]) => x)), k = f.dataset.form; amsg('');
+  try {
+    if (k === 'login') { await api('POST', '/auth/login', v); f.reset(); await boot(); }
+    else if (k === 'register') { if (v.gstin) v.gstin = v.gstin.toUpperCase(); await api('POST', '/auth/register', v); f.reset(); amsg('Thanks. If this email can be registered, we have sent a verification link. Please open it, then sign in.', true); }
+    else if (k === 'forgot') { await api('POST', '/auth/password-reset/request', v); amsg('If that email is registered, a reset link is on its way.', true); }
+    else if (k === 'reset') { await api('POST', '/auth/password-reset/confirm', { token: location.hash.split('=')[1], password: v.password }); history.replaceState(null, '', location.pathname); showAuth('login'); amsg('Password updated. Please sign in.', true); }
+  } catch (er) { amsg(ERR[er.message] || (er.detail ? [].concat(er.detail).join('; ') : 'Something went wrong. Please check your details.')); }
+}));
+async function boot() {
+  try {
+    me = await api('GET', '/me');
+    if (me.role !== 'customer') { showAuth(); amsg('This is a staff account. Please use the Admin sign-in.'); return; }
+    csrf = me.csrfToken; $('#auth').hidden = true; $('#app').hidden = false; $('#who').textContent = me.organisation || me.email;
+    $('#nav').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-tab="${k}">${v}</button>`).join(''); if (sessionStorage.getItem('sr_next') === 'new') { sessionStorage.removeItem('sr_next'); tab = 'new'; } go(tab);
+  } catch { showAuth(); }
+}
+async function start() {
+  const h = location.hash;
+  if (h.startsWith('#verify=')) { try { await api('POST', '/auth/verify-email', { token: h.slice(8) }); showAuth(); amsg('Email verified. You can sign in now.', true); } catch { showAuth(); amsg(ERR.invalid_token); } history.replaceState(null, '', location.pathname); return; }
+  if (h.startsWith('#reset=')) { showAuth('reset'); return; }
+  if (h === '#new') { try { sessionStorage.setItem('sr_next', 'new'); } catch { /* private mode */ } history.replaceState(null, '', location.pathname); }
+  await boot();
+}
+$('#out').onclick = async () => { try { await api('POST', '/auth/logout'); } catch { /* signed out */ } showAuth(); };
+$('#nav').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
+function go(t) { tab = t; document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); $('#view').innerHTML = '<p class="muted">Loading…</p>'; VIEWS[t]().catch(e => { $('#view').innerHTML = `<p class="err">Could not load: ${esc(e.message)}</p>`; }); }
+const table = (head, rows, empty) => `<div class="glass panel tw"><table><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>${rows.join('') || `<tr><td colspan="${head.length}" class="muted">${empty}</td></tr>`}</table></div>`;
+const VIEWS = {
+  async home() {
+    const [r, q, o, i] = await Promise.all([api('GET', '/rfqs'), api('GET', '/quotations'), api('GET', '/orders'), api('GET', '/invoices')]), wait = q.items.filter(x => x.status === 'sent').length;
+    $('#view').innerHTML = `<h2>Welcome${me.full_name ? ', ' + esc(me.full_name) : ''}</h2><div class="grid">${[['Quote requests', r.items.length], ['Quotations awaiting your decision', wait], ['Orders', o.items.length], ['Invoices', i.items.length]].map(([a, b]) => `<div class="glass tile"><b>${b}</b><span>${a}</span></div>`).join('')}</div>
+    <div class="glass panel"><h3>Need something?</h3><p class="muted">Tell us what you need and we will send an itemised quotation with GST. Hardware is billed at transparent market cost.</p><div class="row"><button class="btn" data-tab="new">Request a quote</button><a class="btn o" href="tel:+918147719129">Call +91 81477 19129</a></div></div>`;
+  },
+  async new() {
+    $('#view').innerHTML = `<h2>Request a quote</h2><div class="glass panel"><label>Find products or services<input id="sq" placeholder="e.g. 48-port switch, UniFi, firewall, AMC"></label><div id="hits"></div></div><div class="glass panel"><h3>Your list</h3><div id="sel"></div>
+    <div class="form"><label>Delivery location<input id="dl" required placeholder="Office address or area" value="${esc(me.billing_address || '')}"></label><label>Place of supply<select id="ps">${stateOpts(me.billing_state || '29')}</select></label><label>GSTIN (optional)<input id="gs" maxlength="15" value="${esc(me.gstin || '')}"></label><label><input id="in" type="checkbox"> Include installation</label></div>
+    <label style="margin-top:12px">Notes<textarea id="nt" rows="3" placeholder="Users, floors, existing equipment, deadlines"></textarea></label><div class="row" style="margin-top:14px"><button class="btn" id="send">Send request</button></div></div>`;
+    await prefill(); drawSel(); let h; $('#sq').addEventListener('input', () => { clearTimeout(h); h = setTimeout(search, 300); }); search();
+  },
+  async rfqs() { const { items: l } = await api('GET', '/rfqs'); $('#view').innerHTML = `<h2>My requests</h2>` + table(['Request', 'Status', 'Date', ''], l.map(r => `<tr><td>${esc(r.number)}</td><td>${pill(r.status)}</td><td>${day(r.created_at)}</td><td><button class="btn s o" data-rfq="${esc(r.id)}">View</button></td></tr>`), 'No requests yet.'); },
+  async quotes() { const { items: l } = await api('GET', '/quotations'); $('#view').innerHTML = `<h2>Quotations</h2>` + table(['Quotation', 'Request', 'Status', 'Total', 'Valid until', ''], l.map(q => `<tr><td>${esc(q.number)}</td><td>${esc(q.rfq_number)}</td><td>${pill(q.status)}</td><td>${inr(q.total_paise)}</td><td>${day(q.valid_until)}</td><td><button class="btn s ${q.status === 'sent' ? '' : 'o'}" data-quote="${esc(q.id)}">${q.status === 'sent' ? 'Review' : 'View'}</button></td></tr>`), 'No quotations yet. Once we send one it will appear here.'); },
+  async orders() { const [{ items: l }, cfg] = await Promise.all([api('GET', '/orders'), api('GET', '/payments/config')]); $('#view').innerHTML = `<h2>Orders</h2>` + table(['Order', 'Total', 'Status', 'Payment', 'Invoice'], l.map(o => `<tr><td>${esc(o.id.slice(0, 8))}</td><td>${inr(o.total_paise)}</td><td>${pill(o.status)}</td><td>${pill(o.payment_status)}${cfg.enabled && o.status === 'pending_payment' && o.payment_status === 'unpaid' ? ` <button class="btn s" data-pay="${esc(o.id)}">Pay now</button>` : ''}</td><td>${o.invoice_id ? `<a class="btn s o" target="_blank" rel="noopener" href="/api/v1/invoices/${esc(o.invoice_id)}/pdf">${esc(o.invoice_number)}</a>` : '<span class="muted">Not issued yet</span>'}</td></tr>`), 'No orders yet.') + `<p class="muted">${cfg.enabled ? 'Pay securely by UPI, card or net banking. Payment details are entered on Razorpay and never reach our servers.' : 'Online payment is not enabled yet. Our team will contact you about payment after you accept a quotation.'}</p>`; },
+  async invoices() { const { items: l } = await api('GET', '/invoices'); $('#view').innerHTML = `<h2>Invoices</h2>` + table(['Invoice', 'Date', 'Total', ''], l.map(i => `<tr><td>${esc(i.number)}</td><td>${day(i.issued_on)}</td><td>${inr(i.total_paise)}</td><td><a class="btn s o" target="_blank" rel="noopener" href="/api/v1/invoices/${esc(i.id)}/pdf">Download PDF</a></td></tr>`), 'No invoices yet.'); },
+  async profile() {
+    me = await api('GET', '/me'); const v = k => esc(me[k] || '');
+    $('#view').innerHTML = `<h2>Profile</h2><form id="pf" class="glass panel"><div class="form"><label>Contact name<input name="full_name" value="${v('full_name')}"></label><label>Organisation<input name="organisation" value="${v('organisation')}"></label><label>Phone<input name="phone" value="${v('phone')}"></label><label>GSTIN<input name="gstin" maxlength="15" value="${v('gstin')}"></label><label>Billing state<select name="billing_state">${stateOpts(me.billing_state || '29')}</select></label><label>PIN code<input name="billing_pincode" pattern="\\d{6}" maxlength="6" value="${v('billing_pincode')}"></label></div><label style="margin-top:12px">Billing address<textarea name="billing_address" rows="3">${v('billing_address')}</textarea></label><p class="muted">These details appear on your quotations and invoices. Email: ${esc(me.email)}</p><div class="row"><button class="btn">Save profile</button></div></form>`;
+  },
+};
+// The storefront keeps its quote list in localStorage (key sr_cart). When both live on one domain, carry it over once.
+const loadRz = () => window.Razorpay ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://checkout.razorpay.com/v1/checkout.js'; s.onload = ok; s.onerror = () => no(new Error('checkout_unavailable')); document.head.appendChild(s); });
+async function pay(id) {
+  const g = await api('POST', `/orders/${id}/pay`); await loadRz();
+  await new Promise((ok, no) => new window.Razorpay({ key: g.key_id, order_id: g.gateway_order_id, amount: g.amount_paise, currency: g.currency, name: g.name, description: g.description, prefill: g.prefill, theme: { color: '#D4811A' },
+    handler: async r => { try { await api('POST', `/orders/${id}/pay/verify`, r); ok(); } catch (e) { no(e); } }, modal: { ondismiss: () => no(new Error('payment_cancelled')) } }).open());
+  toast('Payment received. Thank you!'); go('orders');
+}
+let prefilled = false;
+async function prefill() {
+  if (prefilled || items.length) return; prefilled = true; let cart = {}; try { cart = JSON.parse(localStorage.getItem('sr_cart')) || {}; } catch { /* none */ }
+  for (const [sku, qty] of Object.entries(cart).slice(0, 50)) { try { const p = await api('GET', '/catalogue/' + encodeURIComponent(sku)); items.push({ sku: p.sku, name: p.name, qty: Math.max(1, Math.min(10000, parseInt(qty, 10) || 1)) }); } catch { /* retired SKU */ } }
+  if (items.length) toast('We carried over your quote list from the shop.');
+}
+async function search() {
+  const { items: l } = await api('GET', '/catalogue?limit=8&q=' + encodeURIComponent($('#sq').value)); $('#hits').innerHTML = l.map(p => `<div class="hit"><span>${esc(p.name)}<div class="muted">${esc(p.brand || p.kind)} · ${esc(p.sku)}</div></span><button class="btn s o" data-add="${esc(p.sku)}" data-n="${esc(p.name)}">Add</button></div>`).join('') || '<p class="muted">No matches. Describe it in the notes instead.</p>';
+}
+function drawSel() { $('#sel').innerHTML = items.length ? `<table><tr><th>Item</th><th>Qty</th><th></th></tr>${items.map((x, i) => `<tr><td>${esc(x.name)}<div class="muted">${esc(x.sku)}</div></td><td><input type="number" min="1" max="10000" value="${x.qty}" data-qty="${i}"></td><td><button class="btn s o" data-del="${i}">Remove</button></td></tr>`).join('')}</table>` : '<p class="muted">Nothing added yet. Search above and press Add.</p>'; }
+const rows = (l, k) => l.map(x => `<tr><td>${esc(x.description)}<div class="muted">HSN/SAC ${esc(x.hsn_sac || '')}</div></td><td>${x.qty}</td><td class="right">${inr(x.unit_paise)}</td><td>${x.gst_bps / 100}%</td><td class="right">${inr(x.qty * x.unit_paise)}</td></tr>`).join('');
+async function showQuote(id) {
+  const q = await api('GET', '/quotations/' + id), d = $('#dlg'), tax = q.cgst_paise + q.sgst_paise + q.igst_paise;
+  d.innerHTML = `<h3>${esc(q.number)} ${pill(q.status)}</h3><p class="muted">Valid until ${day(q.valid_until)} · ${esc(q.payment_terms)}</p><div class="tw"><table><tr><th>Item</th><th>Qty</th><th class="right">Unit</th><th>GST</th><th class="right">Amount</th></tr>${rows(q.lines)}</table></div>
+  <table><tr><td>Discount</td><td class="right">${inr(q.discount_paise)}</td></tr><tr><td>Taxable value</td><td class="right">${inr(q.taxable_paise)}</td></tr>${q.igst_paise ? `<tr><td>IGST</td><td class="right">${inr(q.igst_paise)}</td></tr>` : `<tr><td>CGST</td><td class="right">${inr(q.cgst_paise)}</td></tr><tr><td>SGST</td><td class="right">${inr(q.sgst_paise)}</td></tr>`}<tr class="tot"><td>Total (incl. ${inr(tax)} GST)</td><td class="right">${inr(q.total_paise)}</td></tr></table>
+  <div class="row" style="margin-top:14px"><a class="btn o" target="_blank" rel="noopener" href="/api/v1/quotations/${esc(q.id)}/pdf">Open PDF</a>${q.status === 'sent' ? `<button class="btn" data-decide="accept" data-id="${esc(q.id)}">Accept quotation</button><button class="btn o" data-decide="reject" data-id="${esc(q.id)}">Decline</button>` : ''}<button class="btn o" data-close>Close</button></div>`; d.showModal();
+}
+async function showRfq(id) { const r = await api('GET', '/rfqs/' + id), d = $('#dlg'); d.innerHTML = `<h3>${esc(r.number)} ${pill(r.status)}</h3><p class="muted">Deliver to ${esc(r.delivery_location)}${r.installation ? ' · installation requested' : ''}</p><table><tr><th>Item</th><th>Qty</th></tr>${r.items.map(i => `<tr><td>${esc(i.name)}</td><td>${i.qty}</td></tr>`).join('')}</table><div class="row" style="margin-top:14px"><button class="btn o" data-close>Close</button></div>`; d.showModal(); }
+document.addEventListener('input', e => { const i = e.target.dataset?.qty; if (i !== undefined) items[i].qty = Math.max(1, Math.min(10000, parseInt(e.target.value, 10) || 1)); });
+document.addEventListener('submit', async e => { if (e.target.id !== 'pf') return; e.preventDefault(); const v = Object.fromEntries([...new FormData(e.target)].filter(([, x]) => x)); if (v.gstin) v.gstin = v.gstin.toUpperCase(); try { await api('PATCH', '/me', v); toast('Profile saved'); } catch (er) { fail(er); } });
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  try {
+    if (d.close !== undefined) $('#dlg').close();
+    else if (d.tab) go(d.tab);
+    else if (d.add) { const x = items.find(i => i.sku === d.add); x ? x.qty++ : items.push({ sku: d.add, name: d.n, qty: 1 }); drawSel(); toast('Added'); }
+    else if (d.del) { items.splice(+d.del, 1); drawSel(); }
+    else if (d.pay) { b.disabled = true; await pay(d.pay); }
+    else if (d.rfq) await showRfq(d.rfq);
+    else if (d.quote) await showQuote(d.quote);
+    else if (d.decide) { b.disabled = true; const r = await api('POST', `/quotations/${d.id}/respond`, { decision: d.decide }); $('#dlg').close(); toast(r.status === 'accepted' ? 'Quotation accepted. We will be in touch about payment.' : 'Quotation declined'); go(d.decide === 'accept' ? 'orders' : 'quotes'); }
+    else if (b.id === 'send') {
+      if (!items.length) return toast('Add at least one item first.');
+      const body = { items: items.map(({ sku, qty }) => ({ sku, qty })), delivery_location: $('#dl').value.trim(), place_of_supply: $('#ps').value, installation: $('#in').checked };
+      if ($('#gs').value.trim()) body.gstin = $('#gs').value.trim().toUpperCase(); if ($('#nt').value.trim()) body.notes = $('#nt').value.trim();
+      if (body.delivery_location.length < 3) return toast('Please enter the delivery location.');
+      b.disabled = true; const r = await api('POST', '/rfqs', body); items = []; toast(`Request ${r.number} sent. We will reply with a quotation.`); go('rfqs');
+    }
+  } catch (er) { fail(er); b.disabled = false; }
+});
+start();

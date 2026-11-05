@@ -22,9 +22,24 @@ DATABASE_URL=postgres://.../emarket_test npm test   # WARNING: resets the public
 | RFQ | multi-item, GSTIN validation, place of supply from GSTIN state code |
 | Quotations | server-side GST in integer paise (`src/gst.js`): CGST+SGST vs IGST, proportional discount, installation and delivery lines, revisions (`-R2`), FY numbering, draft/send/accept/reject/supersede/expiry, audit trail. Client cannot set tax rates or HSN |
 | Orders | created from accepted quotation; guarded status transitions |
-| Payments | provider-neutral webhook: HMAC-SHA256 on raw body, idempotent by event id, amount must match the order. Gateway order creation is not implemented |
+| Payments | Razorpay checkout (UPI, cards, net banking on Razorpay's hosted form; no card data touches this server), server-side signature verification, signed and idempotent webhook, amount must match the order, payments ledger. Also a generic signed webhook for other gateways |
 | Audit | auth, RFQ, quotation, price, order and payment events in `audit_log` |
 | Ops | Dockerfile, compose, CI (tests, npm audit, Semgrep, Gitleaks), health check, migrations |
+
+## Online payment (added in 0.6)
+Customers press **Pay now** on an order in `/account/`; the server creates a Razorpay order for the exact order total (rounded to the rupee, equal to the invoice total), Razorpay Checkout opens, and the signed result is verified on the server before the order becomes *paid* and *confirmed*. The Razorpay webhook (`payment.captured`, `order.paid`) does the same if the customer closes the tab early; both paths share one payments ledger, so nothing is counted twice.
+- Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`; register `https://YOUR-DOMAIN/api/v1/payments/webhook` in the Razorpay dashboard with those events. Without keys the portal says online payment is not enabled.
+- Run `npm run migrate` (applies `004_payments.sql`).
+
+## Going live (added in 0.5)
+See `docs/DEPLOY.md` for the full guide. `deploy/` holds the nginx snippet (storefront at `/marketplace/`, proxy to `/api/`, `/account/`, `/admin/`, auth rate limit), the production compose file (database, API and mail worker, localhost-only ports), and `backup.sh` / `restore-verify.sh` (tested: backup, gzip check, restore into a scratch database, row-count comparison). The storefront's "Continue in my account" button appears when the page's `emarket-account` meta tag is set to `/account/`, and the portal then imports the storefront's quote list (same domain required).
+
+## Customer portal and email (added in 0.4)
+Open `http://localhost:4000/account/`. Customers can create an account, verify their email from a link, reset a forgotten password, edit billing details, **request a quote** (search the catalogue, add items, delivery location, GSTIN, installation), follow **My requests**, **review and accept or decline quotations** (with PDF), see **orders**, and download **invoices**. Staff accounts are redirected to `/admin/`. Same strict CSP and server-side checks as the admin; customers only ever see their own records.
+- **Email:** the API queues messages in the `outbox` table; `npm run mail` sends them over SMTP in a branded template (set `SMTP_URL`, `MAIL_FROM`, and `PUBLIC_URL` to your public https address). `npm run mail -- --once` sends one batch. Failed sends are retried up to 5 times and the error is stored. Without `SMTP_URL` nothing is sent and mail stays queued, so verification and reset emails will not reach customers until you configure it. Run the worker as a service (systemd, a second container, or a scheduler).
+- **Run steps:** `npm run migrate` (applies `003_mail.sql`), set the env values above, `npm start`, and in a second terminal `npm run mail`.
+- **Storefront link-up:** the published storefront page cannot call this API from claude.ai. When you host `sri-ranga-emarket.html` and the API on the same domain (for example `/marketplace` and `/api`), its quote form can post to `/api/v1/rfqs` instead of Formspree; until then its "Send quotation request" button keeps using Formspree, and customers can use `/account/` for the full flow.
+- Online payment is still not enabled, and the portal says so.
 
 ## Admin dashboard (added in 0.3)
 Open `http://localhost:4000/admin/` after `npm start`. It is served by the API itself (same origin, strict CSP with no inline scripts) and signs in with email, password and authenticator code.
@@ -47,8 +62,8 @@ Quotation and tax-invoice PDFs follow `SRTS_Quotation_Template_v01_MASTER.docx` 
 Staff: `GET admin/rfqs` · `POST admin/rfqs/:id/quotations` · `POST admin/quotations/:id/send` · `GET admin/orders`, `PATCH admin/orders/:id/status` · `PUT admin/products/:sku` · `GET admin/audit`
 
 ## Known limitations and open items (not production-ready yet)
-1. **Not built:** customer web UI wiring, credit notes, refunds, datasheet and PO uploads, wishlist/compare/saved items on the server, support tickets, content management, WhatsApp, real email delivery (`outbox` table stands in for SMTP/SES), saved configurations, order tracking pages.
-2. **Payments:** needs merchant onboarding with Razorpay or similar, plus order creation and checkout. Webhook verification is done.
+1. **Not built:** connecting the published storefront page to this API (see Customer portal), credit notes, refunds, datasheet and PO uploads, wishlist/compare/saved items on the server, support tickets, content management, WhatsApp, saved configurations, order tracking pages.
+2. **Payments:** code is complete and tested against a stand-in Razorpay server, **not against the real Razorpay**. You must complete Razorpay KYC, test with `rzp_test_` keys in staging (including the checkout popup under the portal's CSP), then switch to live keys. Not built: refunds, payment receipts/receipt vouchers for advances, part payments, failed-payment retries beyond reopening checkout.
 3. **Tax review:** delivery charge SAC is `TBC`; installation and delivery use `EXTRA_GST_BPS` (18%). Vendor list prices do not state tax inclusion, so quotations take the price you enter as ex-GST. Have your CA confirm HSN/SAC and treatment of bundles.
 4. **Security gaps:** no TOTP replay protection or backup codes; no malware scanning (uploads not implemented); no DAST (OWASP ZAP) run yet; session/idle policy is fixed at 8 h; email-change and account-deletion flows (DPDP) not built. Run ZAP against staging and record results before launch. This is not an OWASP certification.
 5. **Data:** prices and availability come from the SKU master snapshot (retrieved 2026-10-30) and must be refreshed.

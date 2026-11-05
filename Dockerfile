@@ -13,6 +13,7 @@ COPY migrations migrations
 COPY db db
 COPY assets assets
 COPY admin admin
+COPY account account
 USER node
 EXPOSE 4000
 HEALTHCHECK CMD node -e "fetch('http://127.0.0.1:4000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"

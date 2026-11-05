@@ -1,5 +1,3 @@
-import 'dotenv/config';
-
 const e = process.env;
 export const config = {
   env: e.NODE_ENV || 'development',
@@ -9,7 +7,12 @@ export const config = {
   webhookSecret: e.PAYMENT_WEBHOOK_SECRET,
   extraGstBps: +(e.EXTRA_GST_BPS || 1800),
   authRateMax: +(e.AUTH_RATE_MAX || 10),
+  razorpay: { keyId: e.RAZORPAY_KEY_ID, keySecret: e.RAZORPAY_KEY_SECRET, webhookSecret: e.RAZORPAY_WEBHOOK_SECRET, apiBase: (e.RAZORPAY_API_BASE || 'https://api.razorpay.com').replace(/\/$/, '') },
   supplierState: '29',
+  publicUrl: (e.PUBLIC_URL || 'http://localhost:4000').replace(/\/$/, ''),
+  mailFrom: e.MAIL_FROM || 'Sri Ranga Tech Solutions <nithin@sri-ranga.com>',
 };
 if (!config.databaseUrl) throw new Error('DATABASE_URL is required');
+if (config.razorpay.keyId && (!config.razorpay.keySecret || !config.razorpay.webhookSecret)) throw new Error('RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET are required when RAZORPAY_KEY_ID is set');
+if (config.env === 'production' && !/^https:\/\//.test(config.publicUrl)) throw new Error('PUBLIC_URL must be an https URL in production');
 if (config.env === 'production' && (!config.webhookSecret || config.webhookSecret.length < 24)) throw new Error('PAYMENT_WEBHOOK_SECRET (24+ chars) is required in production');

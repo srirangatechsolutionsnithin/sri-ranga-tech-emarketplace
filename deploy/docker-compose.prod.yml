@@ -1,0 +1,31 @@
+# Production stack. Run from the repo root:
+#   docker compose --env-file .env.production -f deploy/docker-compose.prod.yml up -d --build
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment: { POSTGRES_USER: emarket, POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set in .env.production}", POSTGRES_DB: emarket }
+    volumes: [pgdata:/var/lib/postgresql/data]
+    ports: ["127.0.0.1:5432:5432"]          # localhost only, used by the backup scripts
+    security_opt: ["no-new-privileges:true"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U emarket"], interval: 10s, retries: 10 }
+  api:
+    build: { context: .., dockerfile: Dockerfile }
+    restart: unless-stopped
+    depends_on: { db: { condition: service_healthy } }
+    env_file: ../.env.production
+    environment: { NODE_ENV: production, DATABASE_URL: "postgres://emarket:${POSTGRES_PASSWORD}@db:5432/emarket" }
+    ports: ["127.0.0.1:4000:4000"]          # nginx proxies to this; never expose it publicly
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+  mail:
+    build: { context: .., dockerfile: Dockerfile }
+    restart: unless-stopped
+    depends_on: { api: { condition: service_started } }
+    command: ["node", "scripts/send-mail.js"]
+    env_file: ../.env.production
+    environment: { NODE_ENV: production, DATABASE_URL: "postgres://emarket:${POSTGRES_PASSWORD}@db:5432/emarket" }
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+volumes: { pgdata: {} }
