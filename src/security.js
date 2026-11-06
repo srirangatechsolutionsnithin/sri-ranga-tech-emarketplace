@@ -30,10 +30,10 @@ export const PERMS = {
   product_manager: ['product:read', 'product:write'],
   sales_manager: ['rfq:read', 'quotation:read', 'customer:read', 'product:read'],
   quotation_manager: ['rfq:read', 'quotation:read', 'quotation:write', 'customer:read', 'product:read'],
-  order_manager: ['order:read', 'order:write', 'quotation:read', 'invoice:read'],
+  order_manager: ['order:read', 'order:write', 'quotation:read', 'invoice:read', 'credit_note:read'],
   support_engineer: ['rfq:read', 'customer:read', 'product:read'],
-  finance_manager: ['order:read', 'quotation:read', 'payment:read', 'invoice:read', 'invoice:write'],
-  auditor: ['audit:read', 'invoice:read', 'rfq:read', 'quotation:read', 'order:read', 'product:read', 'customer:read'],
+  finance_manager: ['order:read', 'quotation:read', 'payment:read', 'invoice:read', 'invoice:write', 'credit_note:read', 'credit_note:write', 'refund:write'],
+  auditor: ['audit:read', 'invoice:read', 'credit_note:read', 'rfq:read', 'quotation:read', 'order:read', 'product:read', 'customer:read'],
   customer: [],
 };
 export const can = (role, perm) => (PERMS[role] || []).some(p => p === '*' || p === perm);

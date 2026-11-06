@@ -9,7 +9,9 @@ import { z } from 'zod';
 import { config } from './config.js';
 import { pool, tx } from './db.js';
 import { computeQuotation, GSTIN_RE, stateFromGstin } from './gst.js';
-import { enabled as payOn, createOrder, verifyCheckout, verifyWebhook as rzVerify } from './payments.js';
+import { enabled as payOn, createOrder, refundPayment, verifyCheckout, verifyWebhook as rzVerify } from './payments.js';
+import { computeCredit } from './credit.js';
+import { creditNotePdf } from './documents/creditnote.js';
 import { quotationPdf } from './documents/quotation.js';
 import { invoicePdf } from './documents/invoice.js';
 import { QUOTE_ISSUER } from './documents/issuer.js';
@@ -32,6 +34,12 @@ async function markPaid(c, { orderId, paymentId, amount, provider }) {
   const u = await c.query(`UPDATE orders SET payment_status='paid', status=CASE WHEN status='pending_payment' THEN 'confirmed' ELSE status END WHERE id=$1 AND total_paise=$2 AND payment_status='unpaid'`, [orderId, amount]);
   await audit(c, null, u.rowCount ? 'payment.captured' : 'payment.mismatch', 'order', orderId, { provider, payment: paymentId, amount });
   return u.rowCount ? 'paid' : 'mismatch';
+}
+// Keep orders.payment_status in step with the refunds that are pending or processed.
+async function syncRefundStatus(c, orderId) {
+  const o = (await c.query('SELECT total_paise,payment_status FROM orders WHERE id=$1 FOR UPDATE', [orderId])).rows[0]; if (!o || o.payment_status === 'unpaid') return;
+  const sum = Number((await c.query(`SELECT coalesce(sum(amount_paise),0)::bigint s FROM refunds WHERE order_id=$1 AND status<>'failed'`, [orderId])).rows[0].s);
+  await c.query('UPDATE orders SET payment_status=$1 WHERE id=$2', [sum === 0 ? 'paid' : sum >= o.total_paise ? 'refunded' : 'partially_refunded', orderId]);
 }
 const DUMMY_HASH = await hashPassword('dummy-password-for-timing');
 const STAFF = r => r !== 'customer';
@@ -70,6 +78,11 @@ export function createApp() {
       const pe = ev?.payload?.payment?.entity;
       const out = await tx(async c => {
         if (!(await c.query('INSERT INTO payment_events(provider,event_id,payload) VALUES($1,$2,$3) ON CONFLICT DO NOTHING', ['razorpay', eid, ev])).rowCount) return { duplicate: true };
+        const re = ev?.payload?.refund?.entity;
+        if (['refund.processed', 'refund.failed'].includes(ev.event) && re?.id) {
+          const r = (await c.query('UPDATE refunds SET status=$2, updated_at=now() WHERE gateway_refund_id=$1 RETURNING order_id', [re.id, ev.event === 'refund.processed' ? 'processed' : 'failed'])).rows[0];
+          if (r) { await syncRefundStatus(c, r.order_id); await audit(c, null, ev.event, 'order', r.order_id, { refund: re.id }); }
+        }
         if (['payment.captured', 'order.paid'].includes(ev.event) && pe?.order_id && pe?.id) { const o = (await c.query('SELECT id FROM orders WHERE gateway_order_id=$1', [pe.order_id])).rows[0]; if (o) await markPaid(c, { orderId: o.id, paymentId: pe.id, amount: pe.amount, provider: 'razorpay' }); }
         return { duplicate: false };
       });
@@ -321,6 +334,59 @@ export function createApp() {
     if (!verifyCheckout(b.razorpay_order_id, b.razorpay_payment_id, b.razorpay_signature)) return fail(res, 400, 'bad_signature');
     const r = await tx(c => markPaid(c, { orderId: o.id, paymentId: b.razorpay_payment_id, amount: o.total_paise, provider: 'razorpay' }));
     r === 'mismatch' ? fail(res, 409, 'amount_mismatch') : res.json({ paid: true });
+  }));
+
+  // ---------- Credit notes and refunds (finance) ----------
+  const cnState = async (c, invId) => {
+    const prior = new Map((await c.query(`SELECT l.invoice_line_no n, sum(l.qty)::int qty, sum(l.taxable_paise)::bigint taxable, sum(l.cgst_paise)::bigint cgst, sum(l.sgst_paise)::bigint sgst, sum(l.igst_paise)::bigint igst FROM credit_note_lines l JOIN credit_notes n ON n.id=l.credit_note_id WHERE n.invoice_id=$1 GROUP BY 1`, [invId])).rows.map(r => [r.n, { qty: r.qty, taxable: Number(r.taxable), cgst: Number(r.cgst), sgst: Number(r.sgst), igst: Number(r.igst) }]));
+    return { prior, priorTotal: Number((await c.query('SELECT coalesce(sum(total_paise),0)::bigint t FROM credit_notes WHERE invoice_id=$1', [invId])).rows[0].t) };
+  };
+  app.get(`${V}/admin/invoices/:id/credit-notes`, need('credit_note:read'), ah(async (req, res) => {
+    if (!isId(req.params.id)) return fail(res, 404, 'not_found');
+    const lines = (await pool.query('SELECT line_no,qty FROM invoice_lines WHERE invoice_id=$1 ORDER BY line_no', [req.params.id])).rows, { prior } = await cnState(pool, req.params.id);
+    const items = (await pool.query(`SELECT n.id,n.number,n.reason,n.total_paise,n.issued_on,(SELECT row_to_json(r) FROM (SELECT status,amount_paise,last_error FROM refunds f WHERE f.credit_note_id=n.id AND f.status<>'failed' LIMIT 1) r) refund,(SELECT row_to_json(r) FROM (SELECT status,last_error FROM refunds f WHERE f.credit_note_id=n.id AND f.status='failed' ORDER BY created_at DESC LIMIT 1) r) failed_refund FROM credit_notes n WHERE n.invoice_id=$1 ORDER BY n.created_at`, [req.params.id])).rows;
+    res.json({ items, remaining: lines.map(l => ({ invoice_line_no: l.line_no, remaining_qty: l.qty - (prior.get(l.line_no)?.qty || 0) })) });
+  }));
+  app.post(`${V}/admin/invoices/:id/credit-notes`, need('credit_note:write'), ah(async (req, res) => {
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(300), lines: z.array(z.object({ invoice_line_no: z.number().int().min(1), qty: z.number().int().min(1).max(10000) }).strict()).min(1).max(200) }).strict(), req.body, res); if (!b) return;
+    if (!isId(req.params.id)) return fail(res, 404, 'not_found');
+    const r = await tx(async c => {
+      const inv = (await c.query('SELECT * FROM invoices WHERE id=$1 FOR UPDATE', [req.params.id])).rows[0]; if (!inv) return { code: 404 };
+      const lines = (await c.query('SELECT * FROM invoice_lines WHERE invoice_id=$1 ORDER BY line_no', [inv.id])).rows, st = await cnState(c, inv.id);
+      let calc; try { calc = computeCredit({ invoice: inv, lines, prior: st.prior, priorTotal: st.priorTotal, requested: b.lines }); } catch (e) { if (e.code) return { code: 409, error: e.code }; throw e; }
+      const number = `SRTS-CN-${ym()}-${await nextNo(c, 'cn-' + ym(), 3)}`;
+      const id = (await c.query('INSERT INTO credit_notes(number,invoice_id,reason,taxable_paise,cgst_paise,sgst_paise,igst_paise,round_off_paise,total_paise,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id', [number, inv.id, b.reason, calc.taxable, calc.cgst, calc.sgst, calc.igst, calc.roundOff, calc.total, req.user.id])).rows[0].id;
+      for (const [i, l] of calc.lines.entries()) await c.query('INSERT INTO credit_note_lines VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)', [id, i + 1, l.invoice_line_no, l.description, l.hsn_sac, l.qty, l.rate_paise, l.gst_bps, l.taxable, l.cgst, l.sgst, l.igst]);
+      await audit(c, req.user.id, 'credit_note.issue', 'credit_note', id, { number, total: calc.total, invoice: inv.number }); return { code: 201, body: { id, number, total_paise: calc.total } };
+    });
+    r.code === 201 ? res.status(201).json(r.body) : fail(res, r.code, r.error ?? 'not_found');
+  }));
+  app.post(`${V}/admin/credit-notes/:id/refund`, need('refund:write'), ah(async (req, res) => {
+    if (!isId(req.params.id)) return fail(res, 404, 'not_found'); if (!payOn()) return fail(res, 503, 'payments_not_configured');
+    const p = await tx(async c => {
+      const cn = (await c.query('SELECT n.*,i.order_id FROM credit_notes n JOIN invoices i ON i.id=n.invoice_id WHERE n.id=$1 FOR UPDATE OF n', [req.params.id])).rows[0]; if (!cn) return { code: 404 };
+      if ((await c.query(`SELECT 1 FROM refunds WHERE credit_note_id=$1 AND status<>'failed'`, [cn.id])).rowCount) return { code: 409, error: 'already_refunded' };
+      const pay = (await c.query(`SELECT p.gateway_payment_id, p.amount_paise - coalesce((SELECT sum(r.amount_paise) FROM refunds r WHERE r.gateway_payment_id=p.gateway_payment_id AND r.status<>'failed'),0) AS left FROM payments p WHERE p.order_id=$1 AND p.provider='razorpay' ORDER BY p.received_at`, [cn.order_id])).rows.find(x => Number(x.left) >= cn.total_paise);
+      if (!pay) return { code: 409, error: 'no_refundable_payment' };
+      const id = (await c.query(`INSERT INTO refunds(order_id,credit_note_id,provider,gateway_payment_id,amount_paise,status,created_by) VALUES($1,$2,'razorpay',$3,$4,'pending',$5) RETURNING id`, [cn.order_id, cn.id, pay.gateway_payment_id, cn.total_paise, req.user.id])).rows[0].id;
+      await syncRefundStatus(c, cn.order_id); await audit(c, req.user.id, 'refund.request', 'credit_note', cn.id, { amount: cn.total_paise }); return { code: 200, id, cn, paymentId: pay.gateway_payment_id };
+    });
+    if (p.code !== 200) return fail(res, p.code, p.error ?? 'not_found');
+    try { // gateway call happens after the pending row is committed, so a retry can never double-refund
+      const g = await refundPayment({ paymentId: p.paymentId, amountPaise: p.cn.total_paise, notes: { credit_note: p.cn.number } });
+      await tx(async c => { await c.query('UPDATE refunds SET gateway_refund_id=$2,status=$3,updated_at=now() WHERE id=$1', [p.id, g.id, g.status === 'processed' ? 'processed' : 'pending']); });
+      res.json({ status: g.status === 'processed' ? 'processed' : 'pending', gateway_refund_id: g.id });
+    } catch (e) {
+      await tx(async c => { await c.query(`UPDATE refunds SET status='failed',last_error=$2,updated_at=now() WHERE id=$1`, [p.id, 'gateway_error']); await syncRefundStatus(c, p.cn.order_id); });
+      e.gateway ? fail(res, 502, 'gateway_error') : (() => { throw e; })();
+    }
+  }));
+  const ownCn = async (id, user) => (await pool.query(`SELECT n.*, i.number inv_number FROM credit_notes n JOIN invoices i ON i.id=n.invoice_id WHERE n.id=$1 ${can(user.role, 'credit_note:read') ? '' : 'AND i.user_id=$2'}`, can(user.role, 'credit_note:read') ? [id] : [id, user.id])).rows[0];
+  app.get(`${V}/credit-notes`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT n.id,n.number,n.issued_on,n.total_paise,i.number invoice_number FROM credit_notes n JOIN invoices i ON i.id=n.invoice_id WHERE i.user_id=$1 ORDER BY n.created_at DESC LIMIT 100', [req.user.id])).rows })));
+  app.get(`${V}/credit-notes/:id/pdf`, auth, ah(async (req, res) => {
+    if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const cn = await ownCn(req.params.id, req.user); if (!cn) return fail(res, 404, 'not_found');
+    const [lines, inv] = await Promise.all([pool.query('SELECT * FROM credit_note_lines WHERE credit_note_id=$1 ORDER BY line_no', [cn.id]), invFull(cn.invoice_id, null)]);
+    sendPdf(res, await creditNotePdf({ cn, lines: lines.rows, inv }), cn.number);
   }));
 
   const NEXT = { pending_payment: ['confirmed', 'cancelled'], confirmed: ['processing', 'cancelled'], processing: ['dispatched'], dispatched: ['delivered'] };

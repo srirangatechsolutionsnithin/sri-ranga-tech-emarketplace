@@ -179,6 +179,12 @@ footer{background:linear-gradient(180deg,rgba(255,240,210,.02),rgba(20,12,5,.7))
 @media(max-width:600px){.card,.stat,.filters,.fcta,.chips2 button,.res,.tw,.fsoc a,.chip,.btn.o,.tag,input,select,textarea,.pimg{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}.orbs i{opacity:.4;filter:blur(50px)}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.card,.stat,.filters,.fcta,.hd,dialog,#sug,.res,#toast,.tw{background:rgba(40,29,16,.96)}.btn.o,.chips2 button,.chip,.tag,.fsoc a{background:rgba(60,44,24,.9)}}
 [hidden]{display:none!important}
+
+/* ===== FULL-WIDTH LAYOUT (wide screens, e.g. Linux at 100% scale) ===== */
+header .hd{width:100%;max-width:none;margin:0;padding:10px clamp(10px,1.2vw,18px);border-radius:0;border-width:0 0 1px 0}
+.wrap{max-width:1680px;padding-left:clamp(14px,3vw,56px);padding-right:clamp(14px,3vw,56px)}
+@media(min-width:1700px){html{font-size:112.5%}.wrap{max-width:1840px}}
+@media(min-width:2200px){html{font-size:125%}.wrap{max-width:2200px}}
 </style></head><body>
 <div id="preloader"><div class="loader-ring"></div></div><div class="orbs" aria-hidden="true"><i></i><i></i><i></i></div>
 <header><div class="hd">

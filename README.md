@@ -26,6 +26,13 @@ DATABASE_URL=postgres://.../emarket_test npm test   # WARNING: resets the public
 | Audit | auth, RFQ, quotation, price, order and payment events in `audit_log` |
 | Ops | Dockerfile, compose, CI (tests, npm audit, Semgrep, Gitleaks), health check, migrations |
 
+## Credit notes and refunds (added in 0.7)
+Finance (and super admin) open **Orders & invoices**, press **Credit note** next to an invoice, enter the quantity to credit per line and a reason. The server reverses GST proportionally (CGST+SGST or IGST as on the invoice), numbers it `SRTS-CN-YYYYMM-001`, and produces a PDF in the invoice style that references the original invoice. The last credited unit takes the exact remainder, so credits can never exceed the invoice and a full credit equals it. Credit notes are immutable (database trigger), like invoices. Customers see them under **Invoices** in `/account/`.
+- **Refund:** press *Refund* on a credit note; the server refunds that amount to the original Razorpay payment. A pending refund row is committed first and the gateway is called second, so a retry cannot double-refund; one active refund per credit note is enforced by the database. The Razorpay webhook (`refund.processed`, `refund.failed`) updates the status, and the order shows *partially refunded* or *refunded*. Enable those two events on the webhook.
+- Permissions: `credit_note:write`, `refund:write` (finance manager, super admin); `credit_note:read` for order manager and auditor.
+- Run `npm run migrate` (applies `005_credit_notes.sql`).
+- Open points: refunds work only for Razorpay payments; a refund left *pending* with no gateway id (server crash between the two steps) needs manual reconciliation in the Razorpay dashboard; GST's 16-character limit applies to credit-note numbers as well as invoices, so ask your accountant.
+
 ## Online payment (added in 0.6)
 Customers press **Pay now** on an order in `/account/`; the server creates a Razorpay order for the exact order total (rounded to the rupee, equal to the invoice total), Razorpay Checkout opens, and the signed result is verified on the server before the order becomes *paid* and *confirmed*. The Razorpay webhook (`payment.captured`, `order.paid`) does the same if the customer closes the tab early; both paths share one payments ledger, so nothing is counted twice.
 - Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`; register `https://YOUR-DOMAIN/api/v1/payments/webhook` in the Razorpay dashboard with those events. Without keys the portal says online payment is not enabled.
@@ -62,8 +69,8 @@ Quotation and tax-invoice PDFs follow `SRTS_Quotation_Template_v01_MASTER.docx` 
 Staff: `GET admin/rfqs` · `POST admin/rfqs/:id/quotations` · `POST admin/quotations/:id/send` · `GET admin/orders`, `PATCH admin/orders/:id/status` · `PUT admin/products/:sku` · `GET admin/audit`
 
 ## Known limitations and open items (not production-ready yet)
-1. **Not built:** connecting the published storefront page to this API (see Customer portal), credit notes, refunds, datasheet and PO uploads, wishlist/compare/saved items on the server, support tickets, content management, WhatsApp, saved configurations, order tracking pages.
-2. **Payments:** code is complete and tested against a stand-in Razorpay server, **not against the real Razorpay**. You must complete Razorpay KYC, test with `rzp_test_` keys in staging (including the checkout popup under the portal's CSP), then switch to live keys. Not built: refunds, payment receipts/receipt vouchers for advances, part payments, failed-payment retries beyond reopening checkout.
+1. **Not built:** connecting the published storefront page to this API (see Customer portal), datasheet and PO uploads, wishlist/compare/saved items on the server, support tickets, content management, WhatsApp, saved configurations, order tracking pages.
+2. **Payments:** code is complete and tested against a stand-in Razorpay server, **not against the real Razorpay**. You must complete Razorpay KYC, test with `rzp_test_` keys in staging (including the checkout popup under the portal's CSP), then switch to live keys. Not built: payment receipts/receipt vouchers for advances, part payments, failed-payment retries beyond reopening checkout.
 3. **Tax review:** delivery charge SAC is `TBC`; installation and delivery use `EXTRA_GST_BPS` (18%). Vendor list prices do not state tax inclusion, so quotations take the price you enter as ex-GST. Have your CA confirm HSN/SAC and treatment of bundles.
 4. **Security gaps:** no TOTP replay protection or backup codes; no malware scanning (uploads not implemented); no DAST (OWASP ZAP) run yet; session/idle policy is fixed at 8 h; email-change and account-deletion flows (DPDP) not built. Run ZAP against staging and record results before launch. This is not an OWASP certification.
 5. **Data:** prices and availability come from the SKU master snapshot (retrieved 2026-10-30) and must be refreshed.

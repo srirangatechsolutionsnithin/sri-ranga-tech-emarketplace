@@ -27,7 +27,7 @@ Optional: restrict `/admin/` to your office IPs (see the comment in the config).
 The `mail` container sends queued emails over SMTP. Check with `docker compose ... logs mail`. Register a test customer; the verification email should arrive within about 10 seconds. If it does not, check `SMTP_URL`, and `SELECT last_error FROM outbox WHERE sent_at IS NULL;`.
 
 ## 3c. Online payment (Razorpay)
-1. Complete Razorpay KYC. In **Test mode** create API keys and a webhook: URL `https://sri-ranga.com/api/v1/payments/webhook`, events `payment.captured` and `order.paid`, and a secret you choose.
+1. Complete Razorpay KYC. In **Test mode** create API keys and a webhook: URL `https://sri-ranga.com/api/v1/payments/webhook`, events `payment.captured`, `order.paid`, `refund.processed` and `refund.failed`, and a secret you choose.
 2. Put `RAZORPAY_KEY_ID` (`rzp_test_...`), `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` in `.env.production`, then `docker compose ... up -d` to restart.
 3. In staging, accept a quotation as a test customer, press **Pay now**, and pay with Razorpay's test UPI/card details. The order should turn *paid* and *confirmed*; check the `payments` table and the Razorpay dashboard. If the checkout popup does not render, check the browser console for blocked resources (the portal's CSP allows `checkout.razorpay.com`, `api.razorpay.com` and `lumberjack.razorpay.com`).
 4. Only after that, switch to live keys and update the webhook.

@@ -50,7 +50,7 @@ const VIEWS = {
     const { items } = await api('GET', '/admin/orders'), ctl = can('order_manager'), inv = can('finance_manager');
     $('#view').innerHTML = `<h2>Orders & invoices</h2><div class="glass panel tw"><table><tr><th>Order</th><th>Customer</th><th>Total</th><th>Status</th><th>Payment</th><th>Invoice</th></tr>${items.map(o => `<tr><td>${esc(o.id.slice(0, 8))}</td><td>${esc(o.organisation || '')}</td><td>${inr(o.total_paise)}</td>
       <td>${pill(o.status)}${ctl && NEXT[o.status] ? `<div class="row"><select aria-label="New status" data-st="${esc(o.id)}">${NEXT[o.status].map(n => `<option>${n}</option>`).join('')}</select><button class="btn s o" data-apply="${esc(o.id)}">Apply</button></div>` : ''}</td>
-      <td>${pill(o.payment_status)}</td><td>${o.invoice_id ? `<a class="btn s o" target="_blank" rel="noopener" href="/api/v1/invoices/${esc(o.invoice_id)}/pdf">${esc(o.invoice_number)}</a>` : inv && o.status !== 'cancelled' ? `<button class="btn s" data-inv="${esc(o.id)}">Issue invoice</button>` : '<span class="muted">–</span>'}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No orders yet.</td></tr>'}</table></div>`;
+      <td>${pill(o.payment_status)}</td><td>${o.invoice_id ? `<a class="btn s o" target="_blank" rel="noopener" href="/api/v1/invoices/${esc(o.invoice_id)}/pdf">${esc(o.invoice_number)}</a>${inv ? ` <button class="btn s o" data-cn="${esc(o.invoice_id)}">Credit note</button>` : ''}` : inv && o.status !== 'cancelled' ? `<button class="btn s" data-inv="${esc(o.id)}">Issue invoice</button>` : '<span class="muted">–</span>'}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No orders yet.</td></tr>'}</table></div>`;
   },
   async products() {
     $('#view').innerHTML = `<h2>Products</h2><div class="glass panel"><label>Search<input id="pq" placeholder="name, brand, model or SKU"></label><div id="plist" class="tw"></div></div>`;
@@ -87,11 +87,26 @@ function invoiceDialog(id) {
   d.showModal(); $('#ino').onclick = () => d.close();
   $('#iok').onclick = async () => { const f = Object.fromEntries([...new FormData($('#if'))].filter(([, v]) => v)); try { const r = await api('POST', `/admin/orders/${id}/invoice`, f); d.close(); toast(`Invoice ${r.number} issued`); go('orders'); } catch (e) { fail(e); } };
 }
+let curInv = '';
+async function creditDialog(invId) {
+  curInv = invId; const [inv, cn] = await Promise.all([api('GET', '/invoices/' + invId), api('GET', `/admin/invoices/${invId}/credit-notes`)]), d = $('#dlg'), rem = new Map(cn.remaining.map(r => [r.invoice_line_no, r.remaining_qty]));
+  d.innerHTML = `<h3>Credit notes · ${esc(inv.number)}</h3>${cn.items.length ? `<div class="tw"><table><tr><th>Credit note</th><th>Total</th><th>Refund</th><th></th></tr>${cn.items.map(n => `<tr><td>${esc(n.number)}<div class="muted">${esc(n.reason)}</div></td><td>${inr(n.total_paise)}</td><td>${n.refund ? pill(n.refund.status) : n.failed_refund ? '<span class="err">last attempt failed</span>' : '<span class="muted">not refunded</span>'}</td><td><div class="row"><a class="btn s o" target="_blank" rel="noopener" href="/api/v1/credit-notes/${esc(n.id)}/pdf">PDF</a>${n.refund ? '' : `<button class="btn s" data-refund="${esc(n.id)}">Refund ${inr(n.total_paise)}</button>`}</div></td></tr>`).join('')}</table></div>` : '<p class="muted">No credit notes yet.</p>'}
+  <h3 style="margin-top:16px">New credit note</h3><p class="muted">Enter the quantity to credit per line. GST is reversed proportionally and the original invoice is not changed.</p><div class="tw"><table><tr><th>Item</th><th>Invoiced</th><th>Left to credit</th><th>Credit qty</th></tr>${inv.lines.map(l => { const left = rem.get(l.line_no) ?? l.qty; return `<tr data-ln="${l.line_no}"><td>${esc(l.description)}</td><td>${l.qty}</td><td>${left}</td><td><input type="number" min="0" max="${left}" value="0" data-f="cq"></td></tr>`; }).join('')}</table></div>
+  <label>Reason<input id="cnr" maxlength="300" placeholder="e.g. Goods returned, price correction"></label><div class="row" style="margin-top:14px"><button class="btn" data-cnmk="${esc(invId)}">Issue credit note</button><button class="btn o" data-close>Close</button></div>`;
+  if (!d.open) d.showModal();
+}
 document.addEventListener('click', async e => {
-  const b = e.target.closest('button[data-open],button[data-send],button[data-make],button[data-apply],button[data-inv],button[data-save]'); if (!b) return; b.disabled = true;
+  const b = e.target.closest('button[data-open],button[data-send],button[data-make],button[data-apply],button[data-inv],button[data-save],button[data-cn],button[data-cnmk],button[data-refund],button[data-close]'); if (!b) return; b.disabled = true;
   try {
     const d = b.dataset;
-    if (d.open) await openRfq(d.open);
+    if (d.close !== undefined) $('#dlg').close();
+    else if (d.cn) await creditDialog(d.cn);
+    else if (d.cnmk) {
+      const lines = [...document.querySelectorAll('#dlg tr[data-ln]')].map(tr => ({ invoice_line_no: +tr.dataset.ln, qty: parseInt(tr.querySelector('[data-f=cq]').value, 10) || 0 })).filter(l => l.qty > 0), reason = $('#cnr').value.trim();
+      if (!lines.length) return toast('Enter a quantity for at least one line.'); if (reason.length < 3) return toast('Please enter a reason.');
+      const r = await api('POST', `/admin/invoices/${d.cnmk}/credit-notes`, { reason, lines }); toast(`Credit note ${r.number} issued (${inr(r.total_paise)})`); await creditDialog(d.cnmk);
+    } else if (d.refund) { const r = await api('POST', `/admin/credit-notes/${d.refund}/refund`); toast('Refund ' + r.status); await creditDialog(curInv); }
+    else if (d.open) await openRfq(d.open);
     else if (d.make) await makeQuote(d.make);
     else if (d.send) { await api('POST', `/admin/quotations/${d.send}/send`); toast('Quotation sent to the customer'); await openRfq(document.querySelector('[data-make]')?.dataset.make || ''); }
     else if (d.apply) { const s = document.querySelector(`select[data-st="${d.apply}"]`).value; await api('PATCH', `/admin/orders/${d.apply}/status`, { status: s }); toast('Order updated'); go('orders'); }
