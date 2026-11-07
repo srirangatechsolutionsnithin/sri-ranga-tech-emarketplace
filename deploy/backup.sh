@@ -10,4 +10,6 @@ OUT="$DIR/emarket-$(date +%Y%m%d-%H%M%S).sql.gz"
 pg_dump --no-owner --no-privileges --format=plain | gzip -9 > "$OUT.partial"
 gzip -t "$OUT.partial"; mv "$OUT.partial" "$OUT"
 find "$DIR" -name 'emarket-*.sql.gz' -mtime +"$KEEP_DAYS" -delete
+# Uploaded files (set UPLOAD_SRC to the uploads volume path, e.g. /var/lib/docker/volumes/emarket_uploads/_data)
+if [ -n "${UPLOAD_SRC:-}" ]; then tar -czf "$DIR/uploads-$(date +%Y%m%d-%H%M%S).tar.gz" -C "$UPLOAD_SRC" . && find "$DIR" -name 'uploads-*.tar.gz' -mtime +"$KEEP_DAYS" -delete; fi
 echo "backup ok: $OUT ($(du -h "$OUT" | cut -f1))"

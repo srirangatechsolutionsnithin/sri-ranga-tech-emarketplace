@@ -26,6 +26,15 @@ DATABASE_URL=postgres://.../emarket_test npm test   # WARNING: resets the public
 | Audit | auth, RFQ, quotation, price, order and payment events in `audit_log` |
 | Ops | Dockerfile, compose, CI (tests, npm audit, Semgrep, Gitleaks), health check, migrations |
 
+## Uploads and support tickets (added in 0.8)
+- **Datasheets:** product managers upload an official PDF per product (admin, Products tab). Customers download it from `GET /api/v1/catalogue/:sku/datasheet`; the catalogue flags `has_datasheet`.
+- **Purchase orders:** customers attach PDF/PNG/JPG purchase orders to an order (Orders tab, *Attach PO*, up to 5 per order) with a PO number, which becomes the default PO number on the invoice. Order, finance and super-admin staff can open them in the admin.
+- **Support tickets:** customers raise tickets (optionally about an order), reply and attach files; support engineers reply, set status and priority in the admin *Support* tab, and the customer is emailed. Sales managers and auditors can read but not post. A closed ticket accepts no more replies. 10 new tickets per user per hour.
+- **Upload security:** type is decided from the file's own bytes (PDF/PNG/JPEG only; a renamed script is rejected), 5 MB limit (`MAX_UPLOAD_BYTES`), names sanitised, stored outside every web root under a random name with no extension and owner-only permissions, always downloaded as an attachment with `nosniff` and a sandbox CSP, access checked per file (owner or the staff permission that matches its purpose), and optional ClamAV scanning (`CLAMD_HOST`; if the scanner is set but unreachable, uploads are refused). Without ClamAV files are stored as `not_scanned`.
+- Persist and back up `UPLOAD_DIR` (the production compose file mounts a volume; `backup.sh` archives it when `UPLOAD_SRC` is set). Run `npm run migrate` (applies `006_uploads_tickets.sql`).
+- **Checkout completeness:** `npm run check` (also run before `npm test`) lists any required file that is missing or empty.
+- Not tested in a real browser: the file-chooser dialogs (the API and the ticket screens are tested).
+
 ## Credit notes and refunds (added in 0.7)
 Finance (and super admin) open **Orders & invoices**, press **Credit note** next to an invoice, enter the quantity to credit per line and a reason. The server reverses GST proportionally (CGST+SGST or IGST as on the invoice), numbers it `SRTS-CN-YYYYMM-001`, and produces a PDF in the invoice style that references the original invoice. The last credited unit takes the exact remainder, so credits can never exceed the invoice and a full credit equals it. Credit notes are immutable (database trigger), like invoices. Customers see them under **Invoices** in `/account/`.
 - **Refund:** press *Refund* on a credit note; the server refunds that amount to the original Razorpay payment. A pending refund row is committed first and the gateway is called second, so a retry cannot double-refund; one active refund per credit note is enforced by the database. The Razorpay webhook (`refund.processed`, `refund.failed`) updates the status, and the order shows *partially refunded* or *refunded*. Enable those two events on the webhook.

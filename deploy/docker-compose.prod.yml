@@ -18,6 +18,7 @@ services:
     ports: ["127.0.0.1:4000:4000"]          # nginx proxies to this; never expose it publicly
     read_only: true
     tmpfs: ["/tmp"]
+    volumes: [uploads:/app/data/uploads]    # customer and staff uploads (PDF/PNG/JPEG), back this up too
     security_opt: ["no-new-privileges:true"]
   mail:
     build: { context: .., dockerfile: Dockerfile }
@@ -28,4 +29,4 @@ services:
     environment: { NODE_ENV: production, DATABASE_URL: "postgres://emarket:${POSTGRES_PASSWORD}@db:5432/emarket" }
     read_only: true
     security_opt: ["no-new-privileges:true"]
-volumes: { pgdata: {} }
+volumes: { pgdata: {}, uploads: {} }

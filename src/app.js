@@ -11,6 +11,7 @@ import { pool, tx } from './db.js';
 import { computeQuotation, GSTIN_RE, stateFromGstin } from './gst.js';
 import { enabled as payOn, createOrder, refundPayment, verifyCheckout, verifyWebhook as rzVerify } from './payments.js';
 import { computeCredit } from './credit.js';
+import { sniff, MIME, safeName, putFile, getFile, scan } from './files.js';
 import { creditNotePdf } from './documents/creditnote.js';
 import { quotationPdf } from './documents/quotation.js';
 import { invoicePdf } from './documents/invoice.js';
@@ -201,7 +202,7 @@ export function createApp() {
   }));
 
   // ---------- Catalogue ----------
-  const pub = 'sku,kind,section,brand,model,name,description,hsn_sac,gst_bps,list_price_paise,availability,warranty';
+  const pub = 'sku,kind,section,brand,model,name,description,hsn_sac,gst_bps,list_price_paise,availability,warranty,(datasheet_file_id IS NOT NULL) AS has_datasheet';
   app.get(`${V}/catalogue`, ah(async (req, res) => {
     const q = parse(z.object({ q: z.string().max(100).optional(), section: z.string().max(80).optional(), brand: z.string().max(80).optional(), kind: z.enum(['product', 'service']).optional(), limit: z.coerce.number().int().min(1).max(50).default(24), offset: z.coerce.number().int().min(0).max(10000).default(0) }), req.query, res); if (!q) return;
     const p = [], w = ['active']; const add = v => (p.push(v), '$' + p.length);
@@ -310,8 +311,8 @@ export function createApp() {
   app.get(`${V}/quotations`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT q.id,q.number,q.status,q.total_paise,q.valid_until,r.number rfq_number FROM quotations q JOIN rfqs r ON r.id=q.rfq_id WHERE r.user_id=$1 AND q.status<>'draft' ORDER BY q.created_at DESC LIMIT 100`, [req.user.id])).rows })));
 
   // ---------- Orders ----------
-  app.get(`${V}/orders`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT o.id,o.status,o.payment_status,o.total_paise,o.created_at,i.id invoice_id,i.number invoice_number FROM orders o LEFT JOIN invoices i ON i.order_id=o.id WHERE o.user_id=$1 ORDER BY o.created_at DESC LIMIT 100', [req.user.id])).rows })));
-  app.get(`${V}/admin/orders`, need('order:read'), ah(async (_q, res) => res.json({ items: (await pool.query('SELECT o.*,u.organisation,i.id invoice_id,i.number invoice_number FROM orders o JOIN users u ON u.id=o.user_id LEFT JOIN invoices i ON i.order_id=o.id ORDER BY o.created_at DESC LIMIT 200')).rows })));
+  app.get(`${V}/orders`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT o.id,o.status,o.payment_status,o.total_paise,o.created_at,i.id invoice_id,i.number invoice_number,po.file_id po_file_id,po.po_number FROM orders o LEFT JOIN invoices i ON i.order_id=o.id LEFT JOIN LATERAL (SELECT d.file_id,d.po_number FROM order_documents d WHERE d.order_id=o.id ORDER BY d.created_at DESC LIMIT 1) po ON true WHERE o.user_id=$1 ORDER BY o.created_at DESC LIMIT 100', [req.user.id])).rows })));
+  app.get(`${V}/admin/orders`, need('order:read'), ah(async (_q, res) => res.json({ items: (await pool.query('SELECT o.*,u.organisation,i.id invoice_id,i.number invoice_number,po.file_id po_file_id,po.po_number FROM orders o JOIN users u ON u.id=o.user_id LEFT JOIN invoices i ON i.order_id=o.id LEFT JOIN LATERAL (SELECT d.file_id,d.po_number FROM order_documents d WHERE d.order_id=o.id ORDER BY d.created_at DESC LIMIT 1) po ON true ORDER BY o.created_at DESC LIMIT 200')).rows })));
   // ---------- Online payment (Razorpay) ----------
   app.get(`${V}/payments/config`, (_q, res) => res.json({ enabled: payOn(), provider: payOn() ? 'razorpay' : null }));
   const ownOrder = async (id, uid) => (await pool.query('SELECT * FROM orders WHERE id=$1 AND user_id=$2', [id, uid])).rows[0];
@@ -334,6 +335,87 @@ export function createApp() {
     if (!verifyCheckout(b.razorpay_order_id, b.razorpay_payment_id, b.razorpay_signature)) return fail(res, 400, 'bad_signature');
     const r = await tx(c => markPaid(c, { orderId: o.id, paymentId: b.razorpay_payment_id, amount: o.total_paise, provider: 'razorpay' }));
     r === 'mismatch' ? fail(res, 409, 'amount_mismatch') : res.json({ paid: true });
+  }));
+
+  // ---------- Uploads (datasheets, purchase orders, ticket attachments) ----------
+  const rawUpload = express.raw({ type: 'application/octet-stream', limit: config.maxUploadBytes });
+  // Validates size and the real file type, optionally virus-scans, stores outside the web root, and records it. Sends the error itself and returns null on failure.
+  const ingest = async (req, res, { kind, allowed, ownerId, bind }) => {
+    const buf = req.body; if (!Buffer.isBuffer(buf) || !buf.length) { fail(res, 400, 'file_required'); return null; }
+    const type = sniff(buf); if (!type || !allowed.includes(type)) { fail(res, 415, 'unsupported_file_type', `allowed: ${allowed.join(', ')}`); return null; }
+    let scanned; try { scanned = await scan(buf); } catch (e) { e.code === 'infected' ? fail(res, 422, 'file_rejected') : fail(res, 503, 'scanner_unavailable'); return null; }
+    let name = 'file'; try { name = decodeURIComponent(req.get('x-filename') || 'file'); } catch { /* keep default */ }
+    const key = await putFile(buf);
+    return tx(async c => {
+      const f = (await c.query('INSERT INTO files(id,kind,owner_id,name,mime,size_bytes,sha256,scan) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,name,mime,size_bytes', [key, kind, ownerId, safeName(name, type), MIME[type], buf.length, sha256(buf), scanned])).rows[0];
+      if (bind) await bind(c, f.id); return f;
+    });
+  };
+  const sendFile = async (res, f) => { res.set({ 'Content-Type': f.mime, 'Content-Disposition': `attachment; filename="${f.name.replace(/[^\w.\- ()]/g, '_')}"`, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; sandbox" }); res.send(await getFile(f.id)); };
+  app.post(`${V}/admin/products/:sku/datasheet`, need('product:write'), rawUpload, ah(async (req, res) => {
+    const p = (await pool.query('SELECT sku FROM products WHERE sku=$1', [req.params.sku.slice(0, 40)])).rows[0]; if (!p) return fail(res, 404, 'not_found');
+    const f = await ingest(req, res, { kind: 'datasheet', allowed: ['pdf'], ownerId: req.user.id, bind: async (c, id) => { await c.query('UPDATE products SET datasheet_file_id=$1 WHERE sku=$2', [id, p.sku]); await audit(c, req.user.id, 'datasheet.upload', 'product', p.sku, { file: id }); } }); if (f) res.status(201).json({ id: f.id, name: f.name });
+  }));
+  app.get(`${V}/catalogue/:sku/datasheet`, ah(async (req, res) => { // public: datasheets are manufacturer documents attached by staff
+    const f = (await pool.query(`SELECT f.* FROM products p JOIN files f ON f.id=p.datasheet_file_id WHERE p.sku=$1 AND p.active`, [req.params.sku.slice(0, 40)])).rows[0]; f ? await sendFile(res, f) : fail(res, 404, 'not_found');
+  }));
+  app.post(`${V}/orders/:id/po`, auth, rawUpload, ah(async (req, res) => {
+    if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const o = await ownOrder(req.params.id, req.user.id); if (!o) return fail(res, 404, 'not_found');
+    const poNo = String(req.query.po_number || '').trim().slice(0, 60) || null;
+    if (Number((await pool.query('SELECT count(*) c FROM order_documents WHERE order_id=$1', [o.id])).rows[0].c) >= 5) return fail(res, 409, 'too_many_documents');
+    const f = await ingest(req, res, { kind: 'po', allowed: ['pdf', 'png', 'jpeg'], ownerId: req.user.id, bind: async (c, id) => { await c.query('INSERT INTO order_documents(file_id,order_id,po_number) VALUES($1,$2,$3)', [id, o.id, poNo]); await audit(c, req.user.id, 'po.upload', 'order', o.id, { file: id, po_number: poNo }); } }); if (f) res.status(201).json({ id: f.id, name: f.name, po_number: poNo });
+  }));
+  app.get(`${V}/files/:id`, auth, ah(async (req, res) => { // owner, or staff with the permission that matches the file's purpose
+    if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const f = (await pool.query('SELECT * FROM files WHERE id=$1', [req.params.id])).rows[0]; if (!f) return fail(res, 404, 'not_found');
+    let ok = f.owner_id === req.user.id;
+    if (!ok && f.kind === 'po') ok = can(req.user.role, 'order:read');
+    if (!ok && f.kind === 'datasheet') ok = can(req.user.role, 'product:read');
+    if (!ok && f.kind === 'ticket') ok = can(req.user.role, 'ticket:read') || !!(await pool.query('SELECT 1 FROM ticket_files tf JOIN tickets t ON t.id=tf.ticket_id WHERE tf.file_id=$1 AND t.user_id=$2', [f.id, req.user.id])).rowCount;
+    ok ? await sendFile(res, f) : fail(res, 404, 'not_found');
+  }));
+
+  // ---------- Support tickets ----------
+  const msgZ = z.object({ body: z.string().trim().min(1).max(5000), file_id: z.string().uuid().optional() }).strict();
+  const ticketAccess = async (req, id, write = false) => { // returns the ticket if the caller owns it or is permitted staff
+    if (!isId(id)) return null; const staff = can(req.user.role, write ? 'ticket:write' : 'ticket:read');
+    return (await pool.query(`SELECT t.*,u.email,u.organisation FROM tickets t JOIN users u ON u.id=t.user_id WHERE t.id=$1 ${staff ? '' : 'AND t.user_id=$2'}`, staff ? [id] : [id, req.user.id])).rows[0] ?? null;
+  };
+  const addMessage = async (c, t, user, staff, b) => {
+    if (b.file_id && !(await c.query('SELECT 1 FROM ticket_files tf JOIN files f ON f.id=tf.file_id WHERE tf.file_id=$1 AND tf.ticket_id=$2 AND f.owner_id=$3', [b.file_id, t.id, user.id])).rowCount) return false;
+    await c.query('INSERT INTO ticket_messages(ticket_id,author_id,staff,body,file_id) VALUES($1,$2,$3,$4,$5)', [t.id, user.id, staff, b.body, b.file_id ?? null]);
+    await c.query('UPDATE tickets SET status=$2, updated_at=now() WHERE id=$1', [t.id, staff ? 'pending_customer' : 'open']); return true;
+  };
+  app.post(`${V}/tickets`, auth, ah(async (req, res) => {
+    const b = parse(z.object({ subject: z.string().trim().min(3).max(200), body: z.string().trim().min(1).max(5000), order_id: z.string().uuid().optional() }).strict(), req.body, res); if (!b) return;
+    if (Number((await pool.query(`SELECT count(*) c FROM tickets WHERE user_id=$1 AND created_at > now() - interval '1 hour'`, [req.user.id])).rows[0].c) >= 10) return fail(res, 429, 'rate_limited');
+    if (b.order_id && !(await ownOrder(b.order_id, req.user.id))) return fail(res, 404, 'not_found');
+    const r = await tx(async c => {
+      const number = `SRTS-TKT-${ym()}-${await nextNo(c, 'tkt-' + ym(), 3)}`;
+      const t = (await c.query('INSERT INTO tickets(number,user_id,order_id,subject) VALUES($1,$2,$3,$4) RETURNING id,number', [number, req.user.id, b.order_id ?? null, b.subject])).rows[0];
+      await c.query('INSERT INTO ticket_messages(ticket_id,author_id,staff,body) VALUES($1,$2,false,$3)', [t.id, req.user.id, b.body]);
+      await email(c, config.supportEmail, `New support ticket ${number}`, `${b.subject}\n\nFrom: ${req.user.email}`, `${config.publicUrl}/admin/`); await audit(c, req.user.id, 'ticket.create', 'ticket', t.id, { number }); return t;
+    }); res.status(201).json(r);
+  }));
+  app.get(`${V}/tickets`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT id,number,subject,status,priority,created_at,updated_at FROM tickets WHERE user_id=$1 ORDER BY updated_at DESC LIMIT 100', [req.user.id])).rows })));
+  app.get(`${V}/admin/tickets`, need('ticket:read'), ah(async (_q, res) => res.json({ items: (await pool.query('SELECT t.id,t.number,t.subject,t.status,t.priority,t.created_at,t.updated_at,u.organisation,u.email FROM tickets t JOIN users u ON u.id=t.user_id ORDER BY (t.status IN (\'open\')) DESC, t.updated_at DESC LIMIT 200')).rows })));
+  app.get(`${V}/tickets/:id`, auth, ah(async (req, res) => {
+    const t = await ticketAccess(req, req.params.id); if (!t) return fail(res, 404, 'not_found');
+    t.messages = (await pool.query('SELECT m.id,m.staff,m.body,m.file_id,m.created_at,f.name file_name FROM ticket_messages m LEFT JOIN files f ON f.id=m.file_id WHERE m.ticket_id=$1 ORDER BY m.id', [t.id])).rows; res.json(t);
+  }));
+  app.post(`${V}/tickets/:id/files`, auth, rawUpload, ah(async (req, res) => {
+    const t = await ticketAccess(req, req.params.id, true); if (!t) return fail(res, 404, 'not_found'); if (t.status === 'closed') return fail(res, 409, 'ticket_closed');
+    const f = await ingest(req, res, { kind: 'ticket', allowed: ['pdf', 'png', 'jpeg'], ownerId: req.user.id, bind: (c, id) => c.query('INSERT INTO ticket_files(file_id,ticket_id) VALUES($1,$2)', [id, t.id]) }); if (f) res.status(201).json({ id: f.id, name: f.name });
+  }));
+  app.post(`${V}/tickets/:id/messages`, auth, ah(async (req, res) => {
+    const b = parse(msgZ, req.body, res); if (!b) return; const staff = can(req.user.role, 'ticket:write'), t = await ticketAccess(req, req.params.id, true); if (!t) return fail(res, 404, 'not_found'); // writing needs ownership or ticket:write; read-only roles cannot post
+    if (t.status === 'closed') return fail(res, 409, 'ticket_closed');
+    const ok = await tx(async c => { const added = await addMessage(c, t, req.user, staff, b); if (added && staff) { await email(c, t.email, `Update on ${t.number}`, `We replied to your support request "${t.subject}".`, `${config.publicUrl}/account/#tickets`); await audit(c, req.user.id, 'ticket.reply', 'ticket', t.id); } return added; });
+    ok ? res.status(201).json({ ok: true }) : fail(res, 400, 'invalid_attachment');
+  }));
+  app.patch(`${V}/admin/tickets/:id`, need('ticket:write'), ah(async (req, res) => {
+    const b = parse(z.object({ status: z.enum(['open', 'pending_customer', 'resolved', 'closed']).optional(), priority: z.enum(['normal', 'high']).optional() }).strict(), req.body, res); if (!b) return; if (!isId(req.params.id)) return fail(res, 404, 'not_found');
+    const r = await tx(async c => { const u = await c.query('UPDATE tickets SET status=COALESCE($2,status), priority=COALESCE($3,priority), updated_at=now() WHERE id=$1 RETURNING id', [req.params.id, b.status ?? null, b.priority ?? null]); if (u.rowCount) await audit(c, req.user.id, 'ticket.update', 'ticket', req.params.id, b); return u.rowCount; });
+    r ? res.json({ ok: true }) : fail(res, 404, 'not_found');
   }));
 
   // ---------- Credit notes and refunds (finance) ----------
@@ -442,7 +524,7 @@ export function createApp() {
       const gross = ls.reduce((s, l) => s + l.qty * l.unit_paise, 0), total = Math.floor((q.total_paise + 50) / 100) * 100, now = new Date();
       const number = `SRTS-INV-${ym()}-${await nextNo(c, 'inv-' + ym(), 3)}`;
       const id = (await c.query('INSERT INTO invoices(number,order_id,user_id,buyer_name,buyer_address,buyer_state_code,buyer_gstin,po_no,po_date,transport_mode,despatch_note,place_of_supply,gross_paise,discount_paise,taxable_paise,cgst_paise,sgst_paise,igst_paise,round_off_paise,total_paise,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21) RETURNING id',
-        [number, o.id, o.user_id, rf.organisation || rf.email, rf.billing_address || rf.delivery_location, rf.place_of_supply, rf.gstin, b.po_no ?? null, b.po_date ?? null, b.transport_mode ?? null, b.despatch_note ?? null, q.place_of_supply, gross, q.discount_paise, q.taxable_paise, q.cgst_paise, q.sgst_paise, q.igst_paise, total - q.total_paise, total, req.user.id])).rows[0].id;
+        [number, o.id, o.user_id, rf.organisation || rf.email, rf.billing_address || rf.delivery_location, rf.place_of_supply, rf.gstin, b.po_no ?? (await c.query('SELECT po_number FROM order_documents WHERE order_id=$1 AND po_number IS NOT NULL ORDER BY created_at DESC LIMIT 1', [o.id])).rows[0]?.po_number ?? null, b.po_date ?? null, b.transport_mode ?? null, b.despatch_note ?? null, q.place_of_supply, gross, q.discount_paise, q.taxable_paise, q.cgst_paise, q.sgst_paise, q.igst_paise, total - q.total_paise, total, req.user.id])).rows[0].id;
       for (const l of ls) await c.query('INSERT INTO invoice_lines VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)', [id, l.line_no, l.description, l.hsn_sac, l.qty, l.unit_paise, l.qty * l.unit_paise, l.gst_bps, l.taxable_paise, l.cgst_paise, l.sgst_paise, l.igst_paise]);
       await audit(c, req.user.id, 'invoice.issue', 'invoice', id, { number, total }); return { code: 201, body: { id, number, total_paise: total } };
     });
@@ -455,7 +537,7 @@ export function createApp() {
 
   app.use((_q, res) => fail(res, 404, 'not_found'));
   app.use((err, req, res, _next) => { // safe errors: log server-side without secrets, never leak internals
-    if (err.type === 'entity.parse.failed' || err.type === 'entity.too.large') return fail(res, err.status || 400, 'invalid_request');
+    if (err.type === 'entity.parse.failed' || err.type === 'entity.too.large') return fail(res, err.status || 400, err.type === 'entity.too.large' ? 'too_large' : 'invalid_request');
     console.error(JSON.stringify({ level: 'error', path: req.path, msg: err.message })); fail(res, 500, 'server_error');
   });
   return app;

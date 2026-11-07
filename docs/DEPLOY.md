@@ -32,11 +32,15 @@ The `mail` container sends queued emails over SMTP. Check with `docker compose .
 3. In staging, accept a quotation as a test customer, press **Pay now**, and pay with Razorpay's test UPI/card details. The order should turn *paid* and *confirmed*; check the `payments` table and the Razorpay dashboard. If the checkout popup does not render, check the browser console for blocked resources (the portal's CSP allows `checkout.razorpay.com`, `api.razorpay.com` and `lumberjack.razorpay.com`).
 4. Only after that, switch to live keys and update the webhook.
 
+## 3d. Uploads and virus scanning
+Uploads live in the `uploads` Docker volume (`/app/data/uploads`). To scan with ClamAV, run `clamd` (for example the `clamav/clamav` container), set `CLAMD_HOST` and `CLAMD_PORT` in `.env.production`, and restart. If the scanner is configured but down, uploads are refused rather than accepted unscanned. Set `SUPPORT_EMAIL` for new-ticket notifications.
+
 ## 4. Backups (do this before going live)
 ```
 sudo mkdir -p /var/backups/emarket && sudo chmod 700 /var/backups/emarket
 sudo crontab -e     # add the cron line shown at the top of deploy/backup.sh
 ```
+- Also archive uploads: add `UPLOAD_SRC=/var/lib/docker/volumes/<project>_uploads/_data` to the cron line so `backup.sh` writes `uploads-*.tar.gz`.
 - Copy `/var/backups/emarket` off the server regularly (object storage or another machine).
 - **Prove restores work** monthly: `PGHOST=127.0.0.1 PGUSER=emarket PGPASSWORD=... PGDATABASE=emarket ./deploy/restore-verify.sh /var/backups/emarket/<file>.sql.gz` should end with `RESTORE VERIFIED`.
 - Real restore: create an empty database, then `gunzip -c FILE | psql NEWDB`, point `DATABASE_URL` at it, restart the api container.

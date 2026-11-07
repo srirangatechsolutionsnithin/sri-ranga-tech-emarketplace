@@ -3,8 +3,8 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const inr = p => '₹' + (p / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const when = d => new Date(d).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
-const TABS = { overview: 'Overview', rfqs: 'RFQs & quotations', orders: 'Orders & invoices', products: 'Products', audit: 'Audit log' };
-const ROLE_TABS = { super_admin: Object.keys(TABS), quotation_manager: ['overview', 'rfqs'], sales_manager: ['overview', 'rfqs'], support_engineer: ['overview', 'rfqs'], order_manager: ['overview', 'orders'], finance_manager: ['overview', 'orders'], product_manager: ['overview', 'products'], auditor: ['overview', 'rfqs', 'orders', 'audit'] };
+const TABS = { overview: 'Overview', rfqs: 'RFQs & quotations', orders: 'Orders & invoices', products: 'Products', support: 'Support', audit: 'Audit log' };
+const ROLE_TABS = { super_admin: Object.keys(TABS), quotation_manager: ['overview', 'rfqs'], sales_manager: ['overview', 'rfqs', 'support'], support_engineer: ['overview', 'rfqs', 'support'], order_manager: ['overview', 'orders'], finance_manager: ['overview', 'orders'], product_manager: ['overview', 'products'], auditor: ['overview', 'rfqs', 'orders', 'support', 'audit'] };
 const NEXT = { pending_payment: ['confirmed', 'cancelled'], confirmed: ['processing', 'cancelled'], processing: ['dispatched'], dispatched: ['delivered'] };
 let csrf = '', me = null, tab = 'overview';
 const can = (...roles) => roles.includes(me.role) || me.role === 'super_admin'; // UI hint only; the server enforces every permission
@@ -48,14 +48,18 @@ const VIEWS = {
   },
   async orders() {
     const { items } = await api('GET', '/admin/orders'), ctl = can('order_manager'), inv = can('finance_manager');
-    $('#view').innerHTML = `<h2>Orders & invoices</h2><div class="glass panel tw"><table><tr><th>Order</th><th>Customer</th><th>Total</th><th>Status</th><th>Payment</th><th>Invoice</th></tr>${items.map(o => `<tr><td>${esc(o.id.slice(0, 8))}</td><td>${esc(o.organisation || '')}</td><td>${inr(o.total_paise)}</td>
+    $('#view').innerHTML = `<h2>Orders & invoices</h2><div class="glass panel tw"><table><tr><th>Order</th><th>Customer</th><th>Total</th><th>Status</th><th>Payment</th><th>Invoice</th><th>Purchase order</th></tr>${items.map(o => `<tr><td>${esc(o.id.slice(0, 8))}</td><td>${esc(o.organisation || '')}</td><td>${inr(o.total_paise)}</td>
       <td>${pill(o.status)}${ctl && NEXT[o.status] ? `<div class="row"><select aria-label="New status" data-st="${esc(o.id)}">${NEXT[o.status].map(n => `<option>${n}</option>`).join('')}</select><button class="btn s o" data-apply="${esc(o.id)}">Apply</button></div>` : ''}</td>
-      <td>${pill(o.payment_status)}</td><td>${o.invoice_id ? `<a class="btn s o" target="_blank" rel="noopener" href="/api/v1/invoices/${esc(o.invoice_id)}/pdf">${esc(o.invoice_number)}</a>${inv ? ` <button class="btn s o" data-cn="${esc(o.invoice_id)}">Credit note</button>` : ''}` : inv && o.status !== 'cancelled' ? `<button class="btn s" data-inv="${esc(o.id)}">Issue invoice</button>` : '<span class="muted">–</span>'}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">No orders yet.</td></tr>'}</table></div>`;
+      <td>${pill(o.payment_status)}</td><td>${o.invoice_id ? `<a class="btn s o" target="_blank" rel="noopener" href="/api/v1/invoices/${esc(o.invoice_id)}/pdf">${esc(o.invoice_number)}</a>${inv ? ` <button class="btn s o" data-cn="${esc(o.invoice_id)}">Credit note</button>` : ''}` : inv && o.status !== 'cancelled' ? `<button class="btn s" data-inv="${esc(o.id)}">Issue invoice</button>` : '<span class="muted">–</span>'}</td><td>${o.po_file_id ? `<a class="btn s o" target="_blank" rel="noopener" href="/api/v1/files/${esc(o.po_file_id)}">${esc(o.po_number || 'View PO')}</a>` : '<span class="muted">–</span>'}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No orders yet.</td></tr>'}</table></div>`;
   },
   async products() {
     $('#view').innerHTML = `<h2>Products</h2><div class="glass panel"><label>Search<input id="pq" placeholder="name, brand, model or SKU"></label><div id="plist" class="tw"></div></div>`;
-    const load = async () => { const { items } = await api('GET', '/catalogue?limit=50&q=' + encodeURIComponent($('#pq').value)); $('#plist').innerHTML = `<table><tr><th>SKU</th><th>Product</th><th>List price (₹)</th><th>Quote only</th><th>Availability</th><th></th></tr>${items.map(p => `<tr data-sku="${esc(p.sku)}"><td>${esc(p.sku)}</td><td>${esc(p.name)}<div class="muted">${esc(p.brand || '')} ${esc(p.model || '')}</div></td><td><input data-f="price" type="number" min="0" step="0.01" value="${p.list_price_paise == null ? '' : p.list_price_paise / 100}"></td><td><input data-f="q" type="checkbox" ${p.quote_only ? 'checked' : ''}></td><td><input data-f="av" value="${esc(p.availability || '')}"></td><td><button class="btn s" data-save="${esc(p.sku)}">Save</button></td></tr>`).join('')}</table>`; };
+    const load = async () => { const { items } = await api('GET', '/catalogue?limit=50&q=' + encodeURIComponent($('#pq').value)); $('#plist').innerHTML = `<table><tr><th>SKU</th><th>Product</th><th>List price (₹)</th><th>Quote only</th><th>Availability</th><th>Datasheet</th><th></th></tr>${items.map(p => `<tr data-sku="${esc(p.sku)}"><td>${esc(p.sku)}</td><td>${esc(p.name)}<div class="muted">${esc(p.brand || '')} ${esc(p.model || '')}</div></td><td><input data-f="price" type="number" min="0" step="0.01" value="${p.list_price_paise == null ? '' : p.list_price_paise / 100}"></td><td><input data-f="q" type="checkbox" ${p.quote_only ? 'checked' : ''}></td><td><input data-f="av" value="${esc(p.availability || '')}"></td><td>${p.has_datasheet ? `<a class="btn s o" target="_blank" rel="noopener" href="/api/v1/catalogue/${encodeURIComponent(p.sku)}/datasheet">View</a> ` : ''}<button class="btn s o" data-ds="${esc(p.sku)}">${p.has_datasheet ? 'Replace' : 'Upload'}</button></td><td><button class="btn s" data-save="${esc(p.sku)}">Save</button></td></tr>`).join('')}</table>`; };
     let h; $('#pq').addEventListener('input', () => { clearTimeout(h); h = setTimeout(load, 300); }); await load();
+  },
+  async support() {
+    const { items } = await api('GET', '/admin/tickets');
+    $('#view').innerHTML = `<h2>Support tickets</h2><div class="glass panel tw"><table><tr><th>Ticket</th><th>Customer</th><th>Subject</th><th>Status</th><th>Updated</th><th></th></tr>${items.map(t => `<tr><td>${esc(t.number)}</td><td>${esc(t.organisation || t.email)}</td><td>${esc(t.subject)}${t.priority === 'high' ? ' <span class="pill unpaid">high</span>' : ''}</td><td>${pill(t.status)}</td><td>${when(t.updated_at)}</td><td><button class="btn s o" data-tkt="${esc(t.id)}">Open</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">No tickets.</td></tr>'}</table></div>`;
   },
   async audit() {
     const { items } = await api('GET', '/admin/audit');
@@ -87,6 +91,14 @@ function invoiceDialog(id) {
   d.showModal(); $('#ino').onclick = () => d.close();
   $('#iok').onclick = async () => { const f = Object.fromEntries([...new FormData($('#if'))].filter(([, v]) => v)); try { const r = await api('POST', `/admin/orders/${id}/invoice`, f); d.close(); toast(`Invoice ${r.number} issued`); go('orders'); } catch (e) { fail(e); } };
 }
+const nl = s => esc(s).replace(/\n/g, '<br>');
+async function ticketDialog(id) {
+  const t = await api('GET', '/tickets/' + id), d = $('#dlg'), w = can('support_engineer');
+  d.innerHTML = `<h3>${esc(t.number)} ${pill(t.status)}</h3><p class="muted">${esc(t.subject)} · ${esc(t.organisation || '')} · ${esc(t.email)}</p><div>${t.messages.map(m => `<div class="hit"><span><b>${m.staff ? 'Sri Ranga' : 'Customer'}</b> · ${when(m.created_at)}<br>${nl(m.body)}${m.file_id ? `<br><a target="_blank" rel="noopener" href="/api/v1/files/${esc(m.file_id)}">📎 ${esc(m.file_name)}</a>` : ''}</span></div>`).join('')}</div>`
+    + (w && t.status !== 'closed' ? `<label style="margin-top:12px">Reply to customer<textarea id="tr" rows="3" maxlength="5000"></textarea></label><div class="row" style="margin:12px 0"><button class="btn" data-reply="${esc(id)}">Send reply</button></div><div class="form"><label>Status<select id="tst">${['open', 'pending_customer', 'resolved', 'closed'].map(s => `<option ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}</select></label><label>Priority<select id="tpr">${['normal', 'high'].map(s => `<option ${s === t.priority ? 'selected' : ''}>${s}</option>`).join('')}</select></label></div><div class="row" style="margin-top:12px"><button class="btn o" data-tset="${esc(id)}">Update ticket</button><button class="btn o" data-close>Close</button></div>` : '<div class="row" style="margin-top:12px"><button class="btn o" data-close>Close</button></div>');
+  if (!d.open) d.showModal();
+}
+function dsDialog(sku) { const d = $('#dlg'); d.innerHTML = `<h3>Upload datasheet</h3><p class="muted">Official manufacturer PDF for ${esc(sku)}, up to 5 MB. Customers can download it from the product page.</p><label>PDF file<input id="dsf" type="file" accept=".pdf,application/pdf"></label><div class="row" style="margin-top:14px"><button class="btn" data-dsup="${esc(sku)}">Upload</button><button class="btn o" data-close>Close</button></div>`; d.showModal(); }
 let curInv = '';
 async function creditDialog(invId) {
   curInv = invId; const [inv, cn] = await Promise.all([api('GET', '/invoices/' + invId), api('GET', `/admin/invoices/${invId}/credit-notes`)]), d = $('#dlg'), rem = new Map(cn.remaining.map(r => [r.invoice_line_no, r.remaining_qty]));
@@ -96,10 +108,15 @@ async function creditDialog(invId) {
   if (!d.open) d.showModal();
 }
 document.addEventListener('click', async e => {
-  const b = e.target.closest('button[data-open],button[data-send],button[data-make],button[data-apply],button[data-inv],button[data-save],button[data-cn],button[data-cnmk],button[data-refund],button[data-close]'); if (!b) return; b.disabled = true;
+  const b = e.target.closest('button[data-open],button[data-send],button[data-make],button[data-apply],button[data-inv],button[data-save],button[data-cn],button[data-cnmk],button[data-refund],button[data-close],button[data-tkt],button[data-reply],button[data-tset],button[data-ds],button[data-dsup]'); if (!b) return; b.disabled = true;
   try {
     const d = b.dataset;
     if (d.close !== undefined) $('#dlg').close();
+    else if (d.tkt) await ticketDialog(d.tkt);
+    else if (d.reply) { const body = $('#tr').value.trim(); if (!body) return toast('Please type a reply.'); await api('POST', `/tickets/${d.reply}/messages`, { body }); toast('Reply sent to the customer'); await ticketDialog(d.reply); }
+    else if (d.tset) { await api('PATCH', `/admin/tickets/${d.tset}`, { status: $('#tst').value, priority: $('#tpr').value }); toast('Ticket updated'); await ticketDialog(d.tset); }
+    else if (d.ds) dsDialog(d.ds);
+    else if (d.dsup) { const f = $('#dsf').files[0]; if (!f) return toast('Choose a PDF first.'); if (f.size > 5 * 1024 * 1024) return toast('File is larger than 5 MB.'); const r = await fetch(`/api/v1/admin/products/${encodeURIComponent(d.dsup)}/datasheet`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/octet-stream', 'x-csrf-token': csrf, 'x-filename': encodeURIComponent(f.name) }, body: f }); const jj = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(jj.error || 'upload_failed'), { detail: jj.detail }); $('#dlg').close(); toast('Datasheet uploaded'); go('products'); }
     else if (d.cn) await creditDialog(d.cn);
     else if (d.cnmk) {
       const lines = [...document.querySelectorAll('#dlg tr[data-ln]')].map(tr => ({ invoice_line_no: +tr.dataset.ln, qty: parseInt(tr.querySelector('[data-f=cq]').value, 10) || 0 })).filter(l => l.qty > 0), reason = $('#cnr').value.trim();

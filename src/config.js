@@ -1,5 +1,4 @@
 import 'dotenv/config';
-
 const e = process.env;
 export const config = {
   env: e.NODE_ENV || 'development',
@@ -10,6 +9,10 @@ export const config = {
   extraGstBps: +(e.EXTRA_GST_BPS || 1800),
   authRateMax: +(e.AUTH_RATE_MAX || 10),
   razorpay: { keyId: e.RAZORPAY_KEY_ID, keySecret: e.RAZORPAY_KEY_SECRET, webhookSecret: e.RAZORPAY_WEBHOOK_SECRET, apiBase: (e.RAZORPAY_API_BASE || 'https://api.razorpay.com').replace(/\/$/, '') },
+  uploadDir: e.UPLOAD_DIR || 'data/uploads',
+  maxUploadBytes: +(e.MAX_UPLOAD_BYTES || 5 * 1024 * 1024),
+  clam: { host: e.CLAMD_HOST, port: +(e.CLAMD_PORT || 3310) },
+  supportEmail: e.SUPPORT_EMAIL || 'nithin@sri-ranga.com',
   supplierState: '29',
   publicUrl: (e.PUBLIC_URL || 'http://localhost:4000').replace(/\/$/, ''),
   mailFrom: e.MAIL_FROM || 'Sri Ranga Tech Solutions <nithin@sri-ranga.com>',

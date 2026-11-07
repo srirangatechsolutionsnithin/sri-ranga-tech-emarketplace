@@ -2,10 +2,11 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const inr = p => '₹' + (p / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const when = d => new Date(d).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
 const day = d => new Date(d).toLocaleDateString('en-IN', { dateStyle: 'medium' });
 const STATES = { '29': 'Karnataka', '27': 'Maharashtra', '33': 'Tamil Nadu', '36': 'Telangana', '32': 'Kerala', '37': 'Andhra Pradesh', '07': 'Delhi', '24': 'Gujarat', '09': 'Uttar Pradesh', '19': 'West Bengal', '08': 'Rajasthan', '03': 'Punjab', '06': 'Haryana', '23': 'Madhya Pradesh', '21': 'Odisha', '10': 'Bihar', '30': 'Goa' };
 const stateOpts = sel => Object.entries(STATES).map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${v}</option>`).join('');
-const TABS = { home: 'Home', new: 'Request a quote', rfqs: 'My requests', quotes: 'Quotations', orders: 'Orders', invoices: 'Invoices', profile: 'Profile' };
+const TABS = { home: 'Home', new: 'Request a quote', rfqs: 'My requests', quotes: 'Quotations', orders: 'Orders', invoices: 'Invoices', support: 'Support', profile: 'Profile' };
 let csrf = '', me = null, tab = 'home', items = [];
 async function api(method, path, body) {
   const r = await fetch('/api/v1' + path, { method, credentials: 'same-origin', headers: { 'content-type': 'application/json', ...(csrf ? { 'x-csrf-token': csrf } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -62,11 +63,16 @@ const VIEWS = {
   },
   async rfqs() { const { items: l } = await api('GET', '/rfqs'); $('#view').innerHTML = `<h2>My requests</h2>` + table(['Request', 'Status', 'Date', ''], l.map(r => `<tr><td>${esc(r.number)}</td><td>${pill(r.status)}</td><td>${day(r.created_at)}</td><td><button class="btn s o" data-rfq="${esc(r.id)}">View</button></td></tr>`), 'No requests yet.'); },
   async quotes() { const { items: l } = await api('GET', '/quotations'); $('#view').innerHTML = `<h2>Quotations</h2>` + table(['Quotation', 'Request', 'Status', 'Total', 'Valid until', ''], l.map(q => `<tr><td>${esc(q.number)}</td><td>${esc(q.rfq_number)}</td><td>${pill(q.status)}</td><td>${inr(q.total_paise)}</td><td>${day(q.valid_until)}</td><td><button class="btn s ${q.status === 'sent' ? '' : 'o'}" data-quote="${esc(q.id)}">${q.status === 'sent' ? 'Review' : 'View'}</button></td></tr>`), 'No quotations yet. Once we send one it will appear here.'); },
-  async orders() { const [{ items: l }, cfg] = await Promise.all([api('GET', '/orders'), api('GET', '/payments/config')]); $('#view').innerHTML = `<h2>Orders</h2>` + table(['Order', 'Total', 'Status', 'Payment', 'Invoice'], l.map(o => `<tr><td>${esc(o.id.slice(0, 8))}</td><td>${inr(o.total_paise)}</td><td>${pill(o.status)}</td><td>${pill(o.payment_status)}${cfg.enabled && o.status === 'pending_payment' && o.payment_status === 'unpaid' ? ` <button class="btn s" data-pay="${esc(o.id)}">Pay now</button>` : ''}</td><td>${o.invoice_id ? `<a class="btn s o" target="_blank" rel="noopener" href="/api/v1/invoices/${esc(o.invoice_id)}/pdf">${esc(o.invoice_number)}</a>` : '<span class="muted">Not issued yet</span>'}</td></tr>`), 'No orders yet.') + `<p class="muted">${cfg.enabled ? 'Pay securely by UPI, card or net banking. Payment details are entered on Razorpay and never reach our servers.' : 'Online payment is not enabled yet. Our team will contact you about payment after you accept a quotation.'}</p>`; },
+  async orders() { const [{ items: l }, cfg] = await Promise.all([api('GET', '/orders'), api('GET', '/payments/config')]); $('#view').innerHTML = `<h2>Orders</h2>` + table(['Order', 'Total', 'Status', 'Payment', 'Invoice', 'Purchase order'], l.map(o => `<tr><td>${esc(o.id.slice(0, 8))}</td><td>${inr(o.total_paise)}</td><td>${pill(o.status)}</td><td>${pill(o.payment_status)}${cfg.enabled && o.status === 'pending_payment' && o.payment_status === 'unpaid' ? ` <button class="btn s" data-pay="${esc(o.id)}">Pay now</button>` : ''}</td><td>${o.invoice_id ? `<a class="btn s o" target="_blank" rel="noopener" href="/api/v1/invoices/${esc(o.invoice_id)}/pdf">${esc(o.invoice_number)}</a>` : '<span class="muted">Not issued yet</span>'}</td><td>${o.po_file_id ? `<a class="btn s o" target="_blank" rel="noopener" href="/api/v1/files/${esc(o.po_file_id)}">${esc(o.po_number || 'View PO')}</a> ` : ''}${o.status !== 'cancelled' ? `<button class="btn s o" data-po="${esc(o.id)}">Attach PO</button>` : ''}</td></tr>`), 'No orders yet.') + `<p class="muted">${cfg.enabled ? 'Pay securely by UPI, card or net banking. Payment details are entered on Razorpay and never reach our servers.' : 'Online payment is not enabled yet. Our team will contact you about payment after you accept a quotation.'}</p>`; },
   async invoices() {
     const [{ items: l }, { items: c }] = await Promise.all([api('GET', '/invoices'), api('GET', '/credit-notes')]);
     $('#view').innerHTML = `<h2>Invoices</h2>` + table(['Invoice', 'Date', 'Total', ''], l.map(i => `<tr><td>${esc(i.number)}</td><td>${day(i.issued_on)}</td><td>${inr(i.total_paise)}</td><td><a class="btn s o" target="_blank" rel="noopener" href="/api/v1/invoices/${esc(i.id)}/pdf">Download PDF</a></td></tr>`), 'No invoices yet.')
       + (c.length ? `<h2 style="margin-top:22px">Credit notes</h2>` + table(['Credit note', 'Against invoice', 'Date', 'Amount', ''], c.map(n => `<tr><td>${esc(n.number)}</td><td>${esc(n.invoice_number)}</td><td>${day(n.issued_on)}</td><td>${inr(n.total_paise)}</td><td><a class="btn s o" target="_blank" rel="noopener" href="/api/v1/credit-notes/${esc(n.id)}/pdf">Download PDF</a></td></tr>`), '') : '');
+  },
+  async support() {
+    const [{ items: t }, { items: o }] = await Promise.all([api('GET', '/tickets'), api('GET', '/orders')]);
+    $('#view').innerHTML = `<h2>Support</h2><div class="glass panel"><h3>New request</h3><div class="form"><label>Subject<input id="ts" maxlength="200"></label><label>Related order (optional)<select id="to"><option value="">None</option>${o.map(x => `<option value="${esc(x.id)}">Order ${esc(x.id.slice(0, 8))}</option>`).join('')}</select></label></div><label style="margin-top:12px">Message<textarea id="tb" rows="4" maxlength="5000"></textarea></label><div class="row" style="margin-top:12px"><button class="btn" id="tnew">Send</button></div></div>`
+      + table(['Ticket', 'Subject', 'Status', 'Updated', ''], t.map(x => `<tr><td>${esc(x.number)}</td><td>${esc(x.subject)}</td><td>${pill(x.status)}</td><td>${when(x.updated_at)}</td><td><button class="btn s o" data-tkt="${esc(x.id)}">Open</button></td></tr>`), 'No support requests yet.');
   },
   async profile() {
     me = await api('GET', '/me'); const v = k => esc(me[k] || '');
@@ -74,6 +80,22 @@ const VIEWS = {
   },
 };
 // The storefront keeps its quote list in localStorage (key sr_cart). When both live on one domain, carry it over once.
+// Uploads send the raw file bytes; the server checks the real file type, size and (optionally) scans for malware.
+async function upload(path, file) {
+  if (file.size > 5 * 1024 * 1024) throw new Error('file_too_large');
+  const r = await fetch('/api/v1' + path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/octet-stream', 'x-csrf-token': csrf, 'x-filename': encodeURIComponent(file.name) }, body: file });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || 'upload_failed'), { detail: j.detail }); return j;
+}
+const nl = s => esc(s).replace(/\n/g, '<br>');
+async function showTicket(id) {
+  const t = await api('GET', '/tickets/' + id), d = $('#dlg');
+  d.innerHTML = `<h3>${esc(t.number)} ${pill(t.status)}</h3><p class="muted">${esc(t.subject)}</p><div>${t.messages.map(m => `<div class="hit"><span><b>${m.staff ? 'Sri Ranga' : 'You'}</b> · ${when(m.created_at)}<br>${nl(m.body)}${m.file_id ? `<br><a target="_blank" rel="noopener" href="/api/v1/files/${esc(m.file_id)}">📎 ${esc(m.file_name)}</a>` : ''}</span></div>`).join('')}</div>`
+    + (t.status === 'closed' ? '<p class="muted">This request is closed. Please open a new one if you need more help.</p>' : `<label style="margin-top:12px">Reply<textarea id="tr" rows="3" maxlength="5000"></textarea></label><label>Attachment (PDF, PNG or JPG, max 5 MB)<input id="tf" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"></label><div class="row" style="margin-top:12px"><button class="btn" data-reply="${esc(id)}">Send reply</button><button class="btn o" data-close>Close</button></div>`);
+  if (!d.open) d.showModal();
+}
+function poDialog(id) {
+  const d = $('#dlg'); d.innerHTML = `<h3>Attach purchase order</h3><p class="muted">PDF, PNG or JPG, up to 5 MB. We use your PO number on the invoice.</p><label>PO number<input id="pon" maxlength="60"></label><label>File<input id="pof" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"></label><div class="row" style="margin-top:14px"><button class="btn" data-poup="${esc(id)}">Upload</button><button class="btn o" data-close>Close</button></div>`; d.showModal();
+}
 const loadRz = () => window.Razorpay ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://checkout.razorpay.com/v1/checkout.js'; s.onload = ok; s.onerror = () => no(new Error('checkout_unavailable')); document.head.appendChild(s); });
 async function pay(id) {
   const g = await api('POST', `/orders/${id}/pay`); await loadRz();
@@ -108,6 +130,11 @@ document.addEventListener('click', async e => {
     else if (d.tab) go(d.tab);
     else if (d.add) { const x = items.find(i => i.sku === d.add); x ? x.qty++ : items.push({ sku: d.add, name: d.n, qty: 1 }); drawSel(); toast('Added'); }
     else if (d.del) { items.splice(+d.del, 1); drawSel(); }
+    else if (d.po) poDialog(d.po);
+    else if (d.poup) { const f = $('#pof').files[0]; if (!f) return toast('Choose a file first.'); b.disabled = true; await upload(`/orders/${d.poup}/po?po_number=${encodeURIComponent($('#pon').value.trim())}`, f); $('#dlg').close(); toast('Purchase order uploaded'); go('orders'); }
+    else if (d.tkt) await showTicket(d.tkt);
+    else if (d.reply) { const body = $('#tr').value.trim(), f = $('#tf').files[0]; if (!body) return toast('Please type a message.'); b.disabled = true; const file_id = f ? (await upload(`/tickets/${d.reply}/files`, f)).id : undefined; await api('POST', `/tickets/${d.reply}/messages`, { body, ...(file_id ? { file_id } : {}) }); toast('Reply sent'); await showTicket(d.reply); }
+    else if (b.id === 'tnew') { const subject = $('#ts').value.trim(), body = $('#tb').value.trim(); if (subject.length < 3 || !body) return toast('Please add a subject and a message.'); b.disabled = true; const o = $('#to').value; const r = await api('POST', '/tickets', { subject, body, ...(o ? { order_id: o } : {}) }); toast(`Request ${r.number} sent. We will reply soon.`); go('support'); }
     else if (d.pay) { b.disabled = true; await pay(d.pay); }
     else if (d.rfq) await showRfq(d.rfq);
     else if (d.quote) await showQuote(d.quote);
