@@ -1,4 +1,170 @@
 'use strict';
+// ===== Sri Ranga UI: light/dark theme + glass dropdowns (shared by storefront, account and admin) =====
+(() => {
+  'use strict';
+  // ---------- theme ----------
+  const root = document.documentElement, KEY = 'sr_theme';
+  const saved = () => { try { const v = localStorage.getItem(KEY); return v === 'light' || v === 'dark' ? v : null; } catch (e) { return null; } };
+  const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  const applyTheme = (t, persist) => {
+    root.setAttribute('data-theme', t);
+    const m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.setAttribute('content', t === 'dark' ? '#1C130A' : '#FFF8EA');
+    document.querySelectorAll('[data-theme-toggle]').forEach(b => b.setAttribute('aria-pressed', String(t === 'dark')));
+    if (persist) { try { localStorage.setItem(KEY, t); } catch (e) { /* storage blocked: theme still applies for this visit */ } }
+  };
+  applyTheme(saved() || (mq && mq.matches ? 'dark' : 'light'), false);
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-theme-toggle]');
+    if (b) applyTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark', true);
+  });
+  if (mq && mq.addEventListener) mq.addEventListener('change', e => { if (!saved()) applyTheme(e.matches ? 'dark' : 'light', false); });
+
+  // ---------- glass dropdown (replaces the browser's un-styleable native <select> popup) ----------
+  if (!window.HTMLSelectElement) return;
+  const SP = HTMLSelectElement.prototype;
+  const vDesc = Object.getOwnPropertyDescriptor(SP, 'value'), iDesc = Object.getOwnPropertyDescriptor(SP, 'selectedIndex');
+  const hasPopover = typeof HTMLElement.prototype.showPopover === 'function';
+  const CHEV = '<svg class="sel-chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>';
+  let cur = null, seq = 0, typed = '', typedAt = 0;
+
+  const labelOf = sel => {
+    const a = sel.getAttribute('aria-label'); if (a) return a;
+    const l = sel.closest('label');
+    return l ? [...l.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(' ').trim() : '';
+  };
+  const refresh = sel => {
+    const st = sel._sr; if (!st) return;
+    const o = sel.options[sel.selectedIndex];
+    st.val.textContent = o ? o.textContent.trim() : '';
+    st.trig.classList.toggle('is-empty', !sel.value);
+    st.trig.setAttribute('aria-disabled', String(sel.disabled));
+    st.trig.tabIndex = sel.disabled ? -1 : 0;
+  };
+  const closePop = (refocus) => {
+    if (!cur) return;
+    const { sel, pop } = cur, st = sel._sr;
+    document.removeEventListener('pointerdown', onDoc, true);
+    window.removeEventListener('resize', onMove); window.removeEventListener('scroll', onMove, true);
+    if (hasPopover) { try { pop.hidePopover(); } catch (e) { /* already hidden */ } }
+    pop.remove(); cur = null;
+    if (st) { st.trig.setAttribute('aria-expanded', 'false'); st.trig.removeAttribute('aria-activedescendant'); if (refocus) st.trig.focus(); }
+  };
+  const onDoc = e => { if (cur && !cur.pop.contains(e.target) && !cur.sel._sr.trig.contains(e.target)) closePop(); };
+  let raf = 0;
+  const onMove = () => {
+    if (!cur) return;
+    if (!cur.sel._sr.trig.isConnected) return closePop();
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(place);
+  };
+  const place = () => {
+    if (!cur) return;
+    const { sel, pop } = cur, r = sel._sr.trig.getBoundingClientRect(), vh = window.innerHeight, vw = window.innerWidth;
+    pop.style.minWidth = r.width + 'px'; pop.style.maxWidth = Math.min(vw - 16, Math.max(r.width, 440)) + 'px';
+    pop.style.maxHeight = 'none';
+    const want = Math.min(pop.scrollHeight + 2, 300), below = vh - r.bottom - 10, above = r.top - 10;
+    const up = below < Math.min(want, 200) && above > below;
+    const mh = Math.max(110, Math.min(300, up ? above : below));
+    pop.style.maxHeight = mh + 'px';
+    const h = Math.min(pop.scrollHeight + 2, mh);
+    pop.style.left = Math.max(8, Math.min(r.left, vw - pop.offsetWidth - 8)) + 'px';
+    pop.style.top = Math.max(8, up ? r.top - h - 6 : r.bottom + 6) + 'px';
+  };
+  const setActive = (i, scroll) => {
+    if (!cur) return;
+    cur.act = i;
+    cur.opts.forEach((o, k) => o.el.classList.toggle('act', k === i));
+    const el = cur.opts[i] && cur.opts[i].el, trig = cur.sel._sr.trig;
+    if (el) { trig.setAttribute('aria-activedescendant', el.id); if (scroll) el.scrollIntoView({ block: 'nearest' }); }
+  };
+  const step = d => {
+    const n = cur.opts.length; if (!n) return;
+    let i = cur.act;
+    for (let k = 0; k < n; k++) { i = (i + d + n) % n; if (!cur.opts[i].opt.disabled) break; }
+    setActive(i, true);
+  };
+  const choose = i => {
+    if (!cur) return;
+    const { sel } = cur, o = cur.opts[i] && cur.opts[i].opt;
+    if (!o || o.disabled) return;
+    const changed = sel.selectedIndex !== o.index;
+    iDesc.set.call(sel, o.index); refresh(sel); closePop(true);
+    if (changed) { sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); }
+  };
+  const openPop = sel => {
+    const st = sel._sr; if (!st || sel.disabled) return;
+    if (cur) closePop();
+    const pop = document.createElement('ul'); pop.className = 'sel-pop'; pop.id = 'sel-pop-' + (++seq);
+    pop.setAttribute('role', 'listbox'); pop.setAttribute('aria-label', labelOf(sel) || 'Options');
+    const opts = [];
+    const add = (o, parent) => {
+      const li = document.createElement('li'); li.className = 'sel-opt'; li.id = pop.id + '-' + opts.length; li.setAttribute('role', 'option');
+      li.setAttribute('aria-selected', String(o.selected)); if (o.disabled) li.setAttribute('aria-disabled', 'true');
+      li.textContent = o.textContent.trim(); li.dataset.i = String(opts.length); parent.appendChild(li); opts.push({ opt: o, el: li });
+    };
+    [...sel.children].forEach(c => {
+      if (c.tagName === 'OPTGROUP') { const g = document.createElement('li'); g.className = 'sel-grp'; g.setAttribute('role', 'presentation'); g.textContent = c.label; pop.appendChild(g); [...c.children].forEach(o => add(o, pop)); }
+      else if (c.tagName === 'OPTION') add(c, pop);
+    });
+    pop.addEventListener('mousedown', e => e.preventDefault());           // keep focus on the control
+    pop.addEventListener('click', e => { const li = e.target.closest('.sel-opt'); if (li) choose(+li.dataset.i); });
+    pop.addEventListener('mousemove', e => { const li = e.target.closest('.sel-opt'); if (li && cur && cur.act !== +li.dataset.i) setActive(+li.dataset.i, false); });
+    if (hasPopover) pop.setAttribute('popover', 'manual');                 // top layer: never clipped by cards/tables, sits above dialogs
+    (st.trig.closest('dialog[open]') || document.body).appendChild(pop);
+    if (hasPopover) { try { pop.showPopover(); } catch (e) { /* falls back to fixed positioning */ } }
+    cur = { sel, pop, opts, act: 0 };
+    st.trig.setAttribute('aria-expanded', 'true'); st.trig.setAttribute('aria-controls', pop.id);
+    place(); setActive(Math.max(0, opts.findIndex(o => o.opt.selected)), true);
+    document.addEventListener('pointerdown', onDoc, true);
+    window.addEventListener('resize', onMove); window.addEventListener('scroll', onMove, true);
+  };
+  const typeahead = ch => {
+    const now = Date.now(); typed = now - typedAt > 700 ? ch : typed + ch; typedAt = now;
+    const n = cur.opts.length, q = typed.toLowerCase();
+    for (let k = 1; k <= n; k++) { const i = (cur.act + (typed.length > 1 ? 0 : k)) % n; if (!cur.opts[i].opt.disabled && cur.opts[i].el.textContent.toLowerCase().startsWith(q)) { setActive(i, true); return; } }
+  };
+
+  const build = sel => {
+    if (sel.dataset.ui || sel.multiple || sel.size > 1 || !sel.parentNode) return;
+    try {
+      sel.dataset.ui = '1';
+      const wrap = document.createElement('div'); wrap.className = 'sel';
+      sel.parentNode.insertBefore(wrap, sel); wrap.appendChild(sel);
+      sel.classList.add('sel-native'); sel.tabIndex = -1; sel.setAttribute('aria-hidden', 'true');
+      const trig = document.createElement('div'); trig.className = 'sel-trig'; trig.tabIndex = 0;
+      trig.setAttribute('role', 'combobox'); trig.setAttribute('aria-haspopup', 'listbox'); trig.setAttribute('aria-expanded', 'false');
+      const lab = labelOf(sel); if (lab) trig.setAttribute('aria-label', lab);
+      const val = document.createElement('span'); val.className = 'sel-val'; trig.appendChild(val); trig.insertAdjacentHTML('beforeend', CHEV);
+      wrap.appendChild(trig);
+      sel._sr = { trig, val };
+      // programmatic changes (el.value = x, el.selectedIndex = n) must update the custom control too
+      Object.defineProperty(sel, 'value', { configurable: true, get() { return vDesc.get.call(this); }, set(v) { vDesc.set.call(this, v); refresh(this); } });
+      Object.defineProperty(sel, 'selectedIndex', { configurable: true, get() { return iDesc.get.call(this); }, set(v) { iDesc.set.call(this, v); refresh(this); } });
+      new MutationObserver(() => { refresh(sel); if (cur && cur.sel === sel) closePop(); }).observe(sel, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+      trig.addEventListener('click', () => { if (cur && cur.sel === sel) closePop(); else openPop(sel); });
+      trig.addEventListener('keydown', e => {
+        const k = e.key, open = cur && cur.sel === sel;
+        if (!open) { if (k === 'ArrowDown' || k === 'ArrowUp' || k === 'Enter' || k === ' ') { e.preventDefault(); openPop(sel); } return; }
+        if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); closePop(true); }
+        else if (k === 'ArrowDown') { e.preventDefault(); step(1); }
+        else if (k === 'ArrowUp') { e.preventDefault(); step(-1); }
+        else if (k === 'Home') { e.preventDefault(); setActive(0, true); }
+        else if (k === 'End') { e.preventDefault(); setActive(cur.opts.length - 1, true); }
+        else if (k === 'Enter' || k === ' ') { e.preventDefault(); choose(cur.act); }
+        else if (k === 'Tab') closePop();
+        else if (k.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) typeahead(k);
+      });
+      const l = sel.closest('label');
+      if (l && !l._srl) { l._srl = 1; l.addEventListener('click', e => { if (l.querySelector('.sel-trig')) { e.preventDefault(); if (!e.target.closest('.sel')) l.querySelector('.sel-trig').focus(); } }); }
+      refresh(sel);
+    } catch (err) { /* never break the page: fall back to the native select */ }
+  };
+  const scan = n => { if (n.nodeType !== 1) return; if (n.tagName === 'SELECT') build(n); if (n.querySelectorAll) n.querySelectorAll('select').forEach(build); };
+  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(scan))).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('reset', e => setTimeout(() => { if (e.target.querySelectorAll) e.target.querySelectorAll('select').forEach(refresh); }, 0), true);
+  document.addEventListener('close', () => closePop(), true);   // a dialog closing takes its open dropdown with it
+  scan(document.body);
+})();
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const inr = p => '₹' + (p / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
