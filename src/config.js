@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { loadIntegrationConfig } from './integrations/config.js';
 const e = process.env;
 export const config = {
   env: e.NODE_ENV || 'development',
@@ -15,6 +16,7 @@ export const config = {
   supportEmail: e.SUPPORT_EMAIL || 'nithin@sri-ranga.com',
   supplierState: '29',
   publicUrl: (e.PUBLIC_URL || 'http://localhost:4000').replace(/\/$/, ''),
+  integrations: loadIntegrationConfig(e),
   mailFrom: e.MAIL_FROM || 'Sri Ranga Tech Solutions <nithin@sri-ranga.com>',
 };
 if (!config.databaseUrl) throw new Error('DATABASE_URL is required');

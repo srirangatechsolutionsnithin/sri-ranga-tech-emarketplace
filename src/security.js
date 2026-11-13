@@ -28,12 +28,12 @@ export const totpOk = (secret, code) => [-1, 0, 1].some(d => safeEq(totp(secret,
 export const PERMS = {
   super_admin: ['*'],
   product_manager: ['product:read', 'product:write'],
-  sales_manager: ['rfq:read', 'quotation:read', 'customer:read', 'product:read', 'ticket:read'],
+  sales_manager: ['rfq:read', 'quotation:read', 'customer:read', 'product:read', 'ticket:read', 'verification:read', 'verification:write'],
   quotation_manager: ['rfq:read', 'quotation:read', 'quotation:write', 'customer:read', 'product:read'],
   order_manager: ['order:read', 'order:write', 'quotation:read', 'invoice:read', 'credit_note:read'],
   support_engineer: ['rfq:read', 'customer:read', 'product:read', 'ticket:read', 'ticket:write'],
   finance_manager: ['order:read', 'quotation:read', 'payment:read', 'invoice:read', 'invoice:write', 'credit_note:read', 'credit_note:write', 'refund:write'],
-  auditor: ['audit:read', 'invoice:read', 'credit_note:read', 'ticket:read', 'rfq:read', 'quotation:read', 'order:read', 'product:read', 'customer:read'],
+  auditor: ['audit:read', 'compliance:read', 'verification:read', 'agreement:read', 'invoice:read', 'credit_note:read', 'ticket:read', 'rfq:read', 'quotation:read', 'order:read', 'product:read', 'customer:read'],
   customer: [],
 };
 export const can = (role, perm) => (PERMS[role] || []).some(p => p === '*' || p === perm);

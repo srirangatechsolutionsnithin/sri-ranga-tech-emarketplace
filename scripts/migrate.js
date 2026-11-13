@@ -2,6 +2,7 @@ import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath }
 import { pool } from '../src/db.js';
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'migrations');
 export async function migrate({ reset = false } = {}) {
+  if (reset && process.env.NODE_ENV === 'production') throw new Error('migrate reset is disabled when NODE_ENV=production');
   if (reset) await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   await pool.query('CREATE TABLE IF NOT EXISTS schema_migrations(name text PRIMARY KEY, at timestamptz DEFAULT now())');
   for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.sql')).sort()) {
