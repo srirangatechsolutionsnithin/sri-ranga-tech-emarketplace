@@ -9,11 +9,12 @@ jobs:
         env: { POSTGRES_USER: emarket, POSTGRES_PASSWORD: ci-only, POSTGRES_DB: emarket_test }
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U emarket" --health-interval 5s --health-retries 10
-    env: { DATABASE_URL: "postgres://emarket:ci-only@localhost:5432/emarket_test" }
+    env: { DATABASE_URL: "postgres://emarket:ci-only@localhost:5432/emarket_test", PGHOST: localhost, PGPORT: "5432", PGUSER: emarket, PGPASSWORD: ci-only }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
       - run: npm ci
       - run: npm test
       - run: npm audit --audit-level=high

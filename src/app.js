@@ -16,6 +16,9 @@ import { creditNotePdf } from './documents/creditnote.js';
 import { quotationPdf } from './documents/quotation.js';
 import { invoicePdf } from './documents/invoice.js';
 import { QUOTE_ISSUER } from './documents/issuer.js';
+import { requestContext, setActor } from './logging/context.js';
+import { createIntegrations } from './integrations/index.js';
+import { mountPublicCallbacks, mountIntegrationRoutes } from './routes/integrations.js';
 import { sha256, randomToken, safeEq, hashPassword, verifyPassword, passwordProblem, totpOk, can } from './security.js';
 
 const ADMIN_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'admin');
@@ -49,6 +52,9 @@ export function createApp() {
   const app = express();
   app.disable('x-powered-by');
   if (config.env === 'production') app.set('trust proxy', 1);
+  // Integrations (GST, DigiLocker, eSign, audit chain, log export). Providers stay disabled until configured; see docs/integrations.
+  const ia = createIntegrations({ db: pool, cfg: config.integrations, env: config.env, files: { put: putFile, get: getFile, scan }, supportEmail: config.supportEmail });
+  app.use(requestContext({ trustProxyHeaders: config.env === 'production' }));
   app.use(helmet({ contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } }, hsts: { maxAge: 31536000, includeSubDomains: true }, referrerPolicy: { policy: 'no-referrer' } }));
   app.use((req, res, next) => { // CORS allowlist; credentials only for listed origins
     const o = req.get('origin');
@@ -106,13 +112,14 @@ export function createApp() {
     res.json({ received: true, ...result });
   }));
 
+  mountPublicCallbacks(app, { ia, express, fail, ah, V: '/api/v1' }); // raw-body, signature-authenticated; must precede express.json
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
   app.use(ah(async (req, _res, next) => { // session lookup (opaque token, only its hash is stored)
     const sid = req.cookies?.sid;
     if (typeof sid === 'string' && sid.length < 100) {
       const { rows } = await pool.query('SELECT u.id,u.email,u.role,s.csrf FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=$1 AND NOT s.revoked AND s.expires_at>now()', [sha256(sid)]);
-      if (rows[0]) req.user = rows[0];
+      if (rows[0]) { req.user = rows[0]; setActor(req, rows[0], sid); }
     }
     next();
   }));
@@ -535,10 +542,12 @@ export function createApp() {
   app.get(`${V}/invoices/:id`, auth, ah(async (req, res) => { if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const i = await invFull(req.params.id, can(req.user.role, 'invoice:read') ? null : req.user.id); i ? res.json(i) : fail(res, 404, 'not_found'); }));
   app.get(`${V}/invoices/:id/pdf`, auth, ah(async (req, res) => { if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const i = await invFull(req.params.id, can(req.user.role, 'invoice:read') ? null : req.user.id); if (!i) return fail(res, 404, 'not_found'); sendPdf(res, await invoicePdf({ inv: i, lines: i.lines }), i.number); }));
 
+  mountIntegrationRoutes(app, { ia, auth, need, fail, parse, ah, z, V, pool, config, sha256, randomToken, STAFF, rateLimit, can, audit });
+
   app.use((_q, res) => fail(res, 404, 'not_found'));
   app.use((err, req, res, _next) => { // safe errors: log server-side without secrets, never leak internals
     if (err.type === 'entity.parse.failed' || err.type === 'entity.too.large') return fail(res, err.status || 400, err.type === 'entity.too.large' ? 'too_large' : 'invalid_request');
-    console.error(JSON.stringify({ level: 'error', path: req.path, msg: err.message })); fail(res, 500, 'server_error');
+    ia.logger.error('unhandled_error', { path: req.path, error: err.message, request_id: req.ctx?.requestId }); ia.audit.safeRecord({ category: 'application', eventType: 'error.unhandled', severity: 'error', outcome: 'error', errorCode: 'server_error', actorId: req.user?.id ?? null, detail: { path: req.path } }); fail(res, 500, 'server_error');
   });
   return app;
 }
