@@ -35,3 +35,6 @@ See `docs/compliance/REGULATORY_REQUIREMENTS.md` (API Setu subscription per API,
 
 ## Deployment
 New env keys are optional and default to "disabled". Migrations run through the existing `scripts/migrate.js`. See `docs/deployment/PRODUCTION_DEPLOYMENT_CHECKLIST.md`.
+
+## Update: user interface and decision gates (2026-11-17)
+Portal and admin screens, a decisions checklist (`GET /api/v1/admin/compliance/decisions`), agreement upload by raw PDF, a reviewer route for unverified signed copies, and an eSign agreement-type gate were added. See docs/integrations/UI_GUIDE.md.

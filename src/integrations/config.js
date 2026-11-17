@@ -22,7 +22,7 @@ export function loadIntegrationConfig(env = process.env) {
     dataKey: key(env, 'APP_DATA_KEY', false), subjectKey: key(env, 'DIGILOCKER_SUBJECT_KEY', false),
     gst: { ...gst, activeValues: list(env.GST_ACTIVE_VALUES || 'Active'), dailyLimit: +(env.GST_DAILY_LIMIT || 10), allowedHosts: [...hosts(gst.baseUrl), ...list(env.GST_ALLOWED_HOSTS)] },
     digilocker: { ...dl, trustedIssuers: json(env, 'DIGILOCKER_TRUSTED_ISSUERS', {}), allowedHosts: [...hosts(dl.authorizeUrl, dl.tokenUrl, dl.userinfoUrl, dl.revokeUrl, dl.documents?.listUrl), ...list(env.DIGILOCKER_ALLOWED_HOSTS)] },
-    esign: { ...es, ttlSeconds: +(env.ESIGN_TTL_SECONDS || 86400), allowedHosts: [...hosts(es.baseUrl), ...list(env.ESIGN_ALLOWED_HOSTS)] },
+    esign: { ...es, allowedKinds: list(env.ESIGN_ALLOWED_AGREEMENT_KINDS), ttlSeconds: +(env.ESIGN_TTL_SECONDS || 86400), allowedHosts: [...hosts(es.baseUrl), ...list(env.ESIGN_ALLOWED_HOSTS)] },
   };
   if (!(out.log.exportSlaHours > 0)) throw new Error('LOG_EXPORT_SLA_HOURS must be positive');
   for (const [name, c] of [['GST', out.gst], ['DIGILOCKER', out.digilocker], ['ESIGN', out.esign]]) if (prod && c.provider === 'mock') throw new Error(`${name} provider "mock" is not allowed in production`);

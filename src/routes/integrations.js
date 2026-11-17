@@ -3,6 +3,7 @@ import path from 'node:path';
 import { readManifest } from '../logging/exportManifest.js';
 import { CATEGORIES } from '../logging/audit.js';
 import { PURPOSES } from '../compliance/notices.js';
+import { DECISIONS } from '../compliance/decisions.js';
 // HTTP surface for GST verification, DigiLocker, consent, eSign, audit search/export and compliance monitoring.
 // Receives the app's own helpers (auth, need, fail, parse, ah, z, ...) so it follows the existing conventions and adds no second auth system.
 const HTTP = { invalid_transition: 409, not_found: 404, second_approver_required: 403, integrity_check_failed: 409, encryption_key_required: 503, manifest_missing: 409 };
@@ -17,7 +18,7 @@ export function mountPublicCallbacks(app, { ia, express, fail, ah, V }) {
   }));
 }
 
-export function mountIntegrationRoutes(app, { ia, auth, need, fail, parse, ah, z, V, pool, config, sha256, randomToken, STAFF, rateLimit, can, audit: legacyAudit }) {
+export function mountIntegrationRoutes(app, { ia, express, auth, need, fail, parse, ah, z, V, pool, config, sha256, randomToken, STAFF, rateLimit, can, audit: legacyAudit }) {
   const guard = fn => ah(async (req, res) => { try { await fn(req, res); } catch (e) { if (e?.code && (e.http || HTTP[e.code] || e.message === e.code)) return fail(res, e.http || HTTP[e.code] || 400, e.code); throw e; } });
   const verifyLimit = rateLimit({ windowMs: 15 * 60_000, limit: 20, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } });
   const dlLimit = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } });
@@ -26,6 +27,8 @@ export function mountIntegrationRoutes(app, { ia, auth, need, fail, parse, ah, z
 
   // session info for pages that arrive through a redirect (DigiLocker) and so never saw the login response
   app.get(`${V}/auth/session`, auth, (req, res) => res.json({ csrfToken: req.user.csrf, role: req.user.role }));
+  // public: lets the sign-in page decide whether to show the DigiLocker button. Reveals only on/off, nothing about configuration.
+  app.get(`${V}/digilocker/availability`, (_q, res) => res.json({ enabled: ia.status().digilocker.enabled }));
   app.get(`${V}/integrations/status`, auth, (_q, res) => res.json(ia.status()));
 
   // ---- consent (one purpose per record; no bundling) ----
@@ -78,9 +81,14 @@ export function mountIntegrationRoutes(app, { ia, auth, need, fail, parse, ah, z
   app.get(`${V}/digilocker/transactions/:id`, auth, guard(async (req, res) => { if (!idOk(req, res)) return; const t = await ia.digilocker.getOwn(uid(req), req.params.id); if (!t) return fail(res, 404, 'not_found'); res.json(t); }));
 
   // ---- Agreements and eSign ----
-  app.get(`${V}/agreements`, auth, guard(async (req, res) => res.json({ items: await ia.esign.listOwn(uid(req)) })));
+  app.get(`${V}/agreements`, auth, guard(async (req, res) => {
+    const items = await ia.esign.listOwn(uid(req));
+    const rq = (await pool.query(`SELECT DISTINCT ON (agreement_id) id, agreement_id, status, error_code, expires_at FROM esign_requests WHERE user_id=$1 ORDER BY agreement_id, created_at DESC`, [uid(req)])).rows;
+    const sg = new Set((await pool.query(`SELECT DISTINCT r.agreement_id FROM signed_documents s JOIN esign_requests r ON r.id=s.esign_request_id WHERE r.user_id=$1 AND s.verification_status='VERIFIED'`, [uid(req)])).rows.map(x => x.agreement_id));
+    res.json({ items: items.map(a => { const r = rq.find(x => x.agreement_id === a.id); return { ...a, request: r ? { id: r.id, status: r.status, errorCode: r.error_code, expiresAt: r.expires_at } : null, signedAvailable: sg.has(a.id) }; }), esignEnabled: ia.status().esign.enabled });
+  }));
   app.get(`${V}/agreements/:id/document`, auth, guard(async (req, res) => {
-    if (!idOk(req, res)) return; const which = req.query.which === 'signed' ? 'signed' : 'original';
+    if (!idOk(req, res)) return; const which = ['signed', 'review'].includes(req.query.which) ? req.query.which : 'original';
     const d = await ia.esign.getDocument({ agreementId: req.params.id, which, actor: { id: uid(req), role: req.user.role }, staffAllowed: can(req.user.role, 'agreement:read') });
     res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${d.name}"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }).send(d.buf);
   }));
@@ -90,9 +98,17 @@ export function mountIntegrationRoutes(app, { ia, auth, need, fail, parse, ah, z
   }));
   app.get(`${V}/esign/requests/:id`, auth, guard(async (req, res) => { if (!idOk(req, res)) return; const r = await ia.esign.getRequestOwn(uid(req), req.params.id); if (!r) return fail(res, 404, 'not_found'); res.json(r); }));
   app.post(`${V}/esign/requests/:id/cancel`, auth, guard(async (req, res) => { if (!idOk(req, res)) return; res.json(await ia.esign.cancel({ userId: uid(req), requestId: req.params.id })); }));
-  app.post(`${V}/admin/agreements`, need('agreement:write'), guard(async (req, res) => {
-    const b = parse(z.object({ kind: z.enum(['customer_onboarding', 'vendor', 'service', 'amc', 'purchase', 'quotation_acceptance', 'other']), userId: z.string().uuid(), title: z.string().trim().min(3).max(200), pdfBase64: z.string().min(16).max(14_000_000) }).strict(), req.body, res); if (!b) return;
-    res.status(201).json(await ia.esign.createAgreement({ kind: b.kind, userId: b.userId, title: b.title, pdf: Buffer.from(b.pdfBase64, 'base64'), createdBy: uid(req) }));
+  // The PDF is sent as the raw request body (application/pdf); the global JSON parser has a 100 KB cap, so base64-in-JSON would not fit.
+  app.post(`${V}/admin/agreements`, need('agreement:write'), express.raw({ type: 'application/pdf', limit: Math.max(config.maxUploadBytes, 5 * 1024 * 1024) }), guard(async (req, res) => {
+    const q = parse(z.object({ kind: z.enum(['customer_onboarding', 'vendor', 'service', 'amc', 'purchase', 'quotation_acceptance', 'other']), userId: z.string().uuid(), title: z.string().trim().min(3).max(200) }).strict(), req.query, res); if (!q) return;
+    if (!(ia.cfg.esign.allowedKinds || []).includes(q.kind)) return fail(res, 409, 'agreement_kind_not_approved'); // advocate decision gate: see /admin/compliance/decisions
+    if (!Buffer.isBuffer(req.body) || !req.body.length) return fail(res, 400, 'invalid_pdf');
+    res.status(201).json(await ia.esign.createAgreement({ kind: q.kind, userId: q.userId, title: q.title, pdf: req.body, createdBy: uid(req) }));
+  }));
+  app.get(`${V}/admin/customers/lookup`, need('customer:read'), guard(async (req, res) => {
+    const q = parse(z.object({ q: z.string().trim().min(3).max(100) }).strict(), req.query, res); if (!q) return;
+    const like = q.q.replace(/[\\%_]/g, m => '\\' + m) + '%';
+    res.json({ items: (await pool.query(`SELECT id, email, organisation FROM users WHERE role='customer' AND (lower(email) LIKE lower($1) OR lower(organisation) LIKE lower($1)) ORDER BY email LIMIT 10`, [like])).rows });
   }));
   app.get(`${V}/admin/esign/review`, need('agreement:write'), guard(async (_q, res) => res.json({ items: await ia.esign.reviewQueue() })));
   app.post(`${V}/admin/esign/requests/:id/review`, need('agreement:write'), guard(async (req, res) => {
@@ -122,12 +138,19 @@ export function mountIntegrationRoutes(app, { ia, auth, need, fail, parse, ah, z
     app.post(`${V}/admin/log-requests/:id/${name}`, need('audit:export'), guard(async (req, res) => { if (!idOk(req, res)) return; const r = await fn(req.params.id, uid(req)); res.json({ id: r.id, status: r.status, sourceGaps: r.source_gaps }); }));
   app.post(`${V}/admin/log-requests/:id/deliver`, need('audit:export'), guard(async (req, res) => { if (!idOk(req, res)) return; const b = parse(z.object({ deliveredTo: z.string().trim().min(3).max(200), note: z.string().max(500).optional() }).strict(), req.body, res); if (!b) return; const r = await ia.exportRequests.deliver(req.params.id, uid(req), b); res.json({ id: r.id, status: r.status, deliveredAt: r.delivered_at }); }));
   app.post(`${V}/admin/log-requests/:id/reject`, need('audit:export'), guard(async (req, res) => { if (!idOk(req, res)) return; const b = parse(z.object({ reason: z.string().trim().min(3).max(500) }).strict(), req.body, res); if (!b) return; const r = await ia.exportRequests.reject(req.params.id, uid(req), b.reason); res.json({ id: r.id, status: r.status }); }));
+  app.get(`${V}/admin/log-requests/:id`, need('audit:export'), guard(async (req, res) => {
+    if (!idOk(req, res)) return; const r = (await pool.query(`SELECT * FROM log_export_requests WHERE id=$1`, [req.params.id])).rows[0]; if (!r) return fail(res, 404, 'not_found');
+    let files = []; if (['exported', 'delivered'].includes(r.status) && r.export_path) { try { const m = readManifest(r.export_path, ia.cfg.log.exportKey); files = m.files.map(f => ({ file: f.file, name: f.plaintext_name, bytes: f.plaintext_bytes, sha256: f.plaintext_sha256, encrypted: !!f.encrypted })); files.push({ file: ia.cfg.log.exportKey ? 'MANIFEST.json.enc' : 'MANIFEST.json', name: 'manifest', manifest: true }); } catch { files = []; } }
+    res.json({ id: r.id, reference: r.reference, authority: r.requesting_authority, legalBasis: r.legal_basis, scope: r.scope, status: r.status, receivedAt: r.received_at, deadlineAt: r.deadline_at, authorizedAt: r.authorized_at, collectionCompletedAt: r.collection_completed_at, reviewCompletedAt: r.review_completed_at, exportGeneratedAt: r.export_generated_at, deliveredAt: r.delivered_at, deliveredTo: r.delivered_to, manifestSha256: r.manifest_sha256, sourceGaps: r.source_gaps, files });
+  }));
   app.get(`${V}/admin/log-requests/:id/files/:name`, need('audit:export'), guard(async (req, res) => {
     if (!idOk(req, res)) return; const r = (await pool.query(`SELECT id, status, export_path FROM log_export_requests WHERE id=$1`, [req.params.id])).rows[0]; if (!r || !['exported', 'delivered'].includes(r.status)) return fail(res, 404, 'not_found');
-    const m = readManifest(r.export_path, ia.cfg.log.exportKey), f = m.files.find(x => x.file === req.params.name); if (!f) return fail(res, 404, 'not_found'); // only files listed in the manifest; the name is never used as a path
+    const m = readManifest(r.export_path, ia.cfg.log.exportKey), MAN = ia.cfg.log.exportKey ? 'MANIFEST.json.enc' : 'MANIFEST.json', f = req.params.name === MAN ? { file: MAN } : m.files.find(x => x.file === req.params.name); if (!f) return fail(res, 404, 'not_found'); // only files listed in the manifest; the name is never used as a path
     await ia.audit.safeRecord({ category: 'admin', eventType: 'log_export.file_downloaded', actorId: uid(req), severity: 'notice', targetType: 'log_export_request', targetId: r.id, detail: { file: f.file } });
     res.set({ 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${f.file}"`, 'Cache-Control': 'no-store' }).send(fs.readFileSync(path.join(r.export_path, f.file)));
   }));
+
+  app.get(`${V}/admin/compliance/decisions`, need('compliance:read'), (_q, res) => res.json({ items: DECISIONS, esignAllowedKinds: ia.cfg.esign.allowedKinds || [], note: 'Checklist of who must decide what. It does not record that a decision was made.' }));
 
   // ---- compliance monitoring (aggregates only: no identifiers, documents or government numbers) ----
   app.get(`${V}/admin/compliance/summary`, need('compliance:read'), guard(async (_q, res) => {

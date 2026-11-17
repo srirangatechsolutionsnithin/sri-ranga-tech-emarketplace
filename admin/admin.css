@@ -359,3 +359,9 @@ th{padding:.6rem .8rem}td{padding:.55rem .8rem}
 .tile{padding:var(--sp-4) var(--sp-5)}
 .tile b{color:var(--accent-ink)}
 .bar nav button.on{box-shadow:inset 0 -2px 0 var(--saffron-light)}
+
+/* ---- GST review, agreements, audit and compliance screens ---- */
+.pill:is(.verified,.granted,.signed,.on,.within_sla,.success){background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok)}
+.pill:is(.requires_manual_review,.signing,.not_asked,.collected,.reviewed,.authorized,.received,.collecting,.exported,.pending,.denied){background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn)}
+.pill:is(.declined,.withdrawn,.off,.late,.overdue,.failure,.error){background:var(--danger-bg);border-color:var(--danger-line);color:var(--danger)}
+.btn[disabled]{opacity:.55;cursor:not-allowed}
