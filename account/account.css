@@ -352,3 +352,9 @@ td label>.sel,td .sel{margin-top:0}
 
 /* ---------- account: roomier, task-focused ---------- */
 .panel .btn.o{background:var(--btn-o-bg)}
+
+/* ---- verification, agreements and privacy screens ---- */
+.pill:is(.verified,.granted,.signed){background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok)}
+.pill:is(.requires_manual_review,.signing,.not_asked,.not\ asked){background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn)}
+.pill:is(.declined,.withdrawn){background:var(--danger-bg);border-color:var(--danger-line);color:var(--danger)}
+.panel .row .btn[disabled]{opacity:.55;cursor:not-allowed}

@@ -118,12 +118,14 @@ export function createEsignService({ db, audit, consent, provider, files, signat
     const owner = a && a.user_id === actor.id;
     if (!a || (!owner && !staffAllowed)) { await ev('document_access_denied', { category: 'authorization', severity: 'warning', outcome: 'denied', actorId: actor.id, targetType: 'agreement', targetId: agreementId }); throw err('not_found', 404); }
     let fileId, expected;
-    if (which === 'signed') { const sd = (await db.query(`SELECT s.* FROM signed_documents s JOIN esign_requests r ON r.id=s.esign_request_id WHERE r.agreement_id=$1 AND s.verification_status='VERIFIED' ORDER BY s.created_at DESC LIMIT 1`, [agreementId])).rows[0]; if (!sd) throw err('not_found', 404); fileId = sd.file_id; expected = sd.sha256; }
+    if (which === 'signed' || which === 'review') { // 'review' = a signed copy awaiting manual review; staff only, so a reviewer can read what they are approving
+      if (which === 'review' && !staffAllowed) throw err('not_found', 404);
+      const sd = (await db.query(`SELECT s.* FROM signed_documents s JOIN esign_requests r ON r.id=s.esign_request_id WHERE r.agreement_id=$1 AND s.verification_status=$2 ORDER BY s.created_at DESC LIMIT 1`, [agreementId, which === 'review' ? 'REQUIRES_MANUAL_REVIEW' : 'VERIFIED'])).rows[0]; if (!sd) throw err('not_found', 404); fileId = sd.file_id; expected = sd.sha256; }
     else { fileId = a.file_id; expected = a.sha256; }
     const buf = await files.get(fileId);
     if (sha(buf) !== expected) { await ev('document_integrity_mismatch', { category: 'security', severity: 'critical', outcome: 'failure', actorId: actor.id, targetType: 'agreement', targetId: agreementId, errorCode: 'stored_document_changed' }); throw err('document_integrity_failure', 409); }
     await ev('document_downloaded', { category: 'document_access', actorId: actor.id, targetType: 'agreement', targetId: agreementId, detail: { which, by_owner: owner } });
-    return { buf, name: a.title.replace(/[^\w\- ()]+/g, '_').slice(0, 80) + (which === 'signed' ? '-signed' : '') + '.pdf' };
+    return { buf, name: a.title.replace(/[^\w\- ()]+/g, '_').slice(0, 80) + (which === 'signed' ? '-signed' : which === 'review' ? '-signed-UNVERIFIED' : '') + '.pdf' };
   }
   const listOwn = async userId => (await db.query('SELECT * FROM agreements WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50', [userId])).rows.map(AG);
   const getRequestOwn = async (userId, id) => { const r = (await db.query('SELECT * FROM esign_requests WHERE id=$1 AND user_id=$2', [id, userId])).rows[0]; return r ? RQ(r) : null; };

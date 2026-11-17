@@ -542,7 +542,7 @@ export function createApp() {
   app.get(`${V}/invoices/:id`, auth, ah(async (req, res) => { if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const i = await invFull(req.params.id, can(req.user.role, 'invoice:read') ? null : req.user.id); i ? res.json(i) : fail(res, 404, 'not_found'); }));
   app.get(`${V}/invoices/:id/pdf`, auth, ah(async (req, res) => { if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const i = await invFull(req.params.id, can(req.user.role, 'invoice:read') ? null : req.user.id); if (!i) return fail(res, 404, 'not_found'); sendPdf(res, await invoicePdf({ inv: i, lines: i.lines }), i.number); }));
 
-  mountIntegrationRoutes(app, { ia, auth, need, fail, parse, ah, z, V, pool, config, sha256, randomToken, STAFF, rateLimit, can, audit });
+  mountIntegrationRoutes(app, { ia, express, auth, need, fail, parse, ah, z, V, pool, config, sha256, randomToken, STAFF, rateLimit, can, audit });
 
   app.use((_q, res) => fail(res, 404, 'not_found'));
   app.use((err, req, res, _next) => { // safe errors: log server-side without secrets, never leak internals

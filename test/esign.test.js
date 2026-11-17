@@ -99,6 +99,10 @@ test('no signature verifier wired, verifier crash, or fetch failure -> REQUIRES_
       await svc.start({ agreementId: ag.id, userId: u, consentAccepted: true }); const ref = provider.initiated[0].ref; provider.sign(ref, fakeSignedPdf(PDF)); provider.failFetch = fetchErr;
       const r = await send('e1', ref, 'signed'); assert.equal(r.status, 'REQUIRES_MANUAL_REVIEW'); assert.equal(r.errorCode, code); assert.equal(db.sql(`select status from agreements`), 'signing');
       assert.equal((await svc.reviewQueue()).length, 1); const rid = (await svc.reviewQueue())[0].id;
+      if (!fetchErr) { // a reviewer must be able to read the unverified signed copy; the customer must not get it through this path
+        const doc = await svc.getDocument({ agreementId: ag.id, which: 'review', actor: { id: staff, role: 'super_admin' }, staffAllowed: true }); assert.ok(doc.buf.length > 0); assert.match(doc.name, /UNVERIFIED/);
+        await assert.rejects(() => svc.getDocument({ agreementId: ag.id, which: 'review', actor: { id: u, role: 'customer' }, staffAllowed: false }), { code: 'not_found' });
+        await assert.rejects(() => svc.getDocument({ agreementId: ag.id, which: 'signed', actor: { id: u, role: 'customer' }, staffAllowed: false }), { code: 'not_found' }); }
       await assert.rejects(() => svc.manualReview({ requestId: rid, reviewerId: staff, decision: 'approve', note: '' }), { code: 'note_required' });
       if (fetchErr) { await assert.rejects(() => svc.manualReview({ requestId: rid, reviewerId: staff, decision: 'approve', note: 'looked at it' }), { code: 'no_signed_document' }); continue; }
       assert.equal((await svc.manualReview({ requestId: rid, reviewerId: staff, decision: 'approve', note: 'Verified externally in Adobe' })).status, 'VERIFIED'); assert.equal(db.sql(`select status from agreements`), 'signed');
