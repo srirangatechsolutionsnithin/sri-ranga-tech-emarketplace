@@ -19,7 +19,7 @@ import { QUOTE_ISSUER } from './documents/issuer.js';
 import { requestContext, setActor } from './logging/context.js';
 import { createIntegrations } from './integrations/index.js';
 import { mountPublicCallbacks, mountIntegrationRoutes } from './routes/integrations.js';
-import { sha256, randomToken, safeEq, hashPassword, verifyPassword, passwordProblem, totpOk, can } from './security.js';
+import { totpStep, normaliseBackup, hashBackup, sha256, randomToken, safeEq, hashPassword, verifyPassword, passwordProblem, totpOk, can } from './security.js';
 
 const ADMIN_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'admin');
 const ah = fn => (req, res, next) => fn(req, res, next).catch(next);
@@ -47,6 +47,7 @@ async function syncRefundStatus(c, orderId) {
 }
 const DUMMY_HASH = await hashPassword('dummy-password-for-timing');
 const STAFF = r => r !== 'customer';
+const SID = () => (config.env === 'production' ? '__Host-sid' : 'sid'); // __Host- prefix: Secure, path=/, no Domain, cannot be set by a subdomain
 
 export function createApp() {
   const app = express();
@@ -62,6 +63,8 @@ export function createApp() {
     if (req.method === 'OPTIONS') return res.sendStatus(204);
     next();
   });
+  app.use((_q, res, next) => { res.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(self)'); next(); });
+  app.use('/api/', (_q, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
   app.get('/healthz', ah(async (_q, res) => { await pool.query('SELECT 1'); res.json({ ok: true }); }));
 
   // Admin dashboard: static files served same-origin under /admin with a strict, route-specific CSP (no inline scripts).
@@ -116,10 +119,10 @@ export function createApp() {
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
   app.use(ah(async (req, _res, next) => { // session lookup (opaque token, only its hash is stored)
-    const sid = req.cookies?.sid;
+    const sid = req.cookies?.[SID()];
     if (typeof sid === 'string' && sid.length < 100) {
-      const { rows } = await pool.query('SELECT u.id,u.email,u.role,s.csrf FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=$1 AND NOT s.revoked AND s.expires_at>now()', [sha256(sid)]);
-      if (rows[0]) { req.user = rows[0]; setActor(req, rows[0], sid); }
+      const { rows } = await pool.query(`SELECT u.id,u.email,u.role,s.csrf FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=$1 AND NOT s.revoked AND s.expires_at>now() AND s.last_seen > now() - (CASE WHEN u.role='customer' THEN interval '2 hours' ELSE interval '30 minutes' END)`, [sha256(sid)]); // idle timeout: 2 h customers, 30 min staff
+      if (rows[0]) { req.user = rows[0]; setActor(req, rows[0], sid); await pool.query(`UPDATE sessions SET last_seen=now() WHERE id=$1 AND last_seen < now() - interval '1 minute'`, [sha256(sid)]); }
     }
     next();
   }));
@@ -131,7 +134,7 @@ export function createApp() {
   const auth = (req, res, next) => req.user ? next() : fail(res, 401, 'unauthenticated');
   const need = perm => (req, res, next) => !req.user ? fail(res, 401, 'unauthenticated') : can(req.user.role, perm) ? next() : fail(res, 403, 'forbidden');
   const authLimit = rateLimit({ windowMs: 15 * 60_000, limit: config.authRateMax, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } });
-  const apiLimit = rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } });
+  const apiLimit = rateLimit({ windowMs: 60_000, limit: config.apiRateMax, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } });
   app.use('/api/', apiLimit);
   const V = '/api/v1';
 
@@ -159,7 +162,7 @@ export function createApp() {
     res.json({ verified: true });
   }));
   app.post(`${V}/auth/login`, authLimit, ah(async (req, res) => {
-    const b = parse(z.object({ email: z.string().email().max(200), password: z.string().max(128), totp: z.string().regex(/^\d{6}$/).optional() }).strict(), req.body, res); if (!b) return;
+    const b = parse(z.object({ email: z.string().email().max(200), password: z.string().max(128), totp: z.string().regex(/^\d{6}$/).optional(), backup_code: z.string().regex(/^[A-Za-z2-7]{5}-?[A-Za-z2-7]{5}$/).optional() }).strict(), req.body, res); if (!b) return;
     const { rows } = await pool.query('SELECT * FROM users WHERE lower(email)=lower($1)', [b.email]);
     const u = rows[0];
     const ok = await verifyPassword(u?.password_hash ?? DUMMY_HASH, b.password);
@@ -167,7 +170,11 @@ export function createApp() {
     if (!u) return bad();
     if (u.locked_until && u.locked_until > new Date()) return fail(res, 423, 'account_locked');
     let pass = ok && u.email_verified;
-    if (pass && STAFF(u.role)) { if (!u.mfa_secret) return fail(res, 403, 'mfa_not_enrolled'); if (!b.totp) return fail(res, 401, 'mfa_required'); pass = totpOk(u.mfa_secret, b.totp); }
+    if (pass && STAFF(u.role)) {
+      if (!u.mfa_secret) return fail(res, 403, 'mfa_not_enrolled'); if (!b.totp && !b.backup_code) return fail(res, 401, 'mfa_required');
+      if (b.totp) { const step = totpStep(u.mfa_secret, b.totp); pass = !!step && (await pool.query('UPDATE users SET mfa_last_step=$1 WHERE id=$2 AND mfa_last_step<$1', [step, u.id])).rowCount === 1; } // each code works once
+      else { pass = (await pool.query('UPDATE mfa_backup_codes SET used_at=now() WHERE user_id=$1 AND code_hash=$2 AND used_at IS NULL', [u.id, hashBackup(b.backup_code)])).rowCount === 1; if (pass) await audit(pool, u.id, 'auth.backup_code_used', 'user', u.id); }
+    }
     if (!pass) {
       await pool.query(`UPDATE users SET failed_logins=failed_logins+1, locked_until=CASE WHEN failed_logins+1>=5 THEN now()+interval '15 minutes' ELSE locked_until END WHERE id=$1`, [u.id]);
       await audit(pool, u.id, 'auth.login_failed', 'user', u.id);
@@ -177,12 +184,12 @@ export function createApp() {
     await pool.query(`UPDATE users SET failed_logins=0, locked_until=NULL WHERE id=$1`, [u.id]);
     await pool.query(`INSERT INTO sessions(id,user_id,csrf,expires_at) VALUES($1,$2,$3,now()+interval '8 hours')`, [sha256(sid), u.id, csrf]);
     await audit(pool, u.id, 'auth.login', 'user', u.id);
-    res.cookie('sid', sid, { httpOnly: true, secure: config.env === 'production', sameSite: 'lax', maxAge: 8 * 3600_000, path: '/' });
+    res.cookie(SID(), sid, { httpOnly: true, secure: config.env === 'production', sameSite: 'lax', maxAge: 8 * 3600_000, path: '/' });
     res.json({ csrfToken: csrf, role: u.role });
   }));
   app.post(`${V}/auth/logout`, auth, ah(async (req, res) => {
-    await pool.query('UPDATE sessions SET revoked=true WHERE id=$1', [sha256(req.cookies.sid)]);
-    res.clearCookie('sid', { path: '/' }); res.json({ ok: true });
+    await pool.query('UPDATE sessions SET revoked=true WHERE id=$1', [sha256(req.cookies[SID()])]);
+    res.clearCookie(SID(), { path: '/' }); res.json({ ok: true });
   }));
   app.post(`${V}/auth/password-reset/request`, authLimit, ah(async (req, res) => {
     const b = parse(z.object({ email: z.string().email().max(200) }).strict(), req.body, res); if (!b) return;
@@ -203,6 +210,34 @@ export function createApp() {
       await audit(c, id, 'auth.password_reset', 'user', id); return true;
     });
     ok ? res.json({ ok: true }) : fail(res, 400, 'invalid_token');
+  }));
+  app.post(`${V}/me/password`, auth, authLimit, ah(async (req, res) => {
+    const b = parse(z.object({ current_password: z.string().max(128), new_password: z.string().max(128) }).strict(), req.body, res); if (!b) return;
+    const u = (await pool.query('SELECT password_hash,email FROM users WHERE id=$1', [req.user.id])).rows[0];
+    if (!(await verifyPassword(u.password_hash, b.current_password))) return fail(res, 400, 'wrong_password');
+    const p = passwordProblem(b.new_password, u.email); if (p) return fail(res, 400, 'weak_password', p); const hash = await hashPassword(b.new_password);
+    await tx(async c => { await c.query('UPDATE users SET password_hash=$1 WHERE id=$2', [hash, req.user.id]); await c.query('UPDATE sessions SET revoked=true WHERE user_id=$1 AND id<>$2', [req.user.id, sha256(req.cookies[SID()])]); await audit(c, req.user.id, 'auth.password_change', 'user', req.user.id); });
+    res.json({ ok: true });
+  }));
+  // Data access request (DPDP): everything held about the signed-in customer, as a download.
+  app.get(`${V}/me/export`, auth, ah(async (req, res) => {
+    const id = req.user.id, q = async (sql, p = [id]) => (await pool.query(sql, p)).rows;
+    const data = { exported_at: new Date().toISOString(), profile: (await q('SELECT id,email,role,full_name,organisation,phone,gstin,billing_address,billing_state,billing_pincode,created_at FROM users WHERE id=$1'))[0],
+      rfqs: await q('SELECT r.*, (SELECT json_agg(json_build_object(\'sku\',i.sku,\'qty\',i.qty)) FROM rfq_items i WHERE i.rfq_id=r.id) items FROM rfqs r WHERE user_id=$1'),
+      quotations: await q('SELECT q.* FROM quotations q JOIN rfqs r ON r.id=q.rfq_id WHERE r.user_id=$1 AND q.status<>\'draft\''), orders: await q('SELECT * FROM orders WHERE user_id=$1'),
+      invoices: await q('SELECT * FROM invoices WHERE user_id=$1'), tickets: await q('SELECT t.*, (SELECT json_agg(json_build_object(\'staff\',m.staff,\'body\',m.body,\'at\',m.created_at) ORDER BY m.id) FROM ticket_messages m WHERE m.ticket_id=t.id) messages FROM tickets t WHERE user_id=$1'),
+      files: await q('SELECT id,kind,name,mime,size_bytes,created_at FROM files WHERE owner_id=$1'),
+      // government-API features (identity and consent data the customer is entitled to see; subject hashes and provider tokens are not included)
+      consents: await q('SELECT purpose,status,notice_version,notice_sha256,created_at FROM consent_records WHERE user_id=$1 ORDER BY created_at'),
+      gst_verifications: await q('SELECT gstin,legal_name,trade_name,registration_status,verification_status,name_match,failure_code,verified_at,user_confirmed_at,created_at FROM business_verifications WHERE user_id=$1'),
+      digilocker_links: await q('SELECT linked_at,revoked_at FROM digilocker_links WHERE user_id=$1'),
+      digilocker_documents: await q('SELECT doc_type,issuer_id,issuer_name,status,retrieved_at,retention_until FROM digital_documents WHERE user_id=$1'),
+      agreements: await q('SELECT a.id,a.kind,a.title,a.status,a.sha256,a.created_at,(SELECT json_agg(json_build_object(\'status\',r.status,\'initiated_at\',r.initiated_at,\'completed_at\',r.completed_at)) FROM esign_requests r WHERE r.agreement_id=a.id AND r.user_id=a.user_id) esign FROM agreements a WHERE a.user_id=$1') };
+    await audit(pool, id, 'privacy.export', 'user', id); res.set({ 'Content-Disposition': 'attachment; filename="my-data.json"' }); res.json(data);
+  }));
+  app.post(`${V}/me/erasure-request`, auth, ah(async (req, res) => {
+    await tx(async c => { await email(c, config.supportEmail, `Data erasure request from ${req.user.email}`, `The customer ${req.user.email} asked for their personal data to be erased. Review statutory retention (GST invoices, credit notes) before acting.`, `${config.publicUrl}/admin/`); await audit(c, req.user.id, 'privacy.erasure_request', 'user', req.user.id); });
+    res.status(202).json({ message: 'Your request has been recorded. We will confirm which data can be erased; tax records such as invoices must be kept for the period required by law.' });
   }));
   app.get(`${V}/me`, auth, ah(async (req, res) => {
     const { rows } = await pool.query('SELECT id,email,role,full_name,organisation,phone,gstin,billing_address,billing_state,billing_pincode FROM users WHERE id=$1', [req.user.id]); res.json({ ...rows[0], csrfToken: req.user.csrf });
@@ -542,7 +577,7 @@ export function createApp() {
   app.get(`${V}/invoices/:id`, auth, ah(async (req, res) => { if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const i = await invFull(req.params.id, can(req.user.role, 'invoice:read') ? null : req.user.id); i ? res.json(i) : fail(res, 404, 'not_found'); }));
   app.get(`${V}/invoices/:id/pdf`, auth, ah(async (req, res) => { if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const i = await invFull(req.params.id, can(req.user.role, 'invoice:read') ? null : req.user.id); if (!i) return fail(res, 404, 'not_found'); sendPdf(res, await invoicePdf({ inv: i, lines: i.lines }), i.number); }));
 
-  mountIntegrationRoutes(app, { ia, express, auth, need, fail, parse, ah, z, V, pool, config, sha256, randomToken, STAFF, rateLimit, can, audit });
+  mountIntegrationRoutes(app, { ia, express, auth, need, fail, parse, ah, z, V, pool, config, sha256, randomToken, STAFF, SID, rateLimit, can, audit });
 
   app.use((_q, res) => fail(res, 404, 'not_found'));
   app.use((err, req, res, _next) => { // safe errors: log server-side without secrets, never leak internals

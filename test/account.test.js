@@ -47,5 +47,5 @@ test('portal carries over the storefront quote list (localStorage sr_cart) after
   const c = new Client(app.base); await c.loginCustomer('carry@x.in'); const sku = (await pool.query(`SELECT sku FROM products WHERE kind='product' ORDER BY sku LIMIT 1`)).rows[0].sku;
   const html = (await (await fetch(app.base + '/account/')).text()).replace(/<link[^>]*fonts\.googleapis[^>]*>/, ''); let jar = c.cookie;
   const dom = new JSDOM(html, { url: app.base + '/account/#new', runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w) { w.localStorage.setItem('sr_cart', JSON.stringify({ [sku]: 3, 'GONE-SKU': 1 })); w.fetch = async (u, o = {}) => fetch(new URL(u, app.base), { ...o, headers: { ...(o.headers || {}), cookie: jar } }); } });
-  const d = dom.window.document; await wait(() => d.querySelector('#sel table')); assert.equal(d.querySelector('[data-qty]').value, '3'); assert.equal(d.querySelectorAll('[data-qty]').length, 1); dom.window.close();
+  const d = dom.window.document; await wait(() => d.querySelector('#sel table')); assert.equal(d.querySelector('[data-qty]').value, '3'); assert.equal(d.querySelectorAll('[data-qty]').length, 1); await wait(() => d.querySelector('#hits').children.length); dom.window.close(); // let the portal's own catalogue search finish before the server stops
 });

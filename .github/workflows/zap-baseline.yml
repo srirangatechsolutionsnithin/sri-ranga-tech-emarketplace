@@ -1,0 +1,11 @@
+name: zap-baseline
+on:
+  workflow_dispatch:
+    inputs:
+      target: { description: "Staging URL to scan (never production)", required: true }
+jobs:
+  zap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: zaproxy/action-baseline@v0.12.0
+        with: { target: "${{ github.event.inputs.target }}", allow_issue_writing: false }

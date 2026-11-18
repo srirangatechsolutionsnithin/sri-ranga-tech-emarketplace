@@ -23,6 +23,9 @@ The last command prints a one-time password and an `otpauth://` link for your au
 4. Check: `https://sri-ranga.com/marketplace/`, `/account/`, `/admin/`, and that your main page still loads.
 Optional: restrict `/admin/` to your office IPs (see the comment in the config).
 
+## 3a. Staff backup codes
+`npm run staff` now prints 8 one-time backup codes with the password and authenticator link. Store them offline (not in chat or Git). Issue new ones any time with `docker compose ... exec api node scripts/staff-codes.js you@sri-ranga.com`.
+
 ## 3b. Email
 The `mail` container sends queued emails over SMTP. Check with `docker compose ... logs mail`. Register a test customer; the verification email should arrive within about 10 seconds. If it does not, check `SMTP_URL`, and `SELECT last_error FROM outbox WHERE sent_at IS NULL;`.
 
@@ -59,5 +62,5 @@ sudo crontab -e     # add the cron line shown at the top of deploy/backup.sh
 - [ ] CA has approved GST treatment and the **invoice number format** (GST allows 16 characters; `SRTS-INV-YYYYMM-001` is 19)
 - [ ] Backup ran, copied off-server, and a restore was verified
 - [ ] Privacy policy, terms, shipping, returns, warranty and refund pages reviewed by a lawyer and published
-- [ ] OWASP ZAP baseline scan run against staging; findings recorded
+- [ ] OWASP ZAP baseline scan run against staging (`./deploy/zap-baseline.sh https://staging.../marketplace/`); report kept; findings fixed or accepted in `docs/SECURITY.md`
 - [ ] Razorpay KYC done, test payment completed end to end, webhook delivered, then live keys set

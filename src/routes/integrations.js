@@ -18,7 +18,7 @@ export function mountPublicCallbacks(app, { ia, express, fail, ah, V }) {
   }));
 }
 
-export function mountIntegrationRoutes(app, { ia, express, auth, need, fail, parse, ah, z, V, pool, config, sha256, randomToken, STAFF, rateLimit, can, audit: legacyAudit }) {
+export function mountIntegrationRoutes(app, { ia, express, auth, need, fail, parse, ah, z, V, pool, config, sha256, randomToken, STAFF, SID, rateLimit, can, audit: legacyAudit }) {
   const guard = fn => ah(async (req, res) => { try { await fn(req, res); } catch (e) { if (e?.code && (e.http || HTTP[e.code] || e.message === e.code)) return fail(res, e.http || HTTP[e.code] || 400, e.code); throw e; } });
   const verifyLimit = rateLimit({ windowMs: 15 * 60_000, limit: 20, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } });
   const dlLimit = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } });
@@ -72,7 +72,7 @@ export function mountIntegrationRoutes(app, { ia, express, auth, need, fail, par
       const sid = randomToken(), csrf = randomToken();
       await pool.query(`INSERT INTO sessions(id,user_id,csrf,expires_at) VALUES($1,$2,$3,now()+interval '8 hours')`, [sha256(sid), r.userId, csrf]);
       await legacyAudit(pool, r.userId, 'auth.login', 'user', r.userId, { via: 'digilocker' });
-      res.cookie('sid', sid, { httpOnly: true, secure: config.env === 'production', sameSite: 'lax', maxAge: 8 * 3600_000, path: '/' });
+      res.cookie(SID(), sid, { httpOnly: true, secure: config.env === 'production', sameSite: 'lax', maxAge: 8 * 3600_000, path: '/' });
       return go('login_ok');
     }
     go(r.status === 'VERIFIED' ? 'ok' : r.status === 'CANCELLED' ? 'cancelled' : r.status === 'REQUIRES_MANUAL_REVIEW' ? 'review' : r.reason === 'not_linked' ? 'not_linked' : r.reason === 'conflict' ? 'conflict' : 'failed');

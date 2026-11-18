@@ -2,6 +2,7 @@
 // Verification, DigiLocker, agreements (eSign) and privacy screens for the customer portal.
 // Loaded after account.js and reuses its helpers (api, esc, toast, fail, table, go, TABS, VIEWS). It adds tabs only; nothing in account.js is replaced.
 (() => {
+  if (typeof VIEWS === 'undefined' || typeof go !== 'function' || typeof TABS === 'undefined') return; // not the page this file expects: do nothing
   const $$ = s => [...document.querySelectorAll(s)];
   const tp = s => `<span class="pill ${esc(String(s).toLowerCase().replace(/\s+/g, "_"))}">${esc(String(s).replace(/_/g, ' ').toLowerCase())}</span>`;
   const ERRX = {
@@ -47,7 +48,7 @@
     $('#view').innerHTML = `${banner}<h2>Verification</h2>
     <div class="glass panel"><h3>GST verification</h3><p class="muted">We check your GSTIN with the GST system and compare the registered name with your organisation. A verified GSTIN does not by itself change what you can do in your account.</p>
       ${st.gst.enabled ? '' : off('GST verification')}
-      <form id="t-gst" class="row" novalidate><label style="flex:1;min-width:14rem">GSTIN<input name="gstin" maxlength="15" autocomplete="off" required ${st.gst.enabled ? '' : 'disabled'} placeholder="15-character GSTIN"></label><button class="btn" ${st.gst.enabled ? '' : 'disabled'}>Verify</button></form>
+      <form id="t-gst" class="row" novalidate><label style="flex:1;min-width:14rem">GSTIN<input id="t-gstin" name="gstin" maxlength="15" autocomplete="off" required ${st.gst.enabled ? '' : 'disabled'} placeholder="15-character GSTIN"></label><button class="btn" ${st.gst.enabled ? '' : 'disabled'}>Verify</button></form>
       ${table(['GSTIN', 'Registered name', 'Status', 'Details', ''], gstRows, 'No GST checks yet.')}</div>
     <div class="glass panel"><h3>DigiLocker</h3><p class="muted">Use DigiLocker to sign in and to share documents you choose. You decide each time, and you can withdraw consent whenever you like. We keep only the document type, issuer, a fingerprint and the result of our check, never the document itself.</p>
       ${dlOn ? '' : off('DigiLocker')}

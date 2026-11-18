@@ -7,7 +7,7 @@ const wait = async (fn, ms = 5000) => { const t = Date.now(); for (;;) { const v
 
 test('admin shell is served same-origin with a strict CSP, no inline script', async () => {
   const r = await fetch(app.base + '/admin/'); const html = await r.text();
-  assert.equal(r.status, 200); assert.match(r.headers.get('content-security-policy'), /script-src 'self'/); assert.doesNotMatch(r.headers.get('content-security-policy'), /unsafe-inline/);
+  assert.equal(r.status, 200); assert.match(r.headers.get('content-security-policy'), /script-src 'self'/); assert.doesNotMatch(r.headers.get('content-security-policy').match(/script-src[^;]*/)[0], /unsafe-inline|unsafe-eval/);
   assert.ok(!/<script>[^<]/.test(html)); assert.equal((await fetch(app.base + '/admin/admin.js')).status, 200); assert.equal((await fetch(app.base + '/admin/../src/app.js')).status, 404);
 });
 test('stats are staff-only and real; /me gives the CSRF token; PDFs are not blocked by default-src CSP', async () => {

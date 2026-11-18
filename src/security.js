@@ -24,6 +24,12 @@ export function totp(secret, t = Date.now()) {
   const h = crypto.createHmac('sha1', b32dec(secret)).update(c).digest(); const o = h[19] & 15;
   return String((((h[o] & 127) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3]) % 1e6).padStart(6, '0');
 }
+// Returns the 30-second step the code belongs to (or null), so the caller can refuse a step that was already used.
+export function totpStep(secret, code) { for (const d of [-1, 0, 1]) { const step = Math.floor((Date.now() + d * 30000) / 30000); if (safeEq(totp(secret, step * 30000), String(code))) return step; } return null; }
+const B32A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+export const normaliseBackup = c => String(c).toUpperCase().replace(/[^A-Z2-7]/g, '');
+export function newBackupCodes(n = 8) { return Array.from({ length: n }, () => { const r = crypto.randomBytes(10); const s = [...r].map(b => B32A[b % 32]).join(''); return `${s.slice(0, 5)}-${s.slice(5)}`; }); }
+export const hashBackup = c => sha256('backup:' + normaliseBackup(c));
 export const totpOk = (secret, code) => [-1, 0, 1].some(d => safeEq(totp(secret, Date.now() + d * 30000), String(code)));
 export const PERMS = {
   super_admin: ['*'],

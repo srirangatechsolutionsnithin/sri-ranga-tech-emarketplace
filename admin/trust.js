@@ -3,6 +3,7 @@
 // Loaded after admin.js; it reuses api, esc, when, toast, fail, openDlg, go, TABS, ROLE_TABS and VIEWS, and only adds tabs.
 // The server enforces every permission; the tab lists below are a convenience.
 (() => {
+  if (typeof VIEWS === 'undefined' || typeof go !== 'function' || typeof TABS === 'undefined') return; // not the page this file expects: do nothing
   const $$ = s => [...document.querySelectorAll(s)];
   const tp = s => `<span class="pill ${esc(String(s).toLowerCase().replace(/\s+/g, '_'))}">${esc(String(s).replace(/_/g, ' ').toLowerCase())}</span>`;
   const note = (k, h) => `<div class="msg ${k}" role="status">${h}</div>`;
@@ -74,14 +75,15 @@
   // ---------- audit search + log requests ----------
   const CATS = ['application', 'authentication', 'authorization', 'security', 'api_integration', 'gst_verification', 'digilocker', 'document_access', 'esign', 'admin', 'infrastructure', 'deployment', 'business'];
   const evTable = items => tbl(['Time', 'Category', 'Event', 'Outcome', 'Request id'], items.map(a => `<tr><td>${when(a.at)}</td><td>${esc(a.category)}</td><td>${esc(a.event_type)}${a.error_code ? `<div class="muted">${esc(a.error_code)}</div>` : ''}</td><td>${tp(a.outcome)}</td><td class="muted">${esc(String(a.request_id || '').slice(0, 13))}</td></tr>`), 'No events match.');
+  let lastQuery = 'limit=25', lastVerifyHtml = ''; // kept so the 20-second live refresh does not wipe a search or a chain-check result
   VIEWS.trust_evidence = async () => {
-    const [ev, lr] = await Promise.all([soft(api('GET', '/admin/audit/events?limit=25')), soft(api('GET', '/admin/log-requests'))]);
+    const [ev, lr] = await Promise.all([soft(api('GET', '/admin/audit/events?' + lastQuery)), soft(api('GET', '/admin/log-requests'))]);
     const rows = (lr.items || []).map(r => `<tr><td>${esc(r.reference)}</td><td>${tp(r.status)}</td><td>${when(r.received_at)}</td><td>${r.delivered_at ? hrs(r.received_at, r.delivered_at) + ' h' : '—'}</td>
       <td>${r.within_sla === true ? tp('within sla') : r.within_sla === false ? tp('late') : r.overdue ? tp('overdue') : `due ${when(r.deadline_at)}`}</td><td><button class="btn o s" data-x="lr-open" data-id="${esc(r.id)}">Open</button></td></tr>`);
     $('#view').innerHTML = `<h2>Audit and log requests</h2>
     <div class="glass panel"><h3>Search the audit trail</h3><form id="t-sf" class="row" novalidate><label>Category<select name="category"><option value="">any</option>${CATS.map(c => `<option>${c}</option>`).join('')}</select></label>
       <label>From<input name="from" type="datetime-local"></label><label>To<input name="to" type="datetime-local"></label><label>Request or correlation id<input name="rid" maxlength="120"></label><button class="btn">Search</button><button type="button" class="btn o" data-x="verify">Check chain integrity</button></form>
-      <div id="t-vr"></div><div id="t-res">${denied(ev)}${ev.items ? evTable(ev.items) : ''}</div></div>
+      <div id="t-vr">${lastVerifyHtml}</div><div id="t-res">${denied(ev)}${ev.items ? evTable(ev.items) : ''}</div></div>
     <div class="glass panel"><h3>Authority log requests (4-hour target)</h3><p class="muted">Use this when a legally authorised authority asks for logs. Each step is recorded with its own time and the clock runs from when the request was received. See the SOP in docs/compliance.</p>
       <div class="row"><button class="btn" data-x="lr-new">New request</button></div>${denied(lr)}${tbl(['Reference', 'Status', 'Received', 'Time taken', 'SLA', ''], rows, 'No requests yet.')}</div>`;
   };
@@ -92,7 +94,7 @@
       const id = (f.rid || '').trim(); let items;
       if (id) { const a = new URLSearchParams(p), c = new URLSearchParams(p); a.set('requestId', id); c.set('correlationId', id); const [x, y] = await Promise.all([api('GET', '/admin/audit/events?' + a), api('GET', '/admin/audit/events?' + c)]); items = [...x.items, ...y.items.filter(i => !x.items.some(j => j.id === i.id))].sort((m, n) => n.id - m.id); }
       else items = (await api('GET', '/admin/audit/events?' + p)).items;
-      $('#t-res').innerHTML = evTable(items);
+      lastQuery = p.toString(); if (id) lastQuery = ''; $('#t-res').innerHTML = evTable(items); if (!lastQuery) lastQuery = 'limit=25';
     } catch (er) { bad(er); }
   });
   const lrDialog = async id => {
@@ -129,7 +131,7 @@
       if (d.x === 'gst-ok' || d.x === 'gst-no') noteDialog(d.x === 'gst-ok' ? 'Approve this GST registration' : 'Reject this GST registration', 'Say what you checked. The customer is not told the note.', async n => { await api('POST', `/admin/verifications/${d.id}/review`, { decision: d.x === 'gst-ok' ? 'approve' : 'reject', note: n }); toast('Saved.'); go('trust_verify'); });
       else if (d.x === 'es-ok' || d.x === 'es-no') noteDialog(d.x === 'es-ok' ? 'Approve this signed copy' : 'Reject this signed copy', d.x === 'es-ok' ? 'Approving marks the agreement as signed. Only approve after you checked the signature yourself.' : 'The agreement returns to “ready to sign” so the customer can try again.', async n => { await api('POST', `/admin/esign/requests/${d.id}/review`, { decision: d.x === 'es-ok' ? 'approve' : 'reject', note: n }); toast('Saved.'); go('trust_agree'); });
       else if (d.x === 'pick') { $('#t-uid').value = d.id; $('#t-cq').value = b.textContent; $('#t-cr').innerHTML = `<span class="muted">Selected: ${esc(b.textContent)}</span>`; }
-      else if (d.x === 'verify') { b.disabled = true; const r = await api('GET', '/admin/audit/verify'); $('#t-vr').innerHTML = note(r.intact ? 'ok' : 'err', r.intact ? `Chain intact: ${r.checked} events checked.` : `<b>Chain broken</b> at event ${esc(r.firstBadId)}. Treat as a security incident and preserve evidence.`); b.disabled = false; }
+      else if (d.x === 'verify') { b.disabled = true; const r = await api('GET', '/admin/audit/verify'); lastVerifyHtml = note(r.intact ? 'ok' : 'err', r.intact ? `Chain intact: ${r.checked} events checked.` : `<b>Chain broken</b> at event ${esc(r.firstBadId)}. Treat as a security incident and preserve evidence.`); $('#t-vr').innerHTML = lastVerifyHtml; b.disabled = false; }
       else if (d.x === 'lr-open') await lrDialog(d.id);
       else if (d.x === 'lr-step') { b.disabled = true; await api('POST', `/admin/log-requests/${d.id}/${d.s}`); toast('Done.'); await lrDialog(d.id); }
       else if (d.x === 'lr-reject') noteDialog('Reject log request', 'Give the reason (for example: outside scope or not lawful).', async n => { await api('POST', `/admin/log-requests/${d.id}/reject`, { reason: n }); toast('Request rejected.'); go('trust_evidence'); });

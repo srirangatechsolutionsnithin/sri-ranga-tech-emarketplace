@@ -26,6 +26,14 @@ DATABASE_URL=postgres://.../emarket_test npm test   # WARNING: resets the public
 | Audit | auth, RFQ, quotation, price, order and payment events in `audit_log` |
 | Ops | Dockerfile, compose, CI (tests, npm audit, Semgrep, Gitleaks), health check, migrations |
 
+## Security hardening, live refresh (added in 0.9)
+- **Staff sign-in:** each TOTP code works once (replay blocked) and 8 one-time **backup codes** are issued by `npm run staff` (new codes: `npm run staff:codes -- you@sri-ranga.com`). The admin sign-in page has a *Use a backup code instead* switch.
+- **Sessions:** idle timeout (2 h customers, 30 min staff); in production the cookie is `__Host-sid`; changing a password (`POST /api/v1/me/password`, Profile tab) signs out other devices; `Permissions-Policy` and `Cache-Control: no-store` on all API responses.
+- **Privacy:** `GET /api/v1/me/export` (download my data) and `POST /api/v1/me/erasure-request`.
+- **Security tests and report:** `test/security.test.js` (route authorization matrix, headers and cookies, MFA, idle timeout, fuzzing, stored XSS), `npm run lint`, and `docs/SECURITY.md` (evidence, OWASP mapping, open risks). A ZAP baseline script and manual GitHub workflow are included but untested.
+- **Live refresh:** `admin/enhancements.js` and `account/enhancements.js` refresh the open list every 20 s (and when the tab regains focus) without a page reload, never while someone is typing, a dialog is open, or an RFQ is open for editing. They are loaded by one extra line in each `index.html` (`<script src="enhancements.js"></script>` after the main script) and change no existing file. They also add the backup-code switch (admin) and a Security & privacy panel on the Profile tab (account).
+- Run `npm run migrate` (applies `011_hardening.sql`).
+
 ## Uploads and support tickets (added in 0.8)
 - **Datasheets:** product managers upload an official PDF per product (admin, Products tab). Customers download it from `GET /api/v1/catalogue/:sku/datasheet`; the catalogue flags `has_datasheet`.
 - **Purchase orders:** customers attach PDF/PNG/JPG purchase orders to an order (Orders tab, *Attach PO*, up to 5 per order) with a PO number, which becomes the default PO number on the invoice. Order, finance and super-admin staff can open them in the admin.
