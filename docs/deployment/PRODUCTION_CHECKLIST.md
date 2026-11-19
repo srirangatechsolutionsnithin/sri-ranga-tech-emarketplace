@@ -1,7 +1,7 @@
 # Production deployment checklist
 
 - [ ] Run `npm ci`, `npm test`, `npm audit` in CI with PostgreSQL and `psql` available (the new SQL tests need the client).
-- [ ] Back up the database, then `npm run migrate` (007 to 010 are additive; reverse scripts in `migrations/down/`). Never run `migrate reset` (blocked in production).
+- [ ] Back up the database, then `npm run migrate` (007 to 011 are additive; 007 to 010 have reverse scripts in `migrations/down/`; 011 is the v0.9 hardening migration: TOTP replay guard, session idle timeout, MFA backup codes). Never run `migrate reset` (blocked in production).
 - [ ] Generate and store in a secrets manager: `APP_DATA_KEY`, `DIGILOCKER_SUBJECT_KEY`, `LOG_EXPORT_KEY`. Back them up separately; losing `LOG_EXPORT_KEY` makes exports unreadable.
 - [ ] `NODE_ENV=production`, `LOG_RETENTION_DAYS>=180`, servers on NTP, database and log storage located in India.
 - [ ] Schedule `node scripts/log-sla-check.js` every 5 minutes.

@@ -38,3 +38,6 @@ New env keys are optional and default to "disabled". Migrations run through the 
 
 ## Update: user interface and decision gates (2026-11-17)
 Portal and admin screens, a decisions checklist (`GET /api/v1/admin/compliance/decisions`), agreement upload by raw PDF, a reviewer route for unverified signed copies, and an eSign agreement-type gate were added. See docs/integrations/UI_GUIDE.md.
+
+## Update: v0.9 hardening merged (2026-11-18)
+The v0.9 hardening release (MFA backup codes, TOTP replay protection, idle timeouts, `__Host-sid` cookie in production, password change, data export and erasure request, live refresh, lint, ZAP workflow) was merged on top of this work. Interactions handled: its migration was renumbered 007 -> 011 (007 is the audit chain); the DigiLocker login session uses the same cookie name helper; log redaction drops backup codes; the data export also includes consents, GST checks, DigiLocker metadata and agreements; the four intentionally public integration routes were added to the security test's public list.

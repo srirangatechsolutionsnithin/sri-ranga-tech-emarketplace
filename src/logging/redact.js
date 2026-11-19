@@ -1,7 +1,7 @@
 // Keeps secrets and government identifiers out of logs, audit events and exports.
 // Default posture: unknown keys are kept, known sensitive keys are removed, identifiers are masked, and sensitive-looking strings are scrubbed.
 const DROP = new Set(['password', 'passwd', 'pwd', 'newpassword', 'currentpassword', 'secret', 'clientsecret', 'client_secret', 'token', 'accesstoken', 'refreshtoken', 'idtoken', 'access_token', 'refresh_token', 'id_token',
-  'code', 'authcode', 'authorizationcode', 'codeverifier', 'code_verifier', 'authorization', 'cookie', 'setcookie', 'otp', 'totp', 'mfasecret', 'mfa_secret', 'pin', 'apikey', 'api_key', 'privatekey', 'private_key',
+  'code', 'authcode', 'authorizationcode', 'codeverifier', 'code_verifier', 'authorization', 'cookie', 'setcookie', 'otp', 'totp', 'backup_code', 'backupcode', 'mfa_last_step', 'mfasecret', 'mfa_secret', 'pin', 'apikey', 'api_key', 'privatekey', 'private_key',
   'aadhaar', 'aadhar', 'aadhaarnumber', 'uid', 'csrf', 'csrftoken', 'sid', 'sessionid', 'signature', 'xsignature', 'cvv', 'cardnumber', 'nonce', 'state', 'hmac']);
 const norm = k => String(k).toLowerCase().replace(/[^a-z0-9_]/g, '');
 export const maskKeepEnd = (v, n) => { const s = String(v); return s.length <= n ? '*'.repeat(s.length) : '*'.repeat(s.length - n) + s.slice(-n); };
