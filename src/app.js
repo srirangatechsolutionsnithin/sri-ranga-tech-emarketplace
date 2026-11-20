@@ -268,6 +268,79 @@ export function createApp() {
     r ? res.json({ ok: true }) : fail(res, 404, 'not_found');
   }));
 
+  // ---------- Customer directory (staff, read-only; never exposes credentials or MFA data) ----------
+  const maskG = g => g ? g.slice(0, 2) + '*'.repeat(Math.max(0, g.length - 5)) + g.slice(-3) : null;
+  app.get(`${V}/admin/customers`, need('customer:read'), ah(async (req, res) => {
+    const q = parse(z.object({ q: z.string().trim().max(100).optional(), limit: z.coerce.number().int().min(1).max(100).default(50), offset: z.coerce.number().int().min(0).max(100000).default(0) }).strict(), req.query, res); if (!q) return;
+    const like = q.q ? '%' + q.q.replace(/[\\%_]/g, m => '\\' + m) + '%' : null;
+    const rows = (await pool.query(`SELECT u.id,u.email,u.full_name,u.organisation,u.phone,u.gstin,u.email_verified,u.created_at,
+        (SELECT count(*)::int FROM rfqs r WHERE r.user_id=u.id) rfq_count, (SELECT count(*)::int FROM orders o WHERE o.user_id=u.id) order_count,
+        (SELECT bv.verification_status FROM business_verifications bv WHERE bv.user_id=u.id ORDER BY bv.updated_at DESC LIMIT 1) gst_status
+      FROM users u WHERE u.role='customer' AND ($1::text IS NULL OR u.email ILIKE $1 OR u.organisation ILIKE $1 OR u.full_name ILIKE $1 OR u.phone ILIKE $1)
+      ORDER BY u.created_at DESC LIMIT $2 OFFSET $3`, [like, q.limit, q.offset])).rows;
+    res.json({ items: rows.map(r => ({ ...r, gstin: maskG(r.gstin) })) });
+  }));
+  app.get(`${V}/admin/customers/:id`, need('customer:read'), ah(async (req, res, next) => {
+    if (!z.string().uuid().safeParse(req.params.id).success) return next('route');
+    const u = (await pool.query(`SELECT id,email,full_name,organisation,phone,gstin,billing_address,billing_state,billing_pincode,email_verified,created_at FROM users WHERE id=$1 AND role='customer'`, [req.params.id])).rows[0]; if (!u) return fail(res, 404, 'not_found');
+    const [rfqs, orders, tickets, gst] = await Promise.all([
+      pool.query('SELECT id,number,status,created_at FROM rfqs WHERE user_id=$1 ORDER BY created_at DESC LIMIT 20', [u.id]),
+      pool.query('SELECT id,status,total_paise,created_at FROM orders WHERE user_id=$1 ORDER BY created_at DESC LIMIT 20', [u.id]),
+      pool.query('SELECT id,number,subject,category,status,updated_at FROM tickets WHERE user_id=$1 ORDER BY updated_at DESC LIMIT 20', [u.id]),
+      pool.query('SELECT gstin,legal_name,verification_status,last_verified_at FROM business_verifications WHERE user_id=$1 ORDER BY updated_at DESC LIMIT 5', [u.id])]);
+    res.json({ ...u, gstin: maskG(u.gstin), rfqs: rfqs.rows, orders: orders.rows, tickets: tickets.rows, verifications: gst.rows.map(g => ({ ...g, gstin: maskG(g.gstin) })) });
+  }));
+
+  // ---------- Vendors and distributors (staff only) ----------
+  const vendorZ = z.object({ name: z.string().trim().min(2).max(200), kind: z.enum(['vendor', 'distributor']), status: z.enum(['pending', 'active', 'inactive']).optional(), contact_name: z.string().trim().max(200).optional(), email: z.string().trim().toLowerCase().email().max(254).optional(), phone: z.string().trim().max(30).optional(), gstin: gstinZ.optional(), city: z.string().trim().max(100).optional(), state: z.string().trim().max(100).optional(), notes: z.string().trim().max(2000).optional() }).strict();
+  const VCOLS = 'id,name,kind,status,contact_name,email,phone,gstin,city,state,notes,created_at,updated_at';
+  app.get(`${V}/admin/vendors`, need('vendor:read'), ah(async (req, res) => {
+    const kind = ['vendor', 'distributor'].includes(req.query.kind) ? req.query.kind : null, status = ['pending', 'active', 'inactive'].includes(req.query.status) ? req.query.status : null;
+    res.json({ items: (await pool.query(`SELECT ${VCOLS}, (SELECT count(*)::int FROM vendor_products vp WHERE vp.vendor_id=vendors.id) AS product_count FROM vendors WHERE ($1::text IS NULL OR kind=$1) AND ($2::text IS NULL OR status=$2) ORDER BY name LIMIT 500`, [kind, status])).rows });
+  }));
+  app.post(`${V}/admin/vendors`, need('vendor:write'), ah(async (req, res) => {
+    const b = parse(vendorZ, req.body, res); if (!b) return;
+    const r = await tx(async c => {
+      if (b.gstin && (await c.query('SELECT 1 FROM vendors WHERE gstin=$1', [b.gstin])).rows[0]) return 'duplicate';
+      const v = (await c.query('INSERT INTO vendors(name,kind,status,contact_name,email,phone,gstin,city,state,notes,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id', [b.name, b.kind, b.status ?? 'pending', b.contact_name ?? null, b.email ?? null, b.phone ?? null, b.gstin ?? null, b.city ?? null, b.state ?? null, b.notes ?? null, req.user.id])).rows[0];
+      await audit(c, req.user.id, 'vendor.create', 'vendor', v.id, { name: b.name, kind: b.kind }); return v;
+    });
+    r === 'duplicate' ? fail(res, 409, 'duplicate_gstin') : res.status(201).json(r);
+  }));
+  app.get(`${V}/admin/vendors/:id`, need('vendor:read'), ah(async (req, res) => {
+    if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const v = (await pool.query(`SELECT ${VCOLS} FROM vendors WHERE id=$1`, [req.params.id])).rows[0]; if (!v) return fail(res, 404, 'not_found');
+    res.json({ ...v, products: (await pool.query('SELECT vp.sku,p.name,p.brand,p.model,vp.lead_time_days,vp.note FROM vendor_products vp JOIN products p ON p.sku=vp.sku WHERE vp.vendor_id=$1 ORDER BY vp.sku', [v.id])).rows });
+  }));
+  app.patch(`${V}/admin/vendors/:id`, need('vendor:write'), ah(async (req, res) => {
+    if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const b = parse(vendorZ.partial().strict(), req.body, res); if (!b) return;
+    const r = await tx(async c => {
+      const old = (await c.query('SELECT id FROM vendors WHERE id=$1 FOR UPDATE', [req.params.id])).rows[0]; if (!old) return null;
+      if (b.gstin && (await c.query('SELECT 1 FROM vendors WHERE gstin=$1 AND id<>$2', [b.gstin, req.params.id])).rows[0]) return 'duplicate';
+      const has = k => k in b;
+      await c.query(`UPDATE vendors SET name=COALESCE($2,name), kind=COALESCE($3,kind), status=COALESCE($4,status), contact_name=CASE WHEN $5 THEN $6 ELSE contact_name END, email=CASE WHEN $7 THEN $8 ELSE email END, phone=CASE WHEN $9 THEN $10 ELSE phone END, gstin=CASE WHEN $11 THEN $12 ELSE gstin END, city=CASE WHEN $13 THEN $14 ELSE city END, state=CASE WHEN $15 THEN $16 ELSE state END, notes=CASE WHEN $17 THEN $18 ELSE notes END, updated_at=now() WHERE id=$1`,
+        [req.params.id, b.name ?? null, b.kind ?? null, b.status ?? null, has('contact_name'), b.contact_name ?? null, has('email'), b.email ?? null, has('phone'), b.phone ?? null, has('gstin'), b.gstin ?? null, has('city'), b.city ?? null, has('state'), b.state ?? null, has('notes'), b.notes ?? null]);
+      await audit(c, req.user.id, 'vendor.update', 'vendor', req.params.id, { fields: Object.keys(b) }); return true;
+    });
+    r === 'duplicate' ? fail(res, 409, 'duplicate_gstin') : r ? res.json({ ok: true }) : fail(res, 404, 'not_found');
+  }));
+  app.put(`${V}/admin/vendors/:id/products/:sku`, need('vendor:write'), ah(async (req, res) => {
+    if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const b = parse(z.object({ lead_time_days: z.number().int().min(0).max(365).nullable().optional(), note: z.string().trim().max(500).optional() }).strict(), req.body ?? {}, res); if (!b) return;
+    const r = await tx(async c => {
+      if (!(await c.query('SELECT 1 FROM vendors WHERE id=$1', [req.params.id])).rows[0] || !(await c.query('SELECT 1 FROM products WHERE sku=$1', [req.params.sku])).rows[0]) return null;
+      await c.query('INSERT INTO vendor_products(vendor_id,sku,lead_time_days,note) VALUES($1,$2,$3,$4) ON CONFLICT (vendor_id,sku) DO UPDATE SET lead_time_days=EXCLUDED.lead_time_days, note=EXCLUDED.note', [req.params.id, req.params.sku, b.lead_time_days ?? null, b.note ?? null]);
+      await audit(c, req.user.id, 'vendor.product.set', 'vendor', req.params.id, { sku: req.params.sku }); return true;
+    });
+    r ? res.json({ ok: true }) : fail(res, 404, 'not_found');
+  }));
+  app.delete(`${V}/admin/vendors/:id/products/:sku`, need('vendor:write'), ah(async (req, res) => {
+    if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const r = await tx(async c => { const d = await c.query('DELETE FROM vendor_products WHERE vendor_id=$1 AND sku=$2', [req.params.id, req.params.sku]); if (!d.rowCount) return null; await audit(c, req.user.id, 'vendor.product.remove', 'vendor', req.params.id, { sku: req.params.sku }); return true; });
+    r ? res.json({ ok: true }) : fail(res, 404, 'not_found');
+  }));
+
   // ---------- RFQ (customer-owned) ----------
   const rfqZ = z.object({ items: z.array(z.object({ sku: z.string().max(40), qty: z.number().int().min(1).max(10000) }).strict()).min(1).max(100), delivery_location: z.string().trim().min(3).max(500), gstin: gstinZ.optional(), place_of_supply: z.string().regex(/^\d{2}$/).optional(), installation: z.boolean().default(false), notes: z.string().max(2000).optional() }).strict();
   app.post(`${V}/rfqs`, auth, ah(async (req, res) => {
@@ -428,18 +501,18 @@ export function createApp() {
     await c.query('UPDATE tickets SET status=$2, updated_at=now() WHERE id=$1', [t.id, staff ? 'pending_customer' : 'open']); return true;
   };
   app.post(`${V}/tickets`, auth, ah(async (req, res) => {
-    const b = parse(z.object({ subject: z.string().trim().min(3).max(200), body: z.string().trim().min(1).max(5000), order_id: z.string().uuid().optional() }).strict(), req.body, res); if (!b) return;
+    const b = parse(z.object({ subject: z.string().trim().min(3).max(200), body: z.string().trim().min(1).max(5000), order_id: z.string().uuid().optional(), category: z.enum(['general', 'installation', 'amc', 'warranty']).default('general') }).strict(), req.body, res); if (!b) return;
     if (Number((await pool.query(`SELECT count(*) c FROM tickets WHERE user_id=$1 AND created_at > now() - interval '1 hour'`, [req.user.id])).rows[0].c) >= 10) return fail(res, 429, 'rate_limited');
     if (b.order_id && !(await ownOrder(b.order_id, req.user.id))) return fail(res, 404, 'not_found');
     const r = await tx(async c => {
       const number = `SRTS-TKT-${ym()}-${await nextNo(c, 'tkt-' + ym(), 3)}`;
-      const t = (await c.query('INSERT INTO tickets(number,user_id,order_id,subject) VALUES($1,$2,$3,$4) RETURNING id,number', [number, req.user.id, b.order_id ?? null, b.subject])).rows[0];
+      const t = (await c.query('INSERT INTO tickets(number,user_id,order_id,subject,category) VALUES($1,$2,$3,$4,$5) RETURNING id,number', [number, req.user.id, b.order_id ?? null, b.subject, b.category])).rows[0];
       await c.query('INSERT INTO ticket_messages(ticket_id,author_id,staff,body) VALUES($1,$2,false,$3)', [t.id, req.user.id, b.body]);
-      await email(c, config.supportEmail, `New support ticket ${number}`, `${b.subject}\n\nFrom: ${req.user.email}`, `${config.publicUrl}/admin/`); await audit(c, req.user.id, 'ticket.create', 'ticket', t.id, { number }); return t;
+      await email(c, config.supportEmail, `New support ticket ${number}`, `${b.subject}\n\nFrom: ${req.user.email}`, `${config.publicUrl}/admin/`); await audit(c, req.user.id, 'ticket.create', 'ticket', t.id, { number, category: b.category }); return t;
     }); res.status(201).json(r);
   }));
-  app.get(`${V}/tickets`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT id,number,subject,status,priority,created_at,updated_at FROM tickets WHERE user_id=$1 ORDER BY updated_at DESC LIMIT 100', [req.user.id])).rows })));
-  app.get(`${V}/admin/tickets`, need('ticket:read'), ah(async (_q, res) => res.json({ items: (await pool.query('SELECT t.id,t.number,t.subject,t.status,t.priority,t.created_at,t.updated_at,u.organisation,u.email FROM tickets t JOIN users u ON u.id=t.user_id ORDER BY (t.status IN (\'open\')) DESC, t.updated_at DESC LIMIT 200')).rows })));
+  app.get(`${V}/tickets`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT id,number,subject,category,status,priority,created_at,updated_at FROM tickets WHERE user_id=$1 ORDER BY updated_at DESC LIMIT 100', [req.user.id])).rows })));
+  app.get(`${V}/admin/tickets`, need('ticket:read'), ah(async (_q, res) => res.json({ items: (await pool.query('SELECT t.id,t.number,t.subject,t.category,t.status,t.priority,t.created_at,t.updated_at,u.organisation,u.email FROM tickets t JOIN users u ON u.id=t.user_id ORDER BY (t.status IN (\'open\')) DESC, t.updated_at DESC LIMIT 200')).rows })));
   app.get(`${V}/tickets/:id`, auth, ah(async (req, res) => {
     const t = await ticketAccess(req, req.params.id); if (!t) return fail(res, 404, 'not_found');
     t.messages = (await pool.query('SELECT m.id,m.staff,m.body,m.file_id,m.created_at,f.name file_name FROM ticket_messages m LEFT JOIN files f ON f.id=m.file_id WHERE m.ticket_id=$1 ORDER BY m.id', [t.id])).rows; res.json(t);
