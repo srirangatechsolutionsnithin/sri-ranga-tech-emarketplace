@@ -268,6 +268,29 @@ export function createApp() {
     r ? res.json({ ok: true }) : fail(res, 404, 'not_found');
   }));
 
+  // ---------- Customer directory (staff, read-only; never exposes credentials or MFA data) ----------
+  const maskG = g => g ? g.slice(0, 2) + '*'.repeat(Math.max(0, g.length - 5)) + g.slice(-3) : null;
+  app.get(`${V}/admin/customers`, need('customer:read'), ah(async (req, res) => {
+    const q = parse(z.object({ q: z.string().trim().max(100).optional(), limit: z.coerce.number().int().min(1).max(100).default(50), offset: z.coerce.number().int().min(0).max(100000).default(0) }).strict(), req.query, res); if (!q) return;
+    const like = q.q ? '%' + q.q.replace(/[\\%_]/g, m => '\\' + m) + '%' : null;
+    const rows = (await pool.query(`SELECT u.id,u.email,u.full_name,u.organisation,u.phone,u.gstin,u.email_verified,u.created_at,
+        (SELECT count(*)::int FROM rfqs r WHERE r.user_id=u.id) rfq_count, (SELECT count(*)::int FROM orders o WHERE o.user_id=u.id) order_count,
+        (SELECT bv.verification_status FROM business_verifications bv WHERE bv.user_id=u.id ORDER BY bv.updated_at DESC LIMIT 1) gst_status
+      FROM users u WHERE u.role='customer' AND ($1::text IS NULL OR u.email ILIKE $1 OR u.organisation ILIKE $1 OR u.full_name ILIKE $1 OR u.phone ILIKE $1)
+      ORDER BY u.created_at DESC LIMIT $2 OFFSET $3`, [like, q.limit, q.offset])).rows;
+    res.json({ items: rows.map(r => ({ ...r, gstin: maskG(r.gstin) })) });
+  }));
+  app.get(`${V}/admin/customers/:id`, need('customer:read'), ah(async (req, res, next) => {
+    if (!z.string().uuid().safeParse(req.params.id).success) return next('route');
+    const u = (await pool.query(`SELECT id,email,full_name,organisation,phone,gstin,billing_address,billing_state,billing_pincode,email_verified,created_at FROM users WHERE id=$1 AND role='customer'`, [req.params.id])).rows[0]; if (!u) return fail(res, 404, 'not_found');
+    const [rfqs, orders, tickets, gst] = await Promise.all([
+      pool.query('SELECT id,number,status,created_at FROM rfqs WHERE user_id=$1 ORDER BY created_at DESC LIMIT 20', [u.id]),
+      pool.query('SELECT id,status,total_paise,created_at FROM orders WHERE user_id=$1 ORDER BY created_at DESC LIMIT 20', [u.id]),
+      pool.query('SELECT id,number,subject,category,status,updated_at FROM tickets WHERE user_id=$1 ORDER BY updated_at DESC LIMIT 20', [u.id]),
+      pool.query('SELECT gstin,legal_name,verification_status,last_verified_at FROM business_verifications WHERE user_id=$1 ORDER BY updated_at DESC LIMIT 5', [u.id])]);
+    res.json({ ...u, gstin: maskG(u.gstin), rfqs: rfqs.rows, orders: orders.rows, tickets: tickets.rows, verifications: gst.rows.map(g => ({ ...g, gstin: maskG(g.gstin) })) });
+  }));
+
   // ---------- Vendors and distributors (staff only) ----------
   const vendorZ = z.object({ name: z.string().trim().min(2).max(200), kind: z.enum(['vendor', 'distributor']), status: z.enum(['pending', 'active', 'inactive']).optional(), contact_name: z.string().trim().max(200).optional(), email: z.string().trim().toLowerCase().email().max(254).optional(), phone: z.string().trim().max(30).optional(), gstin: gstinZ.optional(), city: z.string().trim().max(100).optional(), state: z.string().trim().max(100).optional(), notes: z.string().trim().max(2000).optional() }).strict();
   const VCOLS = 'id,name,kind,status,contact_name,email,phone,gstin,city,state,notes,created_at,updated_at';
