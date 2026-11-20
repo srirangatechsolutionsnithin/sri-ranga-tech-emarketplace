@@ -169,6 +169,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const inr = p => '₹' + (p / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const when = d => new Date(d).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+const CAT = { general: 'General', installation: 'Installation', amc: 'AMC', warranty: 'Warranty' };
 const TABS = { overview: 'Overview', rfqs: 'RFQs & quotations', orders: 'Orders & invoices', products: 'Products', support: 'Support', audit: 'Audit log' };
 const ROLE_TABS = { super_admin: Object.keys(TABS), quotation_manager: ['overview', 'rfqs'], sales_manager: ['overview', 'rfqs', 'support'], support_engineer: ['overview', 'rfqs', 'support'], order_manager: ['overview', 'orders'], finance_manager: ['overview', 'orders'], product_manager: ['overview', 'products'], auditor: ['overview', 'rfqs', 'orders', 'support', 'audit'] };
 const NEXT = { pending_payment: ['confirmed', 'cancelled'], confirmed: ['processing', 'cancelled'], processing: ['dispatched'], dispatched: ['delivered'] };
@@ -227,7 +228,7 @@ const VIEWS = {
   },
   async support() {
     const { items } = await api('GET', '/admin/tickets');
-    $('#view').innerHTML = `<h2>Support tickets</h2><div class="glass panel tw"><table><tr><th>Ticket</th><th>Customer</th><th>Subject</th><th>Status</th><th>Updated</th><th></th></tr>${items.map(t => `<tr><td>${esc(t.number)}</td><td>${esc(t.organisation || t.email)}</td><td>${esc(t.subject)}${t.priority === 'high' ? ' <span class="pill unpaid">high</span>' : ''}</td><td>${pill(t.status)}</td><td>${when(t.updated_at)}</td><td><button class="btn s o" data-tkt="${esc(t.id)}">Open</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">No tickets.</td></tr>'}</table></div>`;
+    $('#view').innerHTML = `<h2>Support tickets</h2><div class="glass panel tw"><table><tr><th>Ticket</th><th>Type</th><th>Customer</th><th>Subject</th><th>Status</th><th>Updated</th><th></th></tr>${items.map(t => `<tr><td>${esc(t.number)}</td><td>${esc(CAT[t.category] || 'General')}</td><td>${esc(t.organisation || t.email)}</td><td>${esc(t.subject)}${t.priority === 'high' ? ' <span class="pill unpaid">high</span>' : ''}</td><td>${pill(t.status)}</td><td>${when(t.updated_at)}</td><td><button class="btn s o" data-tkt="${esc(t.id)}">Open</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">No tickets.</td></tr>'}</table></div>`;
   },
   async audit() {
     const { items } = await api('GET', '/admin/audit');

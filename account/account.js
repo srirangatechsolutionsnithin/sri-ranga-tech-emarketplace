@@ -172,6 +172,7 @@ const when = d => new Date(d).toLocaleString('en-IN', { dateStyle: 'medium', tim
 const day = d => new Date(d).toLocaleDateString('en-IN', { dateStyle: 'medium' });
 const STATES = { '29': 'Karnataka', '27': 'Maharashtra', '33': 'Tamil Nadu', '36': 'Telangana', '32': 'Kerala', '37': 'Andhra Pradesh', '07': 'Delhi', '24': 'Gujarat', '09': 'Uttar Pradesh', '19': 'West Bengal', '08': 'Rajasthan', '03': 'Punjab', '06': 'Haryana', '23': 'Madhya Pradesh', '21': 'Odisha', '10': 'Bihar', '30': 'Goa' };
 const stateOpts = sel => Object.entries(STATES).map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${v}</option>`).join('');
+const CAT = { general: 'General', installation: 'Installation', amc: 'AMC', warranty: 'Warranty' };
 const TABS = { home: 'Home', new: 'Request a quote', rfqs: 'My requests', quotes: 'Quotations', orders: 'Orders', invoices: 'Invoices', support: 'Support', profile: 'Profile' };
 let csrf = '', me = null, tab = 'home', items = [];
 async function api(method, path, body) {
@@ -239,8 +240,8 @@ const VIEWS = {
   },
   async support() {
     const [{ items: t }, { items: o }] = await Promise.all([api('GET', '/tickets'), api('GET', '/orders')]);
-    $('#view').innerHTML = `<h2>Support</h2><div class="glass panel"><h3>New request</h3><div class="form"><label>Subject<input id="ts" maxlength="200"></label><label>Related order (optional)<select id="to"><option value="">None</option>${o.map(x => `<option value="${esc(x.id)}">Order ${esc(x.id.slice(0, 8))}</option>`).join('')}</select></label></div><label class="mt-12">Message<textarea id="tb" rows="4" maxlength="5000"></textarea></label><div class="row mt-12"><button class="btn" id="tnew">Send</button></div></div>`
-      + table(['Ticket', 'Subject', 'Status', 'Updated', ''], t.map(x => `<tr><td>${esc(x.number)}</td><td>${esc(x.subject)}</td><td>${pill(x.status)}</td><td>${when(x.updated_at)}</td><td><button class="btn s o" data-tkt="${esc(x.id)}">Open</button></td></tr>`), 'No support requests yet.');
+    $('#view').innerHTML = `<h2>Support</h2><div class="glass panel"><h3>New request</h3><div class="form"><label>Request type<select id="tc"><option value="general">General support</option><option value="installation">Installation</option><option value="amc">AMC / maintenance</option><option value="warranty">Warranty</option></select></label><label>Subject<input id="ts" maxlength="200"></label><label>Related order (optional)<select id="to"><option value="">None</option>${o.map(x => `<option value="${esc(x.id)}">Order ${esc(x.id.slice(0, 8))}</option>`).join('')}</select></label></div><label class="mt-12">Message<textarea id="tb" rows="4" maxlength="5000"></textarea></label><div class="row mt-12"><button class="btn" id="tnew">Send</button></div></div>`
+      + table(['Ticket', 'Type', 'Subject', 'Status', 'Updated', ''], t.map(x => `<tr><td>${esc(x.number)}</td><td>${esc(CAT[x.category] || 'General')}</td><td>${esc(x.subject)}</td><td>${pill(x.status)}</td><td>${when(x.updated_at)}</td><td><button class="btn s o" data-tkt="${esc(x.id)}">Open</button></td></tr>`), 'No support requests yet.');
   },
   async profile() {
     me = await api('GET', '/me'); const v = k => esc(me[k] || '');
@@ -302,7 +303,7 @@ document.addEventListener('click', async e => {
     else if (d.poup) { const f = $('#pof').files[0]; if (!f) return toast('Choose a file first.'); b.disabled = true; await upload(`/orders/${d.poup}/po?po_number=${encodeURIComponent($('#pon').value.trim())}`, f); $('#dlg').close(); toast('Purchase order uploaded'); go('orders'); }
     else if (d.tkt) await showTicket(d.tkt);
     else if (d.reply) { const body = $('#tr').value.trim(), f = $('#tf').files[0]; if (!body) return toast('Please type a message.'); b.disabled = true; const file_id = f ? (await upload(`/tickets/${d.reply}/files`, f)).id : undefined; await api('POST', `/tickets/${d.reply}/messages`, { body, ...(file_id ? { file_id } : {}) }); toast('Reply sent'); await showTicket(d.reply); }
-    else if (b.id === 'tnew') { const subject = $('#ts').value.trim(), body = $('#tb').value.trim(); if (subject.length < 3 || !body) return toast('Please add a subject and a message.'); b.disabled = true; const o = $('#to').value; const r = await api('POST', '/tickets', { subject, body, ...(o ? { order_id: o } : {}) }); toast(`Request ${r.number} sent. We will reply soon.`); go('support'); }
+    else if (b.id === 'tnew') { const subject = $('#ts').value.trim(), body = $('#tb').value.trim(); if (subject.length < 3 || !body) return toast('Please add a subject and a message.'); b.disabled = true; const o = $('#to').value; const r = await api('POST', '/tickets', { subject, body, category: $('#tc').value, ...(o ? { order_id: o } : {}) }); toast(`Request ${r.number} sent. We will reply soon.`); go('support'); }
     else if (d.pay) { b.disabled = true; await pay(d.pay); }
     else if (d.rfq) await showRfq(d.rfq);
     else if (d.quote) await showQuote(d.quote);
