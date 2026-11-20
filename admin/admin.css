@@ -293,6 +293,10 @@ h3{margin:0 0 var(--sp-2)}
 .login img{margin:0 auto;border-radius:50%;border:3px solid var(--saffron);background:var(--brown-900);box-shadow:0 0 0 6px rgba(232,160,64,.2)}
 .login h1{font-size:clamp(1.5rem,1.2rem + 1.2vw,1.85rem)}
 .login form{display:grid;gap:var(--sp-4);text-align:left}
+/* the admin sign-in <form> is itself .login, so the rule above never matched: keep headings centred, fields left-aligned */
+.login label{text-align:left}
+.login input{text-align:left}
+.login .msg{text-align:center}
 .login .btn{width:100%}
 .login .muted a{font-weight:600}
 .tabs{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--sp-2)}
