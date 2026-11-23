@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Offline tests for the installer: OS/arch classification from fixture os-release files, safety refusals, idempotence,
+# redaction. Needs no root, no Docker daemon, no network. Run: bash deploy/linux/test/run-tests.sh
+set -u
+T_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; LINUX="$T_DIR/.."
+PASS=0; FAIL=0
+eq() { if [[ "$2" == "$3" ]]; then PASS=$((PASS+1)); else FAIL=$((FAIL+1)); echo "FAIL: $1 (expected '$3', got '$2')"; fi; }
+has() { if grep -q -- "$3" <<<"$2"; then PASS=$((PASS+1)); else FAIL=$((FAIL+1)); echo "FAIL: $1 (output lacks '$3')"; fi; }
+
+# --- OS classification (each in a subshell so state cannot leak) ---
+cls() { ( export OS_RELEASE_FILE="$T_DIR/fixtures/$1" SRS_CONFIG=/nonexistent; source "$LINUX/lib/common.sh"; srs_init; source "$LINUX/lib/os-detection.sh"; detect_os 2>/dev/null; echo "$OS_ID|$OS_FAMILY|$SUPPORT|$DOCKER_METHOD" ); }
+eq "ubuntu 24.04"   "$(cls ubuntu-24.04)"   "ubuntu|debian|supported|docker-ce-apt"
+eq "ubuntu 18.04"   "$(cls ubuntu-18.04)"   "ubuntu|debian|best-effort|docker-ce-apt"
+eq "debian 12"      "$(cls debian-12)"      "debian|debian|supported|docker-ce-apt"
+eq "kali uses distro packages (no Docker CE repo, no codename substitution)" "$(cls kali-rolling)" "kali|debian|supported|distro-apt"
+eq "oracle linux best effort" "$(cls oracle-linux-9)" "ol|rhel|best-effort|docker-ce-dnf"
+eq "alpine unsupported"  "$(cls alpine-3.20)"   "alpine|alpine|unsupported|none"
+eq "debian derivative (mint) is NOT treated as debian" "$(cls linuxmint-22)" "linuxmint|debian|unsupported|none"
+
+# --- explain_support stops safely on unsupported / best-effort ---
+out="$( export OS_RELEASE_FILE="$T_DIR/fixtures/alpine-3.20" SRS_CONFIG=/nonexistent; source "$LINUX/lib/common.sh"; srs_init; source "$LINUX/lib/os-detection.sh"; detect_os; explain_support 2>&1 )"; rc=$?
+eq "unsupported exits non-zero" "$rc" "1"; has "unsupported message" "$out" "not supported"
+out="$( export OS_RELEASE_FILE="$T_DIR/fixtures/oracle-linux-9" SRS_CONFIG=/nonexistent; source "$LINUX/lib/common.sh"; srs_init; source "$LINUX/lib/os-detection.sh"; detect_os; explain_support 2>&1 )"; rc=$?
+eq "best-effort needs flag" "$rc" "1"; has "best-effort hint" "$out" "allow-experimental"
+out="$( export OS_RELEASE_FILE="$T_DIR/fixtures/oracle-linux-9" SRS_CONFIG=/nonexistent; source "$LINUX/lib/common.sh"; srs_init --allow-experimental; source "$LINUX/lib/os-detection.sh"; detect_os; explain_support 2>&1 )"; rc=$?
+eq "best-effort allowed with flag" "$rc" "0"
+
+# --- architecture mapping; a foreign target is a cross build and is never executed ---
+arch() { ( m="$1"; uname() { echo "$m"; }; export SRS_CONFIG=/nonexistent; source "$LINUX/lib/common.sh"; shift_args=("${@:2}"); srs_init "${shift_args[@]}"; source "$LINUX/lib/architecture.sh"; detect_arch >/dev/null 2>&1; echo "$HOST_ARCH|$TARGET_PLATFORM|$CROSS" ); }
+eq "x86_64 host"            "$(arch x86_64)"                               "amd64|linux/amd64|0"
+eq "aarch64 host"           "$(arch aarch64)"                              "arm64|linux/arm64|0"
+eq "x86_64 -> arm64 cross"  "$(arch x86_64 --architecture arm64)"          "amd64|linux/arm64|1"
+eq "arm64 -> amd64 cross"   "$(arch aarch64 --architecture amd64)"         "arm64|linux/amd64|1"
+out="$( uname() { echo riscv64; }; export SRS_CONFIG=/nonexistent; source "$LINUX/lib/common.sh"; srs_init; source "$LINUX/lib/architecture.sh"; detect_arch 2>&1 )"; rc=$?
+eq "unsupported CPU stops" "$rc" "1"; has "cpu message" "$out" "Unsupported CPU"
+
+# --- environment validation never prints secrets and rejects unsafe files ---
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+good="$tmp/env"; mig="$tmp/migrate"
+cat >"$good" <<'E'
+NODE_ENV=production
+PUBLIC_URL=https://emarket.sri-ranga.com
+DATABASE_URL=postgresql://srs_emarket_app:SUPERSECRETPW@ep-a-pooler.ap-southeast-1.aws.neon.tech/db?sslmode=verify-full
+PAYMENT_WEBHOOK_SECRET=0123456789abcdef0123456789abcdef
+SMTP_URL=smtp://u:SMTPSECRET@mail.example.com:587?requireTLS=true
+RAZORPAY_KEY_ID=rzp_test_abc
+E
+printf 'DATABASE_URL=postgresql://emarket_owner:OWNERPW@ep-a.ap-southeast-1.aws.neon.tech/db?sslmode=verify-full\n' >"$mig"; chmod 600 "$good" "$mig"
+venv() { ( export SRS_CONFIG=/nonexistent; source "$LINUX/lib/common.sh"; srs_init; source "$LINUX/lib/environment.sh"; ENV_FILE="$1"; MIGRATE_ENV_FILE="${2:-$mig}"; validate_env 2>&1 && echo rc=0 || echo rc=1 ); }
+o="$(venv "$good")"; has "good env passes" "$o" "rc=0"; if grep -q "SUPERSECRETPW\|SMTPSECRET\|OWNERPW\|0123456789abcdef" <<<"$o"; then FAIL=$((FAIL+1)); echo "FAIL: validate_env leaked a secret"; else PASS=$((PASS+1)); fi
+sed 's/verify-full/require/' "$good" >"$tmp/e2"; chmod 600 "$tmp/e2"; has "sslmode=require rejected" "$(venv "$tmp/e2")" "rc=1"
+sed 's#emarket.sri-ranga.com#evil.example#' "$good" >"$tmp/e3"; chmod 600 "$tmp/e3"; has "wrong PUBLIC_URL rejected" "$(venv "$tmp/e3")" "rc=1"
+sed 's/^NODE_ENV=.*/NODE_ENV=production\nCHANGE_ME=x/' "$good" >"$tmp/e4"; chmod 600 "$tmp/e4"; has "placeholder rejected" "$(venv "$tmp/e4")" "rc=1"
+cp "$good" "$tmp/e5"; chmod 644 "$tmp/e5"; has "world-readable env rejected" "$(venv "$tmp/e5")" "rc=1"
+{ cat "$good"; echo "DATABASE_URL_OWNER=postgresql://x"; } >"$tmp/e6"; chmod 600 "$tmp/e6"; has "owner credential inside the app env rejected" "$(venv "$tmp/e6")" "rc=1"
+cp "$good" "$tmp/same"; chmod 600 "$tmp/same"; sed 's#^DATABASE_URL=.*#'"$(grep ^DATABASE_URL= "$good" | sed 's#[\\&|]#\\&#g')"'#' "$mig" >/dev/null; has "app role == migration role rejected" "$(venv "$good" "$good")" "rc=1"
+
+# --- redaction ---
+red="$( source "$LINUX/lib/common.sh" 2>/dev/null; printf 'DATABASE_URL=postgres://u:pw123@h/db\nconnect postgres://bob:hunter2@host:5432/x\nSMTP_URL=smtp://a:b@c:587\nMY_API_KEY=abc\nok line\n' | redact )"
+if grep -q "pw123\|hunter2\|abc\|smtp://a:b" <<<"$red"; then FAIL=$((FAIL+1)); echo "FAIL: redact leaked: $red"; else PASS=$((PASS+1)); fi; has "redact keeps normal lines" "$red" "ok line"
+
+# --- write_if_changed is idempotent and backs up ---
+w="$( export SRS_CONFIG=/nonexistent; source "$LINUX/lib/common.sh"; srs_init; f="$tmp/out.conf"; echo a | write_if_changed 644 "$f" 2>/dev/null; m1=$(stat -c %Y "$f"); sleep 1; echo a | write_if_changed 644 "$f" 2>/dev/null; m2=$(stat -c %Y "$f"); echo b | write_if_changed 644 "$f" 2>/dev/null; echo "$([[ $m1 == $m2 ]] && echo same || echo changed)|$(cat "$f")|$(ls "$tmp"/out.conf.bak.* 2>/dev/null | wc -l)" )"
+eq "idempotent write + backup on change" "$w" "same|b|1"
+dr="$( export SRS_CONFIG=/nonexistent; source "$LINUX/lib/common.sh"; srs_init --dry-run; echo x | write_if_changed 644 "$tmp/never" 2>/dev/null; [[ -e "$tmp/never" ]] && echo created || echo untouched )"
+eq "dry-run writes nothing" "$dr" "untouched"
+
+# --- safety refusals ---
+out="$( export SRS_CONFIG=/nonexistent; source "$LINUX/lib/common.sh"; srs_init; source "$LINUX/lib/networking.sh"; have() { [[ $1 == ufw ]] && return 0; command -v "$1" >/dev/null; }; configure_ufw 2>&1 )"; rc=$?
+eq "UFW refuses without SSH_ALLOW_CIDR" "$rc" "1"; has "ufw lock-out message" "$out" "lock you out"
+out="$( export SRS_CONFIG=/nonexistent; source "$LINUX/lib/common.sh"; srs_init </dev/null; confirm_typed MIGRATE "Apply?" 2>&1 )"; rc=$?
+eq "typed confirmation refuses without a terminal" "$rc" "1"
+out="$( export SRS_CONFIG=/nonexistent; source "$LINUX/lib/common.sh"; srs_init </dev/null --yes; confirm_typed MIGRATE "Apply?" 2>&1 )"; rc=$?
+eq "--yes does not satisfy a typed confirmation" "$rc" "1"
+out="$( export SRS_CONFIG=/nonexistent; source "$LINUX/lib/common.sh"; srs_init; source "$LINUX/lib/environment.sh"; source "$LINUX/lib/backup.sh"; EXTRA_ARGS=(--from "$tmp"); unset RESTORE_DATABASE_URL; restore_all 2>&1 )"; rc=$?
+eq "restore refuses a dir without checksums" "$rc" "1"
+mkdir "$tmp/bk"; echo x >"$tmp/bk/database.sql.gz"; ( cd "$tmp/bk" && sha256sum database.sql.gz >SHA256SUMS ); gzip -c </dev/null >"$tmp/bk/database.sql.gz"; ( cd "$tmp/bk" && sha256sum database.sql.gz >SHA256SUMS )
+out="$( export SRS_CONFIG=/nonexistent; source "$LINUX/lib/common.sh"; srs_init; source "$LINUX/lib/environment.sh"; source "$LINUX/lib/backup.sh"; EXTRA_ARGS=(--from "$tmp/bk"); unset RESTORE_DATABASE_URL; restore_all 2>&1 )"; rc=$?
+eq "restore refuses without an explicit empty target" "$rc" "1"; has "restore target message" "$out" "never restores over production"
+vol="$( export SRS_CONFIG=/nonexistent; source "$LINUX/lib/common.sh"; srs_init; source "$LINUX/lib/storage.sh"; DATA_VOLUME_UUID="00000000-0000-0000-0000-000000000000"; blkid() { return 1; }; mount_data_volume 2>&1 )"; rc=$?
+eq "missing volume UUID stops, formats nothing" "$rc" "1"; has "volume message" "$vol" "Nothing was changed"
+if grep -rnE '\bmkfs|\bparted\b|\bfdisk\b|\bwipefs\b|dd if=' "$LINUX/lib" "$LINUX"/*.sh >/dev/null 2>&1; then FAIL=$((FAIL+1)); echo "FAIL: a disk-formatting command exists in the installer"; else PASS=$((PASS+1)); fi
+if grep -rnE 'curl[^|]*\|[[:space:]]*(ba)?sh|wget[^|]*\|[[:space:]]*(ba)?sh' "$LINUX/lib" "$LINUX"/*.sh >/dev/null 2>&1; then FAIL=$((FAIL+1)); echo "FAIL: piped installer script found"; else PASS=$((PASS+1)); fi
+if grep -rnE 'oci |ocid1\.|169\.254\.169\.254|oraclecloud' "$LINUX/lib" "$LINUX"/*.sh >/dev/null 2>&1; then FAIL=$((FAIL+1)); echo "FAIL: Oracle-specific hardcoding in the installer"; else PASS=$((PASS+1)); fi
+
+# --- entry points: syntax, --help, check-only without side effects ---
+for f in "$LINUX"/*.sh "$LINUX"/lib/*.sh; do bash -n "$f" 2>/dev/null && PASS=$((PASS+1)) || { FAIL=$((FAIL+1)); echo "FAIL: syntax $f"; }; done
+for s in install validate deploy update rollback configure healthcheck backup restore diagnostics uninstall; do
+  h="$(SRS_CONFIG=/nonexistent bash "$LINUX/$s.sh" --help 2>&1)"; has "$s --help" "$h" "Usage"; has "$s --help lists --dry-run" "$h" "dry-run"
+done
+if command -v shellcheck >/dev/null; then shellcheck -S warning -x "$LINUX"/*.sh "$LINUX"/lib/*.sh && PASS=$((PASS+1)) || { FAIL=$((FAIL+1)); echo "FAIL: shellcheck"; }; else echo "note: shellcheck not installed, skipped"; fi
+
+echo "installer tests: $PASS passed, $FAIL failed"; [[ $FAIL -eq 0 ]]

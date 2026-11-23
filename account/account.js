@@ -178,7 +178,7 @@ let csrf = '', me = null, tab = 'home', items = [];
 async function api(method, path, body) {
   const r = await fetch('/api/v1' + path, { method, credentials: 'same-origin', headers: { 'content-type': 'application/json', ...(csrf ? { 'x-csrf-token': csrf } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
   let j = null; try { j = await r.json(); } catch { /* empty */ }
-  if (!r.ok) { if (r.status === 401 && !path.startsWith('/auth')) showAuth(); throw Object.assign(new Error(j?.error || 'error_' + r.status), { detail: j?.detail }); }
+  if (!r.ok) { if (r.status === 401 && !path.startsWith('/auth') && path !== '/me') { showAuth(); amsg('Your session has expired. Please sign in again.'); } throw Object.assign(new Error(j?.error || 'error_' + r.status), { detail: j?.detail }); }
   return j;
 }
 const openDlg = d => { const h = d.querySelector('h3'); if (h) { h.id = 'dlgt'; d.setAttribute('aria-labelledby', 'dlgt'); } d.showModal(); };
@@ -188,20 +188,20 @@ const pill = s => `<span class="pill ${esc(s)}">${esc(String(s).replace(/_/g, ' 
 const amsg = (m, ok) => { const e = $('#amsg'); e.textContent = m; e.className = 'msg ' + (ok ? 'ok' : 'err'); };
 function showAuth(which = 'login') { $('#app').hidden = true; $('#auth').hidden = false; csrf = ''; me = null; document.querySelectorAll('[data-form]').forEach(f => { f.hidden = f.dataset.form !== which; }); document.querySelectorAll('.tabs button').forEach(b => { const on = b.dataset.a === which; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }); }
 document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { amsg(''); showAuth(b.dataset.a); } });
-const ERR = { invalid_credentials: 'Email or password is incorrect, or the email is not verified yet.', account_locked: 'Too many attempts. Try again in 15 minutes.', rate_limited: 'Too many attempts. Please wait a few minutes.', weak_password: 'That password is too weak.', mfa_required: 'This is a staff account. Please use the Admin sign-in.', invalid_token: 'This link is invalid or has expired.' };
+const ERR = { invalid_credentials: 'Email or password is incorrect, or the email is not verified yet.', account_locked: 'Too many attempts. Try again in 15 minutes.', rate_limited: 'Too many attempts. Please wait a few minutes.', weak_password: 'That password is too weak.', mfa_required: 'This is a staff account. Taking you to the Admin sign-in…', mfa_not_enrolled: 'This is a staff account. Taking you to the Admin sign-in…', invalid_token: 'This link is invalid or has expired.' };
 document.querySelectorAll('[data-form]').forEach(f => f.addEventListener('submit', async e => {
   e.preventDefault(); const v = Object.fromEntries([...new FormData(f)].filter(([, x]) => x)), k = f.dataset.form; amsg('');
   try {
-    if (k === 'login') { await api('POST', '/auth/login', v); f.reset(); await boot(); }
+    if (k === 'login') { const nx = new URLSearchParams(location.search).get('next'); const r = await api('POST', '/auth/login', nx ? { ...v, next: nx } : v); f.reset(); if (r.redirect && new URL(r.redirect, location.origin).pathname !== location.pathname) { location.assign(r.redirect); return; } await boot(); }
     else if (k === 'register') { if (v.gstin) v.gstin = v.gstin.toUpperCase(); await api('POST', '/auth/register', v); f.reset(); amsg('Thanks. If this email can be registered, we have sent a verification link. Please open it, then sign in.', true); }
     else if (k === 'forgot') { await api('POST', '/auth/password-reset/request', v); amsg('If that email is registered, a reset link is on its way.', true); }
     else if (k === 'reset') { await api('POST', '/auth/password-reset/confirm', { token: location.hash.split('=')[1], password: v.password }); history.replaceState(null, '', location.pathname); showAuth('login'); amsg('Password updated. Please sign in.', true); }
-  } catch (er) { amsg(ERR[er.message] || (er.detail ? [].concat(er.detail).join('; ') : 'Something went wrong. Please check your details.')); }
+  } catch (er) { if (k === 'login' && (er.message === 'mfa_required' || er.message === 'mfa_not_enrolled')) setTimeout(() => location.assign('/admin/'), 1500); amsg(ERR[er.message] || (er.detail ? [].concat(er.detail).join('; ') : 'Something went wrong. Please check your details.')); }
 }));
 async function boot() {
   try {
     me = await api('GET', '/me');
-    if (me.role !== 'customer') { showAuth(); amsg('This is a staff account. Please use the Admin sign-in.'); return; }
+    if (me.role !== 'customer') { location.replace('/admin/'); return; } // staff belong in the admin dashboard (same session, same origin)
     csrf = me.csrfToken; $('#auth').hidden = true; $('#app').hidden = false; $('#who').textContent = me.organisation || me.email;
     $('#nav').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-tab="${k}">${v}</button>`).join(''); if (sessionStorage.getItem('sr_next') === 'new') { sessionStorage.removeItem('sr_next'); tab = 'new'; } go(tab);
   } catch { showAuth(); }

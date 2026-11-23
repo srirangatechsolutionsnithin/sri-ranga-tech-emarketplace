@@ -1,0 +1,16 @@
+[Unit]
+Description=Sri Ranga Tech eMarketplace (Docker Compose stack)
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=APP_IMAGE=@APP_IMAGE@ APP_TAG=current DATA_DIR=@DATA_DIR@ ENV_FILE=@ENV_FILE@ MIGRATE_ENV_FILE=@MIGRATE_ENV_FILE@ APP_PORT=@APP_PORT@
+ExecStart=/usr/bin/docker compose --project-name sri-ranga-emarket -f @COMPOSE@ up -d api mail
+ExecStop=/usr/bin/docker compose --project-name sri-ranga-emarket -f @COMPOSE@ stop
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target

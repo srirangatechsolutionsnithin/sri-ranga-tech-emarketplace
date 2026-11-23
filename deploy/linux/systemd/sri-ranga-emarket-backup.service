@@ -1,0 +1,8 @@
+[Unit]
+Description=Sri Ranga eMarketplace backup (Neon dump, data, configuration)
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash @LINUX_DIR@/backup.sh --yes
+Nice=10
