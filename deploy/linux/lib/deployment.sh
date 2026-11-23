@@ -68,7 +68,18 @@ install_nginx_conf() {
   fi
 }
 
-start_stack() { run docker compose version >/dev/null; compose up -d api mail; }
+start_stack() {
+  run docker compose version >/dev/null
+
+  # Never start Compose during a dry run.
+  if [[ "$DRY_RUN" == 1 ]]; then
+    log "[dry-run] would start the local $APP_IMAGE:${APP_TAG:-current} image (api, mail); no pull or containers started"
+    return 0
+  fi
+
+  # Use the locally built image without contacting a registry.
+  compose up --pull never -d api mail
+}
 
 # The whole deploy/update sequence (shared by deploy.sh and update.sh). Never touches the database schema without --migrate + typed approval.
 deploy_flow() {
