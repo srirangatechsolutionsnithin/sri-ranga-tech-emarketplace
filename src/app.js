@@ -18,6 +18,7 @@ import { invoicePdf } from './documents/invoice.js';
 import { QUOTE_ISSUER } from './documents/issuer.js';
 import { requestContext, setActor } from './logging/context.js';
 import { createIntegrations } from './integrations/index.js';
+import { safeNext, homeFor } from './redirect.js';
 import { mountPublicCallbacks, mountIntegrationRoutes } from './routes/integrations.js';
 import { totpStep, normaliseBackup, hashBackup, sha256, randomToken, safeEq, hashPassword, verifyPassword, passwordProblem, totpOk, can } from './security.js';
 
@@ -162,7 +163,7 @@ export function createApp() {
     res.json({ verified: true });
   }));
   app.post(`${V}/auth/login`, authLimit, ah(async (req, res) => {
-    const b = parse(z.object({ email: z.string().email().max(200), password: z.string().max(128), totp: z.string().regex(/^\d{6}$/).optional(), backup_code: z.string().regex(/^[A-Za-z2-7]{5}-?[A-Za-z2-7]{5}$/).optional() }).strict(), req.body, res); if (!b) return;
+    const b = parse(z.object({ email: z.string().email().max(200), password: z.string().max(128), totp: z.string().regex(/^\d{6}$/).optional(), backup_code: z.string().regex(/^[A-Za-z2-7]{5}-?[A-Za-z2-7]{5}$/).optional(), next: z.string().max(300).optional() }).strict(), req.body, res); if (!b) return;
     const { rows } = await pool.query('SELECT * FROM users WHERE lower(email)=lower($1)', [b.email]);
     const u = rows[0];
     const ok = await verifyPassword(u?.password_hash ?? DUMMY_HASH, b.password);
@@ -185,7 +186,7 @@ export function createApp() {
     await pool.query(`INSERT INTO sessions(id,user_id,csrf,expires_at) VALUES($1,$2,$3,now()+interval '8 hours')`, [sha256(sid), u.id, csrf]);
     await audit(pool, u.id, 'auth.login', 'user', u.id);
     res.cookie(SID(), sid, { httpOnly: true, secure: config.env === 'production', sameSite: 'lax', maxAge: 8 * 3600_000, path: '/' });
-    res.json({ csrfToken: csrf, role: u.role });
+    res.json({ csrfToken: csrf, role: u.role, redirect: safeNext(b.next, u.role) });
   }));
   app.post(`${V}/auth/logout`, auth, ah(async (req, res) => {
     await pool.query('UPDATE sessions SET revoked=true WHERE id=$1', [sha256(req.cookies[SID()])]);
@@ -240,7 +241,7 @@ export function createApp() {
     res.status(202).json({ message: 'Your request has been recorded. We will confirm which data can be erased; tax records such as invoices must be kept for the period required by law.' });
   }));
   app.get(`${V}/me`, auth, ah(async (req, res) => {
-    const { rows } = await pool.query('SELECT id,email,role,full_name,organisation,phone,gstin,billing_address,billing_state,billing_pincode FROM users WHERE id=$1', [req.user.id]); res.json({ ...rows[0], csrfToken: req.user.csrf });
+    const { rows } = await pool.query('SELECT id,email,role,full_name,organisation,phone,gstin,billing_address,billing_state,billing_pincode FROM users WHERE id=$1', [req.user.id]); res.json({ ...rows[0], csrfToken: req.user.csrf, home: homeFor(rows[0].role) });
   }));
 
   // ---------- Catalogue ----------

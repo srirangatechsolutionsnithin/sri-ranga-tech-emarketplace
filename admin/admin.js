@@ -179,7 +179,7 @@ const can = (...roles) => roles.includes(me.role) || me.role === 'super_admin'; 
 async function api(method, path, body) {
   const r = await fetch('/api/v1' + path, { method, credentials: 'same-origin', headers: { 'content-type': 'application/json', ...(csrf ? { 'x-csrf-token': csrf } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
   let j = null; try { j = await r.json(); } catch { /* empty body */ }
-  if (!r.ok) { if (r.status === 401 && !path.startsWith('/auth')) showLogin(); throw Object.assign(new Error(j?.error || 'error_' + r.status), { detail: j?.detail }); }
+  if (!r.ok) { if (r.status === 401 && !path.startsWith('/auth') && path !== '/me') { showLogin(); const m = $('#lmsg'); m.textContent = 'Your session has expired. Please sign in again.'; m.className = 'msg err'; } throw Object.assign(new Error(j?.error || 'error_' + r.status), { detail: j?.detail }); }
   return j;
 }
 const openDlg = d => { const h = d.querySelector('h3'); if (h) { h.id = 'dlgt'; d.setAttribute('aria-labelledby', 'dlgt'); } d.showModal(); };
@@ -190,14 +190,14 @@ const showLogin = () => { $('#app').hidden = true; $('#login').hidden = false; c
 async function boot() {
   try {
     me = await api('GET', '/me');
-    if (me.role === 'customer') { showLogin(); $('#lmsg').textContent = 'This area is for Sri Ranga staff only.'; $('#lmsg').className = 'msg err'; return; }
+    if (me.role === 'customer') { location.replace('/account/'); return; } // customers belong in their account; the server still refuses every admin API call
     csrf = me.csrfToken; $('#login').hidden = true; $('#app').hidden = false; $('#who').textContent = `${me.email} · ${me.role.replace(/_/g, ' ')}`;
     const tabs = ROLE_TABS[me.role] || ['overview']; $('#nav').innerHTML = tabs.map(t => `<button data-tab="${t}">${TABS[t]}</button>`).join(''); go(tabs.includes(tab) ? tab : 'overview');
   } catch { showLogin(); }
 }
 $('#lf').addEventListener('submit', async e => {
   e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)), m = $('#lmsg'); m.textContent = ''; m.className = 'msg';
-  try { await api('POST', '/auth/login', f); e.target.reset(); await boot(); }
+  try { const nx = new URLSearchParams(location.search).get('next'); const r = await api('POST', '/auth/login', nx ? { ...f, next: nx } : f); e.target.reset(); if (r.redirect && new URL(r.redirect, location.origin).pathname !== location.pathname) { location.assign(r.redirect); return; } await boot(); }
   catch (er) { m.className = 'msg err'; m.textContent = { invalid_credentials: 'Email, password or code is incorrect.', account_locked: 'Too many attempts. Try again in 15 minutes.', rate_limited: 'Too many attempts. Please wait.', mfa_not_enrolled: 'MFA is not set up for this account.' }[er.message] || 'Sign-in failed.'; }
 });
 $('#dlg').addEventListener('click', e => { const d = e.currentTarget, r = d.getBoundingClientRect(); if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close(); }); // click on the dim backdrop closes the dialog
