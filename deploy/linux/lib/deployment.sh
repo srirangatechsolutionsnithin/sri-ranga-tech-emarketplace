@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Build, tag, migrate (separately, with approval), start, publish storefront and Nginx config.
+COMPOSE_FILE_PATH() { echo "$SRS_LINUX_DIR/docker/docker-compose.production.yml"; }
+
+compose() {
+  APP_IMAGE="$APP_IMAGE" APP_TAG="${APP_TAG:-current}" DATA_DIR="$DATA_DIR" ENV_FILE="$ENV_FILE" MIGRATE_ENV_FILE="$MIGRATE_ENV_FILE" APP_PORT="$APP_PORT" \
+    docker compose --project-name sri-ranga-emarket -f "$(COMPOSE_FILE_PATH)" "$@"
+}
+
+image_exists() { docker image inspect "$1" >/dev/null 2>&1; }
+
+# Builds for the TARGET platform. A cross-architecture image is built but never executed here.
+build_image() {
+  local tag="${1:-$(date +%Y%m%d%H%M%S)}"
+  verify_image_platform "$(base_image)" "$TARGET_PLATFORM"
+  if image_exists "$APP_IMAGE:current"; then run docker tag "$APP_IMAGE:current" "$APP_IMAGE:previous"; fi
+  log "Building $APP_IMAGE:$tag for $TARGET_PLATFORM (Dockerfile unchanged: non-root user, health check included)"
+  if [[ "${CROSS:-0}" == 1 ]]; then
+    docker buildx version >/dev/null 2>&1 || die "Cross-architecture build needs Docker Buildx."
+    run docker buildx build --platform "$TARGET_PLATFORM" --load -t "$APP_IMAGE:$tag" -t "$APP_IMAGE:current" "$SRS_APP_DIR"
+  else
+    run docker build --platform "$TARGET_PLATFORM" -t "$APP_IMAGE:$tag" -t "$APP_IMAGE:current" "$SRS_APP_DIR"
+  fi
+  BUILT_TAG="$tag"
+}
+
+# Multi-platform image for a registry (this cannot be loaded into the local daemon).
+build_multiplatform_push() {
+  local ref="$1"; docker buildx version >/dev/null 2>&1 || die "Docker Buildx is required."
+  confirm_yes "Push multi-platform image to $ref?" || die "Cancelled."
+  run docker buildx build --platform linux/amd64,linux/arm64 -t "$ref" --push "$SRS_APP_DIR"
+}
+
+# Migrations are never run by the app container (it holds the restricted role). They need explicit approval.
+run_migrations() {
+  [[ -f "$MIGRATE_ENV_FILE" ]] || die "$MIGRATE_ENV_FILE is missing; migrations need the owner (direct) connection string."
+  local p; p="$(pending_migrations "$APP_IMAGE:current")" || die "Could not read migration status."
+  if [[ "$p" == none ]]; then ok "No pending migrations"; return 0; fi
+  warn "Pending migrations:"; sed 's/^/      /' <<<"$p" >&2
+  confirm_typed "MIGRATE" "These change the production database schema."
+  run docker run --rm --env-file "$MIGRATE_ENV_FILE" --entrypoint node "$APP_IMAGE:current" scripts/migrate.js
+}
+
+publish_storefront() {
+  local src="$SRS_APP_DIR/sri-ranga-emarket.html"; [[ -f "$src" ]] || die "$src not found"
+  run install -d -m 0755 "$STOREFRONT_DIR"
+  local tmp; tmp="$(mktemp)"; sed 's#name="emarket-account" content=""#name="emarket-account" content="/account/"#' "$src" >"$tmp"
+  [[ "$DRY_RUN" == 1 ]] && { log "[dry-run] would publish storefront to $STOREFRONT_DIR/index.html"; rm -f "$tmp"; return 0; }
+  if [[ -f "$STOREFRONT_DIR/index.html" ]] && cmp -s "$tmp" "$STOREFRONT_DIR/index.html"; then ok "storefront unchanged"; else install -m 0644 "$tmp" "$STOREFRONT_DIR/index.html"; ok "storefront published to $STOREFRONT_DIR"; fi
+  rm -f "$tmp"
+}
+
+# Installs a SEPARATE Nginx server block for the eMarketplace host only. Other virtual hosts are never read or edited.
+install_nginx_conf() {
+  have nginx || { warn "nginx is not installed; skipping. Install it (apt-get install nginx) and re-run."; return 0; }
+  local cert="${TLS_CERT:-/etc/ssl/cloudflare/$DOMAIN.pem}" key="${TLS_KEY:-/etc/ssl/cloudflare/$DOMAIN.key}"
+  [[ -f "$cert" && -f "$key" ]] || warn "TLS files not found ($cert / $key). Create a Cloudflare Origin Certificate for $DOMAIN, save them there (key mode 600), then re-run."
+  [[ -f "$CF_SNIPPET" ]] || update_cloudflare_ips
+  write_if_changed 644 /etc/nginx/snippets/emarket-proxy.conf <"$SRS_LINUX_DIR/nginx/emarket-proxy.conf"
+  local dest=/etc/nginx/conf.d/emarket.conf
+  sed -e "s#@DOMAIN@#$DOMAIN#g" -e "s#@APP_PORT@#$APP_PORT#g" -e "s#@STOREFRONT_DIR@#$STOREFRONT_DIR#g" -e "s#@TLS_CERT@#$cert#g" -e "s#@TLS_KEY@#$key#g" -e "s#@CF_SNIPPET@#$CF_SNIPPET#g" \
+    "$SRS_LINUX_DIR/nginx/emarket.conf" | write_if_changed 644 "$dest"
+  [[ "$DRY_RUN" == 1 ]] && return 0
+  if nginx -t 2>/dev/null; then run systemctl reload nginx; ok "nginx configuration valid and reloaded"
+  else
+    fail "nginx -t failed; restoring the previous file"; local bak; bak="$(ls -t "$dest".bak.* 2>/dev/null | head -1 || true)"
+    [[ -n "$bak" ]] && cp -p "$bak" "$dest" || rm -f "$dest"; nginx -t || true; die "Nginx configuration rejected; your previous configuration is back in place."
+  fi
+}
+
+start_stack() { run docker compose version >/dev/null; compose up -d api mail; }
+
+# The whole deploy/update sequence (shared by deploy.sh and update.sh). Never touches the database schema without --migrate + typed approval.
+deploy_flow() {
+  local no_build=0 do_migrate=0 verify_only=0 a
+  for a in "${EXTRA_ARGS[@]:-}"; do case "$a" in --no-build) no_build=1 ;; --migrate) do_migrate=1 ;; --verify-native) verify_only=1 ;; "") ;; *) die "unknown option $a (see --help)" ;; esac; done
+  detect_os; explain_support; detect_arch
+  preflight || { [[ "$CHECK_ONLY" == 1 ]] && exit 1; die "Pre-flight checks failed (see above). Nothing was changed."; }
+  docker_ok || die "Docker/Compose is not usable. Run install.sh first."
+  validate_env || { [[ "$CHECK_ONLY" == 1 ]] && exit 1; die "Environment validation failed. Fix $ENV_FILE (values are never printed). Nothing was changed."; }
+  if [[ "$verify_only" == 1 ]]; then image_exists "$APP_IMAGE:current" || die "No image built yet."; verify_native_deps "$APP_IMAGE:current"; return 0; fi
+  [[ "$CHECK_ONLY" == 1 ]] && { ok "Checks passed; nothing changed (--check-only)"; return 0; }
+  require_root
+  if [[ "$no_build" == 0 ]]; then build_image; else image_exists "$APP_IMAGE:current" || die "--no-build but no $APP_IMAGE:current image exists."; fi
+  verify_native_deps "$APP_IMAGE:current"
+  db_connectivity_check "$APP_IMAGE:current"
+  if [[ -f "$MIGRATE_ENV_FILE" ]]; then
+    local p; p="$(pending_migrations "$APP_IMAGE:current" 2>/dev/null || echo unknown)"
+    if [[ "$p" == none ]]; then ok "Database schema is up to date"
+    elif [[ "$do_migrate" == 1 ]]; then run_migrations
+    else warn "Pending/unknown migration state: $(tr '\n' ' ' <<<"$p"). Not applying. Re-run with --migrate to review and approve."; fi
+  else warn "No $MIGRATE_ENV_FILE: migration state not checked."; fi
+  start_stack
+  publish_storefront
+  install_nginx_conf
+  if [[ "$DRY_RUN" == 1 ]]; then ok "Dry run complete; nothing was changed"; return 0; fi
+  sleep 8
+  if health_report; then ok "Deployment healthy"; else
+    warn "Health check failed after deployment."
+    if image_exists "$APP_IMAGE:previous"; then warn "A previous image exists. Roll back with: sudo bash $SRS_LINUX_DIR/rollback.sh"; fi
+    return 1
+  fi
+}

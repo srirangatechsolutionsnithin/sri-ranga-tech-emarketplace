@@ -27,4 +27,8 @@ Run order on a database: owner applies migrations (`npm run migrate` with the **
 Connection strings: migrations/admin use the **direct** endpoint with `emarket_owner`; the running app uses the **pooled** (`-pooler`)
 endpoint with `srs_emarket_app`. The app's start command must not run migrations with the app role (it cannot change the schema).
 
+SSL: Neon strings end in `?sslmode=require`. node-postgres 8.x already treats `require` as `verify-full` and prints a one-time
+"SECURITY WARNING" at startup (it will switch to weaker libpq semantics in pg 9). Write `sslmode=verify-full` explicitly in `DATABASE_URL`:
+same behaviour today, no warning, and no silent weakening after a future upgrade. Neon's certificates are publicly trusted, so no CA file is needed.
+
 Rollback: `DROP OWNED BY srs_emarket_app; DROP ROLE srs_emarket_app;` (owner).

@@ -1,0 +1,22 @@
+# Installer settings, sourced as shell. Copy to /etc/sri-ranga-emarket/install.conf (mode 640). No secrets here.
+DOMAIN="emarket.sri-ranga.com"
+APP_PORT=4000                                  # loopback only; never open this port in a firewall
+DATA_DIR="/var/lib/sri-ranga-emarket"          # uploads + encrypted log exports (owned by uid 1000)
+BACKUP_DIR="/var/backups/sri-ranga-emarket"
+ENV_FILE="/etc/sri-ranga-emarket/.env.production"
+MIGRATE_ENV_FILE="/etc/sri-ranga-emarket/.env.migrate"
+STOREFRONT_DIR="/var/www/emarket-storefront"
+APP_IMAGE="srs-emarket"
+# TLS_CERT="/etc/ssl/cloudflare/emarket.sri-ranga.com.pem"   # Cloudflare Origin Certificate
+# TLS_KEY="/etc/ssl/cloudflare/emarket.sri-ranga.com.key"    # mode 600
+
+# Optional separate data volume: the UUID of an EXISTING filesystem (lsblk -f). The installer never formats disks.
+DATA_VOLUME_UUID=""
+
+# Backups. BACKUP_REMOTE is strongly recommended: rclone:<remote>:<path>  or  rsync:<user@host>:<path>
+BACKUP_KEEP_DAYS=14
+BACKUP_REMOTE=""
+BACKUP_GPG_RECIPIENT=""                        # include the env files in backups, GPG-encrypted to this key
+
+# Needed only for --configure-ufw (SSH is allowed from this address/CIDR only), e.g. 203.0.113.7/32
+SSH_ALLOW_CIDR=""
