@@ -1,0 +1,19 @@
+# Added to docker-compose.production.yml when DB_MODE=local in install.conf (deploy.sh passes both files). PostgreSQL runs on THIS server
+# in a container. It publishes no port at all: only the api/mail/migrate containers can reach it, over the private Docker network.
+# Variables from deploy.sh: DB_ENV_FILE (private passwords file) and DB_DATA_DIR (data directory, owned by uid 999, mode 700).
+services:
+  db:
+    image: postgres:16                     # official multi-arch image (amd64 and arm64)
+    restart: unless-stopped
+    env_file: ["${DB_ENV_FILE:?}"]         # POSTGRES_PASSWORD (superuser, used only inside the container) + OWNER_PASSWORD + APP_PASSWORD
+    environment: { POSTGRES_DB: postgres, POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=trust" }
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "effective_cache_size=384MB", "-c", "max_connections=40", "-c", "password_encryption=scram-sha-256", "-c", "log_min_duration_statement=1000", "-c", "log_connections=off"]
+    volumes: ["${DB_DATA_DIR:?}:/var/lib/postgresql/data"]
+    shm_size: 128mb
+    security_opt: ["no-new-privileges:true"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"], interval: 10s, timeout: 5s, retries: 10, start_period: 20s }
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "5" } }
+    mem_limit: 768m
+    cpus: 1.0
+  api:
+    depends_on: { db: { condition: service_healthy } }

@@ -11,5 +11,5 @@ Application data is extracted beside the live directory, not over it.
 $(usage_common)
 U
 }
-srs_init "$@"; srs_load os-detection architecture dependency-check docker-install storage networking environment deployment health backup
+srs_init "$@"; srs_load os-detection architecture dependency-check docker-install storage networking environment localdb deployment health backup
 require_root; restore_all

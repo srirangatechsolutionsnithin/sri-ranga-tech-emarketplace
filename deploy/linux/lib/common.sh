@@ -67,7 +67,7 @@ config_defaults() {
   DOMAIN="emarket.sri-ranga.com"; APP_PORT=4000; DATA_DIR="/var/lib/sri-ranga-emarket"; BACKUP_DIR="/var/backups/sri-ranga-emarket"
   ENV_FILE="/etc/sri-ranga-emarket/.env.production"; MIGRATE_ENV_FILE="/etc/sri-ranga-emarket/.env.migrate"
   STOREFRONT_DIR="/var/www/emarket-storefront"; APP_IMAGE="srs-emarket"; BACKUP_KEEP_DAYS=14; BACKUP_REMOTE=""; BACKUP_GPG_RECIPIENT=""
-  DATA_VOLUME_UUID=""; SSH_ALLOW_CIDR=""; MIN_RAM_MB=1500; MIN_PHYS_RAM_MB=900; MIN_DISK_MB=5000; APP_UID=1000
+  DATA_VOLUME_UUID=""; SSH_ALLOW_CIDR=""; MIN_RAM_MB=1500; MIN_PHYS_RAM_MB=900; DB_MODE="neon"; DB_DATA_DIR="/var/lib/sri-ranga-emarket-db"; DB_ENV_FILE="/etc/sri-ranga-emarket/.env.db"; DB_NET=(); MIN_DISK_MB=5000; APP_UID=1000
 }
 
 load_config() {
@@ -114,4 +114,16 @@ redact() { sed -E 's#(://[^:/@ ]+:)[^@ ]+@#\1***@#g; s#((PASSWORD|SECRET|KEY|TOK
 srs_load() { local m; for m in "$@"; do # shellcheck disable=SC1090
   source "$SRS_LINUX_DIR/lib/$m.sh"; done; }
 
-srs_init() { config_defaults; parse_common_flags "$@"; load_config; }
+# Validates the database mode and prepares the Docker network flag used by one-off containers that must reach the local database.
+finalize_config() {
+  case "$DB_MODE" in neon) DB_NET=() ;; local) DB_NET=(--network sri-ranga-emarket_default) ;; *) die "DB_MODE must be 'neon' or 'local' (got '$DB_MODE') in $CONFIG_FILE" ;; esac
+}
+# Sets KEY="VALUE" in the installer config (creating it from the example if needed). Used by install.sh --db-mode.
+set_conf_value() {
+  local key="$1" val="$2"
+  if [[ "$DRY_RUN" == 1 ]]; then log "[dry-run] would set $key=\"$val\" in $CONFIG_FILE"; return 0; fi
+  [[ -f "$CONFIG_FILE" ]] || install -D -m 0640 "$SRS_LINUX_DIR/config/install.conf.example" "$CONFIG_FILE"
+  if grep -qE "^[[:space:]]*$key=" "$CONFIG_FILE"; then sed -i -E "s#^[[:space:]]*$key=.*#$key=\"$val\"#" "$CONFIG_FILE"; else printf '%s="%s"\n' "$key" "$val" >>"$CONFIG_FILE"; fi
+}
+
+srs_init() { config_defaults; parse_common_flags "$@"; load_config; finalize_config; }

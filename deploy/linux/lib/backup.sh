@@ -10,9 +10,13 @@ backup_all() {
   local ts out; ts="$(date +%Y%m%d-%H%M%S)"; out="$BACKUP_DIR/$ts"
   run install -d -m 0700 "$out.partial"
   [[ "$DRY_RUN" == 1 ]] && { log "[dry-run] would write database dump, uploads, config to $out and copy to ${BACKUP_REMOTE:-<no remote configured>}"; return 0; }
-  log "Dumping the Neon database"
-  local url; url="$(backup_db_url)"
-  DATABASE_URL_BK="$url" docker run --rm -e DATABASE_URL_BK "$PG_IMAGE" sh -c 'pg_dump --no-owner --no-privileges --format=plain "$DATABASE_URL_BK"' | gzip -9 >"$out.partial/database.sql.gz"
+  log "Dumping the database ($DB_MODE)"
+  if localdb_enabled; then
+    localdb_dump | gzip -9 >"$out.partial/database.sql.gz"
+  else
+    local url; url="$(backup_db_url)"
+    DATABASE_URL_BK="$url" docker run --rm -e DATABASE_URL_BK "$PG_IMAGE" sh -c 'pg_dump --no-owner --no-privileges --format=plain "$DATABASE_URL_BK"' | gzip -9 >"$out.partial/database.sql.gz"
+  fi
   gzip -t "$out.partial/database.sql.gz"
   zcat "$out.partial/database.sql.gz" | tail -5 | grep -q "PostgreSQL database dump complete" || die "Database dump is incomplete (no completion marker). Backup discarded."
   [[ $(stat -c %s "$out.partial/database.sql.gz") -gt 2000 ]] || die "Database dump is suspiciously small. Backup discarded."
@@ -22,7 +26,7 @@ backup_all() {
   for f in "${cfg[@]}"; do [[ -f "$f" ]] && present+=("$f"); done
   tar -czf "$out.partial/config.tar.gz" "${present[@]}" 2>/dev/null; ok "configuration archived (no secrets)"
   if [[ -n "$BACKUP_GPG_RECIPIENT" ]] && have gpg; then
-    tar -cz "$ENV_FILE" "$MIGRATE_ENV_FILE" 2>/dev/null | gpg --batch --yes --trust-model always -e -r "$BACKUP_GPG_RECIPIENT" -o "$out.partial/secrets.tar.gz.gpg" && ok "environment files archived, GPG-encrypted"
+    tar -cz "$ENV_FILE" "$MIGRATE_ENV_FILE" $([[ "$DB_MODE" == local ]] && echo "$DB_ENV_FILE") 2>/dev/null | gpg --batch --yes --trust-model always -e -r "$BACKUP_GPG_RECIPIENT" -o "$out.partial/secrets.tar.gz.gpg" && ok "environment files archived, GPG-encrypted"
   else warn "Environment files (secrets) are NOT in the backup. Set BACKUP_GPG_RECIPIENT to include them encrypted, or store them in your password manager."; fi
   ( cd "$out.partial" && sha256sum ./* >SHA256SUMS && sha256sum -c SHA256SUMS >/dev/null ) && ok "checksums written and verified"
   mv "$out.partial" "$out"
@@ -62,6 +66,16 @@ restore_all() {
   while [[ $# -gt 0 ]]; do case "$1" in --from) from="$2"; shift ;; --what) what="$2"; shift ;; "") ;; *) die "unknown option $1" ;; esac; shift; done
   [[ -n "$from" && -d "$from" ]] || die "Usage: restore.sh --from <backup-dir> [--what db|data|all]   (and export RESTORE_DATABASE_URL=<empty target database> for db)"
   verify_backup_dir "$from"
+  if localdb_enabled && [[ "$what" == all || "$what" == db ]] && [[ -z "${!target_env:-}" ]]; then
+    # Local database: restore into a NEW database next to the live one; the live database is never touched.
+    local newdb="emarket_restore_$(date +%Y%m%d%H%M%S)"
+    confirm_typed "RESTORE" "Restore the dump into a new database '$newdb' on the local server (production database untouched)."
+    compose exec -T db psql -U postgres -X -q -v ON_ERROR_STOP=1 -c "CREATE DATABASE $newdb OWNER emarket_owner" >/dev/null
+    { echo "SET ROLE emarket_owner;"; zcat "$from/database.sql.gz"; } | compose exec -T db psql -U postgres -X -q -v ON_ERROR_STOP=1 --single-transaction -d "$newdb" >/dev/null \
+      && ok "restored into database $newdb. To switch: stop api+mail, then in psql: ALTER DATABASE emarket RENAME TO emarket_old; ALTER DATABASE $newdb RENAME TO emarket; re-run app-role-grants.sql; start api+mail." \
+      || die "Restore into $newdb failed; the live database is untouched (drop $newdb when done)."
+    [[ "$what" == db ]] && return 0; what=data
+  fi
   if [[ "$what" == all || "$what" == db ]]; then
     local t="${!target_env:-}"; [[ -n "$t" ]] || die "Set $target_env to an EMPTY target database (for example a new Neon branch/database). This installer never restores over production."
     local prod; prod="$(env_get "$ENV_FILE" DATABASE_URL)"

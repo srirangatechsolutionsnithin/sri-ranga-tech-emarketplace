@@ -13,13 +13,53 @@ prices and free-tier limits change, so confirm them in the console / pricing cal
 | Outbound **port 25 is blocked**; SMTP over TLS on **587 and 465 is exempt** | The app's existing SMTP settings (587, STARTTLS) work. Never use port 25. |
 
 Two consequences:
-1. **Latency.** Your Neon database is in Singapore (`aws-ap-southeast-1`). A free-tier VM in the US adds roughly 200 ms to *every* database query, and
-   pages make several. For a snappy site use a Compute Engine region near Singapore (`asia-southeast1`) or Mumbai (`asia-south1`); those are paid,
+1. **Latency (Neon only).** If you use Neon, your database is in Singapore (`aws-ap-southeast-1`). A free-tier VM in the US adds roughly 200 ms to *every* database query, and
+   pages make several. With a database on the VM itself this problem disappears. For a snappy site use a Compute Engine region near Singapore (`asia-southeast1`) or Mumbai (`asia-south1`); those are paid,
    so use a small paid machine type (e2-small, 2 GB RAM, is the smallest comfortable size) and check the price in the calculator.
 2. **1 GB RAM is tight.** It works only with swap (below) and a slow first build; or build the image elsewhere and push it
    (`deploy.sh --multiplatform-push`). Prefer 2 GB.
 
 The $300 new-customer trial credit (if your account is eligible) covers these costs for its duration; you remain responsible for charges after it ends.
+
+## Database choice: PostgreSQL on the VM (recommended on Google Cloud) or Neon
+Yes: you can run PostgreSQL on the same Compute Engine VM and skip Neon. The installer supports both; `DB_MODE` in `install.conf` selects one
+(`install.sh --db-mode local`). Neon stays the default for existing setups.
+
+| | PostgreSQL on the VM (`local`) | Neon (`neon`) |
+|---|---|---|
+| Query latency | Same machine: well under 1 ms | Network hop: tens of ms (same region) to ~200 ms (US VM -> Singapore) per query |
+| Idle behaviour | Always on | Compute suspends after about 5 minutes idle; the next request waits for it to wake |
+| Monthly cost | No separate bill (uses VM disk/RAM) | Plan or credits |
+| RAM | The database container is limited to 768 MB on top of the app | None on your VM |
+| Backups | **You** own them: the data lives on the VM disk | Provider keeps history (default 1 day) plus your dumps |
+| Server loss | Data is lost unless an **off-VM backup** exists | Data survives the VM |
+| Upgrades / patching | You (`docker pull postgres:16`; a major upgrade is dump and restore) | Provider |
+| Point-in-time restore | Not provided by this installer (daily dumps only) | Built in |
+
+So local mode removes latency and one external dependency, but you take over backups, disk space and patching. That is acceptable for a small
+business if you configure `BACKUP_REMOTE` and test a restore. Size the VM for it: 2 GB RAM is the bare minimum (with swap); 4 GB is comfortable.
+The 1 GB free-tier `e2-micro` is too small for the app plus a database.
+
+How local mode is built (same least-privilege model as the Neon setup, verified against real PostgreSQL 16 with all migrations):
+- The `postgres:16` container publishes **no port**; only the app containers reach it over the private Docker network. Password auth is SCRAM.
+- `emarket_owner` (not a superuser) owns the database and runs migrations; `srs_emarket_app` is what the running app uses: normal reads/writes only,
+  no schema changes, no deleting or editing `audit_events` / `consent_records`, no writes to `schema_migrations`.
+- Passwords are generated on the server (openssl) into `/etc/sri-ranga-emarket/.env.db` (mode 600); you never type or see them. The app and migration
+  files are filled in from them. Nothing is committed or printed.
+- Data lives in `DB_DATA_DIR` (`/var/lib/sri-ranga-emarket-db`, uid 999, mode 700), which can be a separate attached disk.
+- After every migration run the installer re-applies the app-role grants (new tables belong to the owner).
+
+```bash
+sudo bash deploy/linux/install.sh --db-mode local     # generates passwords and env files, saves DB_MODE=local
+sudo nano /etc/sri-ranga-emarket/.env.production      # fill the remaining CHANGE_ME values (database values are already set)
+sudo bash deploy/linux/validate.sh
+sudo bash deploy/linux/deploy.sh --dry-run
+sudo bash deploy/linux/deploy.sh --migrate            # starts PostgreSQL, shows pending migrations, asks you to type MIGRATE
+```
+Backups in local mode: `sudo bash deploy/linux/backup.sh` dumps the database from the container (plus uploads and configuration) and copies it to
+`BACKUP_REMOTE`. Restore never overwrites: `sudo bash deploy/linux/restore.sh --from <backup-dir>` creates a **new** database `emarket_restore_<time>` on
+the server, verifies checksums first and prints the rename steps to switch over. Also consider scheduled Compute Engine disk snapshots as an extra layer.
+Moving to Neon later (or back) is a dump and restore: take a backup, restore into the new database, change `DB_MODE` and the env files, deploy.
 
 ## 1. Create the network pieces (run once)
 ```bash
@@ -56,9 +96,9 @@ sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapf
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 git clone https://github.com/srirangatechsolutionsnithin/sri-ranga-tech-emarketplace.git && cd sri-ranga-tech-emarketplace
 git checkout feature/completion-ui-v1.0.17      # the branch you intend to run
-sudo bash deploy/linux/install.sh --check-only   # read-only; then run install.sh without it
+sudo bash deploy/linux/install.sh --check-only   # read-only; then run install.sh (add --db-mode local for PostgreSQL on this VM)
 ```
-Then follow "First deployment" in `README.md` (env files, Cloudflare Origin Certificate, `validate.sh`, `deploy.sh --dry-run`, `deploy.sh`).
+Then follow the database steps above (local) or "First deployment" in `README.md` (Neon): env files, Cloudflare Origin Certificate, `validate.sh`, `deploy.sh --dry-run`, `deploy.sh`.
 The installer's memory check accepts RAM + swap together (minimum 1500 MB combined and 900 MB physical), so a 1 GB VM with 2 GB swap passes with a warning.
 
 ## 4. DNS and TLS (Cloudflare account that holds sri-ranga.com)

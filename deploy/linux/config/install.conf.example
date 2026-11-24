@@ -7,6 +7,11 @@ ENV_FILE="/etc/sri-ranga-emarket/.env.production"
 MIGRATE_ENV_FILE="/etc/sri-ranga-emarket/.env.migrate"
 STOREFRONT_DIR="/var/www/emarket-storefront"
 APP_IMAGE="srs-emarket"
+
+# Where PostgreSQL runs: "neon" (external, default) or "local" (a container on this server; install.sh --db-mode local sets this).
+DB_MODE="neon"
+DB_DATA_DIR="/var/lib/sri-ranga-emarket-db"     # local mode only: PostgreSQL data (uid 999, mode 700); can be a separate disk
+DB_ENV_FILE="/etc/sri-ranga-emarket/.env.db"    # local mode only: generated passwords (mode 600)
 # TLS_CERT="/etc/ssl/cloudflare/emarket.sri-ranga.com.pem"   # Cloudflare Origin Certificate
 # TLS_KEY="/etc/ssl/cloudflare/emarket.sri-ranga.com.key"    # mode 600
 

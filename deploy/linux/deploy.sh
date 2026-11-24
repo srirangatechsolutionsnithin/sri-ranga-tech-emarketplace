@@ -16,7 +16,7 @@ Options (in addition to the common ones):
 $(usage_common)
 U
 }
-srs_init "$@"; srs_load os-detection architecture dependency-check docker-install storage networking environment deployment health backup
+srs_init "$@"; srs_load os-detection architecture dependency-check docker-install storage networking environment localdb deployment health backup
 if [[ " ${EXTRA_ARGS[*]:-} " == *" --multiplatform-push "* ]]; then
   ref=""; for i in "${!EXTRA_ARGS[@]}"; do [[ "${EXTRA_ARGS[$i]}" == --multiplatform-push ]] && ref="${EXTRA_ARGS[$((i+1))]:-}"; done
   [[ -n "$ref" ]] || die "--multiplatform-push needs a registry reference"; detect_os; detect_arch; build_multiplatform_push "$ref"; exit 0

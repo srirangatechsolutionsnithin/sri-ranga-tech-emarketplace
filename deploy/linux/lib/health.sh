@@ -7,7 +7,8 @@ health_report() {
   HEALTH_FAILS=0
   have docker || { fail "docker missing"; return 1; }
   local c st
-  for c in api mail; do
+  local svcs="api mail"; [[ "$DB_MODE" == local ]] && svcs="db api mail"
+  for c in $svcs; do
     st="$(docker inspect -f '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{else}}nohealth{{end}}' "sri-ranga-emarket-$c-1" 2>/dev/null || echo missing)"
     case "$st" in running/healthy|running/nohealth) hc "container $c: $st" 0 ;; *) hc "container $c: $st" 1 "docker logs sri-ranga-emarket-$c-1" ;; esac
   done
