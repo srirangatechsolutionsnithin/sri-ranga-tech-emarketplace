@@ -19,6 +19,7 @@ import { QUOTE_ISSUER } from './documents/issuer.js';
 import { requestContext, setActor } from './logging/context.js';
 import { createIntegrations } from './integrations/index.js';
 import { safeNext, homeFor } from './redirect.js';
+import { mountStorefront } from './storefront.js';
 import { mountPublicCallbacks, mountIntegrationRoutes } from './routes/integrations.js';
 import { totpStep, normaliseBackup, hashBackup, sha256, randomToken, safeEq, hashPassword, verifyPassword, passwordProblem, totpOk, can } from './security.js';
 
@@ -78,6 +79,8 @@ export function createApp() {
     res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' https://checkout.razorpay.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://cdn.razorpay.com; connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com; frame-src https://api.razorpay.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"); // Razorpay Checkout needs these hosts
     res.setHeader('Cache-Control', 'no-store'); next();
   }, express.static(path.join(ADMIN_DIR, '..', 'account'), { index: 'index.html', dotfiles: 'deny' }));
+
+  mountStorefront(app); // public website at / (and /marketplace/); the portal, admin and API keep their own paths and CSP
 
   // Payment webhook: raw body so the HMAC is computed over exactly what the gateway signed. Idempotent by event id.
   app.post('/api/v1/payments/webhook', express.raw({ type: 'application/json', limit: '100kb' }), ah(async (req, res) => {

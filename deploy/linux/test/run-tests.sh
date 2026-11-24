@@ -34,6 +34,15 @@ eq "arm64 -> amd64 cross"   "$(arch aarch64 --architecture amd64)"         "arm6
 out="$( uname() { echo riscv64; }; export SRS_CONFIG=/nonexistent; source "$LINUX/lib/common.sh"; srs_init; source "$LINUX/lib/architecture.sh"; detect_arch 2>&1 )"; rc=$?
 eq "unsupported CPU stops" "$rc" "1"; has "cpu message" "$out" "Unsupported CPU"
 
+# --- memory check is swap-aware (small cloud VMs) but never accepts too little physical RAM ---
+mem() { local f; f="$(mktemp)"; printf 'MemTotal: %d kB\nSwapTotal: %d kB\n' $(( $1 * 1024 )) $(( $2 * 1024 )) >"$f"
+  ( export SRS_CONFIG=/nonexistent MEMINFO_FILE="$f" OS_RELEASE_FILE="$T_DIR/fixtures/ubuntu-24.04"; source "$LINUX/lib/common.sh"; srs_init; source "$LINUX/lib/os-detection.sh"; source "$LINUX/lib/architecture.sh"; source "$LINUX/lib/dependency-check.sh"
+    detect_os >/dev/null 2>&1; detect_arch >/dev/null 2>&1; preflight 2>&1 | grep -E "Memory:" | sed -E 's/^ +//' | cut -d' ' -f1 ); rm -f "$f"; }
+eq "1 GB RAM, no swap fails"        "$(mem 1024 0)"    "FAIL"
+eq "1 GB RAM + 2 GB swap passes"    "$(mem 1024 2048)" "ok"
+eq "2 GB RAM passes"                "$(mem 2048 0)"    "ok"
+eq "600 MB RAM + 4 GB swap fails"   "$(mem 600 4096)"  "FAIL"
+
 # --- environment validation never prints secrets and rejects unsafe files ---
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 good="$tmp/env"; mig="$tmp/migrate"

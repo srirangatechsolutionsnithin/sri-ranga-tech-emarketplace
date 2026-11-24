@@ -20,3 +20,7 @@ BACKUP_GPG_RECIPIENT=""                        # include the env files in backup
 
 # Needed only for --configure-ufw (SSH is allowed from this address/CIDR only), e.g. 203.0.113.7/32
 SSH_ALLOW_CIDR=""
+
+# Minimum memory checks (RAM + swap together, and RAM alone). Defaults suit a 2 GB machine; a 1 GB machine needs 2 GB of swap.
+# MIN_RAM_MB=1500
+# MIN_PHYS_RAM_MB=900

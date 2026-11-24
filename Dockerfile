@@ -14,6 +14,7 @@ COPY db db
 COPY assets assets
 COPY admin admin
 COPY account account
+COPY sri-ranga-emarket.html ./
 RUN mkdir -p /app/data/uploads && chown -R node:node /app/data
 USER node
 EXPOSE 4000

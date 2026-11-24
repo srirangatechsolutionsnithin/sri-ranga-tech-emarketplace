@@ -30,6 +30,8 @@ Common options: `--help --dry-run --verbose --check-only --architecture amd64|ar
 `install.sh` also takes `--skip-docker --configure-ufw --install-service --install-backup-timer`.
 `--yes` never answers destructive prompts; those need a typed word (`MIGRATE`, `RESTORE`, `ENABLE-UFW`, `DELETE-APP-DATA`).
 
+Google Cloud (Compute Engine, Ubuntu 24.04): see [`GCP.md`](GCP.md) for costs, region/latency, firewall, swap and the exact `gcloud` commands.
+
 ## Supported systems
 
 | System | Docker source | Status |

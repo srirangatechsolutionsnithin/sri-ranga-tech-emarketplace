@@ -67,7 +67,7 @@ config_defaults() {
   DOMAIN="emarket.sri-ranga.com"; APP_PORT=4000; DATA_DIR="/var/lib/sri-ranga-emarket"; BACKUP_DIR="/var/backups/sri-ranga-emarket"
   ENV_FILE="/etc/sri-ranga-emarket/.env.production"; MIGRATE_ENV_FILE="/etc/sri-ranga-emarket/.env.migrate"
   STOREFRONT_DIR="/var/www/emarket-storefront"; APP_IMAGE="srs-emarket"; BACKUP_KEEP_DAYS=14; BACKUP_REMOTE=""; BACKUP_GPG_RECIPIENT=""
-  DATA_VOLUME_UUID=""; SSH_ALLOW_CIDR=""; MIN_RAM_MB=1500; MIN_DISK_MB=5000; APP_UID=1000
+  DATA_VOLUME_UUID=""; SSH_ALLOW_CIDR=""; MIN_RAM_MB=1500; MIN_PHYS_RAM_MB=900; MIN_DISK_MB=5000; APP_UID=1000
 }
 
 load_config() {
