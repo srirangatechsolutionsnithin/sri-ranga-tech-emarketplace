@@ -416,3 +416,16 @@ td label>.sel,td .sel{margin-top:0}
 }
 @media(max-width:380px){.bar .who a.btn{display:none}.bar .brand img{width:2.25rem;height:2.25rem}}
 @media(forced-colors:active){.bar::after{display:none}.bar nav{border-color:CanvasText}}
+
+/* ---------- sub-navigation row: sits under the header row, left-aligned, with scroll arrows at both ends ---------- */
+.bar{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"brand who" "subnav subnav";row-gap:var(--sp-2)}
+.bar .subnav{grid-area:subnav;display:flex;align-items:center;gap:.4rem;min-width:0;padding-top:var(--sp-2);border-top:1px solid var(--line)}
+.bar .subnav nav{grid-area:auto;order:0;flex:1 1 auto;min-width:0;justify-content:flex-start;gap:.2rem;margin:0;padding:.15rem 0;border:0;border-radius:0;background:none;box-shadow:none;-webkit-mask-image:none;mask-image:none}
+.sn-arrow{flex:none;display:inline-grid;place-items:center;width:2.25rem;height:2.25rem;padding:0;border:1px solid var(--line-strong);border-radius:50%;background:var(--btn-o-bg);color:var(--accent-ink);cursor:pointer;box-shadow:inset 0 1px 0 var(--glass-hi);transition:background var(--tr),border-color var(--tr),opacity var(--tr)}
+.sn-arrow svg{width:1rem;height:1rem}
+.sn-arrow:hover{background:var(--hover);border-color:var(--saffron)}
+.sn-arrow:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.sn-arrow[aria-disabled=true]{opacity:.38;cursor:default;background:var(--btn-o-bg);border-color:var(--line-strong)}
+@media(pointer:coarse){.sn-arrow{width:2.75rem;height:2.75rem}}
+@media(prefers-reduced-motion:reduce){.sn-arrow{transition:none}}
+@media(forced-colors:active){.sn-arrow{border-color:ButtonText}.bar .subnav{border-top-color:CanvasText}}
