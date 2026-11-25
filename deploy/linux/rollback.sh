@@ -11,7 +11,7 @@ Retags :previous as :current and recreates the containers. Database migrations a
 $(usage_common)
 U
 }
-srs_init "$@"; srs_load os-detection architecture dependency-check docker-install storage networking environment deployment health backup
+srs_init "$@"; srs_load os-detection architecture dependency-check docker-install storage networking environment localdb deployment health backup
 require_root; detect_arch
 image_exists "$APP_IMAGE:previous" || die "No $APP_IMAGE:previous image to roll back to."
 confirm_yes "Roll back to the previous image?" || die "Cancelled."

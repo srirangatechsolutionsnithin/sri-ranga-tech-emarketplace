@@ -9,7 +9,7 @@ Usage: bash deploy/linux/diagnostics.sh [options]   Prints system, Docker, conta
 $(usage_common)
 U
 }
-srs_init "$@"; srs_load os-detection architecture dependency-check docker-install storage networking environment deployment health backup
+srs_init "$@"; srs_load os-detection architecture dependency-check docker-install storage networking environment localdb deployment health backup
 CHECK_ONLY=1; detect_os; host_resources; detect_arch
 echo "== system =="; echo "$OS_PRETTY | kernel $KERNEL | $HOST_MACHINE | cores $CORES | mem ${MEM_MB}MB | disk free ${DISK_FREE_MB}MB | support: $SUPPORT"
 echo "== docker =="; { docker --version; docker compose version; docker info --format 'arch={{.Architecture}} cgroup={{.CgroupVersion}} root={{.DockerRootDir}}'; } 2>&1 || true

@@ -59,7 +59,8 @@ explain_support() {
 }
 
 host_resources() {
-  MEM_MB="$(awk '/MemTotal/ {printf "%d", $2/1024}' /proc/meminfo 2>/dev/null || echo 0)"
+  MEM_MB="$(awk '/MemTotal/ {printf "%d", $2/1024}' "${MEMINFO_FILE:-/proc/meminfo}" 2>/dev/null || echo 0)"
+  SWAP_MB="$(awk '/SwapTotal/ {printf "%d", $2/1024}' "${MEMINFO_FILE:-/proc/meminfo}" 2>/dev/null || echo 0)"
   CORES="$(nproc 2>/dev/null || echo 1)"
   local path="${DATA_DIR:-/}"; [[ -d "$path" ]] || path="/"
   DISK_FREE_MB="$(df -Pm "$path" 2>/dev/null | awk 'NR==2 {print $4}')"; DISK_FREE_MB="${DISK_FREE_MB:-0}"

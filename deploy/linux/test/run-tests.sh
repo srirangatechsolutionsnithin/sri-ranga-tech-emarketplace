@@ -34,6 +34,15 @@ eq "arm64 -> amd64 cross"   "$(arch aarch64 --architecture amd64)"         "arm6
 out="$( uname() { echo riscv64; }; export SRS_CONFIG=/nonexistent; source "$LINUX/lib/common.sh"; srs_init; source "$LINUX/lib/architecture.sh"; detect_arch 2>&1 )"; rc=$?
 eq "unsupported CPU stops" "$rc" "1"; has "cpu message" "$out" "Unsupported CPU"
 
+# --- memory check is swap-aware (small cloud VMs) but never accepts too little physical RAM ---
+mem() { local f; f="$(mktemp)"; printf 'MemTotal: %d kB\nSwapTotal: %d kB\n' $(( $1 * 1024 )) $(( $2 * 1024 )) >"$f"
+  ( export SRS_CONFIG=/nonexistent MEMINFO_FILE="$f" OS_RELEASE_FILE="$T_DIR/fixtures/ubuntu-24.04"; source "$LINUX/lib/common.sh"; srs_init; source "$LINUX/lib/os-detection.sh"; source "$LINUX/lib/architecture.sh"; source "$LINUX/lib/dependency-check.sh"
+    detect_os >/dev/null 2>&1; detect_arch >/dev/null 2>&1; preflight 2>&1 | grep -E "Memory:" | sed -E 's/^ +//' | cut -d' ' -f1 ); rm -f "$f"; }
+eq "1 GB RAM, no swap fails"        "$(mem 1024 0)"    "FAIL"
+eq "1 GB RAM + 2 GB swap passes"    "$(mem 1024 2048)" "ok"
+eq "2 GB RAM passes"                "$(mem 2048 0)"    "ok"
+eq "600 MB RAM + 4 GB swap fails"   "$(mem 600 4096)"  "FAIL"
+
 # --- environment validation never prints secrets and rejects unsafe files ---
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 good="$tmp/env"; mig="$tmp/migrate"
@@ -54,6 +63,35 @@ sed 's/^NODE_ENV=.*/NODE_ENV=production\nCHANGE_ME=x/' "$good" >"$tmp/e4"; chmod
 cp "$good" "$tmp/e5"; chmod 644 "$tmp/e5"; has "world-readable env rejected" "$(venv "$tmp/e5")" "rc=1"
 { cat "$good"; echo "DATABASE_URL_OWNER=postgresql://x"; } >"$tmp/e6"; chmod 600 "$tmp/e6"; has "owner credential inside the app env rejected" "$(venv "$tmp/e6")" "rc=1"
 cp "$good" "$tmp/same"; chmod 600 "$tmp/same"; sed 's#^DATABASE_URL=.*#'"$(grep ^DATABASE_URL= "$good" | sed 's#[\\&|]#\\&#g')"'#' "$mig" >/dev/null; has "app role == migration role rejected" "$(venv "$good" "$good")" "rc=1"
+
+# --- local PostgreSQL mode (DB_MODE=local) ---
+lenv() { ( export SRS_CONFIG=/nonexistent; source "$LINUX/lib/common.sh"; srs_init; DB_MODE=local; finalize_config; source "$LINUX/lib/environment.sh"; ENV_FILE="$1"; MIGRATE_ENV_FILE="$2"; DB_ENV_FILE="$3"; validate_env 2>&1 && echo rc=0 || echo rc=1 ); }
+lgood="$tmp/lenv"; lmig="$tmp/lmig"; ldb="$tmp/ldb"
+sed -e 's#^DATABASE_URL=.*#DATABASE_URL=postgresql://srs_emarket_app:APPPW123456@db:5432/emarket#' "$good" >"$lgood"
+printf 'DATABASE_URL=postgresql://emarket_owner:OWNPW123456@db:5432/emarket\n' >"$lmig"; printf 'POSTGRES_PASSWORD=aaaa\nOWNER_PASSWORD=bbbb\nAPP_PASSWORD=cccc\n' >"$ldb"; chmod 600 "$lgood" "$lmig" "$ldb"
+o="$(lenv "$lgood" "$lmig" "$ldb")"; has "local env passes" "$o" "rc=0"
+if grep -q "APPPW123456\|OWNPW123456\|SMTPSECRET" <<<"$o"; then FAIL=$((FAIL+1)); echo "FAIL: local validate leaked a secret"; else PASS=$((PASS+1)); fi
+sed 's#@db:5432#@somewhere.example:5432#' "$lgood" >"$tmp/l2"; chmod 600 "$tmp/l2"; has "local mode rejects a non-local database host" "$(lenv "$tmp/l2" "$lmig" "$ldb")" "rc=1"
+sed 's#srs_emarket_app:#postgres:#' "$lgood" >"$tmp/l3"; chmod 600 "$tmp/l3"; has "local mode rejects a superuser/other role for the app" "$(lenv "$tmp/l3" "$lmig" "$ldb")" "rc=1"
+sed 's#emarket_owner#postgres#' "$lmig" >"$tmp/lm2"; chmod 600 "$tmp/lm2"; has "local mode rejects a non-owner migration role" "$(lenv "$lgood" "$tmp/lm2" "$ldb")" "rc=1"
+cp "$ldb" "$tmp/ldb2"; chmod 644 "$tmp/ldb2"; has "world-readable database password file rejected" "$(lenv "$lgood" "$lmig" "$tmp/ldb2")" "rc=1"
+has "DB_MODE is validated" "$( export SRS_CONFIG="$tmp/badmode.conf"; echo 'DB_MODE="mysql"' >"$tmp/badmode.conf"; source "$LINUX/lib/common.sh"; srs_init 2>&1 )" "DB_MODE must be"
+prep="$( export SRS_CONFIG=/nonexistent; source "$LINUX/lib/common.sh"; srs_init; DB_MODE=local; source "$LINUX/lib/environment.sh"; source "$LINUX/lib/localdb.sh"
+  DB_ENV_FILE="$tmp/p/.env.db"; ENV_FILE="$tmp/p/.env.production"; MIGRATE_ENV_FILE="$tmp/p/.env.migrate"; mkdir -p "$tmp/p"
+  out1="$(localdb_prepare 2>&1)"; h1="$(sha256sum "$DB_ENV_FILE" "$ENV_FILE" "$MIGRATE_ENV_FILE" | awk '{print $1}' | tr -d '\n')"; out2="$(localdb_prepare 2>&1)"; h2="$(sha256sum "$DB_ENV_FILE" "$ENV_FILE" "$MIGRATE_ENV_FILE" | awk '{print $1}' | tr -d '\n')"
+  ap="$(env_get "$DB_ENV_FILE" APP_PASSWORD)"; op="$(env_get "$DB_ENV_FILE" OWNER_PASSWORD)"
+  echo "perm=$(stat -c %a "$DB_ENV_FILE" "$ENV_FILE" "$MIGRATE_ENV_FILE" | tr '\n' ,) idem=$([[ $h1 == $h2 ]] && echo yes || echo no) len=${#ap}/${#op} appurl=$([[ "$(env_get "$ENV_FILE" DATABASE_URL)" == "postgresql://srs_emarket_app:$ap@db:5432/emarket" ]] && echo ok || echo bad) ownurl=$([[ "$(env_get "$MIGRATE_ENV_FILE" DATABASE_URL)" == "postgresql://emarket_owner:$op@db:5432/emarket" ]] && echo ok || echo bad) leak=$(grep -c "$ap\|$op" <<<"$out1$out2")" )"
+eq "localdb_prepare: generated files are 600, idempotent, 48-char passwords, URLs wired, nothing printed" "$prep" "perm=600,600,600, idem=yes len=48/48 appurl=ok ownurl=ok leak=0"
+setc="$( export SRS_CONFIG="$tmp/set.conf"; source "$LINUX/lib/common.sh"; srs_init; set_conf_value DB_MODE local; set_conf_value DB_MODE local; set_conf_value NEWKEY x; grep -c '^DB_MODE="local"$' "$tmp/set.conf"; grep -c '^NEWKEY="x"$' "$tmp/set.conf" )"
+eq "set_conf_value is idempotent" "$(tr '\n' ' ' <<<"$setc")" "1 1 "
+if command -v docker >/dev/null && docker compose version >/dev/null 2>&1; then
+  base="$LINUX/docker/docker-compose.production.yml"; ov="$LINUX/docker/docker-compose.localdb.yml"; vars=(env APP_IMAGE=x DATA_DIR=/tmp/d ENV_FILE=/etc/hostname MIGRATE_ENV_FILE=/etc/hostname APP_PORT=4000 DB_ENV_FILE=/etc/hostname DB_DATA_DIR=/tmp/dbd)
+  neon="$("${vars[@]}" docker compose -f "$base" config 2>&1)"; has "compose (neon mode) renders" "$neon" "services:"; if grep -q "^  db:" <<<"$neon"; then FAIL=$((FAIL+1)); echo "FAIL: neon mode must not define a db service"; else PASS=$((PASS+1)); fi
+  loc="$("${vars[@]}" docker compose -f "$base" -f "$ov" config 2>&1)"; has "compose (local mode) has a db service" "$loc" "^  db:"
+  dbsec="$(sed -n '/^  db:/,/^  [a-z]*:$/p' <<<"$loc")"; if grep -q "ports:\|published" <<<"$dbsec"; then FAIL=$((FAIL+1)); echo "FAIL: the local database must publish no port"; else PASS=$((PASS+1)); fi
+  has "api waits for a healthy db" "$(sed -n '/^  api:/,/^  [a-z]*:$/p' <<<"$loc")" "service_healthy"
+else echo "note: docker compose not available, compose rendering tests skipped"; fi
+for f in "$LINUX"/sql/*.sql; do [[ -s "$f" ]] && PASS=$((PASS+1)) || { FAIL=$((FAIL+1)); echo "FAIL: missing $f"; }; done
 
 # --- redaction ---
 red="$( source "$LINUX/lib/common.sh" 2>/dev/null; printf 'DATABASE_URL=postgres://u:pw123@h/db\nconnect postgres://bob:hunter2@host:5432/x\nSMTP_URL=smtp://a:b@c:587\nMY_API_KEY=abc\nok line\n' | redact )"

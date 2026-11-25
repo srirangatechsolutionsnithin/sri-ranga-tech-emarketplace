@@ -11,6 +11,7 @@ setup_data_dir() {
   if [[ -n "$DATA_VOLUME_UUID" ]]; then mount_data_volume; fi
   run install -d -m 0750 -o "$APP_UID" -g "$APP_UID" "$DATA_DIR" "$DATA_DIR/uploads" "$DATA_DIR/log-exports"
   run install -d -m 0750 "$BACKUP_DIR"
+  [[ "$DB_MODE" == local ]] && run install -d -m 0700 -o 999 -g 999 "$DB_DATA_DIR"
   ok "Data directory: $DATA_DIR (owned by uid $APP_UID, the unprivileged 'node' user in the container)"
 }
 

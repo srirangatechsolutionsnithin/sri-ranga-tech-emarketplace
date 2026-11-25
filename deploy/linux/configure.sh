@@ -11,6 +11,6 @@ Nginx server block for the eMarketplace host only. TLS files: /etc/ssl/cloudflar
 $(usage_common)
 U
 }
-srs_init "$@"; srs_load os-detection architecture dependency-check docker-install storage networking environment deployment health backup
+srs_init "$@"; srs_load os-detection architecture dependency-check docker-install storage networking environment localdb deployment health backup
 require_root; ensure_env_files; validate_env || warn "Environment still needs attention."
 publish_storefront; update_cloudflare_ips; install_nginx_conf

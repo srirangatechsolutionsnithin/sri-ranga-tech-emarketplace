@@ -10,7 +10,7 @@ Checks OS, architecture, resources, Docker, environment files and the Nginx conf
 $(usage_common)
 U
 }
-srs_init "$@"; srs_load os-detection architecture dependency-check docker-install storage networking environment deployment health backup
+srs_init "$@"; srs_load os-detection architecture dependency-check docker-install storage networking environment localdb deployment health backup
 CHECK_ONLY=1
 detect_os; explain_support; detect_arch
 rc=0; preflight || rc=1

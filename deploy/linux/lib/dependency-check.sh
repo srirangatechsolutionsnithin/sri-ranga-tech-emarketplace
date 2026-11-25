@@ -13,7 +13,10 @@ preflight() {
   chk "Root privileges" "$([[ $EUID -eq 0 ]] && echo 0 || echo 1)" "re-run with sudo to make changes" warn
   chk "Kernel $KERNEL" 0 ""
   chk "CPU cores: $CORES" "$([[ $CORES -ge 1 ]] && echo 0 || echo 1)" "no CPU detected"
-  chk "Memory: ${MEM_MB} MB (minimum ${MIN_RAM_MB})" "$([[ $MEM_MB -ge $MIN_RAM_MB ]] && echo 0 || echo 1)" "add RAM or swap; the build needs it"
+  # Small VMs (for example 1 GB cloud instances) can build and run this app only with swap: RAM + swap must reach the minimum.
+  chk "Memory: ${MEM_MB} MB RAM + ${SWAP_MB} MB swap (minimum ${MIN_RAM_MB} MB combined, at least ${MIN_PHYS_RAM_MB} MB RAM)" \
+    "$([[ $((MEM_MB + SWAP_MB)) -ge $MIN_RAM_MB && $MEM_MB -ge $MIN_PHYS_RAM_MB ]] && echo 0 || echo 1)" "use a larger machine, or add swap (see deploy/linux/GCP.md)"
+  [[ $MEM_MB -lt $MIN_RAM_MB && $((MEM_MB + SWAP_MB)) -ge $MIN_RAM_MB ]] && warn "Running on swap-backed memory: builds and peaks will be slow. Build the image elsewhere (deploy.sh --multiplatform-push) if this is too slow." || true
   chk "Free disk at ${DATA_DIR}: ${DISK_FREE_MB} MB (minimum ${MIN_DISK_MB})" "$([[ $DISK_FREE_MB -ge $MIN_DISK_MB ]] && echo 0 || echo 1)" "free space or attach a data volume (see storage.sh)"
   for c in curl openssl tar gzip sha256sum; do chk "command: $c" "$(have $c && echo 0 || echo 1)" "install $c"; done
   chk "Internet (docker hub / download.docker.com)" "$(have curl && check_internet && echo 0 || echo 1)" "outbound HTTPS is blocked; image pulls and package installs will fail" warn

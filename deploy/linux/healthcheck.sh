@@ -10,5 +10,5 @@ Containers, API/database, Nginx, disk, memory, backup freshness. Suitable for cr
 $(usage_common)
 U
 }
-srs_init "$@"; srs_load os-detection architecture dependency-check docker-install storage networking environment deployment health backup
+srs_init "$@"; srs_load os-detection architecture dependency-check docker-install storage networking environment localdb deployment health backup
 host_resources; health_report
