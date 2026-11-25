@@ -40,7 +40,12 @@ run_migrations() {
   if [[ "$p" == none ]]; then ok "No pending migrations"; return 0; fi
   warn "Pending migrations:"; sed 's/^/      /' <<<"$p" >&2
   confirm_typed "MIGRATE" "These change the production database schema."
-  run docker run --rm "${DB_NET[@]}" --env-file "$MIGRATE_ENV_FILE" --entrypoint node "$APP_IMAGE:current" scripts/migrate.js
+  # The image sets NODE_ENV=production and the app config refuses to load without a public https URL and a 24+ character webhook secret,
+  # even though migrate.js uses neither. Pass the (non-secret) public URL and a fixed placeholder so the owner container still receives
+  # only the owner database credential: no app secret, SMTP or payment key is ever given to it.
+  local pub; pub="$(env_get "$ENV_FILE" PUBLIC_URL)"; [[ -n "$pub" ]] || pub="https://$DOMAIN"
+  run docker run --rm "${DB_NET[@]}" --env-file "$MIGRATE_ENV_FILE" -e "PUBLIC_URL=$pub" -e "PAYMENT_WEBHOOK_SECRET=migrate-only-placeholder-not-used" \
+    --entrypoint node "$APP_IMAGE:current" scripts/migrate.js
 }
 
 publish_storefront() {

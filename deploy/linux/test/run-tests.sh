@@ -126,6 +126,15 @@ for f in "$LINUX"/*.sh "$LINUX"/lib/*.sh; do bash -n "$f" 2>/dev/null && PASS=$(
 for s in install validate deploy update rollback configure healthcheck backup restore diagnostics uninstall; do
   h="$(SRS_CONFIG=/nonexistent bash "$LINUX/$s.sh" --help 2>&1)"; has "$s --help" "$h" "Usage"; has "$s --help lists --dry-run" "$h" "dry-run"
 done
+# --- the one-off migration container must be able to load the app config (production requires PUBLIC_URL and a webhook secret) ---
+mg="$( export SRS_CONFIG=/nonexistent; source "$LINUX/lib/common.sh"; srs_init; DB_MODE=local; finalize_config; source "$LINUX/lib/environment.sh"; source "$LINUX/lib/deployment.sh"
+  printf 'PUBLIC_URL=https://shop.example.test\n' >"$tmp/mg.env"; printf 'DATABASE_URL=postgresql://emarket_owner:x@db:5432/emarket\n' >"$tmp/mg.migrate"; ENV_FILE="$tmp/mg.env"; MIGRATE_ENV_FILE="$tmp/mg.migrate"
+  pending_migrations() { echo 001_init.sql; }; confirm_typed() { :; }; run() { echo "RUN $*"; }
+  run_migrations 2>/dev/null )"
+has "migrate container gets the public https URL" "$mg" "PUBLIC_URL=https://shop.example.test"
+has "migrate container gets a webhook placeholder so config loads" "$mg" "PAYMENT_WEBHOOK_SECRET=migrate-only"
+has "migrate container uses the owner env file" "$mg" "--env-file $tmp/mg.migrate"
+if grep -q -- "--env-file $tmp/mg.env" <<<"$mg"; then FAIL=$((FAIL+1)); echo "FAIL: migrate container must not receive the app env file"; else PASS=$((PASS+1)); fi
 if command -v shellcheck >/dev/null; then shellcheck -S warning -x "$LINUX"/*.sh "$LINUX"/lib/*.sh && PASS=$((PASS+1)) || { FAIL=$((FAIL+1)); echo "FAIL: shellcheck"; }; else echo "note: shellcheck not installed, skipped"; fi
 
 echo "installer tests: $PASS passed, $FAIL failed"; [[ $FAIL -eq 0 ]]
