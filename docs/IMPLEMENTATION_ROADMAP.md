@@ -5,8 +5,8 @@ Derived from the master engineering prompt (7 phases) and the discovery in `PROJ
 | Phase | Scope (master prompt section 25) | State |
 |---|---|---|
 | 1 | Discovery and safety | **Done** (these four docs). Existing functionality baseline: 26 page-related tests pass; full suite to be run in CI |
-| 2 | Visual modernisation | **Started**: sub-navigation row on storefront, account and admin (done, browser-verified). Everything else open |
-| 3 | Legal and trust | Blocked on owner decisions (22 placeholders, AMC wording, shipping coverage) |
+| 2 | Visual modernisation | **Started**: sub-navigation row on storefront, account and admin; homepage "Start here" section with the four paths (both browser-verified). Everything else open |
+| 3 | Legal and trust | AMC eligibility wording done. 22 placeholders deliberately left for the owner. Shipping coverage still open |
 | 4 | RFQ and quotation workflows | Not started |
 | 5 | Operations and finance | Not started |
 | 6 | Customer service (warranty, AMC) | Not started |
@@ -22,14 +22,13 @@ Derived from the master engineering prompt (7 phases) and the discovery in `PROJ
 
 ## Phase 3 - needs the owner before any edit
 
-- Fill or remove the 22 legal placeholders (`FEATURE_INVENTORY.md` section C).
-- Decide the AMC policy wording: who qualifies for a free first year, then change the hero chip and the "Free first-year AMC with installation" record accordingly.
+- The 22 legal placeholders stay as they are until the owner supplies values (`FEATURE_INVENTORY.md` section C).
 - Confirm shipping coverage and dispatch times; confirm the privacy policy mentions Formspree and any analytics or Cloudflare services actually in use.
 - Legal review of terms, privacy and refund pages. Engineering cannot supply legal text.
 
 ## Phase 4 - design decisions to settle first
 
-- RFQ number format (current: `rfq-<fy>` sequence; example in the brief: `SRT-RFQ-2026-00001`). Changing the format affects existing numbers; add, do not rewrite.
+- RFQ number format: **decided and done** (`SRTS-RFQ-2026-00001`, calendar year in IST, per-year counter). Older numbers are unchanged.
 - RFQ and order status models: add states through an additive migration with a transition log table; keep the existing values valid.
 - Quotation change notes and customer-response timestamps; verify the PDF against the required field list.
 - Price classification (`indicative`, `confirmed`, `quote required`, `contact for availability`) and last-verified date on products.
@@ -50,4 +49,4 @@ Inspect, propose, implement the smallest safe change, run the relevant tests, in
 
 ## Decisions needed from the owner (collected)
 
-1. Legal placeholder values (22). 2. AMC eligibility policy. 3. Shipping coverage and dispatch estimates. 4. RFQ numbering format. 5. Whether to keep Formspree for the audit form. 6. Whether to approve any change in the payment flow (default: none).
+1. Legal placeholder values (22), owner will supply. 2. Shipping coverage and dispatch estimates. 3. Official replacement for Formspree (kept for now). 4. Whether to approve any change in the payment flow (default: none). Settled on 2026-11-25: AMC eligibility (end-to-end customers only) and RFQ format `SRTS-RFQ-2026-00001`.

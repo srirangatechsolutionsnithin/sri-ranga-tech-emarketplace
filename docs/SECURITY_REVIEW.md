@@ -42,5 +42,5 @@ Production server and nginx configuration, TLS settings, Cloudflare, backups and
 1. Run the full test suite in CI on the branch before merging.
 2. Add IDOR tests for every customer-owned document type (S-07).
 3. Add a test asserting that no supplier cost or margin field appears in any non-staff response (S-04, S-05).
-4. Decide on the Formspree dependency (S-03) and update the privacy policy accordingly.
+4. Formspree stays for now (owner decision); when its official replacement is chosen, update the privacy policy (S-03).
 5. Add `robots.txt` and keep private pages out of indexes (S-08).
