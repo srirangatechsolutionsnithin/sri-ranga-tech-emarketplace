@@ -26,7 +26,8 @@ backup_all() {
   for f in "${cfg[@]}"; do [[ -f "$f" ]] && present+=("$f"); done
   tar -czf "$out.partial/config.tar.gz" "${present[@]}" 2>/dev/null; ok "configuration archived (no secrets)"
   if [[ -n "$BACKUP_GPG_RECIPIENT" ]] && have gpg; then
-    tar -cz "$ENV_FILE" "$MIGRATE_ENV_FILE" $([[ "$DB_MODE" == local ]] && echo "$DB_ENV_FILE") 2>/dev/null | gpg --batch --yes --trust-model always -e -r "$BACKUP_GPG_RECIPIENT" -o "$out.partial/secrets.tar.gz.gpg" && ok "environment files archived, GPG-encrypted"
+    local envfiles=("$ENV_FILE" "$MIGRATE_ENV_FILE"); [[ "$DB_MODE" == local ]] && envfiles+=("$DB_ENV_FILE")
+    tar -cz "${envfiles[@]}" 2>/dev/null | gpg --batch --yes --trust-model always -e -r "$BACKUP_GPG_RECIPIENT" -o "$out.partial/secrets.tar.gz.gpg" && ok "environment files archived, GPG-encrypted"
   else warn "Environment files (secrets) are NOT in the backup. Set BACKUP_GPG_RECIPIENT to include them encrypted, or store them in your password manager."; fi
   ( cd "$out.partial" && sha256sum ./* >SHA256SUMS && sha256sum -c SHA256SUMS >/dev/null ) && ok "checksums written and verified"
   mv "$out.partial" "$out"
@@ -68,7 +69,7 @@ restore_all() {
   verify_backup_dir "$from"
   if localdb_enabled && [[ "$what" == all || "$what" == db ]] && [[ -z "${!target_env:-}" ]]; then
     # Local database: restore into a NEW database next to the live one; the live database is never touched.
-    local newdb="emarket_restore_$(date +%Y%m%d%H%M%S)"
+    local newdb; newdb="emarket_restore_$(date +%Y%m%d%H%M%S)"
     confirm_typed "RESTORE" "Restore the dump into a new database '$newdb' on the local server (production database untouched)."
     compose exec -T db psql -U postgres -X -q -v ON_ERROR_STOP=1 -c "CREATE DATABASE $newdb OWNER emarket_owner" >/dev/null
     { echo "SET ROLE emarket_owner;"; zcat "$from/database.sql.gz"; } | compose exec -T db psql -U postgres -X -q -v ON_ERROR_STOP=1 --single-transaction -d "$newdb" >/dev/null \
@@ -87,7 +88,7 @@ restore_all() {
     zcat "$from/database.sql.gz" | RESTORE_URL="$t" docker run --rm -i -e RESTORE_URL "$PG_IMAGE" sh -c 'psql -v ON_ERROR_STOP=1 --single-transaction "$RESTORE_URL"' >/dev/null && ok "database restored into the target (single transaction)"
   fi
   if [[ "$what" == all || "$what" == data ]]; then
-    local side="$DATA_DIR.restore-$(date +%Y%m%d-%H%M%S)"; run install -d -m 0750 "$side"; run tar -xzf "$from/app-data.tar.gz" -C "$side"
+    local side; side="$DATA_DIR.restore-$(date +%Y%m%d-%H%M%S)"; run install -d -m 0750 "$side"; run tar -xzf "$from/app-data.tar.gz" -C "$side"
     ok "application data extracted to $side (current data untouched). Move files across yourself after checking them."
   fi
 }

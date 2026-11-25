@@ -11,6 +11,7 @@ $(usage_common)
 U
 }
 srs_init "$@"; srs_load os-detection architecture dependency-check docker-install storage networking environment localdb deployment health backup
+# shellcheck disable=SC2034  # read by preflight() in lib/dependency-check.sh
 CHECK_ONLY=1
 detect_os; explain_support; detect_arch
 rc=0; preflight || rc=1

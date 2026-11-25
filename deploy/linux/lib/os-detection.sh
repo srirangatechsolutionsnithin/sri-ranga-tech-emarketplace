@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2034  # variables here are read by the scripts that source this file
 # Operating-system detection. Reads /etc/os-release (override with OS_RELEASE_FILE for tests).
 # Support levels:  supported | best-effort (needs --allow-experimental) | unsupported (stops safely)
 OS_RELEASE_FILE="${OS_RELEASE_FILE:-/etc/os-release}"

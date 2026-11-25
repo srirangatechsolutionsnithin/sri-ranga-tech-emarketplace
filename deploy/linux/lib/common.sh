@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2034  # variables here are read by the scripts that source this file
 # Shared helpers: logging, flag parsing, dry-run, confirmation, config loading.
 # Sourced by every entry script. Never executed directly.
 [[ -n "${SRS_COMMON_LOADED:-}" ]] && return 0

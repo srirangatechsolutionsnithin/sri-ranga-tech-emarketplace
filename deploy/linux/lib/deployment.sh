@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2034  # variables here are read by the scripts that source this file
 # Build, tag, migrate (separately, with approval), start, publish storefront and Nginx config.
 COMPOSE_FILE_PATH() { echo "$SRS_LINUX_DIR/docker/docker-compose.production.yml"; }
 

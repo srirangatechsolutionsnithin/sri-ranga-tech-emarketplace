@@ -5,8 +5,10 @@ const { hashPassword, newMfaSecret, totp, newBackupCodes, hashBackup } = await i
 let app; before(async () => { app = await boot(); }); after(async () => { await app.close(); });
 const PUBLIC = new Set(['POST /api/v1/auth/register', 'POST /api/v1/auth/verify-email', 'POST /api/v1/auth/login', 'POST /api/v1/auth/password-reset/request', 'POST /api/v1/auth/password-reset/confirm', 'GET /api/v1/catalogue', 'GET /api/v1/catalogue/:sku', 'GET /api/v1/catalogue/:sku/datasheet', 'GET /api/v1/payments/config', 'POST /api/v1/payments/webhook', 'GET /healthz',
   // government-API integrations: intentionally public, each authenticated by something other than a session (HMAC signature, single-use state + PKCE) or reveals only on/off
-  'POST /api/v1/esign/callback', 'GET /api/v1/digilocker/callback', 'POST /api/v1/digilocker/login/start', 'GET /api/v1/digilocker/availability']);
-const routes = createApp()._router.stack.filter(l => l.route).flatMap(l => Object.keys(l.route.methods).map(m => ({ method: m.toUpperCase(), path: l.route.path })));
+  'POST /api/v1/esign/callback', 'GET /api/v1/digilocker/callback', 'POST /api/v1/digilocker/login/start', 'GET /api/v1/digilocker/availability',
+  // static public pages served by src/storefront.js (no data, no session): the storefront and the six policy pages
+  'GET /', 'GET /marketplace', 'GET /marketplace/', 'GET /legal/:name']);
+const routes = createApp()._router.stack.filter(l => l.route).flatMap(l => Object.keys(l.route.methods).flatMap(m => [l.route.path].flat().map(path => ({ method: m.toUpperCase(), path }))));
 const url = p => app.base + p.replace(/:\w+/g, crypto.randomUUID());
 const call = (r, headers = {}) => fetch(url(r.path), { method: r.method, headers: { 'content-type': 'application/json', ...headers }, body: r.method === 'GET' ? undefined : '{}' });
 
