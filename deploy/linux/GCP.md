@@ -23,7 +23,7 @@ The $300 new-customer trial credit (if your account is eligible) covers these co
 
 ## Database choice: PostgreSQL on the VM (recommended on Google Cloud) or Neon
 Yes: you can run PostgreSQL on the same Compute Engine VM and skip Neon. The installer supports both; `DB_MODE` in `install.conf` selects one
-(`install.sh --db-mode local`). Neon stays the default for existing setups.
+(`install.sh --db-mode local`). New installs from `install.conf.example` use `local`; existing configs that already say `neon` are not changed.
 
 | | PostgreSQL on the VM (`local`) | Neon (`neon`) |
 |---|---|---|

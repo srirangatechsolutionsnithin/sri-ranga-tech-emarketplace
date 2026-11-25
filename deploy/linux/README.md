@@ -62,8 +62,8 @@ built with Buildx and never executed on the host (the argon2 check then must be 
    `sudo docker exec -it sri-ranga-emarket-api-1 node scripts/create-staff.js you@example.com super_admin`
 
 ## Database modes (`DB_MODE` in `install.conf`)
-- `neon` (default): external Neon PostgreSQL. App uses the pooled string for role `srs_emarket_app` (`sslmode=verify-full`); migrations and backups use the owner's direct string in `.env.migrate`.
-- `local`: PostgreSQL 16 in a container on this server, no published port, `emarket_owner` (migrations) and `srs_emarket_app` (app) roles, passwords generated into mode-600 files,
+- `neon`: external Neon PostgreSQL. App uses the pooled string for role `srs_emarket_app` (`sslmode=verify-full`); migrations and backups use the owner's direct string in `.env.migrate`.
+- `local` (the value in `install.conf.example`, used for new single-VM installs): PostgreSQL 16 in a container on this server, no published port, `emarket_owner` (migrations) and `srs_emarket_app` (app) roles, passwords generated into mode-600 files,
   data in `DB_DATA_DIR`, grants re-applied after every migration, backups by `pg_dump` from the container, restore into a **new** database. Choose it with `sudo bash deploy/linux/install.sh --db-mode local`.
   Trade-offs (backups and patching become yours; a VM with only one disk loses data without an off-VM backup) are in [`GCP.md`](GCP.md).
 The older `deploy/docker-compose.prod.yml` (a single all-powerful database user) is unchanged and not used by this installer.
