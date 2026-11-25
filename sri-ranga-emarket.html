@@ -338,6 +338,27 @@ nav a.nav-cta:hover{background:linear-gradient(180deg,#F1B35B,#DC8A21);color:var
   nav a.nav-cta{position:sticky;right:0;flex:none}
 }
 @media(max-width:480px){.brand small{display:none}}
+
+/* v1.0.18 header: no overflow at any width, richer detail */
+header{position:sticky}
+header::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px;pointer-events:none;background:linear-gradient(90deg,transparent,var(--saffron) 18%,var(--saffron-light) 50%,var(--saffron) 82%,transparent);opacity:.75}
+.hd{grid-template-columns:minmax(0,auto) minmax(9rem,1fr) auto auto}
+.brand{max-width:100%}
+nav{min-width:0;gap:.15rem;padding:.3rem;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--glass-inner);box-shadow:inset 0 1px 0 var(--glass-hi)}
+nav a{padding:.45rem .85rem;border-radius:var(--r-pill);font-size:.88rem;font-weight:600;transition:color var(--tr),background var(--tr)}
+nav a::after{display:none}
+nav a:hover{background:var(--hover);color:var(--ink)}
+nav a.on{background:rgba(232,160,64,.24);color:var(--accent-ink);box-shadow:inset 0 0 0 1px rgba(212,129,26,.5)}
+nav a#nav-login{border:1px solid var(--line-strong)}
+nav a#nav-login::before{content:'';display:inline-block;width:.55rem;height:.55rem;margin-right:.45rem;border-radius:50%;border:2px solid var(--saffron);vertical-align:-.02em}
+nav a.nav-cta{margin-left:.1rem;padding:.45rem 1.05rem}
+nav a.nav-cta:hover{background:linear-gradient(180deg,#F1B35B,#DC8A21)}
+@media(max-width:1279.98px){.hd{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"brand nav theme" "search search search"}.brand small{display:none}}
+@media(max-width:1019.98px){.hd{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"brand theme" "search search" "nav nav"}
+  nav{overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 .6rem,#000 calc(100% - .9rem),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 .6rem,#000 calc(100% - .9rem),transparent 100%)}
+  nav a{flex:none}}
+@media(max-width:859.98px){nav{gap:.15rem;margin-inline:0;padding:.3rem}nav a.nav-cta{position:static}}
+@media(forced-colors:active){header::after{display:none}nav a.on{outline:2px solid Highlight}}
 @media(max-height:520px){header{position:static}}
 
 /* ---------- views ---------- */
