@@ -375,3 +375,5 @@ td label>.sel,td .sel{margin-top:0}
 .theme-toggle{-webkit-backdrop-filter:blur(12px) saturate(160%);backdrop-filter:blur(12px) saturate(160%)}
 @media(prefers-reduced-motion:reduce){.tabs button,.stat,.card,.btn{transition:none}.tabs button:hover,.stat:hover,.btn:hover{transform:none}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.tabs button,.pill{background:var(--glass-solid)}}
+
+.consent{font-weight:400;font-size:.82rem;margin-top:var(--sp-3)}.consent input{margin-right:.4rem}

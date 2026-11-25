@@ -13,6 +13,7 @@
     "staff": "node scripts/create-staff.js",
     "start": "node src/server.js",
     "test": "node --test --test-concurrency=1 \"test/*.test.js\"",
+    "check:legal": "node scripts/check-legal.js",
     "check": "node scripts/check-files.js",
     "pretest": "node scripts/check-files.js",
     "staff:codes": "node scripts/staff-codes.js",
