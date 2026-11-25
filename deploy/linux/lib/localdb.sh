@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2034  # variables here are read by the scripts that source this file
 # Optional PostgreSQL on this server (DB_MODE=local). Same least-privilege model as the Neon setup:
 #   emarket_owner  - owns the database, runs migrations, NOT a superuser   (credential in .env.migrate)
 #   srs_emarket_app - what the running app uses, no schema changes         (credential in .env.production)

@@ -18,7 +18,23 @@ export function storefrontHtml(file = FILE) {
   return html;
 }
 
+// Policy pages (legal/*.html). Nginx serves them in production; this lets `node src/server.js` / Docker alone serve them too, so the
+// footer and consent links never 404. Only these six names are served (no path from the URL ever reaches the filesystem).
+const LEGAL_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'legal');
+export const LEGAL_PAGES = ['terms', 'privacy', 'refund-cancellation', 'shipping', 'pricing', 'contact'];
+export const LEGAL_CSP = "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+export function mountLegal(app, dir = LEGAL_DIR) {
+  app.get('/legal/:name', (req, res, next) => {
+    const name = String(req.params.name).replace(/\.html$/, '');
+    if (!LEGAL_PAGES.includes(name)) return next();
+    let html; try { html = fs.readFileSync(path.join(dir, name + '.html'), 'utf8'); } catch { return next(); }
+    res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': LEGAL_CSP, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' });
+    res.send(html);
+  });
+}
+
 export function mountStorefront(app, file = FILE) {
+  mountLegal(app);
   app.get(STORE_PATHS, (_q, res, next) => {
     let html; try { html = storefrontHtml(file); } catch { return next(); } // file not present in this build: fall through to the normal 404
     res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': STORE_CSP, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });

@@ -376,6 +376,8 @@ td label>.sel,td .sel{margin-top:0}
 @media(prefers-reduced-motion:reduce){.tabs button,.stat,.card,.btn{transition:none}.tabs button:hover,.stat:hover,.btn:hover{transform:none}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.tabs button,.pill{background:var(--glass-solid)}}
 
+.consent{font-weight:400;font-size:.82rem;margin-top:var(--sp-3)}.consent input{margin-right:.4rem}
+
 /* ---------- v1.0.18 header bar: no overflow at any width, richer detail ---------- */
 .bar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"brand nav who";align-items:center;gap:var(--sp-2) var(--sp-5);flex-wrap:nowrap;max-width:100%;overflow:visible;
   border-bottom:0;box-shadow:var(--sh-1),0 1px 0 var(--hdr-line);position:sticky}

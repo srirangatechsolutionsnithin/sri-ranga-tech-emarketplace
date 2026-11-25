@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2034  # variables here are read by the scripts that source this file
 # Build, tag, migrate (separately, with approval), start, publish storefront and Nginx config.
 COMPOSE_FILE_PATH() { echo "$SRS_LINUX_DIR/docker/docker-compose.production.yml"; }
 
@@ -49,6 +50,16 @@ publish_storefront() {
   [[ "$DRY_RUN" == 1 ]] && { log "[dry-run] would publish storefront to $STOREFRONT_DIR/index.html"; rm -f "$tmp"; return 0; }
   if [[ -f "$STOREFRONT_DIR/index.html" ]] && cmp -s "$tmp" "$STOREFRONT_DIR/index.html"; then ok "storefront unchanged"; else install -m 0644 "$tmp" "$STOREFRONT_DIR/index.html"; ok "storefront published to $STOREFRONT_DIR"; fi
   rm -f "$tmp"
+  publish_legal_pages
+}
+
+# Publishes the static policy pages (legal/*.html) next to the storefront. Skipped quietly if the folder is absent.
+publish_legal_pages() {
+  local src="$SRS_APP_DIR/legal"; [[ -d "$src" ]] || { warn "no legal/ folder in $SRS_APP_DIR; policy pages not published"; return 0; }
+  [[ "$DRY_RUN" == 1 ]] && { log "[dry-run] would publish policy pages to $STOREFRONT_DIR/legal"; return 0; }
+  run install -d -m 0755 "$STOREFRONT_DIR/legal"
+  local f; for f in "$src"/*.html; do [[ -f "$f" ]] && install -m 0644 "$f" "$STOREFRONT_DIR/legal/$(basename "$f")"; done
+  ok "policy pages published to $STOREFRONT_DIR/legal"
 }
 
 # Installs a SEPARATE Nginx server block for the eMarketplace host only. Other virtual hosts are never read or edited.
