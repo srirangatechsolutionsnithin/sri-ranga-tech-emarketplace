@@ -4,11 +4,11 @@ Portable Bash tooling to run the existing application on a Linux server with Doc
 Cloud (Ubuntu 24.04, ARM64 Ampere A1) is simply the first target it has been written for.
 
 ```
-Internet -> Cloudflare -> Nginx (TLS, rate limits) -> Node container (127.0.0.1:4000) -> Neon PostgreSQL
+Internet -> Cloudflare -> Nginx (TLS, rate limits) -> Node container (127.0.0.1:4000) -> Neon PostgreSQL  (or the local PostgreSQL container)
                                                     \-> mail worker container (SMTP, same image)
 ```
 One hostname, one origin: `https://emarket.sri-ranga.com` serves the storefront at `/`, the customer portal at `/account/`,
-the admin dashboard at `/admin/` and the API at `/api/`. There is **no local PostgreSQL and no Redis** (the app does not use Redis).
+the admin dashboard at `/admin/` and the API at `/api/`. The database is **Neon by default**, or **PostgreSQL in a container on the same server** with `install.sh --db-mode local` (see "Database modes" below). There is no Redis (the app does not use it).
 
 ## Commands
 
@@ -27,8 +27,10 @@ the admin dashboard at `/admin/` and the API at `/api/`. There is **no local Pos
 
 Common options: `--help --dry-run --verbose --check-only --architecture amd64|arm64 --environment NAME --config FILE --yes --allow-experimental`.
 `deploy.sh` also takes `--no-build`, `--migrate`, `--verify-native`, `--multiplatform-push REGISTRY/IMAGE:TAG`.
-`install.sh` also takes `--skip-docker --configure-ufw --install-service --install-backup-timer`.
+`install.sh` also takes `--skip-docker --db-mode neon|local --configure-ufw --install-service --install-backup-timer`. `uninstall.sh` also takes `--purge-data` and `--purge-db` (typed confirmations).
 `--yes` never answers destructive prompts; those need a typed word (`MIGRATE`, `RESTORE`, `ENABLE-UFW`, `DELETE-APP-DATA`).
+
+Google Cloud (Compute Engine, Ubuntu 24.04): see [`GCP.md`](GCP.md) for costs, region/latency, firewall, swap and the exact `gcloud` commands.
 
 ## Supported systems
 
@@ -52,11 +54,19 @@ built with Buildx and never executed on the host (the argon2 check then must be 
 2. `sudo bash deploy/linux/install.sh`, then edit `/etc/sri-ranga-emarket/install.conf` if needed.
 3. Fill `/etc/sri-ranga-emarket/.env.production` (app, pooled Neon string for role `srs_emarket_app`, `sslmode=verify-full`) and
    `/etc/sri-ranga-emarket/.env.migrate` (owner, **direct** Neon string). Mode 600. The app containers never receive the owner file.
+   (Local mode: `install.sh --db-mode local` generates the database passwords and fills both database URLs for you.)
 4. Cloudflare Origin Certificate for `emarket.sri-ranga.com` -> `/etc/ssl/cloudflare/emarket.sri-ranga.com.pem` and `.key` (mode 600).
 5. `bash deploy/linux/validate.sh`, then `sudo bash deploy/linux/deploy.sh --dry-run`, then `sudo bash deploy/linux/deploy.sh`.
    Pending migrations are shown and applied only with `--migrate` and typed approval.
 6. Create the first staff user (prints a one-time password, TOTP link and backup codes - keep them out of chat and Git):
    `sudo docker exec -it sri-ranga-emarket-api-1 node scripts/create-staff.js you@example.com super_admin`
+
+## Database modes (`DB_MODE` in `install.conf`)
+- `neon`: external Neon PostgreSQL. App uses the pooled string for role `srs_emarket_app` (`sslmode=verify-full`); migrations and backups use the owner's direct string in `.env.migrate`.
+- `local` (the value in `install.conf.example`, used for new single-VM installs): PostgreSQL 16 in a container on this server, no published port, `emarket_owner` (migrations) and `srs_emarket_app` (app) roles, passwords generated into mode-600 files,
+  data in `DB_DATA_DIR`, grants re-applied after every migration, backups by `pg_dump` from the container, restore into a **new** database. Choose it with `sudo bash deploy/linux/install.sh --db-mode local`.
+  Trade-offs (backups and patching become yours; a VM with only one disk loses data without an off-VM backup) are in [`GCP.md`](GCP.md).
+The older `deploy/docker-compose.prod.yml` (a single all-powerful database user) is unchanged and not used by this installer.
 
 ## Cloudflare (existing zone, manual and unchanged by the scripts)
 In the account that holds `sri-ranga.com`: one record `A emarket -> <server public IPv4>` (Proxied). SSL/TLS mode **Full (strict)** for

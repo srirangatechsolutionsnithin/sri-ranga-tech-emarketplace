@@ -3,8 +3,9 @@
 COMPOSE_FILE_PATH() { echo "$SRS_LINUX_DIR/docker/docker-compose.production.yml"; }
 
 compose() {
-  APP_IMAGE="$APP_IMAGE" APP_TAG="${APP_TAG:-current}" DATA_DIR="$DATA_DIR" ENV_FILE="$ENV_FILE" MIGRATE_ENV_FILE="$MIGRATE_ENV_FILE" APP_PORT="$APP_PORT" \
-    docker compose --project-name sri-ranga-emarket -f "$(COMPOSE_FILE_PATH)" "$@"
+  local files=(-f "$(COMPOSE_FILE_PATH)"); [[ "$DB_MODE" == local ]] && files+=(-f "$SRS_LINUX_DIR/docker/docker-compose.localdb.yml")
+  APP_IMAGE="$APP_IMAGE" APP_TAG="${APP_TAG:-current}" DATA_DIR="$DATA_DIR" ENV_FILE="$ENV_FILE" MIGRATE_ENV_FILE="$MIGRATE_ENV_FILE" APP_PORT="$APP_PORT" DB_ENV_FILE="$DB_ENV_FILE" DB_DATA_DIR="$DB_DATA_DIR" \
+    docker compose --project-name sri-ranga-emarket "${files[@]}" "$@"
 }
 
 image_exists() { docker image inspect "$1" >/dev/null 2>&1; }
@@ -38,7 +39,7 @@ run_migrations() {
   if [[ "$p" == none ]]; then ok "No pending migrations"; return 0; fi
   warn "Pending migrations:"; sed 's/^/      /' <<<"$p" >&2
   confirm_typed "MIGRATE" "These change the production database schema."
-  run docker run --rm --env-file "$MIGRATE_ENV_FILE" --entrypoint node "$APP_IMAGE:current" scripts/migrate.js
+  run docker run --rm "${DB_NET[@]}" --env-file "$MIGRATE_ENV_FILE" --entrypoint node "$APP_IMAGE:current" scripts/migrate.js
 }
 
 publish_storefront() {
@@ -94,6 +95,7 @@ deploy_flow() {
   require_root
   if [[ "$no_build" == 0 ]]; then build_image; else image_exists "$APP_IMAGE:current" || die "--no-build but no $APP_IMAGE:current image exists."; fi
   verify_native_deps "$APP_IMAGE:current"
+  if localdb_enabled; then localdb_start; localdb_bootstrap; fi   # DB_MODE=local: PostgreSQL container first
   db_connectivity_check "$APP_IMAGE:current"
   if [[ -f "$MIGRATE_ENV_FILE" ]]; then
     local p; p="$(pending_migrations "$APP_IMAGE:current" 2>/dev/null || echo unknown)"
@@ -101,6 +103,7 @@ deploy_flow() {
     elif [[ "$do_migrate" == 1 ]]; then run_migrations
     else warn "Pending/unknown migration state: $(tr '\n' ' ' <<<"$p"). Not applying. Re-run with --migrate to review and approve."; fi
   else warn "No $MIGRATE_ENV_FILE: migration state not checked."; fi
+  if localdb_enabled; then localdb_apply_grants; fi   # re-checks app privileges after any migration (new tables belong to the owner)
   start_stack
   publish_storefront
   install_nginx_conf
