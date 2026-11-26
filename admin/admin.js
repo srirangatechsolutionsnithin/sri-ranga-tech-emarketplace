@@ -176,9 +176,23 @@ const NEXT = { pending_payment: ['confirmed', 'cancelled'], confirmed: ['process
 let csrf = '', me = null, tab = 'overview';
 const can = (...roles) => roles.includes(me.role) || me.role === 'super_admin'; // UI hint only; the server enforces every permission
 
-async function api(method, path, body) {
+// Step-up: refunds and credit notes ask for the password again. The dialog is built here (the admin page allows no inline script) and the request is retried once.
+function askPassword() {
+  return new Promise(resolve => {
+    const d = document.createElement('dialog'); d.className = 'glass'; d.setAttribute('aria-labelledby', 'rat');
+    d.innerHTML = '<h3 id="rat">Confirm your password</h3><p class="muted">This action needs you to confirm it is you.</p><label>Password<input id="rapw" type="password" autocomplete="current-password" maxlength="128"></label><div class="row mt-16"><button class="btn" id="raok">Confirm</button><button class="btn o" id="racancel">Cancel</button></div>';
+    const done = v => { d.close(); d.remove(); resolve(v); };
+    d.addEventListener('cancel', () => done(null));
+    document.body.appendChild(d); d.showModal(); d.querySelector('#rapw').focus();
+    d.querySelector('#raok').onclick = () => done(d.querySelector('#rapw').value || null);
+    d.querySelector('#racancel').onclick = () => done(null);
+    d.querySelector('#rapw').addEventListener('keydown', e => { if (e.key === 'Enter') d.querySelector('#raok').click(); });
+  });
+}
+async function api(method, path, body, retried) {
   const r = await fetch('/api/v1' + path, { method, credentials: 'same-origin', headers: { 'content-type': 'application/json', ...(csrf ? { 'x-csrf-token': csrf } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
   let j = null; try { j = await r.json(); } catch { /* empty body */ }
+  if (!r.ok && r.status === 403 && j?.error === 'reauth_required' && !retried) { const pw = await askPassword(); if (pw === null) throw Object.assign(new Error('Cancelled: password not confirmed'), { status: 403 }); await api('POST', '/auth/reauth', { password: pw }, true); return api(method, path, body, true); }
   if (!r.ok) { if (r.status === 401 && !path.startsWith('/auth') && path !== '/me') { showLogin(); const m = $('#lmsg'); m.textContent = 'Your session has expired. Please sign in again.'; m.className = 'msg err'; } throw Object.assign(new Error(j?.error || 'error_' + r.status), { detail: j?.detail }); }
   return j;
 }
