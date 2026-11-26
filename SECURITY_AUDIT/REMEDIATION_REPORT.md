@@ -18,11 +18,13 @@ Branch `security/owasp-2025-hardening`, based on `63afddb`. Only confirmed gaps 
 | F-07 | Owner decision: stats stay visible to all staff roles | none | none | |
 | F-14 | Operator script to redact stored gateway payloads older than N days (keeps event id, so replays are still recognised); dry run by default; N required, minimum 30 | `src/retention.js`, `scripts/redact-payment-payloads.js`, `test/retention.test.js` | None unless the operator runs it with `--apply` | not reversible once applied: back up first |
 | A03 | Dependabot no longer proposes major-version bumps (security updates unaffected) and stays on Node 22 | `.github/dependabot.yml` | fewer surprise PRs | revert |
+| F-08 | Step-up re-authentication: `POST /auth/reauth` (password, own rate-limit bucket, lockout counting) sets `sessions.reauth_at`; `stepUp` guard on credit-note issue and refund; admin shows a password dialog and retries once | `src/stepUp.js`, `src/app.js`, `src/config.js`, `admin/admin.js`, `migrations/014`, `test/step-up*.test.js` | Finance staff confirm their password at most once per 5 minutes when issuing credit notes or refunds. **On by default only when `NODE_ENV=production`**; `STEP_UP_REAUTH=0` turns it off, `=1` forces it on | set `STEP_UP_REAUTH=0` |
+| F-16 | Account deactivation: `users.is_active`; session lookup, login and reset-mail respect it; `scripts/set-user-active.js` (dry run by default, refuses the last active super_admin, revokes sessions, audits) | `src/app.js`, `scripts/set-user-active.js`, `migrations/014` | None for existing users (all default to active) | `--activate`, or revert the code |
 | docs | `SECURITY_AUDIT/` (this set) and `SECURITY_AUDIT/sbom.cdx.json` | | none | |
 
 ## Database migrations
 
-None. The MFA conversion is an operator-run script, not a migration, because it needs a key that must never live in the repository.
+**One: `014_account_active_and_reauth.sql`** (approved by the owner). Adds `users.is_active boolean NOT NULL DEFAULT true` and `sessions.reauth_at timestamptz`. Additive with safe defaults; down script in `migrations/down/`. Run the migration BEFORE starting the new application version (the new code reads the new columns); the previous version keeps working against the new schema, so rollback of the code is safe. The MFA conversion is an operator-run script, not a migration, because it needs a key that must never live in the repository.
 
 ## Operator steps to finish F-02
 

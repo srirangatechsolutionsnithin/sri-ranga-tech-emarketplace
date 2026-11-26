@@ -11,7 +11,8 @@
 | CSRF | per-session token required on state-changing requests | PARTIAL |
 | Staff MFA | TOTP with step-reuse block, 8 hashed backup codes; secrets can now be sealed at rest (F-02) | PARTIAL until operator enables keys |
 | Password reset / verification | single-use hashed tokens with expiry, generic responses | PARTIAL |
-| Step-up for sensitive staff actions | not implemented (F-08) | FAIL (gap, not exploit) |
+| Step-up for sensitive staff actions | password re-entry within 5 minutes for refunds and credit-note issue (F-08); password only, no second factor; order-status changes not covered | PARTIAL (tests written, CI only) |
+| Account deactivation | `users.is_active`, enforced at sign-in, on every request and for reset mail (F-16) | PARTIAL (tests written, CI only) |
 | Customer MFA | not offered | NOT APPLICABLE by design, recommend optional TOTP later |
 
 Not tested here: brute-force behaviour on a live instance, session fixation, concurrent-session handling, cookie flags as seen on the wire.

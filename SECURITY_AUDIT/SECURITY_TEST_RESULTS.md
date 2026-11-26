@@ -17,6 +17,8 @@
 
 Every other suite that does not import `pg` also passes offline; the ones that import `pg` (account, admin, api, auth-integration, credit, documents, enhancements, payments, security, uploads) cannot start here.
 
+`test/step-up.test.js` (4 unit tests: enablement rules, guard pass/refuse, fail-closed on a failing check) passes offline. `test/step-up-integration.test.js` (3 tests: refund/credit-note refusal and grant, per-session expiry, deactivated account) needs PostgreSQL and was **not run**.
+
 ## 3. Not run at all
 `npm audit` (no registry), Semgrep, Gitleaks, OSV, Trivy, CodeQL, ZAP, any live-instance test, load or race tests, restore drill.
 

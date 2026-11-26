@@ -5,6 +5,7 @@ import express from 'express';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
+import { makeStepUpGuard, REAUTH_WINDOW_MINUTES } from './stepUp.js';
 import { z } from 'zod';
 import { config } from './config.js';
 import { pool, tx } from './db.js';
@@ -127,7 +128,7 @@ export function createApp() {
   app.use(ah(async (req, _res, next) => { // session lookup (opaque token, only its hash is stored)
     const sid = req.cookies?.[SID()];
     if (typeof sid === 'string' && sid.length < 100) {
-      const { rows } = await pool.query(`SELECT u.id,u.email,u.role,s.csrf FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=$1 AND NOT s.revoked AND s.expires_at>now() AND s.last_seen > now() - (CASE WHEN u.role='customer' THEN interval '2 hours' ELSE interval '30 minutes' END)`, [sha256(sid)]); // idle timeout: 2 h customers, 30 min staff
+      const { rows } = await pool.query(`SELECT u.id,u.email,u.role,s.csrf FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=$1 AND NOT s.revoked AND u.is_active AND s.expires_at>now() AND s.last_seen > now() - (CASE WHEN u.role='customer' THEN interval '2 hours' ELSE interval '30 minutes' END)`, [sha256(sid)]); // idle timeout: 2 h customers, 30 min staff
       if (rows[0]) { req.user = rows[0]; setActor(req, rows[0], sid); await pool.query(`UPDATE sessions SET last_seen=now() WHERE id=$1 AND last_seen < now() - interval '1 minute'`, [sha256(sid)]); }
     }
     next();
@@ -139,6 +140,8 @@ export function createApp() {
   });
   const auth = (req, res, next) => req.user ? next() : fail(res, 401, 'unauthenticated');
   const deny = req => ia.logger.warn('access_denied', { path: req.path, method: req.method, role: req.user?.role, user_id: req.user?.id, request_id: req.ctx?.requestId }); // A01/A09: failed access checks are logged (no body, no query string)
+  const reauthLimit = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } }); // own bucket, so a few refunds never use up the sign-in allowance
+  const stepUp = makeStepUpGuard({ enabled: config.stepUpReauth, fail, isFresh: async req => (await pool.query(`SELECT 1 FROM sessions WHERE id=$1 AND reauth_at > now() - ($2::int * interval '1 minute')`, [sha256(req.cookies?.[SID()] || ''), REAUTH_WINDOW_MINUTES])).rowCount === 1 });
   const need = perm => (req, res, next) => !req.user ? fail(res, 401, 'unauthenticated') : can(req.user.role, perm) ? next() : (deny(req), fail(res, 403, 'forbidden'));
   const authLimit = rateLimit({ windowMs: 15 * 60_000, limit: config.authRateMax, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } });
   const apiLimit = rateLimit({ windowMs: 60_000, limit: config.apiRateMax, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } });
@@ -174,7 +177,7 @@ export function createApp() {
     const u = rows[0];
     const ok = await verifyPassword(u?.password_hash ?? DUMMY_HASH, b.password);
     const bad = () => fail(res, 401, 'invalid_credentials');
-    if (!u) return bad();
+    if (!u || u.is_active === false) return bad(); // a deactivated account looks exactly like a wrong password
     if (u.locked_until && u.locked_until > new Date()) return ok ? fail(res, 423, 'account_locked') : bad(); // only someone who knows the password learns the account is locked, so a locked state cannot be used to find out which emails are registered
     let pass = ok && u.email_verified;
     if (pass && STAFF(u.role)) {
@@ -202,9 +205,25 @@ export function createApp() {
     await pool.query('UPDATE sessions SET revoked=true WHERE id=$1', [sha256(req.cookies[SID()])]);
     res.clearCookie(SID(), { path: '/' }); res.json({ ok: true });
   }));
+  // Step-up: the signed-in person proves the password again; sensitive routes then accept the session for REAUTH_WINDOW_MINUTES.
+  app.post(`${V}/auth/reauth`, reauthLimit, auth, ah(async (req, res) => {
+    const b = parse(z.object({ password: z.string().max(128) }).strict(), req.body, res); if (!b) return;
+    const u = (await pool.query('SELECT password_hash, locked_until FROM users WHERE id=$1', [req.user.id])).rows[0];
+    if (u.locked_until && u.locked_until > new Date()) return fail(res, 423, 'account_locked');
+    if (!(await verifyPassword(u.password_hash, b.password))) {
+      const up = (await pool.query(`UPDATE users SET failed_logins=failed_logins+1, locked_until=CASE WHEN failed_logins+1>=5 THEN now()+interval '15 minutes' ELSE locked_until END WHERE id=$1 RETURNING (failed_logins>=5 AND locked_until>now()) AS locked`, [req.user.id])).rows[0];
+      await audit(pool, req.user.id, 'auth.reauth_failed', 'user', req.user.id);
+      if (up?.locked) await audit(pool, req.user.id, 'auth.account_locked', 'user', req.user.id);
+      return fail(res, 401, 'invalid_credentials');
+    }
+    await pool.query('UPDATE users SET failed_logins=0 WHERE id=$1', [req.user.id]);
+    await pool.query('UPDATE sessions SET reauth_at=now() WHERE id=$1', [sha256(req.cookies[SID()])]);
+    await audit(pool, req.user.id, 'auth.reauth', 'user', req.user.id);
+    res.json({ ok: true, valid_for_seconds: REAUTH_WINDOW_MINUTES * 60 });
+  }));
   app.post(`${V}/auth/password-reset/request`, authLimit, ah(async (req, res) => {
     const b = parse(z.object({ email: z.string().email().max(200) }).strict(), req.body, res); if (!b) return;
-    const u = (await pool.query('SELECT id FROM users WHERE lower(email)=lower($1)', [b.email])).rows[0];
+    const u = (await pool.query('SELECT id FROM users WHERE lower(email)=lower($1) AND is_active', [b.email])).rows[0];
     if (u) { const t = randomToken(); await tx(async c => { await c.query(`INSERT INTO tokens(hash,user_id,kind,expires_at) VALUES($1,$2,'reset',now()+interval '30 minutes')`, [sha256(t), u.id]); await email(c, b.email, 'Reset your password', `Reset code (valid 30 minutes, single use): ${t}`, `${config.publicUrl}/account/#reset=${t}`); }); }
     res.status(202).json({ message: 'If the address is registered, a reset email has been sent.' });
   }));
@@ -555,7 +574,7 @@ export function createApp() {
     const items = (await pool.query(`SELECT n.id,n.number,n.reason,n.total_paise,n.issued_on,(SELECT row_to_json(r) FROM (SELECT status,amount_paise,last_error FROM refunds f WHERE f.credit_note_id=n.id AND f.status<>'failed' LIMIT 1) r) refund,(SELECT row_to_json(r) FROM (SELECT status,last_error FROM refunds f WHERE f.credit_note_id=n.id AND f.status='failed' ORDER BY created_at DESC LIMIT 1) r) failed_refund FROM credit_notes n WHERE n.invoice_id=$1 ORDER BY n.created_at`, [req.params.id])).rows;
     res.json({ items, remaining: lines.map(l => ({ invoice_line_no: l.line_no, remaining_qty: l.qty - (prior.get(l.line_no)?.qty || 0) })) });
   }));
-  app.post(`${V}/admin/invoices/:id/credit-notes`, need('credit_note:write'), ah(async (req, res) => {
+  app.post(`${V}/admin/invoices/:id/credit-notes`, need('credit_note:write'), stepUp, ah(async (req, res) => {
     const b = parse(z.object({ reason: z.string().trim().min(3).max(300), lines: z.array(z.object({ invoice_line_no: z.number().int().min(1), qty: z.number().int().min(1).max(10000) }).strict()).min(1).max(200) }).strict(), req.body, res); if (!b) return;
     if (!isId(req.params.id)) return fail(res, 404, 'not_found');
     const r = await tx(async c => {
@@ -569,7 +588,7 @@ export function createApp() {
     });
     r.code === 201 ? res.status(201).json(r.body) : fail(res, r.code, r.error ?? 'not_found');
   }));
-  app.post(`${V}/admin/credit-notes/:id/refund`, need('refund:write'), ah(async (req, res) => {
+  app.post(`${V}/admin/credit-notes/:id/refund`, need('refund:write'), stepUp, ah(async (req, res) => {
     if (!isId(req.params.id)) return fail(res, 404, 'not_found'); if (!payOn()) return fail(res, 503, 'payments_not_configured');
     const p = await tx(async c => {
       const cn = (await c.query('SELECT n.*,i.order_id FROM credit_notes n JOIN invoices i ON i.id=n.invoice_id WHERE n.id=$1 FOR UPDATE OF n', [req.params.id])).rows[0]; if (!cn) return { code: 404 };

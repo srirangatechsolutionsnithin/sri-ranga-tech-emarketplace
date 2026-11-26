@@ -60,7 +60,7 @@ const required = [
   "src/app.js",
   "src/config.js",
   "src/credit.js",
-  "src/mfaSecret.js", "src/dbSession.js", "src/retention.js", "scripts/redact-payment-payloads.js", "test/retention.test.js", "test/password-policy.test.js",
+  "src/mfaSecret.js", "src/dbSession.js", "src/retention.js", "src/stepUp.js", "scripts/set-user-active.js", "test/step-up.test.js", "test/step-up-integration.test.js", "migrations/014_account_active_and_reauth.sql", "scripts/redact-payment-payloads.js", "test/retention.test.js", "test/password-policy.test.js",
   "src/db.js",
   "src/documents/creditnote.js",
   "src/documents/invoice.js",
