@@ -532,6 +532,20 @@ footer a:hover{text-decoration:underline}
 }
 @media(max-width:420px){.fgrid{grid-template-columns:minmax(0,1fr)}.stats{gap:var(--sp-2)}.stat{padding:var(--sp-3) var(--sp-4)}.card{padding:var(--sp-5) var(--sp-4)}.wa{width:3rem;height:3rem}}
 @media print{header,.wa,#scroll-top,.cmpbar,#toast,#preloader,.orbs,.theme-toggle{display:none!important}}
+/* ---------- SRTS tech layer: precision-instrument detailing built only from the existing saffron tokens ----------
+   Purely decorative and static (no running animation). Kept identical in the storefront, account.css and admin.css. */
+:root{--tech-len:.7rem;--tech-tick:rgba(212,129,26,.55);--tech-tick-hi:rgba(212,129,26,.95);--tech-grid:rgba(212,129,26,.07)}
+:root[data-theme=dark]{--tech-tick:rgba(232,160,64,.5);--tech-tick-hi:rgba(232,160,64,.95);--tech-grid:rgba(232,160,64,.08)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--tech-tick:rgba(232,160,64,.5);--tech-tick-hi:rgba(232,160,64,.95);--tech-grid:rgba(232,160,64,.08)}}
+.card,.stat,.panel,.tile{position:relative}
+.card::before,.stat::before,.panel::before,.tile::before{content:'';position:absolute;inset:.45rem;z-index:1;pointer-events:none;opacity:.9;transition:opacity var(--tr);--t:linear-gradient(var(--tech-tick),var(--tech-tick));
+  background:var(--t) 0 0/var(--tech-len) 1px no-repeat,var(--t) 0 0/1px var(--tech-len) no-repeat,var(--t) 100% 0/var(--tech-len) 1px no-repeat,var(--t) 100% 0/1px var(--tech-len) no-repeat,var(--t) 0 100%/var(--tech-len) 1px no-repeat,var(--t) 0 100%/1px var(--tech-len) no-repeat,var(--t) 100% 100%/var(--tech-len) 1px no-repeat,var(--t) 100% 100%/1px var(--tech-len) no-repeat}
+.card:hover::before,.stat:hover::before,.panel:hover::before,.tile:hover::before,.card:focus-within::before{--tech-tick:var(--tech-tick-hi)}
+form.card:hover::before,.tool:hover::before,.filters:hover::before{--tech-tick:var(--tech-tick)}
+.sn,.bar .subnav{background-image:linear-gradient(var(--tech-grid) 1px,transparent 1px),linear-gradient(90deg,var(--tech-grid) 1px,transparent 1px);background-size:1.25rem 1.25rem}
+@media(prefers-reduced-motion:reduce){.card::before,.stat::before,.panel::before,.tile::before{transition:none}}
+@media(forced-colors:active){.card::before,.stat::before,.panel::before,.tile::before{display:none}.sn,.bar .subnav{background-image:none}}
+@media print{.card::before,.stat::before,.panel::before,.tile::before{display:none}}
 </style>
 <script>(function(){try{var t=localStorage.getItem("sr_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}})()</script></head><body>
 <a class="skip" href="#home" data-skip>Skip to main content</a>
