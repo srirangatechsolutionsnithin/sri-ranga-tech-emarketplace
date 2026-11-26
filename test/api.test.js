@@ -87,6 +87,23 @@ test('account locks after 5 failed sign-ins, even with the right password', asyn
   for (let i = 0; i < 5; i++) assert.equal((await l.req('POST', '/api/v1/auth/login', { email: 'lock@x.in', password: 'Wrong-Password-123' })).status, 401);
   assert.equal((await l.req('POST', '/api/v1/auth/login', { email: 'lock@x.in', password: PW })).status, 423);
 });
+test('locking a staff account after repeated failed sign-ins raises a security alert (customers do not)', async () => {
+  await A().loginStaff('alert-staff@x.in', 'order_manager'); const l = A();
+  for (let i = 0; i < 5; i++) assert.equal((await l.req('POST', '/api/v1/auth/login', { email: 'alert-staff@x.in', password: 'Wrong-Password-123' })).status, 401);
+  const n = async () => Number((await pool.query(`SELECT count(*) c FROM outbox WHERE subject LIKE 'Security alert: staff account locked%'`)).rows[0].c);
+  assert.equal(await n(), 1); assert.ok((await pool.query(`SELECT 1 FROM audit_log WHERE action='auth.account_locked'`)).rowCount >= 1);
+  const body = (await pool.query(`SELECT body FROM outbox WHERE subject LIKE 'Security alert: staff account locked%'`)).rows[0].body; assert.doesNotMatch(body, /Correct-Horse|Wrong-Password/);
+  await A().loginCustomer('alert-cust@x.in'); for (let i = 0; i < 5; i++) await l.req('POST', '/api/v1/auth/login', { email: 'alert-cust@x.in', password: 'Wrong-Password-123' });
+  assert.equal(await n(), 1);
+});
+test('a locked account is not distinguishable from an unknown email unless the password is right (no account enumeration)', async () => {
+  const c = A(); await c.loginCustomer('lock2@x.in'); const l = A();
+  for (let i = 0; i < 5; i++) await l.req('POST', '/api/v1/auth/login', { email: 'lock2@x.in', password: 'Wrong-Password-123' });
+  const locked = await l.req('POST', '/api/v1/auth/login', { email: 'lock2@x.in', password: 'Another-Wrong-Pass-1' });
+  const unknown = await l.req('POST', '/api/v1/auth/login', { email: 'nobody-here@x.in', password: 'Another-Wrong-Pass-1' });
+  assert.equal(locked.status, 401); assert.deepEqual(locked.body, unknown.body); assert.equal(unknown.status, 401);
+  assert.equal((await l.req('POST', '/api/v1/auth/login', { email: 'lock2@x.in', password: PW })).status, 423); // the real owner still sees why
+});
 test('password reset is single-use and revokes existing sessions', async () => {
   const c = A(); await c.loginCustomer('rs@x.in'); const o = A(); await o.req('POST', '/api/v1/auth/password-reset/request', { email: 'rs@x.in' });
   const t = (await pool.query(`SELECT body FROM outbox WHERE to_email='rs@x.in' AND subject LIKE 'Reset%'`)).rows[0].body.split(': ')[1];

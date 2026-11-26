@@ -1,5 +1,7 @@
 name: ci
 on: [push, pull_request]
+permissions:
+  contents: read   # least privilege: CI only reads the repository
 jobs:
   test:
     runs-on: ubuntu-latest

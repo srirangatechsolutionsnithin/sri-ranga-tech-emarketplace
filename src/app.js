@@ -21,6 +21,7 @@ import { createIntegrations } from './integrations/index.js';
 import { safeNext, homeFor } from './redirect.js';
 import { mountStorefront } from './storefront.js';
 import { mountPublicCallbacks, mountIntegrationRoutes } from './routes/integrations.js';
+import { openMfaSecret } from './mfaSecret.js';
 import { totpStep, normaliseBackup, hashBackup, sha256, randomToken, safeEq, hashPassword, verifyPassword, passwordProblem, totpOk, can } from './security.js';
 
 const ADMIN_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'admin');
@@ -80,7 +81,7 @@ export function createApp() {
     res.setHeader('Cache-Control', 'no-store'); next();
   }, express.static(path.join(ADMIN_DIR, '..', 'account'), { index: 'index.html', dotfiles: 'deny' }));
 
-  mountStorefront(app); // public website at / (and /marketplace/); the portal, admin and API keep their own paths and CSP
+  mountStorefront(app, undefined, { base: config.publicUrl, contact: `mailto:${config.supportEmail}` }); // public website at / (and /marketplace/); the portal, admin and API keep their own paths and CSP
 
   // Payment webhook: raw body so the HMAC is computed over exactly what the gateway signed. Idempotent by event id.
   app.post('/api/v1/payments/webhook', express.raw({ type: 'application/json', limit: '100kb' }), ah(async (req, res) => {
@@ -172,16 +173,20 @@ export function createApp() {
     const ok = await verifyPassword(u?.password_hash ?? DUMMY_HASH, b.password);
     const bad = () => fail(res, 401, 'invalid_credentials');
     if (!u) return bad();
-    if (u.locked_until && u.locked_until > new Date()) return fail(res, 423, 'account_locked');
+    if (u.locked_until && u.locked_until > new Date()) return ok ? fail(res, 423, 'account_locked') : bad(); // only someone who knows the password learns the account is locked, so a locked state cannot be used to find out which emails are registered
     let pass = ok && u.email_verified;
     if (pass && STAFF(u.role)) {
       if (!u.mfa_secret) return fail(res, 403, 'mfa_not_enrolled'); if (!b.totp && !b.backup_code) return fail(res, 401, 'mfa_required');
-      if (b.totp) { const step = totpStep(u.mfa_secret, b.totp); pass = !!step && (await pool.query('UPDATE users SET mfa_last_step=$1 WHERE id=$2 AND mfa_last_step<$1', [step, u.id])).rowCount === 1; } // each code works once
+      if (b.totp) { const step = totpStep(openMfaSecret(u.mfa_secret, config.mfaKeys), b.totp); pass = !!step && (await pool.query('UPDATE users SET mfa_last_step=$1 WHERE id=$2 AND mfa_last_step<$1', [step, u.id])).rowCount === 1; } // each code works once
       else { pass = (await pool.query('UPDATE mfa_backup_codes SET used_at=now() WHERE user_id=$1 AND code_hash=$2 AND used_at IS NULL', [u.id, hashBackup(b.backup_code)])).rowCount === 1; if (pass) await audit(pool, u.id, 'auth.backup_code_used', 'user', u.id); }
     }
     if (!pass) {
-      await pool.query(`UPDATE users SET failed_logins=failed_logins+1, locked_until=CASE WHEN failed_logins+1>=5 THEN now()+interval '15 minutes' ELSE locked_until END WHERE id=$1`, [u.id]);
+      const up = (await pool.query(`UPDATE users SET failed_logins=failed_logins+1, locked_until=CASE WHEN failed_logins+1>=5 THEN now()+interval '15 minutes' ELSE locked_until END WHERE id=$1 RETURNING (failed_logins>=5 AND locked_until>now()) AS locked`, [u.id])).rows[0];
       await audit(pool, u.id, 'auth.login_failed', 'user', u.id);
+      if (up?.locked) { // repeated failures locked the account: record it, and tell the operator when it is a staff account (possible attack on an administrator)
+        await audit(pool, u.id, 'auth.account_locked', 'user', u.id);
+        if (STAFF(u.role)) await email(pool, config.supportEmail, 'Security alert: staff account locked after failed sign-ins', `A ${u.role} account (${u.email}) was locked for 15 minutes after repeated failed sign-ins. Source address: ${req.ip || 'unknown'}. If this was not the account owner, review the audit log and consider resetting the password and MFA.`, `${config.publicUrl}/admin/`);
+      }
       return bad();
     }
     const sid = randomToken(), csrf = randomToken();

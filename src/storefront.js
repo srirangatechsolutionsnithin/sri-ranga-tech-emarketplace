@@ -33,8 +33,20 @@ export function mountLegal(app, dir = LEGAL_DIR) {
   });
 }
 
-export function mountStorefront(app, file = FILE) {
+// Crawler and security-contact files. robots.txt keeps private areas out of search indexes (they are also noindex and need a sign-in); it is not an access control.
+export const ROBOTS = 'User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /account/\nDisallow: /api/\n';
+// RFC 9116: Expires is required and must be under a year away, so it is computed per request (never stale, never missing).
+export const securityTxt = ({ now = new Date(), contact, base = '' }) => `Contact: ${contact}\nExpires: ${new Date(now.getTime() + 180 * 864e5).toISOString().replace(/\.\d+Z$/, 'Z')}\nPreferred-Languages: en\nCanonical: ${base}/.well-known/security.txt\n`;
+export function mountWellKnown(app, { base = '', contact }) {
+  if (!contact) return; // security.txt without a Contact line is invalid, so serve nothing rather than a broken file
+  const txt = body => (_q, res) => { res.set({ 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' }); res.send(body()); };
+  app.get('/robots.txt', txt(() => ROBOTS));
+  app.get('/.well-known/security.txt', txt(() => securityTxt({ contact, base })));
+}
+
+export function mountStorefront(app, file = FILE, wellKnown = null) {
   mountLegal(app);
+  if (wellKnown) mountWellKnown(app, wellKnown);
   app.get(STORE_PATHS, (_q, res, next) => {
     let html; try { html = storefrontHtml(file); } catch { return next(); } // file not present in this build: fall through to the normal 404
     res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': STORE_CSP, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });

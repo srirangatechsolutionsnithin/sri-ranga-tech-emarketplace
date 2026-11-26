@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { loadIntegrationConfig } from './integrations/config.js';
+import { parseKeyring } from './mfaSecret.js';
 const e = process.env;
 export const config = {
   env: e.NODE_ENV || 'development',
@@ -18,8 +19,10 @@ export const config = {
   supplierState: '29',
   publicUrl: (e.PUBLIC_URL || 'http://localhost:4000').replace(/\/$/, ''),
   integrations: loadIntegrationConfig(e),
+  mfaKeys: parseKeyring(e.MFA_ENCRYPTION_KEYS), // optional: encrypts staff TOTP secrets at rest; see docs/security
   mailFrom: e.MAIL_FROM || 'Sri Ranga Tech Solutions <nithin@sri-ranga.com>',
 };
+if (config.env === 'production' && e.MFA_REQUIRE_ENCRYPTION === '1' && !config.mfaKeys.size) throw new Error('MFA_ENCRYPTION_KEYS is required when MFA_REQUIRE_ENCRYPTION=1');
 if (!config.databaseUrl) throw new Error('DATABASE_URL is required');
 if (config.razorpay.keyId && (!config.razorpay.keySecret || !config.razorpay.webhookSecret)) throw new Error('RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET are required when RAZORPAY_KEY_ID is set');
 if (config.env === 'production' && !/^https:\/\//.test(config.publicUrl)) throw new Error('PUBLIC_URL must be an https URL in production');
