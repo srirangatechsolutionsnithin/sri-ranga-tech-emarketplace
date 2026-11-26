@@ -5,7 +5,7 @@ Derived from the master engineering prompt (7 phases) and the discovery in `PROJ
 | Phase | Scope (master prompt section 25) | State |
 |---|---|---|
 | 1 | Discovery and safety | **Done** (these four docs). Existing functionality baseline: 26 page-related tests pass; full suite to be run in CI |
-| 2 | Visual modernisation | **Started**: sub-navigation row on storefront, account and admin; homepage "Start here" section with the four paths (both browser-verified). Everything else open |
+| 2 | Visual modernisation | **Started**: sub-navigation row on storefront, account and admin; homepage "Start here" section with the four paths; a static "tech layer" (corner brackets on cards/tiles/panels and a faint engineering grid behind the nav row), built only from the existing saffron tokens, with no running animation, hidden in forced-colours and print (all browser-verified in light and dark at 1440 and 390 px). Everything else open |
 | 3 | Legal and trust | AMC eligibility wording done. 22 placeholders deliberately left for the owner. Shipping coverage still open |
 | 4 | RFQ and quotation workflows | Not started |
 | 5 | Operations and finance | Not started |
@@ -14,6 +14,7 @@ Derived from the master engineering prompt (7 phases) and the discovery in `PROJ
 
 ## Phase 2 - remaining work (no backend change)
 
+0. The tech layer is currently a copy-pasted block in the storefront, `account.css` and `admin.css`; it moves into the shared stylesheet with item 1.
 1. **Consolidate tokens**: move the duplicated `:root` token block into one shared stylesheet served from `'self'`, used by `account.css`, `admin.css` and (later) the storefront. Pure refactor; compare screenshots before and after.
 2. Extend the existing tokens with the master prompt's "holographic" language only through additive variables (fine grid, thin technical borders, restrained glow) built from the existing saffron/cream/green palette. No new palette, no font change. Respect `prefers-reduced-motion`; no continuous background animation.
 3. Apply to: homepage (four clear paths: browse products, request quotation, plan a network, request support), catalogue cards, product detail, quote basket, account screens, admin screens, planning tools, legal pages.
