@@ -2,7 +2,7 @@
 
 Current state (read from `deploy/linux/lib/backup.sh`): `pg_dump` custom-format dumps with SHA-256 checksums in a 0700 directory on the same VM; env files are GPG-encrypted; retention by count.
 
-**F-09 (open):** database dumps and the uploads directory are not encrypted, and live on the same disk as the data. A VM compromise or disk loss takes both.
+**F-09 (code fixed, operator step pending):** set `BACKUP_GPG_RECIPIENT` and the dump and uploads archive are GPG-encrypted (the backup is discarded if encryption fails); restore decrypts with the private key. Until it is set they remain unencrypted and on the same disk as the data, so a VM compromise or disk loss takes both. Keep the private key off the VM and copy backups off-site.
 
 ## Recommendations
 1. Encrypt dumps (e.g. `gpg --symmetric` or `age`) with a key held outside the VM.

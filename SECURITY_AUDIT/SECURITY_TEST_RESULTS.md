@@ -7,7 +7,7 @@
 | `test/storefront.test.js` incl. robots/security.txt and wiring | pass |
 | Other pure unit suites runnable without express/pg (28 in total) | pass |
 | `node scripts/check-files.js` | 89 files present, pass |
-| `bash deploy/linux/test/run-tests.sh` | 111 tests pass |
+| `bash deploy/linux/test/run-tests.sh` | 116 tests pass (5 new for backup encryption; sabotage check: keeping the plaintext made one fail) |
 | Workflow YAML parse | valid |
 
 ## 2. Written but **not run here** (need express + PostgreSQL, run in CI)

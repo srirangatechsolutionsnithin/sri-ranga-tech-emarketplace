@@ -88,7 +88,7 @@ export function createApp() {
   app.post('/api/v1/payments/webhook', express.raw({ type: 'application/json', limit: '100kb' }), ah(async (req, res) => {
     if (!Buffer.isBuffer(req.body)) return fail(res, 400, 'invalid_request'); // wrong or missing content-type
     if (req.get('x-razorpay-signature')) { // Razorpay webhook: signed with the webhook secret, deduplicated by x-razorpay-event-id
-      if (!rzVerify(req.body, req.get('x-razorpay-signature'))) return fail(res, 401, 'bad_signature');
+      if (!rzVerify(req.body, req.get('x-razorpay-signature'))) { ia.logger.warn('webhook_bad_signature', { provider: 'razorpay', request_id: req.ctx?.requestId }); return fail(res, 401, 'bad_signature'); } // logged, not written to the database, so unauthenticated floods cannot grow a table
       let ev; try { ev = JSON.parse(req.body.toString('utf8')); } catch { return fail(res, 400, 'invalid_request'); }
       const eid = (req.get('x-razorpay-event-id') || '').slice(0, 100); if (!eid) return fail(res, 400, 'invalid_request');
       const pe = ev?.payload?.payment?.entity;
@@ -106,7 +106,7 @@ export function createApp() {
     }
     const sig = req.get('x-signature') || '';
     const expect = crypto.createHmac('sha256', config.webhookSecret || '').update(req.body).digest('hex');
-    if (!config.webhookSecret || !safeEq(sig, expect)) return fail(res, 401, 'bad_signature');
+    if (!config.webhookSecret || !safeEq(sig, expect)) { ia.logger.warn('webhook_bad_signature', { provider: 'generic', request_id: req.ctx?.requestId }); return fail(res, 401, 'bad_signature'); }
     let ev; try { ev = JSON.parse(req.body.toString('utf8')); } catch { return fail(res, 400, 'invalid_request'); }
     const e = parse(z.object({ id: z.string().min(1).max(100), event: z.string().max(50), order_id: z.string().uuid().optional(), amount_paise: z.number().int().optional() }).passthrough(), ev, res); if (!e) return;
     const result = await tx(async c => {

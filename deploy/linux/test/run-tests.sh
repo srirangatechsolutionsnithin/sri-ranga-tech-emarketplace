@@ -121,6 +121,26 @@ if grep -rnE '\bmkfs|\bparted\b|\bfdisk\b|\bwipefs\b|dd if=' "$LINUX/lib" "$LINU
 if grep -rnE 'curl[^|]*\|[[:space:]]*(ba)?sh|wget[^|]*\|[[:space:]]*(ba)?sh' "$LINUX/lib" "$LINUX"/*.sh >/dev/null 2>&1; then FAIL=$((FAIL+1)); echo "FAIL: piped installer script found"; else PASS=$((PASS+1)); fi
 if grep -rnE 'oci |ocid1\.|169\.254\.169\.254|oraclecloud' "$LINUX/lib" "$LINUX"/*.sh >/dev/null 2>&1; then FAIL=$((FAIL+1)); echo "FAIL: Oracle-specific hardcoding in the installer"; else PASS=$((PASS+1)); fi
 
+# --- optional backup encryption (F-09): roundtrip, plaintext removed, verify accepts it, plain backups unchanged ---
+if command -v gpg >/dev/null 2>&1; then
+  gh="$tmp/gnupg"; mkdir -m 700 "$gh"
+  GNUPGHOME="$gh" gpg --batch --quiet --passphrase '' --quick-generate-key "backup-test" default default never >/dev/null 2>&1
+  enc="$( export GNUPGHOME="$gh" SRS_CONFIG=/nonexistent; source "$LINUX/lib/common.sh"; srs_init; source "$LINUX/lib/environment.sh"; source "$LINUX/lib/backup.sh"
+    BACKUP_GPG_RECIPIENT="backup-test"; d="$tmp/enc"; mkdir "$d"; printf 'secret-dump-%s' 42 | gzip -c >"$d/database.sql.gz"
+    bk_encrypt_file "$d/database.sql.gz" || echo ENCFAIL
+    [[ -e "$d/database.sql.gz" ]] && echo plaintext-left || echo plaintext-removed
+    ( cd "$d" && sha256sum ./* >SHA256SUMS ); verify_backup_dir "$d" >/dev/null 2>&1 && echo verify-ok || echo verify-bad
+    bk_open "$d/database.sql.gz" 2>/dev/null | zcat
+    grep -q "secret-dump" "$d/database.sql.gz.gpg" && echo leak-in-ciphertext || echo ciphertext-clean )"
+  has "encrypted backup: plaintext removed" "$enc" "plaintext-removed"
+  has "encrypted backup: verify accepts it" "$enc" "verify-ok"
+  has "encrypted backup: decrypts to the original" "$enc" "secret-dump-42"
+  has "encrypted file does not contain the plaintext" "$enc" "ciphertext-clean"
+  plain="$( export SRS_CONFIG=/nonexistent; source "$LINUX/lib/common.sh"; srs_init; source "$LINUX/lib/environment.sh"; source "$LINUX/lib/backup.sh"
+    d="$tmp/plainbk"; mkdir "$d"; printf 'plain-dump' | gzip -c >"$d/database.sql.gz"; bk_open "$d/database.sql.gz" | zcat )"
+  eq "unencrypted backups still read as before" "$plain" "plain-dump"
+else echo "note: gpg not installed, backup encryption tests skipped"; fi
+
 # --- entry points: syntax, --help, check-only without side effects ---
 for f in "$LINUX"/*.sh "$LINUX"/lib/*.sh; do bash -n "$f" 2>/dev/null && PASS=$((PASS+1)) || { FAIL=$((FAIL+1)); echo "FAIL: syntax $f"; }; done
 for s in install validate deploy update rollback configure healthcheck backup restore diagnostics uninstall; do
