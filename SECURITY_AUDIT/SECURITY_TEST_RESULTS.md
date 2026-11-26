@@ -5,14 +5,17 @@
 |---|---|
 | `test/mfa-secret.test.js` (8 tests: roundtrip, rotation, legacy plaintext, fail-closed, tamper, wrong key, parsing, direction convert) | pass; sabotage check (removing fail-closed) made them fail |
 | `test/storefront.test.js` incl. robots/security.txt and wiring | pass |
+| `test/password-policy.test.js` (4 tests: blocklist, valid phrases, existing rules, DB session limit parsing incl. injection-style input) | pass; sabotage check (blocklist removed) made it fail |
 | Other pure unit suites runnable without express/pg (28 in total) | pass |
 | `node scripts/check-files.js` | 89 files present, pass |
-| `bash deploy/linux/test/run-tests.sh` | 111 tests pass |
+| `bash deploy/linux/test/run-tests.sh` | 116 tests pass (5 new for backup encryption; sabotage check: keeping the plaintext made one fail) |
 | Workflow YAML parse | valid |
 
 ## 2. Written but **not run here** (need express + PostgreSQL, run in CI)
 - `test/api.test.js`: locked-account oracle (F-01), staff lock audit event and alert (F-03).
 - `test/security.test.js`: route matrix with the two new public routes.
+
+Every other suite that does not import `pg` also passes offline; the ones that import `pg` (account, admin, api, auth-integration, credit, documents, enhancements, payments, security, uploads) cannot start here.
 
 ## 3. Not run at all
 `npm audit` (no registry), Semgrep, Gitleaks, OSV, Trivy, CodeQL, ZAP, any live-instance test, load or race tests, restore drill.

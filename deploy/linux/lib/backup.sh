@@ -6,6 +6,20 @@ PG_IMAGE="${PG_IMAGE:-postgres:16}"   # matches the Neon major version; official
 # Direct (non-pooled) owner/backup connection string. Taken from the migration env file; never printed.
 backup_db_url() { local u; u="$(env_get "$MIGRATE_ENV_FILE" BACKUP_DATABASE_URL)"; [[ -n "$u" ]] || u="$(env_get "$MIGRATE_ENV_FILE" DATABASE_URL)"; [[ -n "$u" ]] || die "No DATABASE_URL in $MIGRATE_ENV_FILE (use the DIRECT Neon connection string)."; [[ "$u" != *-pooler* ]] || warn "Backup URL is a pooled endpoint; pg_dump needs the direct endpoint and may fail."; printf '%s' "$u"; }
 
+# Optional encryption of the database dump and uploads archive (F-09). Only when BACKUP_GPG_RECIPIENT is set; otherwise backups are exactly as before.
+# bk_encrypt_file replaces <file> with <file>.gpg and removes the plaintext only after gpg succeeded and produced output.
+bk_encrypt_file() {
+  local f="$1"; [[ -f "$f" ]] || return 0
+  gpg --batch --yes --trust-model always -e -r "$BACKUP_GPG_RECIPIENT" -o "$f.gpg" "$f" || { rm -f -- "$f.gpg"; return 1; }
+  [[ -s "$f.gpg" ]] || { rm -f -- "$f.gpg"; return 1; }
+  rm -f -- "$f"
+}
+# bk_open <base-path>: write the backup file to stdout, decrypting <base>.gpg when that is what the backup holds.
+bk_open() {
+  local f="$1"
+  if [[ -f "$f.gpg" ]]; then have gpg || die "$f.gpg is encrypted and gpg is not installed"; gpg --batch --quiet --decrypt "$f.gpg"
+  else cat -- "$f"; fi
+}
 backup_all() {
   local ts out; ts="$(date +%Y%m%d-%H%M%S)"; out="$BACKUP_DIR/$ts"
   run install -d -m 0700 "$out.partial"
@@ -29,6 +43,12 @@ backup_all() {
     local envfiles=("$ENV_FILE" "$MIGRATE_ENV_FILE"); [[ "$DB_MODE" == local ]] && envfiles+=("$DB_ENV_FILE")
     tar -cz "${envfiles[@]}" 2>/dev/null | gpg --batch --yes --trust-model always -e -r "$BACKUP_GPG_RECIPIENT" -o "$out.partial/secrets.tar.gz.gpg" && ok "environment files archived, GPG-encrypted"
   else warn "Environment files (secrets) are NOT in the backup. Set BACKUP_GPG_RECIPIENT to include them encrypted, or store them in your password manager."; fi
+  if [[ -n "$BACKUP_GPG_RECIPIENT" ]]; then
+    have gpg || die "BACKUP_GPG_RECIPIENT is set but gpg is not installed. Backup discarded."
+    bk_encrypt_file "$out.partial/database.sql.gz" || die "Could not encrypt the database dump. Backup discarded."
+    bk_encrypt_file "$out.partial/app-data.tar.gz" || die "Could not encrypt the application data archive. Backup discarded."
+    ok "database dump and application data encrypted (GPG, recipient $BACKUP_GPG_RECIPIENT)"
+  else warn "Database dump and uploads are stored UNENCRYPTED. Set BACKUP_GPG_RECIPIENT to encrypt them, and keep the private key off this VM."; fi
   ( cd "$out.partial" && sha256sum ./* >SHA256SUMS && sha256sum -c SHA256SUMS >/dev/null ) && ok "checksums written and verified"
   mv "$out.partial" "$out"
   copy_offsite "$out"
@@ -57,7 +77,9 @@ prune_backups() {
 verify_backup_dir() {
   local d="$1"; [[ -f "$d/SHA256SUMS" ]] || die "$d has no SHA256SUMS"
   ( cd "$d" && sha256sum -c SHA256SUMS >/dev/null ) || die "Checksum mismatch in $d: the backup is damaged. Nothing was restored."
-  gzip -t "$d/database.sql.gz" || die "database.sql.gz is corrupt"; ok "backup $d verified"
+  if [[ -f "$d/database.sql.gz" ]]; then gzip -t "$d/database.sql.gz" || die "database.sql.gz is corrupt"
+  else [[ -s "$d/database.sql.gz.gpg" ]] || die "$d has no database dump"; fi
+  ok "backup $d verified (checksums; an encrypted dump is checked when it is decrypted at restore)"
 }
 
 # Restore NEVER overwrites. The database goes into an EMPTY target you name; files go into a new side directory.
@@ -72,7 +94,7 @@ restore_all() {
     local newdb; newdb="emarket_restore_$(date +%Y%m%d%H%M%S)"
     confirm_typed "RESTORE" "Restore the dump into a new database '$newdb' on the local server (production database untouched)."
     compose exec -T db psql -U postgres -X -q -v ON_ERROR_STOP=1 -c "CREATE DATABASE $newdb OWNER emarket_owner" >/dev/null
-    { echo "SET ROLE emarket_owner;"; zcat "$from/database.sql.gz"; } | compose exec -T db psql -U postgres -X -q -v ON_ERROR_STOP=1 --single-transaction -d "$newdb" >/dev/null \
+    { echo "SET ROLE emarket_owner;"; bk_open "$from/database.sql.gz" | zcat; } | compose exec -T db psql -U postgres -X -q -v ON_ERROR_STOP=1 --single-transaction -d "$newdb" >/dev/null \
       && ok "restored into database $newdb. To switch: stop api+mail, then in psql: ALTER DATABASE emarket RENAME TO emarket_old; ALTER DATABASE $newdb RENAME TO emarket; re-run app-role-grants.sql; start api+mail." \
       || die "Restore into $newdb failed; the live database is untouched (drop $newdb when done)."
     [[ "$what" == db ]] && return 0; what=data
@@ -85,10 +107,10 @@ restore_all() {
     confirm_typed "RESTORE" "Restore the database dump into the target database."
     local n; n="$(RESTORE_URL="$t" docker run --rm -e RESTORE_URL "$PG_IMAGE" sh -c 'psql "$RESTORE_URL" -Atc "select count(*) from information_schema.tables where table_schema=\$\$public\$\$"')"
     [[ "$n" == 0 ]] || die "Target database is not empty ($n tables). Refusing to restore into it."
-    zcat "$from/database.sql.gz" | RESTORE_URL="$t" docker run --rm -i -e RESTORE_URL "$PG_IMAGE" sh -c 'psql -v ON_ERROR_STOP=1 --single-transaction "$RESTORE_URL"' >/dev/null && ok "database restored into the target (single transaction)"
+    bk_open "$from/database.sql.gz" | zcat | RESTORE_URL="$t" docker run --rm -i -e RESTORE_URL "$PG_IMAGE" sh -c 'psql -v ON_ERROR_STOP=1 --single-transaction "$RESTORE_URL"' >/dev/null && ok "database restored into the target (single transaction)"
   fi
   if [[ "$what" == all || "$what" == data ]]; then
-    local side; side="$DATA_DIR.restore-$(date +%Y%m%d-%H%M%S)"; run install -d -m 0750 "$side"; run tar -xzf "$from/app-data.tar.gz" -C "$side"
+    local side; side="$DATA_DIR.restore-$(date +%Y%m%d-%H%M%S)"; run install -d -m 0750 "$side"; bk_open "$from/app-data.tar.gz" | run tar -xzf - -C "$side"
     ok "application data extracted to $side (current data untouched). Move files across yourself after checking them."
   fi
 }

@@ -11,4 +11,6 @@
 | Licences | not reviewed | |
 | Pinning | actions and images pinned by version tag, not digest (recommend digest pinning later) | read |
 
+Dependabot ignores major-version bumps (a planned upgrade with tests is needed for those) and stays on the Node 22 LTS image; security updates still open PRs. On 26 Nov 2026 a major bump (express-rate-limit 7 to 8) was merged from Dependabot before any test could run; the code only uses options that version still supports, but it should be confirmed after deployment.
+
 Policy: critical/high advisories patched within 7 days, medium within 30; review Dependabot PRs weekly; never merge on a red check.

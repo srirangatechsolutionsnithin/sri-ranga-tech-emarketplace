@@ -7,9 +7,13 @@ const OPTS = { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelis
 export const hashPassword = p => argon2.hash(p, OPTS);
 export const verifyPassword = (h, p) => argon2.verify(h, p).catch(() => false);
 const WEAK = new Set(['password1234', 'qwertyuiop12', '123456789012', 'welcome12345', 'adminadmin12']);
+// Common passwords and product words (NIST SP 800-63B: check candidates against a blocklist). A password is refused when, ignoring case and
+// trailing digits/symbols, it is one of these ("Password2024!" -> "password"). Longer, unrelated phrases are unaffected.
+const COMMON_BASES = new Set(['password', 'welcome', 'qwerty', 'qwertyuiop', 'letmein', 'iloveyou', 'changeme', 'administrator', 'admin', 'adminadmin', 'abcdefghijkl', 'trustno', 'monkey', 'dragon', 'football', 'baseball', 'sunshine', 'princess', 'superman', 'srirangatech', 'srirangatechsolutions', 'sriranga', 'emarket', 'marketplace']);
+export const isCommonPassword = pw => COMMON_BASES.has(String(pw).toLowerCase().replace(/[^a-z]+$/, ''));
 export function passwordProblem(pw, email = '') {
   if (pw.length < 12 || pw.length > 128) return 'Use 12 to 128 characters.';
-  if (WEAK.has(pw.toLowerCase()) || /^(.)\1+$/.test(pw)) return 'That password is too easy to guess.';
+  if (WEAK.has(pw.toLowerCase()) || isCommonPassword(pw) || /^(.)\1+$/.test(pw)) return 'That password is too easy to guess.';
   const local = email.split('@')[0].toLowerCase();
   if (local.length > 3 && pw.toLowerCase().includes(local)) return 'Do not include your email name.';
   return null;

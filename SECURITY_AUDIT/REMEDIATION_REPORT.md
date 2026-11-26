@@ -10,6 +10,14 @@ Branch `security/owasp-2025-hardening`, based on `63afddb`. Only confirmed gaps 
 | F-04 | Pin GCM tag length to 16 on decrypt | `src/crypto.js` | none | revert |
 | F-05 | `/robots.txt`, `/.well-known/security.txt` | `src/storefront.js`, `src/app.js`, tests | two new public static routes (added to the route-matrix allow-list) | revert |
 | F-06 | Dependabot; `supply-chain.yml` (OSV, Trivy, CodeQL, CycloneDX SBOM); `permissions: contents: read` on `ci.yml`; both new files in `check-files` | `.github/`, `scripts/check-files.js` | New CI jobs; a failing scan will turn the check red | delete the workflow |
+| F-09 | Optional GPG encryption of the database dump and uploads archive; restore decrypts transparently; backup is discarded if encryption fails | `deploy/linux/lib/backup.sh`, `deploy/linux/test/run-tests.sh`, `install.conf.example` | None unless `BACKUP_GPG_RECIPIENT` is set. Restoring an encrypted backup needs the private key | unset the variable; old encrypted backups stay readable with the key |
+| F-15 (part) | Webhook signature failures logged as `webhook_bad_signature` | `src/app.js` | one warn log line per rejected webhook | revert |
+| F-15 (part) | Failed staff/role checks logged as `access_denied` (path, method, role, user id, request id) | `src/app.js` | one warn log line per 403 from `need()`/`staff` | revert |
+| A07 | Password blocklist: common passwords and product words are refused whatever digits/symbols follow ("Password2024!"); existing rules unchanged | `src/security.js`, `test/password-policy.test.js` | Users choosing such a password at registration/reset/change get "too easy to guess". Existing passwords keep working | revert |
+| A10 | Optional `DB_STATEMENT_TIMEOUT_MS` / `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS` per-connection limits; **off unless set** (a pooled managed endpoint may not accept session settings). Recommended for the local database: 60000 | `src/dbSession.js`, `src/db.js`, env examples | None unless set | unset |
+| F-07 | Owner decision: stats stay visible to all staff roles | none | none | |
+| F-14 | Operator script to redact stored gateway payloads older than N days (keeps event id, so replays are still recognised); dry run by default; N required, minimum 30 | `src/retention.js`, `scripts/redact-payment-payloads.js`, `test/retention.test.js` | None unless the operator runs it with `--apply` | not reversible once applied: back up first |
+| A03 | Dependabot no longer proposes major-version bumps (security updates unaffected) and stays on Node 22 | `.github/dependabot.yml` | fewer surprise PRs | revert |
 | docs | `SECURITY_AUDIT/` (this set) and `SECURITY_AUDIT/sbom.cdx.json` | | none | |
 
 ## Database migrations
