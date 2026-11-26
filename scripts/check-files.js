@@ -60,7 +60,7 @@ const required = [
   "src/app.js",
   "src/config.js",
   "src/credit.js",
-  "src/mfaSecret.js",
+  "src/mfaSecret.js", "src/dbSession.js", "test/password-policy.test.js",
   "src/db.js",
   "src/documents/creditnote.js",
   "src/documents/invoice.js",

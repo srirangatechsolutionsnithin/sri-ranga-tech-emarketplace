@@ -9,12 +9,12 @@ The application already had a solid baseline (argon2id, server-side sessions, CS
 | Critical | 0 | 0 |
 | High | 0 | 0 |
 | Medium | F-01, F-02, F-06, F-09, F-11 | F-11 (F-02 and F-09 fixed in code, pending operator key steps) |
-| Low | F-03, F-04, F-05, F-07, F-08, F-10, F-12, F-13, F-14, F-15 | F-07, F-08, F-10, F-12, F-13, F-14, F-15 |
+| Low | F-03, F-04, F-05, F-07, F-08, F-10, F-12, F-13, F-14, F-15 | F-08, F-10, F-12, F-13, F-14, F-15 (F-07 accepted by the owner) |
 
 Exact definitions are in `INITIAL_ASSESSMENT.md`; fixes in `REMEDIATION_REPORT.md`.
 
 ## Files modified
-`deploy/linux/lib/backup.sh`, `src/app.js`, `src/config.js`, `src/crypto.js`, `src/storefront.js`, `src/mfaSecret.js` (new), `scripts/create-staff.js`, `scripts/encrypt-mfa-secrets.js` (new), `scripts/check-files.js`, `.env.example`, `deploy/linux/config/.env.production.example`, `.github/` (ci, dependabot, supply-chain), tests (`mfa-secret`, `storefront`, `security`, `api`), `SECURITY_AUDIT/`.
+`deploy/linux/lib/backup.sh`, `src/app.js`, `src/config.js`, `src/crypto.js`, `src/security.js`, `src/db.js`, `src/dbSession.js` (new), `src/storefront.js`, `src/mfaSecret.js` (new), `scripts/create-staff.js`, `scripts/encrypt-mfa-secrets.js` (new), `scripts/check-files.js`, `.env.example`, `deploy/linux/config/.env.production.example`, `.github/` (ci, dependabot, supply-chain), tests (`mfa-secret`, `storefront`, `security`, `api`), `SECURITY_AUDIT/`.
 
 ## Database migrations
 None.
