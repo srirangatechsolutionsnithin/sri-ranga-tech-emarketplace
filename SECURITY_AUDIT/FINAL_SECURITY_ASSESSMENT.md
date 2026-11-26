@@ -9,7 +9,7 @@ The application already had a solid baseline (argon2id, server-side sessions, CS
 | Critical | 0 | 0 |
 | High | 0 | 0 |
 | Medium | F-01, F-02, F-06, F-09, F-11 | F-11 (F-02 and F-09 fixed in code, pending operator key steps) |
-| Low | F-03, F-04, F-05, F-07, F-08, F-10, F-12, F-13, F-14, F-15 | F-08, F-10, F-12, F-13, F-15 (F-07 accepted by the owner; F-14 needs the owner to choose a retention period) |
+| Low | F-03, F-04, F-05, F-07, F-08, F-10, F-12, F-13, F-14, F-15 | F-08, F-10, F-12, F-13, F-15, F-16 (F-07 accepted by the owner; F-14 needs the owner to choose a retention period) |
 
 Exact definitions are in `INITIAL_ASSESSMENT.md`; fixes in `REMEDIATION_REPORT.md`.
 
