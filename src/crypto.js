@@ -17,7 +17,7 @@ export function decrypt(blob, keys, aad = null) { // keys: Map<number,Buffer> or
   if (blob.length < 33 || !blob.subarray(0, 4).equals(MAGIC)) throw new Error('bad_ciphertext');
   const id = blob[4], key = Buffer.isBuffer(keys) ? keys : keys.get(id);
   if (!key) throw new Error('unknown_key_id');
-  const d = crypto.createDecipheriv('aes-256-gcm', key, blob.subarray(5, 17));
+  const d = crypto.createDecipheriv('aes-256-gcm', key, blob.subarray(5, 17), { authTagLength: 16 }); // pin the tag length: a shortened tag must not verify
   if (aad) d.setAAD(Buffer.from(aad));
   d.setAuthTag(blob.subarray(17, 33));
   return Buffer.concat([d.update(blob.subarray(33)), d.final()]);
