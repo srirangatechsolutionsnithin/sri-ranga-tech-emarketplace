@@ -177,7 +177,7 @@ export function createApp() {
       if (!u.rowCount) return; // do not reveal that the address is registered
       const t = randomToken();
       await c.query(`INSERT INTO tokens(hash,user_id,kind,expires_at) VALUES($1,$2,'verify',now()+interval '24 hours')`, [sha256(t), u.rows[0].id]);
-      await email(c, b.email, 'Verify your Sri Ranga Tech eMarket account', `Your verification code: ${t}`, `${config.publicUrl}/account/#verify=${t}`);
+      await email(c, b.email, 'Verify your Sri Ranga Tech Emarket account', `Your verification code: ${t}`, `${config.publicUrl}/account/#verify=${t}`);
       await audit(c, u.rows[0].id, 'user.register', 'user', u.rows[0].id);
     });
     res.status(202).json({ message: 'If the address can be registered, a verification email has been sent.' });
@@ -405,6 +405,27 @@ export function createApp() {
       await audit(c, req.user.id, 'rfq.create', 'rfq', id, { number }); return { id, number };
     });
     r ? res.status(201).json(r) : fail(res, 400, 'unknown_sku');
+  }));
+  // ---------- Quote basket (signed-in customers) ----------
+  // One canonical list of {sku, qty}. The browser keeps the same shape in localStorage `sr_cart`; this is the server copy that follows the account.
+  // Every write is checked against ACTIVE products. Rejected lines are reported back (never silently dropped); valid lines are kept.
+  const basketZ = z.object({ items: z.array(z.object({ sku: z.string().min(1).max(40), qty: z.number().int().min(1).max(10000) }).strict()).max(50) }).strict();
+  const basketView = async (items) => {
+    const skus = items.map(i => i.sku);
+    const known = new Map((await pool.query('SELECT sku,kind,brand,model,name,list_price_paise,(list_price_paise IS NULL) AS quote_only,active FROM products WHERE sku=ANY($1)', [skus])).rows.map(r => [r.sku, r]));
+    return items.map(i => { const p = known.get(i.sku); return p && p.active ? { sku: i.sku, qty: i.qty, name: p.name, kind: p.kind, brand: p.brand, model: p.model, list_price_paise: p.list_price_paise, quote_only: p.quote_only, available: true } : { sku: i.sku, qty: i.qty, available: false, reason: p ? 'retired' : 'unknown_sku' }; });
+  };
+  app.get(`${V}/basket`, auth, ah(async (req, res) => {
+    const row = (await pool.query('SELECT items,updated_at FROM user_baskets WHERE user_id=$1', [req.user.id])).rows[0];
+    res.json({ items: await basketView(row?.items || []), updated_at: row?.updated_at || null });
+  }));
+  app.put(`${V}/basket`, auth, ah(async (req, res) => {
+    const b = parse(basketZ, req.body, res); if (!b) return;
+    const merged = new Map(); for (const i of b.items) merged.set(i.sku, Math.min(10000, (merged.get(i.sku) || 0) + i.qty)); // duplicate lines collapse into one
+    const view = await basketView([...merged].map(([sku, qty]) => ({ sku, qty })));
+    const keep = view.filter(i => i.available).map(({ sku, qty }) => ({ sku, qty }));
+    await pool.query('INSERT INTO user_baskets(user_id,items,updated_at) VALUES($1,$2::jsonb,now()) ON CONFLICT (user_id) DO UPDATE SET items=EXCLUDED.items, updated_at=now()', [req.user.id, JSON.stringify(keep)]);
+    res.json({ items: view.filter(i => i.available), rejected: view.filter(i => !i.available).map(({ sku, qty, reason }) => ({ sku, qty, reason })) });
   }));
   const rfqFull = async (where, p) => { const r = (await pool.query(`SELECT * FROM rfqs WHERE ${where}`, p)).rows[0]; if (r) r.items = (await pool.query('SELECT i.sku,i.qty,p.name,p.list_price_paise FROM rfq_items i JOIN products p USING(sku) WHERE rfq_id=$1', [r.id])).rows; return r; };
   app.get(`${V}/rfqs`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT id,number,status,created_at FROM rfqs WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100', [req.user.id])).rows })));

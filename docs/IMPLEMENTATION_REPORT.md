@@ -1,0 +1,39 @@
+# Sri Ranga Tech Emarket: integration and consistency pass
+
+Status legend: **Tested** (automated test passes) / **Implemented, not verified in a real browser** / **Not implemented**.
+
+## Root causes found (Phase 1)
+| # | Defect | Root cause | Fix |
+|---|---|---|---|
+| 1 | Storefront request never reached My Requests or Admin | The storefront quote form posted to Formspree (`formspree.io/f/xppqjgya`), never to `POST /api/v1/rfqs`. No RFQ row, number or tracking existed for it. | Account is now the primary route ("Continue in my account to submit"). The Formspree form stays, honestly labelled "Email this as an enquiry". |
+| 2 | Items vanished between shop and account | Account `prefill()` swallowed every error, silently dropped retired SKUs and ran once. `sr_cart` was never cleared or written back. | Canonical basket (`account/basket.js`), server copy (`user_baskets`), visible notice for unavailable items, write-back on every change, cross-tab sync. |
+| 3 | Shop deleted SKUs it did not know | Storefront load filtered `sr_cart` to its embedded list, and capped quantity at 999 (account allows 10,000). | Unknown SKUs are preserved (`cartExtra`); cap aligned to 10,000. |
+| 4 | Account search could show stale/empty results on failure | `search()` had no error handling on the debounce path. | Loading, empty and error states are distinct; retry button; Products/Services filter. |
+| 5 | Corner brackets | "SRTS tech layer" drew L-shaped ticks on all four corners of `.card/.stat/.panel/.tile` in all three UIs. | Removed from storefront, `account.css`, `admin.css`. |
+| 6 | Inconsistent brand name | `eMarket` / `eMarketplace` / `Sri Ranga eMarket` in titles, headers, verification email, legal pages. | Normalised to **Sri Ranga Tech Emarket**. Legal entity names untouched. |
+| 7 | Planning Tools layout | CSS-columns masonry with 4/4/6/4/5-field cards left uneven columns. | Grid grouped by form size (net, wifi, srv, then cctv, fw, next-step card), audit full width, empty result boxes collapse, 3/2/1 columns. |
+
+The catalogue search API itself was healthy (exact SKU, partial SKU, brand, model, service all return correct rows on a seeded database). All 89 storefront SKUs exist in the catalogue. If the live site shows "no results", check that `npm run seed` has been run against that database.
+
+## Files
+**New:** `migrations/018_user_baskets.sql`, `migrations/down/018_user_baskets.down.sql`, `account/basket.js`, `test/basket.test.js`, `test/basket-client.test.js`, `test/account-basket-ui.test.js`, `test/storefront-ui.test.js`, `test/ui-consistency.test.js`, `docs/IMPLEMENTATION_REPORT.md`.
+**Modified:** `src/app.js` (GET/PUT `/api/v1/basket`, email subject), `account/account.js`, `account/index.html`, `account/account.css`, `admin/index.html`, `admin/admin.css`, `sri-ranga-emarket.html`, `legal/*.html` (6), `README.md`, `scripts/check-files.js`.
+
+## Verification
+`npm run check` 98 files OK. `npm run lint` 0 errors (70 pre-existing warnings). `npm run check:legal` OK. `npm test` with PostgreSQL 16 and `psql`: **205 pass / 0 fail / 0 skipped** (baseline was 138 pass, 39 skipped because `psql` was missing). One existing test (`account: live refresh waits while a glass dropdown is focused...`) failed once in one full run and passed on rerun and in isolation: a timing flake, not caused by this change, but worth watching.
+
+Tested: basket API auth, CSRF and validation; retired and unknown SKUs reported; private baskets; basket -> RFQ -> DB rows -> customer list -> admin list; account UI in jsdom (persistence, merge, notice, search error vs empty, success only with RFQ number, double-click guard, failure keeps basket, cross-tab); storefront in jsdom (no script errors, unknown-SKU preservation, planning -> notes); brand name; no corner-bracket CSS; palette and fonts still present.
+
+## Not done / not verified
+- **No screenshots or real-browser checks** (no browser available here). The responsive layout at the six target viewports and the new Planning Tools grid are **implemented, not visually verified**.
+- **Full futuristic visual redesign** (new hero, homepage, account dashboard, admin redesign, shared design-token file) is **not implemented**. The repo already has a shared glass design system; restyling it blind risked regressions.
+- Storefront search and product list still read the embedded catalogue, not `/api/v1/catalogue` (SKU parity is now test-guarded).
+- Account "Request a quote" is not yet a two-panel procurement workspace; Planning results are carried as editable notes, not as auto-selected products (deliberate: no invented mappings).
+- Real Razorpay, SMTP, GST, DigiLocker and eSign flows were not exercised (need credentials).
+- Docs under `docs/` still contain older "eMarketplace" wording.
+
+## Deploy
+1. Back up the database. 2. Deploy code. 3. `npm run migrate` (applies 018, additive). 4. Restart. 5. Confirm `npm run seed` has populated the catalogue on that database.
+
+## Rollback
+Deploy the previous code, then run `migrations/down/018_user_baskets.down.sql` (drops only saved baskets; customers' browser `sr_cart` is unaffected). Nothing else in the schema changed.

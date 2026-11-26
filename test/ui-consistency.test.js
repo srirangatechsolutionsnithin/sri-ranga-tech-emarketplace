@@ -1,0 +1,32 @@
+// Brand, design rules and SKU integrity across storefront, account and admin.
+import test, { before, after } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+const UI = ['sri-ranga-emarket.html', 'account/index.html', 'account/account.js', 'account/account.css', 'admin/index.html', 'admin/admin.js', 'admin/admin.css', 'src/app.js', 'legal/terms.html', 'legal/privacy.html', 'legal/contact.html', 'legal/shipping.html', 'legal/pricing.html', 'legal/refund-cancellation.html'];
+test('the marketplace is only ever called "Sri Ranga Tech Emarket" in customer-facing files', () => {
+  for (const f of UI) { const s = read(f); assert.doesNotMatch(s, /Sri Ranga Tech eMarket/, f); assert.doesNotMatch(s, /Sri Ranga eMarket/i, f); assert.doesNotMatch(s, /Sri Ranga Emarket/, f); assert.doesNotMatch(s, /Sri Ranga Tech Emarketplace/i, f); }
+  assert.match(read('sri-ranga-emarket.html'), /<title>Sri Ranga Tech Emarket \|/); assert.match(read('account/index.html'), /<title>My Account \| Sri Ranga Tech Emarket<\/title>/); assert.match(read('admin/index.html'), /<title>Sri Ranga Tech Emarket Admin<\/title>/);
+  assert.match(read('src/app.js'), /Verify your Sri Ranga Tech Emarket account/);
+});
+test('no corner-bracket or corner-frame decoration in any stylesheet', () => {
+  for (const f of ['sri-ranga-emarket.html', 'account/account.css', 'admin/admin.css']) {
+    const s = read(f); assert.doesNotMatch(s, /--tech-(len|tick)/, f); assert.doesNotMatch(s, /(\.card|\.stat|\.panel|\.tile)::before/, f);
+    assert.doesNotMatch(s, /(0 0|100% 0|0 100%|100% 100%)\/[^,;]*1px no-repeat[^;]*(0 0|100% 0|0 100%|100% 100%)\/[^,;]*1px no-repeat/, f + ' four-corner gradient');
+    assert.doesNotMatch(s, /\.(corner|bracket|hud)[\w-]*\s*[{,]/i, f);
+  }
+});
+test('brand palette and fonts are unchanged', () => {
+  for (const f of ['sri-ranga-emarket.html', 'account/account.css', 'admin/admin.css']) { const s = read(f).toLowerCase(); for (const c of ['#d4811a', '#e8a040', '#9e5c10', '#f5e6c0', '#4a7c3f', '#6aab5e', '#1c130a']) assert.ok(s.includes(c), f + ' ' + c); assert.match(s, /playfair display/, f); assert.match(s, /dm sans/, f); }
+});
+test('every SKU offered by the storefront exists in the catalogue seed (no silent loss between shop and account)', () => {
+  const line = read('sri-ranga-emarket.html').split('\n').find(l => l.startsWith('const D=')); assert.ok(line, 'embedded catalogue present'); const D = JSON.parse(line.slice(8, line.indexOf('},P=D.P') + 1)); const shop = D.P.map(x => x.id).concat((D.S || []).map(x => x.id)).filter(Boolean); assert.ok(shop.length > 50);
+  const seed = JSON.parse(read('db/catalogue.json')); const seedSkus = new Set([...(seed.P || []), ...(seed.S || [])].map(x => x.id)); assert.ok(seedSkus.size > 50);
+  const missing = shop.filter(s => !seedSkus.has(s)); assert.deepEqual(missing, []);
+});
+test('storefront keeps unknown SKUs in sr_cart instead of deleting them, and quote submission goes through the account', () => {
+  const s = read('sri-ranga-emarket.html'); assert.match(s, /cartExtra/); assert.match(s, /\{\.\.\.cartExtra,\.\.\.cart\}/); assert.match(s, /addEventListener\('storage'/);
+  assert.match(s, /Continue in my account to submit/); assert.match(s, /Email this as an enquiry/);
+});
+test('account: server basket, visible unavailable-item notice, search errors are not shown as empty results, success only with an RFQ number', () => {
+  const a = read('account/account.js'); assert.match(a, /'\/basket'/); assert.match(a, /data-dismiss-lost/); assert.match(a, /This is not an empty result/); assert.match(a, /if \(!r \|\| !r\.number\) throw/); assert.match(a, /removeSubmitted/); assert.match(a, /if \(sending\) return/);
+  assert.match(read('account/index.html'), /<script src="basket\.js"><\/script><script src="account\.js">/); assert.ok(!/<script>[^<]/.test(read('account/index.html')));
+});

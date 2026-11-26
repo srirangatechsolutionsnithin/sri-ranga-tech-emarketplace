@@ -13,6 +13,7 @@ const required = [
   "README.md",
   "account/account.css",
   "account/account.js",
+  "account/basket.js",
   "account/enhancements.js",
   "account/index.html",
   "account/logo.png",

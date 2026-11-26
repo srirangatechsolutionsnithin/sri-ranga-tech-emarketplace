@@ -1,4 +1,4 @@
-# Sri Ranga Tech eMarket: API (phase 1 backend)
+# Sri Ranga Tech Emarket: API (phase 1 backend)
 
 Modular-monolith Node 22 + Express + PostgreSQL 16. The storefront is the separate single-file page; this API is what it will call.
 

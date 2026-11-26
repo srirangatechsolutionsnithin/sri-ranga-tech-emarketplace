@@ -183,12 +183,14 @@ async function api(method, path, body) {
 }
 const openDlg = d => { const h = d.querySelector('h3'); if (h) { h.id = 'dlgt'; d.setAttribute('aria-labelledby', 'dlgt'); } d.showModal(); };
 const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2800); };
-const fail = e => toast('Error: ' + e.message + (e.detail ? ' (' + [].concat(e.detail).join('; ') + ')' : ''));
+const isNet = e => !!e && e.name === 'TypeError'; // fetch rejects with a TypeError when the network is down
+const fail = e => toast(isNet(e) ? 'Network problem. Check your connection and try again. Your list is saved.' : (ERR[e.message] || 'Error: ' + e.message) + (e.detail ? ' (' + [].concat(e.detail).join('; ') + ')' : ''));
 const pill = s => `<span class="pill ${esc(s)}">${esc(String(s).replace(/_/g, ' '))}</span>`;
 const amsg = (m, ok) => { const e = $('#amsg'); e.textContent = m; e.className = 'msg ' + (ok ? 'ok' : 'err'); };
 function showAuth(which = 'login') { $('#app').hidden = true; $('#auth').hidden = false; csrf = ''; me = null; document.querySelectorAll('[data-form]').forEach(f => { f.hidden = f.dataset.form !== which; }); document.querySelectorAll('.tabs button').forEach(b => { const on = b.dataset.a === which; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }); }
 document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { amsg(''); showAuth(b.dataset.a); } });
 const ERR = { invalid_credentials: 'Email or password is incorrect, or the email is not verified yet.', account_locked: 'Too many attempts. Try again in 15 minutes.', rate_limited: 'Too many attempts. Please wait a few minutes.', weak_password: 'That password is too weak.', mfa_required: 'This is a staff account. Taking you to the Admin sign-in…', mfa_not_enrolled: 'This is a staff account. Taking you to the Admin sign-in…', invalid_token: 'This link is invalid or has expired.' };
+Object.assign(ERR, { unknown_sku: 'One or more items are no longer available. Please review your list.', csrf: 'Your session changed. Please refresh the page and try again.', invalid_request: 'Please check the details you entered.', error_500: 'The server could not complete that. Please try again.' });
 document.querySelectorAll('[data-form]').forEach(f => f.addEventListener('submit', async e => {
   e.preventDefault(); const v = Object.fromEntries([...new FormData(f)].filter(([, x]) => x)), k = f.dataset.form; amsg('');
   try {
@@ -225,10 +227,11 @@ const VIEWS = {
     <div class="glass panel"><h3>Need something?</h3><p class="muted">Tell us what you need and we will send an itemised quotation with GST. Hardware is billed at transparent market cost.</p><div class="row"><button class="btn" data-tab="new">Request a quote</button><a class="btn o" href="tel:+918147719129">Call +91 81477 19129</a></div></div>`;
   },
   async new() {
-    $('#view').innerHTML = `<h2>Request a quote</h2><div class="glass panel"><label>Find products or services<input id="sq" placeholder="e.g. 48-port switch, UniFi, firewall, AMC"></label><div id="hits"></div></div><div class="glass panel"><h3>Your list</h3><div id="sel"></div>
+    $('#view').innerHTML = `<h2>Request a quote</h2><div class="glass panel"><div class="form"><label>Find products or services<input id="sq" maxlength="100" placeholder="e.g. 48-port switch, UniFi, firewall, AMC" autocomplete="off"></label><label>Show<select id="sk"><option value="">Products and services</option><option value="product">Products only</option><option value="service">Services only</option></select></label></div><div id="hits" aria-live="polite"></div></div><div id="bnote" aria-live="polite"></div><div class="glass panel"><h3>Your list</h3><div id="sel"></div>
     <div class="form"><label>Delivery location<input id="dl" required placeholder="Office address or area" value="${esc(me.billing_address || '')}"></label><label>Place of supply<select id="ps">${stateOpts(me.billing_state || '29')}</select></label><label>GSTIN (optional)<input id="gs" maxlength="15" value="${esc(me.gstin || '')}"></label><label><input id="in" type="checkbox"> Include installation</label></div>
     <label class="mt-12">Notes<textarea id="nt" rows="3" placeholder="Users, floors, existing equipment, deadlines"></textarea></label><div class="row mt-16"><button class="btn" id="send">Send request</button></div></div>`;
-    await prefill(); drawSel(); let h; $('#sq').addEventListener('input', () => { clearTimeout(h); h = setTimeout(search, 300); }); search();
+    const plan = readPlan(); if (plan) { $('#nt').value = plan; $('#bnote').insertAdjacentHTML('beforeend', '<p class="muted" role="status">We added your planning estimate to the notes. It is preliminary. Please review and edit it before sending.</p>'); }
+    drawSel(); await loadBasket(); let h; $('#sq').addEventListener('input', () => { clearTimeout(h); h = setTimeout(search, 300); }); $('#sk').addEventListener('change', search); search();
   },
   async rfqs() { const { items: l } = await api('GET', '/rfqs'); $('#view').innerHTML = `<h2>My requests</h2>` + table(['Request', 'Status', 'Date', ''], l.map(r => `<tr><td>${esc(r.number)}</td><td>${pill(r.status)}</td><td>${day(r.created_at)}</td><td><button class="btn s o" data-rfq="${esc(r.id)}">View</button></td></tr>`), 'No requests yet.'); },
   async quotes() { const { items: l } = await api('GET', '/quotations'); $('#view').innerHTML = `<h2>Quotations</h2>` + table(['Quotation', 'Request', 'Status', 'Total', 'Valid until', ''], l.map(q => `<tr><td>${esc(q.number)}</td><td>${esc(q.rfq_number)}</td><td>${pill(q.status)}</td><td>${inr(q.total_paise)}</td><td>${day(q.valid_until)}</td><td><button class="btn s ${q.status === 'sent' ? '' : 'o'}" data-quote="${esc(q.id)}">${q.status === 'sent' ? 'Review' : 'View'}</button></td></tr>`), 'No quotations yet. Once we send one it will appear here.'); },
@@ -272,15 +275,37 @@ async function pay(id) {
     handler: async r => { try { await api('POST', `/orders/${id}/pay/verify`, r); ok(); } catch (e) { no(e); } }, modal: { ondismiss: () => no(new Error('payment_cancelled')) } }).open());
   toast('Payment received. Thank you!'); go('orders');
 }
-let prefilled = false;
-async function prefill() {
-  if (prefilled || items.length) return; prefilled = true; let cart = {}; try { cart = JSON.parse(localStorage.getItem('sr_cart')) || {}; } catch { /* none */ }
-  for (const [sku, qty] of Object.entries(cart).slice(0, 50)) { try { const p = await api('GET', '/catalogue/' + encodeURIComponent(sku)); items.push({ sku: p.sku, name: p.name, qty: Math.max(1, Math.min(10000, parseInt(qty, 10) || 1)) }); } catch { /* retired SKU */ } }
-  if (items.length) toast('We carried over your quote list from the shop.');
+let lost = [], sending = false, serverMerged = false, sseq = 0;
+const LOST_WHY = { retired: 'is no longer sold', unknown_sku: 'is not in our catalogue' };
+// The browser copy (sr_cart) is the shared truth between pages and tabs; the server copy follows the account.
+// Lines that cannot be resolved are kept visible in a notice (never silently dropped) until the customer removes them.
+const localMap = () => SRBasket.merge(SRBasket.fromList(items), SRBasket.fromList(lost));
+function persist() { SRBasket.write(localStorage, localMap()); clearTimeout(persist.h); persist.h = setTimeout(pushBasket, 300); }
+async function pushBasket() { try { await api('PUT', '/basket', { items: SRBasket.toList(SRBasket.fromList(items)) }); } catch { /* the browser copy still holds the list */ } }
+function readPlan() { try { const p = JSON.parse(localStorage.getItem(SRBasket.PLAN_KEY)); return p && typeof p.text === 'string' && p.text ? ('Preliminary planning estimate (not a confirmed specification): ' + p.text).slice(0, 2000) : ''; } catch { return ''; } }
+function drawNote(err) {
+  const n = $('#bnote'); if (!n) return; n.querySelectorAll('[data-bn]').forEach(x => x.remove());
+  if (err) n.insertAdjacentHTML('afterbegin', `<div class="glass panel" data-bn role="alert"><p class="err">${esc(err)}</p><div class="row"><button class="btn s o" data-reload-basket>Try again</button></div></div>`);
+  if (lost.length) n.insertAdjacentHTML('afterbegin', `<div class="glass panel" data-bn role="alert"><h3>Some items could not be kept</h3><ul>${lost.map(x => `<li>${esc(x.sku)} ${esc(LOST_WHY[x.reason] || 'could not be verified')}</li>`).join('')}</ul><p class="muted">They were not added to your request. Remove them, or search for a replacement above.</p><div class="row"><button class="btn s o" data-dismiss-lost>Remove these from my list</button></div></div>`);
+}
+async function loadBasket() {
+  let map = SRBasket.read(localStorage), warn = '';
+  if (!serverMerged) { try { map = SRBasket.merge(map, SRBasket.fromList((await api('GET', '/basket')).items)); serverMerged = true; } catch (er) { if (!(isNet(er)) && er.message !== 'error_500') throw er; warn = 'We could not load your saved list from your account. Showing what is saved on this device.'; } }
+  try {
+    const r = await api('PUT', '/basket', { items: SRBasket.toList(map) });
+    items = r.items.map(i => ({ sku: i.sku, qty: i.qty, name: i.name })); lost = r.rejected || []; SRBasket.write(localStorage, localMap());
+  } catch (er) { if (er.message === 'unauthorized') throw er; warn = 'We could not check your list right now, so it is shown unverified. Your items are safe. ' + (ERR[er.message] || ''); if (!items.length) items = SRBasket.toList(map).map(i => ({ sku: i.sku, qty: i.qty, name: i.sku })); }
+  drawSel(); drawNote(warn);
 }
 async function search() {
-  const { items: l } = await api('GET', '/catalogue?limit=8&q=' + encodeURIComponent($('#sq').value)); $('#hits').innerHTML = l.map(p => `<div class="hit"><span>${esc(p.name)}<div class="muted">${esc(p.brand || p.kind)} · ${esc(p.sku)}</div></span><button class="btn s o" data-add="${esc(p.sku)}" data-n="${esc(p.name)}">Add</button></div>`).join('') || '<p class="muted">No matches. Describe it in the notes instead.</p>';
+  const n = ++sseq, box = $('#hits'); if (!box) return; const q = $('#sq').value.trim().slice(0, 100), kind = $('#sk')?.value || '';
+  box.innerHTML = '<p class="muted loading" role="status">Searching…</p>';
+  try {
+    const { items: l } = await api('GET', '/catalogue?limit=8&q=' + encodeURIComponent(q) + (kind ? '&kind=' + kind : '')); if (n !== sseq || !$('#hits')) return;
+    box.innerHTML = l.map(p => `<div class="hit"><span>${esc(p.name)}<div class="muted">${esc(p.brand || p.kind)} · ${esc(p.sku)}${p.quote_only ? ' · price on quotation' : ''}</div></span><button class="btn s o" data-add="${esc(p.sku)}" data-n="${esc(p.name)}">Add</button></div>`).join('') || `<p class="muted">No products or services match “${esc(q)}”. Try a SKU, brand or model, or describe it in the notes.</p>`;
+  } catch (er) { if (n !== sseq || !$('#hits')) return; box.innerHTML = `<p class="err" role="alert">Search is unavailable right now (${esc(isNet(er) ? 'network problem' : ERR[er.message] || er.message)}). This is not an empty result.</p><div class="row"><button class="btn s o" data-retry-search>Try again</button></div>`; }
 }
+window.addEventListener('storage', e => { if (e.key === SRBasket.KEY && tab === 'new' && $('#sel') && !sending) { clearTimeout(window.__bs); window.__bs = setTimeout(() => loadBasket().catch(() => {}), 200); } }); // another tab changed the list
 function drawSel() { $('#sel').innerHTML = items.length ? `<table><tr><th>Item</th><th>Qty</th><th></th></tr>${items.map((x, i) => `<tr><td>${esc(x.name)}<div class="muted">${esc(x.sku)}</div></td><td><input type="number" min="1" max="10000" value="${x.qty}" data-qty="${i}"></td><td><button class="btn s o" data-del="${i}">Remove</button></td></tr>`).join('')}</table>` : '<p class="muted">Nothing added yet. Search above and press Add.</p>'; }
 const rows = (l, k) => l.map(x => `<tr><td>${esc(x.description)}<div class="muted">HSN/SAC ${esc(x.hsn_sac || '')}</div></td><td>${x.qty}</td><td class="right">${inr(x.unit_paise)}</td><td>${x.gst_bps / 100}%</td><td class="right">${inr(x.qty * x.unit_paise)}</td></tr>`).join('');
 async function showQuote(id) {
@@ -290,15 +315,18 @@ async function showQuote(id) {
   <div class="row mt-16"><a class="btn o" target="_blank" rel="noopener" href="/api/v1/quotations/${esc(q.id)}/pdf">Open PDF</a>${q.status === 'sent' ? `<button class="btn" data-decide="accept" data-id="${esc(q.id)}">Accept quotation</button><button class="btn o" data-decide="revise" data-id="${esc(q.id)}">Request changes</button><button class="btn o" data-decide="reject" data-id="${esc(q.id)}">Decline</button>` : ''}<button class="btn o" data-close>Close</button></div>`; openDlg(d);
 }
 async function showRfq(id) { const r = await api('GET', '/rfqs/' + id), d = $('#dlg'); d.innerHTML = `<h3>${esc(r.number)} ${pill(r.status)}</h3><p class="muted">Deliver to ${esc(r.delivery_location)}${r.installation ? ' · installation requested' : ''}</p><table><tr><th>Item</th><th>Qty</th></tr>${r.items.map(i => `<tr><td>${esc(i.name)}</td><td>${i.qty}</td></tr>`).join('')}</table><h3 class="mt-16">Progress</h3><table><tr><th>Status</th><th>When</th></tr>${(r.history || []).map(h => `<tr><td>${pill(h.status)}</td><td>${when(h.at)}</td></tr>`).join('')}</table><div class="row mt-16"><button class="btn o" data-close>Close</button></div>`; openDlg(d); }
-document.addEventListener('input', e => { const i = e.target.dataset?.qty; if (i !== undefined) items[i].qty = Math.max(1, Math.min(10000, parseInt(e.target.value, 10) || 1)); });
+document.addEventListener('input', e => { const i = e.target.dataset?.qty; if (i !== undefined && items[i]) { items[i].qty = Math.max(1, Math.min(10000, parseInt(e.target.value, 10) || 1)); persist(); } });
 document.addEventListener('submit', async e => { if (e.target.id !== 'pf') return; e.preventDefault(); const v = Object.fromEntries([...new FormData(e.target)].filter(([, x]) => x)); if (v.gstin) v.gstin = v.gstin.toUpperCase(); try { await api('PATCH', '/me', v); toast('Profile saved'); } catch (er) { fail(er); } });
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   try {
     if (d.close !== undefined) $('#dlg').close();
     else if (d.tab) go(d.tab);
-    else if (d.add) { const x = items.find(i => i.sku === d.add); x ? x.qty++ : items.push({ sku: d.add, name: d.n, qty: 1 }); drawSel(); toast('Added'); }
-    else if (d.del) { items.splice(+d.del, 1); drawSel(); }
+    else if (d.add) { const x = items.find(i => i.sku === d.add); x ? x.qty++ : items.push({ sku: d.add, name: d.n, qty: 1 }); persist(); drawSel(); toast('Added'); }
+    else if (d.del !== undefined && b.hasAttribute('data-del')) { items.splice(+d.del, 1); persist(); drawSel(); }
+    else if (d.dismissLost !== undefined) { lost = []; persist(); drawNote(); }
+    else if (d.reloadBasket !== undefined) await loadBasket();
+    else if (d.retrySearch !== undefined) await search();
     else if (d.po) poDialog(d.po);
     else if (d.poup) { const f = $('#pof').files[0]; if (!f) return toast('Choose a file first.'); b.disabled = true; await upload(`/orders/${d.poup}/po?po_number=${encodeURIComponent($('#pon').value.trim())}`, f); $('#dlg').close(); toast('Purchase order uploaded'); go('orders'); }
     else if (d.tkt) await showTicket(d.tkt);
@@ -310,11 +338,17 @@ document.addEventListener('click', async e => {
     else if (d.decide === 'revise' && !b.dataset.note) { b.parentElement.insertAdjacentHTML('beforebegin', '<label class="mt-12">What should we change?<textarea id="rvn" rows="3" maxlength="1000"></textarea></label>'); b.textContent = 'Send change request'; b.dataset.note = '1'; $('#rvn').focus(); }
     else if (d.decide) { const note = d.decide === 'revise' ? $('#rvn').value.trim() : ''; if (d.decide === 'revise' && note.length < 3) return toast('Please describe the changes you need.'); b.disabled = true; const r = await api('POST', `/quotations/${d.id}/respond`, { decision: d.decide, ...(note ? { note } : {}) }); $('#dlg').close(); toast(r.status === 'accepted' ? 'Quotation accepted. We will be in touch about payment.' : r.status === 'revision_requested' ? 'Change request sent. We will send a revised quotation.' : 'Quotation declined'); go(d.decide === 'accept' ? 'orders' : 'quotes'); }
     else if (b.id === 'send') {
-      if (!items.length) return toast('Add at least one item first.');
+      if (sending) return; if (!items.length) return toast('Add at least one item first.');
       const body = { items: items.map(({ sku, qty }) => ({ sku, qty })), delivery_location: $('#dl').value.trim(), place_of_supply: $('#ps').value, installation: $('#in').checked };
       if ($('#gs').value.trim()) body.gstin = $('#gs').value.trim().toUpperCase(); if ($('#nt').value.trim()) body.notes = $('#nt').value.trim();
       if (body.delivery_location.length < 3) return toast('Please enter the delivery location.');
-      b.disabled = true; const r = await api('POST', '/rfqs', body); items = []; toast(`Request ${r.number} sent. We will reply with a quotation.`); go('rfqs');
+      sending = true; b.disabled = true; const label = b.textContent; b.textContent = 'Sending…';
+      try {
+        const r = await api('POST', '/rfqs', body); if (!r || !r.number) throw new Error('error_500'); // success is shown only once the server has returned an RFQ number
+        const rest = SRBasket.removeSubmitted(SRBasket.read(localStorage), body.items); items = SRBasket.toList(rest).map(i => ({ sku: i.sku, qty: i.qty, name: i.sku }));
+        SRBasket.write(localStorage, rest); try { localStorage.removeItem(SRBasket.PLAN_KEY); } catch { /* none */ } await pushBasket();
+        toast(`Request ${r.number} sent. We will reply with a quotation.`); go('rfqs');
+      } finally { sending = false; b.textContent = label; }
     }
   } catch (er) { fail(er); b.disabled = false; }
 });
