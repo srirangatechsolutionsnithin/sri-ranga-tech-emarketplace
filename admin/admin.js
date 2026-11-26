@@ -253,10 +253,11 @@ const VIEWS = {
 async function openRfq(id) {
   const [r, q] = await Promise.all([api('GET', '/rfqs/' + id), api('GET', `/admin/rfqs/${id}/quotations`)]), w = can('quotation_manager');
   $('#detail').innerHTML = `<div class="glass panel"><h3>${esc(r.number)}</h3><p class="muted">Deliver to: ${esc(r.delivery_location)} · Place of supply: ${esc(r.place_of_supply)} · GSTIN: ${esc(r.gstin || '-')}${r.installation ? ' · Installation requested' : ''}</p>${r.notes ? `<p>${esc(r.notes)}</p>` : ''}
-  <h3>Existing quotations</h3><div class="tw"><table><tr><th>Number</th><th>Status</th><th>Total</th><th></th></tr>${q.items.map(x => `<tr><td>${esc(x.number)}</td><td>${pill(x.status)}</td><td>${inr(x.total_paise)}</td><td class="row"><a class="btn s o" target="_blank" rel="noopener" href="/api/v1/quotations/${esc(x.id)}/pdf">PDF</a>${w && x.status === 'draft' ? `<button class="btn s" data-send="${esc(x.id)}">Send to customer</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">None yet.</td></tr>'}</table></div>
+  <h3>Status</h3><p>${pill(r.status)}</p>${w && r.next_statuses.length ? `<div class="form"><label>Move to<select id="rst">${r.next_statuses.map(s => `<option value="${esc(s)}">${esc(s.replace(/_/g, ' '))}</option>`).join('')}</select></label><label>Internal note (not shown to the customer)<input id="rsn" maxlength="500"></label></div><div class="row mt-12"><button class="btn s" data-rst="${esc(id)}">Update status</button></div>` : ''}<div class="tw mt-12"><table><tr><th>Status</th><th>When</th><th>By</th><th>Note</th></tr>${r.history.map(h => `<tr><td>${pill(h.status)}</td><td>${when(h.at)}</td><td>${esc(h.by || (h.status === 'submitted' ? 'Customer' : '-'))}</td><td>${esc(h.note || '')}</td></tr>`).join('')}</table></div>
+  <h3 class="mt-20">Existing quotations</h3><div class="tw"><table><tr><th>Number</th><th>Status</th><th>Total</th><th>Notes</th><th></th></tr>${q.items.map(x => `<tr><td>${esc(x.number)}</td><td>${pill(x.status)}</td><td>${inr(x.total_paise)}</td><td>${x.revision_note ? `<div><strong>Customer asked:</strong> ${esc(x.revision_note)}</div>` : ''}${x.change_note ? `<div class="muted">Changes: ${esc(x.change_note)}</div>` : ''}${x.responded_at ? `<div class="muted">Responded ${when(x.responded_at)}</div>` : ''}</td><td class="row"><a class="btn s o" target="_blank" rel="noopener" href="/api/v1/quotations/${esc(x.id)}/pdf">PDF</a>${w && x.status === 'draft' ? `<button class="btn s" data-send="${esc(x.id)}">Send to customer</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">None yet.</td></tr>'}</table></div>
   ${w ? `<h3 class="mt-20">Prepare a ${q.items.length ? 'revised ' : ''}quotation</h3><p class="muted">Enter unit prices excluding GST. GST rates and HSN/SAC come from the catalogue and are calculated on the server.</p><div class="tw"><table><tr><th>Item</th><th>Qty</th><th>Unit price (₹)</th></tr>${r.items.map(i => `<tr data-sku="${esc(i.sku)}"><td>${esc(i.name)}<div class="muted">${esc(i.sku)}</div></td><td><input data-f="qty" type="number" min="1" value="${i.qty}"></td><td><input data-f="price" type="number" min="0" step="0.01" value="${i.list_price_paise == null ? '' : i.list_price_paise / 100}" placeholder="required"></td></tr>`).join('')}</table></div>
   <div class="form" id="qf"><label>Discount (₹)<input name="discount" type="number" min="0" step="0.01"></label><label>Installation charge (₹)<input name="install" type="number" min="0" step="0.01"></label><label>Delivery charge (₹)<input name="delivery" type="number" min="0" step="0.01"></label><label>Valid for (days)<input name="valid" type="number" min="1" max="90" value="15"></label><label>Hardware lead time (days)<input name="hw" type="number" min="0"></label><label>Installation time (days)<input name="inst" type="number" min="0"></label><label>Workmanship warranty (months)<input name="wm" type="number" min="0"></label><label>Attention (contact name)<input name="att"></label></div>
-  <label class="mt-12">Subject<input id="qs" placeholder="Supply, installation and configuration of …"></label><div class="row mt-16"><button class="btn" data-make="${esc(id)}">Create draft quotation</button></div>` : ''}<div id="qmsg" class="msg" role="alert"></div></div>`;
+  <label class="mt-12">Notes for the customer (printed on the PDF)<input id="qnt" maxlength="1000"></label><label class="mt-12">Subject<input id="qs" placeholder="Supply, installation and configuration of …"></label>${q.items.length ? '<label class="mt-12">What changed in this revision (shown to the customer)<input id="qcn" maxlength="500"></label>' : ''}<div class="row mt-16"><button class="btn" data-make="${esc(id)}">Create draft quotation</button></div>` : ''}<div id="qmsg" class="msg" role="alert"></div></div>`;
   $('#detail').scrollIntoView?.({ behavior: 'smooth' });
 }
 const paise = v => Math.round(parseFloat(v) * 100);
@@ -266,7 +267,7 @@ async function makeQuote(id) {
   const v = n => document.querySelector(`#qf [name=${n}]`).value, body = { lines, valid_days: parseInt(v('valid'), 10) || 15 };
   for (const [k, n] of [['discount_paise', 'discount'], ['installation_charge_paise', 'install'], ['delivery_charge_paise', 'delivery']]) if (v(n)) body[k] = paise(v(n));
   for (const [k, n] of [['hardware_days', 'hw'], ['install_days', 'inst'], ['workmanship_months', 'wm']]) if (v(n)) body[k] = parseInt(v(n), 10);
-  if (v('att')) body.attention = v('att'); if ($('#qs').value) body.subject = $('#qs').value;
+  if (v('att')) body.attention = v('att'); if ($('#qs').value) body.subject = $('#qs').value; if ($('#qcn')?.value.trim()) body.change_note = $('#qcn').value.trim(); if ($('#qnt').value.trim()) body.notes = $('#qnt').value.trim();
   const c = await api('POST', `/admin/rfqs/${id}/quotations`, body); toast(`Draft ${c.number} created. Total ${inr(c.total_paise)}`); await openRfq(id);
 }
 function invoiceDialog(id) {
@@ -291,7 +292,7 @@ async function creditDialog(invId) {
   if (!d.open) openDlg(d);
 }
 document.addEventListener('click', async e => {
-  const b = e.target.closest('button[data-open],button[data-send],button[data-make],button[data-apply],button[data-inv],button[data-save],button[data-cn],button[data-cnmk],button[data-refund],button[data-close],button[data-tkt],button[data-reply],button[data-tset],button[data-ds],button[data-dsup]'); if (!b) return; b.disabled = true;
+  const b = e.target.closest('button[data-open],button[data-send],button[data-make],button[data-apply],button[data-inv],button[data-save],button[data-cn],button[data-cnmk],button[data-refund],button[data-close],button[data-tkt],button[data-reply],button[data-tset],button[data-ds],button[data-dsup],button[data-rst]'); if (!b) return; b.disabled = true;
   try {
     const d = b.dataset;
     if (d.close !== undefined) $('#dlg').close();
@@ -307,6 +308,7 @@ document.addEventListener('click', async e => {
       const r = await api('POST', `/admin/invoices/${d.cnmk}/credit-notes`, { reason, lines }); toast(`Credit note ${r.number} issued (${inr(r.total_paise)})`); await creditDialog(d.cnmk);
     } else if (d.refund) { const r = await api('POST', `/admin/credit-notes/${d.refund}/refund`); toast('Refund ' + r.status); await creditDialog(curInv); }
     else if (d.open) await openRfq(d.open);
+    else if (d.rst) { await api('PATCH', `/admin/rfqs/${d.rst}/status`, { status: $('#rst').value, ...($('#rsn').value.trim() ? { note: $('#rsn').value.trim() } : {}) }); toast('RFQ status updated'); await openRfq(d.rst); }
     else if (d.make) await makeQuote(d.make);
     else if (d.send) { await api('POST', `/admin/quotations/${d.send}/send`); toast('Quotation sent to the customer'); await openRfq(document.querySelector('[data-make]')?.dataset.make || ''); }
     else if (d.apply) { const s = document.querySelector(`select[data-st="${d.apply}"]`).value; await api('PATCH', `/admin/orders/${d.apply}/status`, { status: s }); toast('Order updated'); go('orders'); }

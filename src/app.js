@@ -29,6 +29,24 @@ const ADMIN_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 
 const ah = fn => (req, res, next) => fn(req, res, next).catch(next);
 const fail = (res, code, error, detail) => res.status(code).json({ error, ...(detail ? { detail } : {}) });
 const parse = (schema, data, res) => { const r = schema.safeParse(data); if (!r.success) { fail(res, 400, 'invalid_request', r.error.issues.map(i => i.path.join('.') + ': ' + i.message)); return null; } return r.data; };
+// RFQ tracking: staff may move an RFQ only along these edges. 'quoted' is set by creating a quotation and
+// 'rejected' / 'converted_to_order' by the customer's decision, so none of those three is a manual target.
+const RFQ_FLOW = {
+  submitted: ['under_review', 'closed'],
+  under_review: ['distributor_price_pending', 'availability_pending', 'quotation_preparation', 'closed'],
+  distributor_price_pending: ['under_review', 'availability_pending', 'quotation_preparation', 'closed'],
+  availability_pending: ['under_review', 'distributor_price_pending', 'quotation_preparation', 'closed'],
+  quotation_preparation: ['under_review', 'distributor_price_pending', 'availability_pending', 'closed'],
+  quoted: ['quotation_preparation', 'revision_requested', 'expired', 'closed'],
+  revision_requested: ['quotation_preparation', 'closed'],
+  rejected: ['quotation_preparation', 'closed'], expired: ['quotation_preparation', 'closed'], converted_to_order: [], closed: [],
+};
+// Changes the RFQ status and appends an immutable history row in the caller's transaction.
+const setRfqStatus = async (c, rfqId, to, actor, note) => {
+  const from = (await c.query('SELECT status FROM rfqs WHERE id=$1 FOR UPDATE', [rfqId])).rows[0]?.status; if (!from || from === to) return false;
+  await c.query('UPDATE rfqs SET status=$2 WHERE id=$1', [rfqId, to]);
+  await c.query('INSERT INTO rfq_status_history(rfq_id,from_status,to_status,actor,note) VALUES($1,$2,$3,$4,$5)', [rfqId, from, to, actor ?? null, note ?? null]); return true;
+};
 const audit = (c, actor, action, entity, id, detail) => c.query('INSERT INTO audit_log(actor,action,entity,entity_id,detail) VALUES($1,$2,$3,$4,$5)', [actor, action, entity, id, detail ?? null]);
 const fy = (d = new Date()) => { const y = d.getUTCMonth() >= 3 ? d.getUTCFullYear() : d.getUTCFullYear() - 1; return `${y}-${String(y + 1).slice(2)}`; };
 const cy = (d = new Date()) => new Date(d.getTime() + 330 * 60000).getUTCFullYear(); // calendar year in IST (RFQ numbers: SRTS-RFQ-2026-00001)
@@ -394,12 +412,26 @@ export function createApp() {
     if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
     const staff = can(req.user.role, 'rfq:read');
     const r = await rfqFull(staff ? 'id=$1' : 'id=$1 AND user_id=$2', staff ? [req.params.id] : [req.params.id, req.user.id]);
-    r ? res.json(r) : fail(res, 404, 'not_found');
+    if (!r) return fail(res, 404, 'not_found');
+    const h = (await pool.query('SELECT h.to_status,h.created_at,h.note,u.email FROM rfq_status_history h LEFT JOIN users u ON u.id=h.actor WHERE h.rfq_id=$1 ORDER BY h.id', [r.id])).rows;
+    r.history = [{ status: 'submitted', at: r.created_at }, ...h.map(x => staff ? { status: x.to_status, at: x.created_at, by: x.email, note: x.note } : { status: x.to_status, at: x.created_at })]; // customers never receive staff names or internal notes
+    if (staff) r.next_statuses = can(req.user.role, 'quotation:write') ? RFQ_FLOW[r.status] || [] : [];
+    res.json(r);
+  }));
+  app.patch(`${V}/admin/rfqs/:id/status`, need('quotation:write'), ah(async (req, res) => {
+    const b = parse(z.object({ status: z.enum([...new Set(Object.values(RFQ_FLOW).flat())]), note: z.string().trim().max(500).optional() }).strict(), req.body, res); if (!b) return;
+    if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const out = await tx(async c => {
+      const r = (await c.query('SELECT id,status FROM rfqs WHERE id=$1 FOR UPDATE', [req.params.id])).rows[0]; if (!r) return { code: 404 };
+      if (!(RFQ_FLOW[r.status] || []).includes(b.status)) return { code: 409, error: 'invalid_transition' };
+      await setRfqStatus(c, r.id, b.status, req.user.id, b.note); await audit(c, req.user.id, 'rfq.status', 'rfq', r.id, { from: r.status, to: b.status }); return { code: 200, body: { status: b.status } };
+    });
+    out.code === 200 ? res.json(out.body) : fail(res, out.code, out.error ?? 'not_found');
   }));
   app.get(`${V}/admin/rfqs`, need('rfq:read'), ah(async (_q, res) => res.json({ items: (await pool.query('SELECT r.id,r.number,r.status,r.created_at,u.organisation,u.email FROM rfqs r JOIN users u ON u.id=r.user_id ORDER BY r.created_at DESC LIMIT 200')).rows })));
 
   // ---------- Quotations ----------
-  const quoteZ = z.object({ lines: z.array(z.object({ sku: z.string().max(40), qty: z.number().int().min(1).max(10000), unit_price_paise: z.number().int().min(0).max(1e11) }).strict()).min(1).max(200), discount_paise: z.number().int().min(0).default(0), delivery_charge_paise: z.number().int().min(0).default(0), installation_charge_paise: z.number().int().min(0).default(0), valid_days: z.number().int().min(1).max(90).default(15), payment_terms: z.string().max(500).default('50% advance with order  •  40% on delivery / installation  •  10% on handover.'), subject: z.string().max(300).optional(), attention: z.string().max(120).optional(), hardware_days: z.number().int().min(0).max(365).optional(), install_days: z.number().int().min(0).max(365).optional(), workmanship_months: z.number().int().min(0).max(120).optional() }).strict();
+  const quoteZ = z.object({ lines: z.array(z.object({ sku: z.string().max(40), qty: z.number().int().min(1).max(10000), unit_price_paise: z.number().int().min(0).max(1e11) }).strict()).min(1).max(200), discount_paise: z.number().int().min(0).default(0), delivery_charge_paise: z.number().int().min(0).default(0), installation_charge_paise: z.number().int().min(0).default(0), valid_days: z.number().int().min(1).max(90).default(15), payment_terms: z.string().max(500).default('50% advance with order  •  40% on delivery / installation  •  10% on handover.'), subject: z.string().max(300).optional(), attention: z.string().max(120).optional(), hardware_days: z.number().int().min(0).max(365).optional(), install_days: z.number().int().min(0).max(365).optional(), workmanship_months: z.number().int().min(0).max(120).optional(), change_note: z.string().trim().max(500).optional(), notes: z.string().trim().max(1000).optional() }).strict();
   app.post(`${V}/admin/rfqs/:id/quotations`, need('quotation:write'), ah(async (req, res) => {
     const b = parse(quoteZ, req.body, res); if (!b) return;
     if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
@@ -413,11 +445,11 @@ export function createApp() {
       let calc; try { calc = computeQuotation({ lines, discountPaise: b.discount_paise, extraLines: extra, placeOfSupply: rfq.place_of_supply }); } catch { return { code: 400, error: 'invalid_discount' }; }
       const prev = (await c.query('SELECT base_number, max(revision) r FROM quotations WHERE rfq_id=$1 GROUP BY base_number', [rfq.id])).rows[0];
       const base = prev?.base_number ?? `SRTS-QTN-${ym()}-${await nextNo(c, 'qtn-' + ym(), 3)}`, rev = (prev?.r ?? 0) + 1, number = rev === 1 ? base : `${base}-R${rev}`;
-      await c.query(`UPDATE quotations SET status='superseded' WHERE rfq_id=$1 AND status IN ('draft','sent')`, [rfq.id]);
+      await c.query(`UPDATE quotations SET status='superseded' WHERE rfq_id=$1 AND status IN ('draft','sent','revision_requested')`, [rfq.id]);
       const q = (await c.query(`INSERT INTO quotations(rfq_id,base_number,revision,number,valid_until,payment_terms,place_of_supply,discount_paise,taxable_paise,cgst_paise,sgst_paise,igst_paise,total_paise,created_by) VALUES($1,$2,$3,$4,current_date+$5::int,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`, [rfq.id, base, rev, number, b.valid_days, b.payment_terms, rfq.place_of_supply, calc.discountPaise, calc.taxable, calc.cgst, calc.sgst, calc.igst, calc.total, req.user.id])).rows[0].id;
       for (const [i, l] of calc.lines.entries()) await c.query('INSERT INTO quotation_lines VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)', [q, i + 1, l.sku, l.description, l.hsnSac, l.qty, l.unitPaise, l.gstBps, l.taxable, l.cgst, l.sgst, l.igst]);
-      await c.query('UPDATE quotations SET subject=$1,attention=$2,hardware_days=$3,install_days=$4,workmanship_months=$5 WHERE id=$6', [b.subject ?? null, b.attention ?? null, b.hardware_days ?? null, b.install_days ?? null, b.workmanship_months ?? null, q]);
-      await c.query(`UPDATE rfqs SET status='quoted' WHERE id=$1`, [rfq.id]);
+      await c.query('UPDATE quotations SET subject=$1,attention=$2,hardware_days=$3,install_days=$4,workmanship_months=$5, change_note=$7, notes=$8 WHERE id=$6', [b.subject ?? null, b.attention ?? null, b.hardware_days ?? null, b.install_days ?? null, b.workmanship_months ?? null, q, b.change_note ?? null, b.notes ?? null]);
+      await setRfqStatus(c, rfq.id, 'quoted', req.user.id, `Quotation ${number} prepared`);
       await audit(c, req.user.id, 'quotation.create', 'quotation', q, { number, total: calc.total }); return { code: 201, body: { id: q, number, total_paise: calc.total, intra_state: calc.intra } };
     });
     out.code === 201 ? res.status(201).json(out.body) : fail(res, out.code, out.error ?? 'not_found');
@@ -440,15 +472,16 @@ export function createApp() {
     const q = await quoteFull(req.params.id, can(req.user.role, 'quotation:read') ? null : req.user.id); q ? res.json(q) : fail(res, 404, 'not_found');
   }));
   app.post(`${V}/quotations/:id/respond`, auth, ah(async (req, res) => {
-    const b = parse(z.object({ decision: z.enum(['accept', 'reject']) }).strict(), req.body, res); if (!b) return;
+    const b = parse(z.object({ decision: z.enum(['accept', 'reject', 'revise']), note: z.string().trim().min(3).max(1000).optional() }).strict().refine(v => v.decision !== 'revise' || v.note, { message: 'note_required' }), req.body, res); if (!b) return;
     if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
     const r = await tx(async c => {
       const q = (await c.query(`SELECT q.* FROM quotations q JOIN rfqs r ON r.id=q.rfq_id WHERE q.id=$1 AND r.user_id=$2 AND q.status='sent' FOR UPDATE OF q`, [req.params.id, req.user.id])).rows[0];
       if (!q) return { code: 404 }; if (new Date(q.valid_until) < new Date(new Date().toDateString())) { await c.query(`UPDATE quotations SET status='expired' WHERE id=$1`, [q.id]); return { code: 409, error: 'expired' }; }
-      if (b.decision === 'reject') { await c.query(`UPDATE quotations SET status='rejected' WHERE id=$1`, [q.id]); await audit(c, req.user.id, 'quotation.reject', 'quotation', q.id); return { code: 200, body: { status: 'rejected' } }; }
-      await c.query(`UPDATE quotations SET status='accepted' WHERE id=$1`, [q.id]);
+      if (b.decision === 'revise') { await c.query(`UPDATE quotations SET status='revision_requested', revision_note=$2, responded_at=now() WHERE id=$1`, [q.id, b.note]); await setRfqStatus(c, q.rfq_id, 'revision_requested', req.user.id, `Customer requested changes to ${q.number}`); await audit(c, req.user.id, 'quotation.revise', 'quotation', q.id); return { code: 200, body: { status: 'revision_requested' } }; }
+      if (b.decision === 'reject') { await c.query(`UPDATE quotations SET status='rejected', responded_at=now() WHERE id=$1`, [q.id]); await setRfqStatus(c, q.rfq_id, 'rejected', req.user.id, `Customer rejected ${q.number}`); await audit(c, req.user.id, 'quotation.reject', 'quotation', q.id); return { code: 200, body: { status: 'rejected' } }; }
+      await c.query(`UPDATE quotations SET status='accepted', responded_at=now() WHERE id=$1`, [q.id]);
       const o = (await c.query('INSERT INTO orders(user_id,quotation_id,total_paise) VALUES($1,$2,$3) RETURNING id', [req.user.id, q.id, Math.floor((q.total_paise + 50) / 100) * 100])).rows[0];
-      await audit(c, req.user.id, 'quotation.accept', 'quotation', q.id, { order: o.id }); return { code: 200, body: { status: 'accepted', order_id: o.id } };
+      await setRfqStatus(c, q.rfq_id, 'converted_to_order', req.user.id, `Customer accepted ${q.number}; order created`); await audit(c, req.user.id, 'quotation.accept', 'quotation', q.id, { order: o.id }); return { code: 200, body: { status: 'accepted', order_id: o.id } };
     });
     r.code === 200 ? res.json(r.body) : fail(res, r.code, r.error ?? 'not_found');
   }));
@@ -635,7 +668,7 @@ export function createApp() {
     (SELECT count(*) FROM rfqs WHERE status='submitted') pending_rfqs, (SELECT count(*) FROM quotations WHERE status='draft') draft_quotations, (SELECT count(*) FROM quotations WHERE status='sent') open_quotations,
     (SELECT count(*) FROM orders WHERE status NOT IN ('delivered','cancelled')) open_orders, (SELECT count(*) FROM orders WHERE payment_status='unpaid' AND status<>'cancelled') unpaid_orders,
     (SELECT coalesce(sum(total_paise),0)::bigint FROM invoices) invoiced_paise, (SELECT count(*) FROM users WHERE role='customer') customers`)).rows[0])));
-  app.get(`${V}/admin/rfqs/:id/quotations`, need('quotation:read'), ah(async (req, res) => { if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found'); res.json({ items: (await pool.query('SELECT id,number,revision,status,total_paise,valid_until,created_at FROM quotations WHERE rfq_id=$1 ORDER BY revision DESC', [req.params.id])).rows }); }));
+  app.get(`${V}/admin/rfqs/:id/quotations`, need('quotation:read'), ah(async (req, res) => { if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found'); res.json({ items: (await pool.query('SELECT id,number,revision,status,total_paise,valid_until,created_at,change_note,revision_note,responded_at FROM quotations WHERE rfq_id=$1 ORDER BY revision DESC', [req.params.id])).rows }); }));
 
   // ---------- Profile ----------
   app.patch(`${V}/me`, auth, ah(async (req, res) => {
