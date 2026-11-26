@@ -37,6 +37,7 @@ test('quotation PDF, tax invoice PDF, numbering, round-off, immutability and acc
   const ip = await pdf(cust, `/api/v1/invoices/${inv.body.id}/pdf`); assert.equal(ip.r.status, 200); assert.equal(ip.buf.subarray(0, 4).toString(), '%PDF'); assert.equal((await pdf(other, `/api/v1/invoices/${inv.body.id}/pdf`)).r.status, 404);
   const it = text(ip.buf);
   if (it) for (const s of ['SRI RANGA TECH SOLUTIONS', 'Mob: +91 81477 19129', 'nithin@sri-ranga.com', 'TAX INVOICE', inv.body.number, 'PO-77', 'Intra-state (CGST + SGST)', 'GRAND TOTAL', 'Round off', 'UNION BANK OF INDIA', 'UBIN0905267', '052621010000176', 'Goods once sold will not be taken back', 'Rupees']) assert.ok(it.includes(s), 'invoice PDF missing: ' + s);
+  if (qt) for (const s of ['29AVWPN4693B1ZW', 'Version:', 'V1', 'Model / SKU:', 'Exclusions', 'Quotation No.', 'Valid until', 'Payment terms', 'Warranty', 'Grand Total'.toUpperCase()]) assert.ok(qt.includes(s), 'quotation PDF missing: ' + s);
   if (qt) for (const s of ['UNION BANK', 'IFSC', '052621010000176']) assert.ok(!qt.includes(s), 'bank details must not appear on the quotation: ' + s);
   if (!qt) console.log('pdftotext not installed: PDF text assertions skipped');
   require_write(sp.buf, 'quotation'); require_write(ip.buf, 'invoice');
