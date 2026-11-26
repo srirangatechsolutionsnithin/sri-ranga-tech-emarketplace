@@ -30,6 +30,7 @@ const fail = (res, code, error, detail) => res.status(code).json({ error, ...(de
 const parse = (schema, data, res) => { const r = schema.safeParse(data); if (!r.success) { fail(res, 400, 'invalid_request', r.error.issues.map(i => i.path.join('.') + ': ' + i.message)); return null; } return r.data; };
 const audit = (c, actor, action, entity, id, detail) => c.query('INSERT INTO audit_log(actor,action,entity,entity_id,detail) VALUES($1,$2,$3,$4,$5)', [actor, action, entity, id, detail ?? null]);
 const fy = (d = new Date()) => { const y = d.getUTCMonth() >= 3 ? d.getUTCFullYear() : d.getUTCFullYear() - 1; return `${y}-${String(y + 1).slice(2)}`; };
+const cy = (d = new Date()) => new Date(d.getTime() + 330 * 60000).getUTCFullYear(); // calendar year in IST (RFQ numbers: SRTS-RFQ-2026-00001)
 const ym = () => { const d = new Date(); return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}`; }; // YYYYMM used in document numbers
 const nextNo = async (c, key, w = 4) => String((await c.query('INSERT INTO counters(key,val) VALUES($1,1) ON CONFLICT(key) DO UPDATE SET val=counters.val+1 RETURNING val', [key])).rows[0].val).padStart(w, '0');
 // Queue only; scripts/send-mail.js delivers it (SMTP). `link` becomes the button in the branded email.
@@ -360,7 +361,7 @@ export function createApp() {
       const skus = [...merged.keys()];
       const found = (await c.query('SELECT sku FROM products WHERE sku=ANY($1) AND active', [skus])).rows.length;
       if (found !== skus.length) return null;
-      const number = `SRTS/RFQ/${fy()}/${await nextNo(c, 'rfq-' + fy())}`;
+      const number = `SRTS-RFQ-${cy()}-${await nextNo(c, 'rfq-cy-' + cy(), 5)}`; // earlier RFQs keep their SRTS/RFQ/<fy>/<n> numbers
       const id = (await c.query('INSERT INTO rfqs(number,user_id,delivery_location,gstin,place_of_supply,installation,notes) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id', [number, req.user.id, b.delivery_location, b.gstin ?? null, pos, b.installation, b.notes ?? null])).rows[0].id;
       for (const [sku, qty] of merged) await c.query('INSERT INTO rfq_items(rfq_id,sku,qty) VALUES($1,$2,$3)', [id, sku, qty]);
       await audit(c, req.user.id, 'rfq.create', 'rfq', id, { number }); return { id, number };

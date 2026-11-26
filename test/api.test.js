@@ -38,6 +38,7 @@ test('customer A cannot read customer B RFQ or quotation (IDOR)', async () => {
   const rfq = await a.req('POST', '/api/v1/rfqs', { items: [{ sku: s, qty: 2 }], delivery_location: 'Indiranagar', place_of_supply: '29' });
   assert.equal((await b.req('GET', `/api/v1/rfqs/${rfq.body.id}`)).status, 404);
   assert.equal((await a.req('GET', `/api/v1/rfqs/${rfq.body.id}`)).status, 200);
+  assert.match(rfq.body.number, /^SRTS-RFQ-\d{4}-\d{5}$/); // new RFQ number format
   assert.equal((await b.req('GET', '/api/v1/rfqs')).body.items.length, 0);
 });
 test('RBAC: anonymous 401, customer 403 on admin routes, auditor cannot write', async () => {

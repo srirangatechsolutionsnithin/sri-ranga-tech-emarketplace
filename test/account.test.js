@@ -35,7 +35,7 @@ test('portal UI: verify by email link, sign in, request a quote, then accept the
   await wait(() => /Email verified/.test(q('#amsg').textContent));
   q('#f-login [name=email]').value = 'ui-cust@x.in'; q('#f-login [name=password]').value = PW; q('#f-login').dispatchEvent(ev('submit')); await wait(() => !q('#app').hidden); await wait(() => /Welcome/.test(q('#view').textContent));
   q('[data-tab=new]').click(); await wait(() => q('[data-add]')); const add = q('[data-add]'); add.click(); await wait(() => q('#sel table'));
-  q('#dl').value = 'Peenya Industrial Area'; q('#send').click(); await wait(() => /SRTS\/RFQ\//.test(q('#view').textContent));
+  q('#dl').value = 'Peenya Industrial Area'; q('#send').click(); await wait(() => /SRTS-RFQ-\d{4}-\d{5}/.test(q('#view').textContent));
   const rfq = (await pool.query(`SELECT r.id FROM rfqs r JOIN users u ON u.id=r.user_id WHERE u.email='ui-cust@x.in'`)).rows[0].id, sku = (await pool.query('SELECT sku FROM rfq_items WHERE rfq_id=$1', [rfq])).rows[0].sku;
   const m = new Client(app.base); await m.loginStaff('pq2@sri.in', 'quotation_manager'); const qt = (await m.req('POST', `/api/v1/admin/rfqs/${rfq}/quotations`, { lines: [{ sku, qty: 1, unit_price_paise: 123400 }] })).body; await m.req('POST', `/api/v1/admin/quotations/${qt.id}/send`);
   q('[data-tab=quotes]').click(); await wait(() => q(`[data-quote="${qt.id}"]`)); q(`[data-quote="${qt.id}"]`).click(); await wait(() => q('[data-decide=accept]'));
