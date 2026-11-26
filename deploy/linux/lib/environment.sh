@@ -75,6 +75,8 @@ pending_migrations() {
   docker run --rm "${DB_NET[@]}" --env-file "$MIGRATE_ENV_FILE" --entrypoint node "$image" -e '
     const pg=require("pg"),fs=require("fs");const p=new pg.Pool({connectionString:process.env.DATABASE_URL,max:1,connectionTimeoutMillis:15000});
     (async()=>{const have=new Set((await p.query("select name from schema_migrations").catch(()=>({rows:[]}))).rows.map(r=>r.name));
-      const all=fs.readdirSync("migrations").filter(f=>f.endsWith(".sql")).sort();const todo=all.filter(f=>!have.has(f)&&!have.has(f.replace(/\.sql$/,"")));
+      const aliases={"015_rfq_status_history.sql":["014_rfq_status_history.sql"],"016_quotation_revision.sql":["015_quotation_revision.sql"],"017_quotation_notes.sql":["016_quotation_notes.sql"]};
+      const all=fs.readdirSync("migrations").filter(f=>f.endsWith(".sql")).sort();
+      const todo=all.filter(f=>!have.has(f)&&!have.has(f.replace(/\.sql$/,""))&&!(aliases[f]||[]).some(old=>have.has(old)));
       console.log(todo.length?todo.join("\n"):"none");await p.end()})().catch(e=>{console.error("check failed: "+(e.code||e.message));process.exit(1)})'
 }
