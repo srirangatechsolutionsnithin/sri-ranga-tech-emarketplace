@@ -7,7 +7,7 @@ Derived from the master engineering prompt (7 phases) and the discovery in `PROJ
 | 1 | Discovery and safety | **Done** (these four docs). Existing functionality baseline: 26 page-related tests pass; full suite to be run in CI |
 | 2 | Visual modernisation | **Started**: sub-navigation row on storefront, account and admin; homepage "Start here" section with the four paths; a static "tech layer" (corner brackets on cards/tiles/panels and a faint engineering grid behind the nav row), built only from the existing saffron tokens, with no running animation, hidden in forced-colours and print (all browser-verified in light and dark at 1440 and 390 px). Everything else open |
 | 3 | Legal and trust | AMC eligibility wording done. 22 placeholders deliberately left for the owner. Shipping coverage still open |
-| 4 | RFQ and quotation workflows | Not started |
+| 4 | RFQ and quotation workflows | **Started**: RFQ number format; 12-status RFQ model with an append-only history table (migration 014, down script included); staff status control in the admin RFQ dialog; customer-safe "Progress" view. Browser-verified. Open: quotation change notes, PDF checklist, price classification, order statuses, status emails |
 | 5 | Operations and finance | Not started |
 | 6 | Customer service (warranty, AMC) | Not started |
 | 7 | Security, performance, QA | Baseline recorded; tests to add listed in `SECURITY_REVIEW.md` section 5 |
