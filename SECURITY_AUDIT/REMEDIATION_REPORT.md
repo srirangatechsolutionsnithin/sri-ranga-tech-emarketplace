@@ -29,3 +29,7 @@ Branch `security/owasp-2025-hardening`, based on `63afddb`. Only confirmed gaps 
 ## Operator steps to finish F-02
 
 1. Back up the database. 2. `openssl rand -base64 32`, put `MFA_ENCRYPTION_KEYS=1:<key>` in `/etc/sri-ranga-emarket/.env.production`, store the key in your password manager (not in the database or its backups). 3. Redeploy. 4. `node scripts/encrypt-mfa-secrets.js` (dry run), then `--apply`. 5. Check a staff sign-in. 6. Optionally set `MFA_REQUIRE_ENCRYPTION=1`.
+
+## Branded email (27 Nov 2026, not a vulnerability fix)
+
+Transactional emails (verification, password reset, quotation, support tickets, alerts) now use the quotation/invoice look with the round logo, a message-type label, "details" rows and the issuer footer (`src/mailTemplate.js`, `assets/logo-email.png`). Security-relevant details: every dynamic value is HTML-escaped; only `http(s)` links become a button (a `javascript:` link is dropped); the logo is an inline attachment, so no remote image is fetched and nothing is tracked. Tests: `test/mail-template.test.js` (5, run offline). The real SMTP send with the inline logo was not run here (nodemailer is not installed in the sandbox).

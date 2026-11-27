@@ -12,8 +12,8 @@ export async function sendPending(transport, { limit = 20 } = {}) {
     let sent = 0;
     for (const m of rows) {
       try {
-        const { html, text } = renderEmail(m);
-        await transport.sendMail({ from: config.mailFrom, to: m.to_email, subject: m.subject, text, html });
+        const { html, text, attachments } = renderEmail(m);
+        await transport.sendMail({ from: config.mailFrom, to: m.to_email, subject: m.subject, text, html, attachments });
         await c.query('UPDATE outbox SET sent_at=now(), attempts=attempts+1 WHERE id=$1', [m.id]); sent++;
       } catch (e) { await c.query('UPDATE outbox SET attempts=attempts+1, last_error=$2 WHERE id=$1', [m.id, String(e.message).slice(0, 300)]); }
     }
