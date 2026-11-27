@@ -452,3 +452,7 @@ th{padding:.6rem .8rem}td{padding:.55rem .8rem}
 
 /* Overview tiles: sized so the seven figures sit on one row on wide screens instead of wrapping 6 + 1. */
 #view>.grid.ov{grid-template-columns:repeat(auto-fit,minmax(min(100%,10.25rem),1fr))}
+
+/* Procurement statuses (staff console only) */
+.pill:is(.received){background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok)}
+.pill:is(.po_created,.supplier_processing,.shipped_to_us){background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn)}
