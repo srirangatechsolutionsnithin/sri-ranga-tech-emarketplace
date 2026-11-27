@@ -10,16 +10,36 @@ firewall_guidance() {
 G
 }
 
+# Cloudflare's published ranges, IPv4 then IPv6, one per line. Fails (prints nothing) unless BOTH lists download and look right.
+# CF_IPS_BASE can point at another location (tests use file://).
+cloudflare_ranges() {
+  have curl || { fail "curl is required"; return 1; }
+  local base="${CF_IPS_BASE:-https://www.cloudflare.com}" v4 v6
+  v4="$(curl -fsS -m 15 "$base/ips-v4")" && v6="$(curl -fsS -m 15 "$base/ips-v6")" || { fail "Could not download Cloudflare's published IP lists."; return 1; }
+  grep -Eq '^[0-9.]+/[0-9]+$' <<<"$v4" && grep -Eq '^[0-9a-f:]+/[0-9]+$' <<<"$v6" || { fail "Unexpected content from the Cloudflare IP lists; refusing to use it."; return 1; }
+  [[ -z "$(grep -Ev '^([0-9.]+/[0-9]+|[0-9a-f:]+/[0-9]+)?$' <<<"$v4"$'\n'"$v6")" ]] || { fail "Cloudflare IP lists contain lines that are not addresses; refusing to use them."; return 1; }
+  grep -E '^.+$' <<<"$v4"$'\n'"$v6"
+}
+
 # Only runs with --configure-ufw. Refuses to enable UFW unless SSH is explicitly allowed first (lock-out protection).
 configure_ufw() {
   have ufw || { warn "ufw is not installed (apt-get install ufw). Skipping."; return 0; }
   [[ -n "$SSH_ALLOW_CIDR" ]] || die "Set SSH_ALLOW_CIDR (for example 203.0.113.7/32) in $CONFIG_FILE first. Enabling UFW without an SSH rule could lock you out. Nothing was changed."
   [[ "$SSH_ALLOW_CIDR" =~ ^[0-9a-fA-F:.]+(/[0-9]{1,3})?$ ]] || die "SSH_ALLOW_CIDR '$SSH_ALLOW_CIDR' is not a valid address/CIDR."
+  local cf=""
+  if [[ "${CLOUDFLARE_ONLY:-0}" == 1 ]]; then # fetched BEFORE anything is changed, so a failed download leaves the firewall as it was
+    cf="$(cloudflare_ranges)" || die "CLOUDFLARE_ONLY=1 needs Cloudflare's IP lists. Nothing was changed."
+    warn "CLOUDFLARE_ONLY=1: ports 80 and 443 will accept connections from Cloudflare's published ranges only ($(wc -l <<<"$cf") ranges). The DNS record MUST be proxied (orange cloud) or the site becomes unreachable. Re-run this after Cloudflare changes its ranges; old rules are not removed automatically."
+  fi
   warn "UFW will allow SSH only from $SSH_ALLOW_CIDR. Keep your current SSH session open and test a second one before closing it."
   confirm_typed "ENABLE-UFW" "Apply firewall rules?"
   run ufw allow from "$SSH_ALLOW_CIDR" to any port 22 proto tcp
-  run ufw allow 80/tcp
-  run ufw allow 443/tcp
+  if [[ -n "$cf" ]]; then
+    local c; while read -r c; do [[ -n "$c" ]] && run ufw allow from "$c" to any port 80,443 proto tcp; done <<<"$cf"
+  else
+    run ufw allow 80/tcp
+    run ufw allow 443/tcp
+  fi
   run ufw default deny incoming
   run ufw default allow outgoing
   run ufw --force enable

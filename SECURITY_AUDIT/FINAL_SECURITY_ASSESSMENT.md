@@ -8,7 +8,7 @@ The application already had a solid baseline (argon2id, server-side sessions, CS
 |---|---|---|
 | Critical | 0 | 0 |
 | High | 0 | 0 |
-| Medium | F-01, F-02, F-06, F-08, F-09, F-11 | F-11 (F-02 and F-09 fixed in code, pending operator key steps; F-08 fixed in code, integration tests pending in CI) |
+| Medium | F-01, F-02, F-06, F-08, F-09, F-11 | F-11 now an owner decision: option built, off by default (F-02 and F-09 fixed in code, pending operator key steps; F-08 fixed in code, integration tests pending in CI) |
 | Low | F-03, F-04, F-05, F-07, F-08, F-10, F-12, F-13, F-14, F-15 | F-10, F-12, F-13, F-15 (F-07 accepted by the owner; F-14 needs the owner to choose a retention period) |
 
 Exact definitions are in `INITIAL_ASSESSMENT.md`; fixes in `REMEDIATION_REPORT.md`.
@@ -20,7 +20,7 @@ Exact definitions are in `INITIAL_ASSESSMENT.md`; fixes in `REMEDIATION_REPORT.m
 One, approved: `014_account_active_and_reauth.sql` (two additive columns). Run it before the new application version starts.
 
 ## Remaining risks
-Origin lock (F-11, firewall change), no step-up for sensitive staff actions (F-08), limited alerting (F-15), untested object-level authorisation, Semgrep red, integration tests unrun, Cloudflare unreviewed.
+Origin lock (F-11: option built, owner must enable it), step-up covers refunds and credit notes only (order-status changes and a second factor are not covered), limited alerting (F-15), untested object-level authorisation, Semgrep red, integration tests unrun, Cloudflare unreviewed.
 
 ## Deployment
 1. Review the diff; approve commit and push to the branch; open a PR (never straight to `main`).

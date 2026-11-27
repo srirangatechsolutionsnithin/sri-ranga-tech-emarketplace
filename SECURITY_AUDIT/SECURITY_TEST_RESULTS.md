@@ -8,7 +8,7 @@
 | `test/password-policy.test.js` (4 tests: blocklist, valid phrases, existing rules, DB session limit parsing incl. injection-style input) | pass; sabotage check (blocklist removed) made it fail |
 | Other pure unit suites runnable without express/pg (28 in total) | pass |
 | `node scripts/check-files.js` | 89 files present, pass |
-| `bash deploy/linux/test/run-tests.sh` | 116 tests pass (5 new for backup encryption; sabotage check: keeping the plaintext made one fail) |
+| `bash deploy/linux/test/run-tests.sh` | 129 tests pass (5 for backup encryption and 13 for the Cloudflare-only firewall; sabotage checks on both made tests fail) |
 | Workflow YAML parse | valid |
 
 ## 2. Written but **not run here** (need express + PostgreSQL, run in CI)

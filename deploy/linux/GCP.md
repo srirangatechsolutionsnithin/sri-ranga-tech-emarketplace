@@ -72,7 +72,7 @@ gcloud compute firewall-rules create srs-emarket-web --network=default --directi
 # The default network allows SSH from the whole internet (default-allow-ssh, 0.0.0.0/0). Restrict it to your IP:
 gcloud compute firewall-rules update default-allow-ssh --source-ranges=YOUR.IP.ADDR.ESS/32
 ```
-Do not open 4000 (Node), 5432 or 6379. Better still: allow 80/443 only from Cloudflare (the ranges at https://www.cloudflare.com/ips, replacing
+Do not open 4000 (Node), 5432 or 6379. Better still: allow 80/443 only from Cloudflare (two ways: this firewall rule with the Cloudflare ranges as `--source-ranges`, or set `CLOUDFLARE_ONLY=1` in the config and run `install.sh --configure-ufw`, which writes one UFW rule per range; use ONE of them, and only once the DNS record is proxied) (the ranges at https://www.cloudflare.com/ips, replacing
 `--source-ranges=0.0.0.0/0`), so nobody can bypass Cloudflare. Check that your current SSH session survives before you close it.
 To avoid a public SSH port entirely, use Identity-Aware Proxy: allow `tcp:22` from `35.235.240.0/20` (Google's IAP range; confirm it in Google's IAP
 documentation) and connect with `gcloud compute ssh srs-emarket --zone=ZONE --tunnel-through-iap`.

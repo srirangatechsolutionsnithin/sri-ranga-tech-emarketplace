@@ -143,3 +143,13 @@ Static files under `/admin/` and `/account/` (served with their own CSP, `no-sto
 | `POST .../credit-notes`, `POST .../credit-notes/:id/refund` | `need(...)` + `stepUp` | password confirmed within 5 minutes when step-up is on |
 
 None of these is public. Status: PARTIAL (read, not tested live; their integration tests run in CI only).
+
+### Procurement routes (added by PR #31, reviewed 27 Nov 2026)
+
+| Method and path | Guard | Notes from the code |
+|---|---|---|
+| `GET /api/v1/admin/orders/:id/procurement` | `need('procurement:read')` | UUID checked; vendor list only returned to roles that can write |
+| `POST /api/v1/admin/orders/:id/procurement` | `need('procurement:write')` | strict schema; column names come from a fixed list, values are bound parameters; order row locked; refused for cancelled orders; audited |
+| `PATCH /api/v1/admin/procurement/:id` | `need('procurement:write')` | strict, non-empty body; same fixed column list; audited |
+
+Supplier names, purchase costs and PO references live in `order_procurement`, which no customer-facing query reads (checked by searching `src/` for the table name; the PR also adds a leak test that needs the database). Roles: `order_manager` read and write; `finance_manager` and `auditor` read. Status: PARTIAL (code read, migration 020 applied and rolled back on PostgreSQL 16, tests not run here).
