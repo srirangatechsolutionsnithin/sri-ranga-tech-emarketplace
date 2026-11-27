@@ -291,15 +291,38 @@ export function createApp() {
     const { rows } = await pool.query('SELECT id,email,role,full_name,organisation,phone,gstin,billing_address,billing_state,billing_pincode FROM users WHERE id=$1', [req.user.id]); res.json({ ...rows[0], csrfToken: req.user.csrf, home: homeFor(rows[0].role) });
   }));
 
+  // Edit distance where swapping two neighbouring letters counts as ONE slip ("swtich" -> "switch" = 1).
+  const editDistance = (a, b) => { const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) { d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1); } return d[a.length][b.length]; };
   // ---------- Catalogue ----------
   const pub = 'sku,kind,section,brand,model,name,description,hsn_sac,gst_bps,list_price_paise,availability,warranty,(datasheet_file_id IS NOT NULL) AS has_datasheet';
   app.get(`${V}/catalogue`, ah(async (req, res) => {
     const q = parse(z.object({ q: z.string().max(100).optional(), section: z.string().max(80).optional(), brand: z.string().max(80).optional(), kind: z.enum(['product', 'service']).optional(), limit: z.coerce.number().int().min(1).max(50).default(24), offset: z.coerce.number().int().min(0).max(10000).default(0) }), req.query, res); if (!q) return;
     const p = [], w = ['active']; const add = v => (p.push(v), '$' + p.length);
-    if (q.q) { const a = add(q.q); w.push(`(search @@ plainto_tsquery('simple',${a}) OR name % ${a} OR sku ILIKE '%'||${add(q.q.replace(/[\\%_]/g, '\\$&'))}||'%')`); }
-    for (const k of ['section', 'brand', 'kind']) if (q[k]) w.push(`${k}=${add(q[k])}`);
+    let order = 'name';
+    for (const k of ['section', 'brand', 'kind']) if (q[k]) w.push(`${k}=${add(q[k])}`); // filters first: the typo fallback below reuses them
+    const filterWhere = w.join(' AND '), filterParams = [...p];
+    if (q.q) {
+      // Partial matching: every word the customer typed must appear somewhere in the SKU, name, brand, model, section or description
+      // ("swit", "ubiq pro", "24 port poe", "c9200"). Whole-word full-text stays as an additional way to match.
+      const esc = v => v.replace(/[\\%_]/g, '\\$&'), words = q.q.trim().split(/\s+/).filter(Boolean).slice(0, 6);
+      const hay = "(sku||' '||coalesce(name,'')||' '||coalesce(brand,'')||' '||coalesce(model,'')||' '||coalesce(section,'')||' '||coalesce(description,''))";
+      const all = words.map(t => `${hay} ILIKE '%'||${add(esc(t))}||'%'`).join(' AND '), raw = add(q.q.trim());
+      w.push(`((${all}) OR search @@ plainto_tsquery('simple',${raw}) OR name % ${raw})`);
+      const pre = add(esc(q.q.trim()) + '%');
+      order = `CASE WHEN lower(sku)=lower(${raw}) THEN 0 WHEN sku ILIKE ${pre} THEN 1 WHEN lower(model)=lower(${raw}) THEN 2 WHEN name ILIKE ${pre} THEN 3 WHEN model ILIKE ${pre} THEN 4 ELSE 5 END, similarity(name,${raw}) DESC, name`;
+    }
     const lim = add(q.limit), off = add(q.offset);
-    const { rows } = await pool.query(`SELECT ${pub}, list_price_paise IS NULL AS quote_only FROM products WHERE ${w.join(' AND ')} ORDER BY ${q.q ? `similarity(name,$1) DESC,` : ''} name LIMIT ${lim} OFFSET ${off}`, p);
+    let { rows } = await pool.query(`SELECT ${pub}, list_price_paise IS NULL AS quote_only FROM products WHERE ${w.join(' AND ')} ORDER BY ${order} LIMIT ${lim} OFFSET ${off}`, p);
+    // Typo recovery, only when nothing matched: compare each typed word with the words of the active catalogue (one transposition or slip allowed).
+    if (!rows.length && q.q && q.offset === 0 && q.q.trim().length >= 4) {
+      const typed = q.q.toLowerCase().split(/[^a-z0-9]+/).filter(t => t.length >= 4).slice(0, 6);
+      if (typed.length) {
+        const cand = (await pool.query(`SELECT ${pub}, list_price_paise IS NULL AS quote_only FROM products WHERE ${filterWhere} ORDER BY name LIMIT 2000`, filterParams)).rows;
+        const score = r => { const ws = [r.sku, r.name, r.brand, r.model, r.section, r.description].join(' ').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean); let tot = 0; for (const t of typed) { let best = 9; for (const x of ws) { if (Math.abs(x.length - t.length) > 2) continue; best = Math.min(best, editDistance(t, x)); } if (best > (t.length >= 7 ? 2 : 1)) return null; tot += best; } return tot; };
+        rows = cand.map(r => [r, score(r)]).filter(x => x[1] !== null).sort((x, y) => x[1] - y[1]).slice(0, q.limit).map(x => x[0]);
+      }
+    }
     res.json({ items: rows });
   }));
   app.get(`${V}/catalogue/:sku`, ah(async (req, res) => {
