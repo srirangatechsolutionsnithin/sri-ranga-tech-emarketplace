@@ -24,6 +24,7 @@ import { safeNext, homeFor } from './redirect.js';
 import { mountStorefront } from './storefront.js';
 import { mountPublicCallbacks, mountIntegrationRoutes } from './routes/integrations.js';
 import { openMfaSecret } from './mfaSecret.js';
+import { createAlerter } from './securityAlerts.js';
 import { totpStep, normaliseBackup, hashBackup, sha256, randomToken, safeEq, hashPassword, verifyPassword, passwordProblem, totpOk, can } from './security.js';
 
 const ADMIN_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'admin');
@@ -109,7 +110,7 @@ export function createApp() {
   app.post('/api/v1/payments/webhook', express.raw({ type: 'application/json', limit: '100kb' }), ah(async (req, res) => {
     if (!Buffer.isBuffer(req.body)) return fail(res, 400, 'invalid_request'); // wrong or missing content-type
     if (req.get('x-razorpay-signature')) { // Razorpay webhook: signed with the webhook secret, deduplicated by x-razorpay-event-id
-      if (!rzVerify(req.body, req.get('x-razorpay-signature'))) { ia.logger.warn('webhook_bad_signature', { provider: 'razorpay', request_id: req.ctx?.requestId }); return fail(res, 401, 'bad_signature'); } // logged, not written to the database, so unauthenticated floods cannot grow a table
+      if (!rzVerify(req.body, req.get('x-razorpay-signature'))) { alertOp('webhook_bad_signature', 'provider: razorpay'); ia.logger.warn('webhook_bad_signature', { provider: 'razorpay', request_id: req.ctx?.requestId }); return fail(res, 401, 'bad_signature'); } // logged, not written to the database, so unauthenticated floods cannot grow a table
       let ev; try { ev = JSON.parse(req.body.toString('utf8')); } catch { return fail(res, 400, 'invalid_request'); }
       const eid = (req.get('x-razorpay-event-id') || '').slice(0, 100); if (!eid) return fail(res, 400, 'invalid_request');
       const pe = ev?.payload?.payment?.entity;
@@ -127,7 +128,7 @@ export function createApp() {
     }
     const sig = req.get('x-signature') || '';
     const expect = crypto.createHmac('sha256', config.webhookSecret || '').update(req.body).digest('hex');
-    if (!config.webhookSecret || !safeEq(sig, expect)) { ia.logger.warn('webhook_bad_signature', { provider: 'generic', request_id: req.ctx?.requestId }); return fail(res, 401, 'bad_signature'); }
+    if (!config.webhookSecret || !safeEq(sig, expect)) { alertOp('webhook_bad_signature', 'provider: generic'); ia.logger.warn('webhook_bad_signature', { provider: 'generic', request_id: req.ctx?.requestId }); return fail(res, 401, 'bad_signature'); }
     let ev; try { ev = JSON.parse(req.body.toString('utf8')); } catch { return fail(res, 400, 'invalid_request'); }
     const e = parse(z.object({ id: z.string().min(1).max(100), event: z.string().max(50), order_id: z.string().uuid().optional(), amount_paise: z.number().int().optional() }).passthrough(), ev, res); if (!e) return;
     const result = await tx(async c => {
@@ -159,7 +160,8 @@ export function createApp() {
     next();
   });
   const auth = (req, res, next) => req.user ? next() : fail(res, 401, 'unauthenticated');
-  const deny = req => ia.logger.warn('access_denied', { path: req.path, method: req.method, role: req.user?.role, user_id: req.user?.id, request_id: req.ctx?.requestId }); // A01/A09: failed access checks are logged (no body, no query string)
+  const alertOp = createAlerter({ send: (subject, body) => email(pool, config.supportEmail, subject, body) }); // F-15: threshold alerts to the operator
+  const deny = req => { alertOp('access_denied'); ia.logger.warn('access_denied', { path: req.path, method: req.method, role: req.user?.role, user_id: req.user?.id, request_id: req.ctx?.requestId }); }; // A01/A09: failed access checks are logged (no body, no query string)
   const reauthLimit = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } }); // own bucket, so a few refunds never use up the sign-in allowance
   const stepUp = makeStepUpGuard({ enabled: config.stepUpReauth, fail, isFresh: async req => (await pool.query(`SELECT 1 FROM sessions WHERE id=$1 AND reauth_at > now() - ($2::int * interval '1 minute')`, [sha256(req.cookies?.[SID()] || ''), REAUTH_WINDOW_MINUTES])).rowCount === 1 });
   const need = perm => (req, res, next) => !req.user ? fail(res, 401, 'unauthenticated') : can(req.user.role, perm) ? next() : (deny(req), fail(res, 403, 'forbidden'));
@@ -683,6 +685,7 @@ export function createApp() {
     try { // gateway call happens after the pending row is committed, so a retry can never double-refund
       const g = await refundPayment({ paymentId: p.paymentId, amountPaise: p.cn.total_paise, notes: { credit_note: p.cn.number } });
       await tx(async c => { await c.query('UPDATE refunds SET gateway_refund_id=$2,status=$3,updated_at=now() WHERE id=$1', [p.id, g.id, g.status === 'processed' ? 'processed' : 'pending']); });
+      alertOp('refund_issued', `latest by user ${req.user.id}`);
       res.json({ status: g.status === 'processed' ? 'processed' : 'pending', gateway_refund_id: g.id });
     } catch (e) {
       await tx(async c => { await c.query(`UPDATE refunds SET status='failed',last_error=$2,updated_at=now() WHERE id=$1`, [p.id, 'gateway_error']); await syncRefundStatus(c, p.cn.order_id); });
