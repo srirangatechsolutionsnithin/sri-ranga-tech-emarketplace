@@ -437,6 +437,10 @@ td label>.sel,td .sel{margin-top:0}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--tech-grid:rgba(232,160,64,.08)}}
 .sn,.bar .subnav{background-image:linear-gradient(var(--tech-grid) 1px,transparent 1px),linear-gradient(90deg,var(--tech-grid) 1px,transparent 1px);background-size:1.25rem 1.25rem}
 
+/* Order fulfilment statuses */
+.pill:is(.completed,.installation_completed){background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok)}
+.pill:is(.ready_for_dispatch,.in_transit,.installation_scheduled,.revision_requested,.quotation_preparation){background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn)}
+
 /* Request a quote workspace: search on the left, the customer's list always in view on the right (stacked on small screens, results scroll inside their own box). */
 .qwork{display:grid;gap:var(--sp-5);grid-template-columns:minmax(0,1fr);align-items:start;margin-top:var(--sp-4)}
 .qwork>.panel{margin-top:0}

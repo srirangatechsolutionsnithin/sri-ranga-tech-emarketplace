@@ -172,7 +172,7 @@ const when = d => new Date(d).toLocaleString('en-IN', { dateStyle: 'medium', tim
 const CAT = { general: 'General', installation: 'Installation', amc: 'AMC', warranty: 'Warranty' };
 const TABS = { overview: 'Overview', rfqs: 'RFQs & quotations', orders: 'Orders & invoices', products: 'Products', support: 'Support', audit: 'Audit log' };
 const ROLE_TABS = { super_admin: Object.keys(TABS), quotation_manager: ['overview', 'rfqs'], sales_manager: ['overview', 'rfqs', 'support'], support_engineer: ['overview', 'rfqs', 'support'], order_manager: ['overview', 'orders'], finance_manager: ['overview', 'orders'], product_manager: ['overview', 'products'], auditor: ['overview', 'rfqs', 'orders', 'support', 'audit'] };
-const NEXT = { pending_payment: ['confirmed', 'cancelled'], confirmed: ['processing', 'cancelled'], processing: ['dispatched'], dispatched: ['delivered'] };
+const NEXT = { pending_payment: ['confirmed', 'cancelled'], confirmed: ['processing', 'cancelled'], processing: ['ready_for_dispatch', 'dispatched'], ready_for_dispatch: ['dispatched'], dispatched: ['in_transit', 'delivered'], in_transit: ['delivered'], delivered: ['installation_scheduled', 'completed'], installation_scheduled: ['installation_completed'], installation_completed: ['completed'] };
 let csrf = '', me = null, tab = 'overview';
 const can = (...roles) => roles.includes(me.role) || me.role === 'super_admin'; // UI hint only; the server enforces every permission
 
@@ -232,8 +232,8 @@ const VIEWS = {
   async orders() {
     const { items } = await api('GET', '/admin/orders'), ctl = can('order_manager'), inv = can('finance_manager');
     $('#view').innerHTML = `<h2>Orders & invoices</h2><div class="glass panel tw"><table><tr><th>Order</th><th>Customer</th><th>Total</th><th>Status</th><th>Payment</th><th>Invoice</th><th>Purchase order</th></tr>${items.map(o => `<tr><td>${esc(o.id.slice(0, 8))}</td><td>${esc(o.organisation || '')}</td><td>${inr(o.total_paise)}</td>
-      <td>${pill(o.status)}${ctl && NEXT[o.status] ? `<div class="row"><select aria-label="New status" data-st="${esc(o.id)}">${NEXT[o.status].map(n => `<option>${n}</option>`).join('')}</select><button class="btn s o" data-apply="${esc(o.id)}">Apply</button></div>` : ''}</td>
-      <td>${pill(o.payment_status)}</td><td>${o.invoice_id ? `<a class="btn s o" target="_blank" rel="noopener" href="/api/v1/invoices/${esc(o.invoice_id)}/pdf">${esc(o.invoice_number)}</a>${inv ? ` <button class="btn s o" data-cn="${esc(o.invoice_id)}">Credit note</button>` : ''}` : inv && o.status !== 'cancelled' ? `<button class="btn s" data-inv="${esc(o.id)}">Issue invoice</button>` : '<span class="muted">–</span>'}</td><td>${o.po_file_id ? `<a class="btn s o" target="_blank" rel="noopener" href="/api/v1/files/${esc(o.po_file_id)}">${esc(o.po_number || 'View PO')}</a>` : '<span class="muted">–</span>'}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No orders yet.</td></tr>'}</table></div>`;
+      <td>${pill(o.status)}${ctl && NEXT[o.status] ? `<div class="row"><select aria-label="New status" data-st="${esc(o.id)}">${NEXT[o.status].map(n => `<option value="${esc(n)}">${esc(n.replace(/_/g, ' '))}</option>`).join('')}</select><button class="btn s o" data-apply="${esc(o.id)}">Apply</button></div>` : ''}<div class="row"><button class="btn s o" data-otr="${esc(o.id)}">Track</button></div></td>
+      <td>${pill(o.payment_status)}</td><td>${o.invoice_id ? `<a class="btn s o" target="_blank" rel="noopener" href="/api/v1/invoices/${esc(o.invoice_id)}/pdf">${esc(o.invoice_number)}</a>${inv ? ` <button class="btn s o" data-cn="${esc(o.invoice_id)}">Credit note</button>` : ''}` : inv && o.status !== 'cancelled' ? `<button class="btn s" data-inv="${esc(o.id)}">Issue invoice</button>` : '<span class="muted">–</span>'}</td><td>${o.po_file_id ? `<a class="btn s o" target="_blank" rel="noopener" href="/api/v1/files/${esc(o.po_file_id)}">${esc(o.po_number || 'View PO')}</a>` : '<span class="muted">–</span>'}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">No orders yet.</td></tr>'}</table></div><div id="detail"></div>`;
   },
   async products() {
     $('#view').innerHTML = `<h2>Products</h2><div class="glass panel"><label>Search<input id="pq" placeholder="name, brand, model or SKU"></label><div id="plist" class="tw"></div></div>`;
@@ -250,6 +250,14 @@ const VIEWS = {
   },
 };
 
+async function openOrder(id) {
+  const o = await api('GET', '/orders/' + id), w = can('order_manager'), v = x => esc(x || '');
+  $('#detail').innerHTML = `<div class="glass panel"><h3>Order ${esc(o.id.slice(0, 8))} ${pill(o.status)}</h3><p class="muted">Payment: ${esc(o.payment_status)} · Total ${inr(o.total_paise)}</p>
+  ${w ? `<h3>Dispatch and tracking (shown to the customer)</h3><div class="form"><label>Carrier / courier<input id="otc" maxlength="80" value="${v(o.carrier)}"></label><label>Tracking number<input id="otn" maxlength="80" value="${v(o.tracking_number)}"></label><label>Expected dispatch<input id="ods" type="date" value="${v(o.expected_dispatch_date)}"></label><label>Expected delivery<input id="odd" type="date" value="${v(o.expected_delivery_date)}"></label></div><div class="row mt-12"><button class="btn s o" data-otk="${esc(id)}">Save tracking details</button></div>
+  ${o.next_statuses.length ? `<h3 class="mt-20">Change status</h3><div class="form"><label>Move to<select id="ost">${o.next_statuses.map(s => `<option value="${esc(s)}">${esc(s.replace(/_/g, ' '))}</option>`).join('')}</select></label><label>Internal note (not shown to the customer)<input id="osn" maxlength="500"></label></div><div class="row mt-12"><button class="btn s" data-ost="${esc(id)}">Update status</button></div>` : ''}` : `<p>${o.tracking_number ? `${v(o.carrier)} ${esc(o.tracking_number)}` : 'No tracking details yet.'}</p>`}
+  <h3 class="mt-20">History</h3><div class="tw"><table><tr><th>Status</th><th>When</th><th>By</th><th>Note</th></tr>${o.history.map(h => `<tr><td>${pill(h.status)}</td><td>${when(h.at)}</td><td>${esc(h.by || (h.at === o.created_at ? '' : 'System'))}</td><td>${esc(h.note || '')}</td></tr>`).join('')}</table></div></div>`;
+  $('#detail').scrollIntoView?.({ behavior: 'smooth' });
+}
 async function openRfq(id) {
   const [r, q] = await Promise.all([api('GET', '/rfqs/' + id), api('GET', `/admin/rfqs/${id}/quotations`)]), w = can('quotation_manager');
   $('#detail').innerHTML = `<div class="glass panel"><h3>${esc(r.number)}</h3><p class="muted">Deliver to: ${esc(r.delivery_location)} · Place of supply: ${esc(r.place_of_supply)} · GSTIN: ${esc(r.gstin || '-')}${r.installation ? ' · Installation requested' : ''}</p>${r.notes ? `<p>${esc(r.notes)}</p>` : ''}
@@ -292,7 +300,7 @@ async function creditDialog(invId) {
   if (!d.open) openDlg(d);
 }
 document.addEventListener('click', async e => {
-  const b = e.target.closest('button[data-open],button[data-send],button[data-make],button[data-apply],button[data-inv],button[data-save],button[data-cn],button[data-cnmk],button[data-refund],button[data-close],button[data-tkt],button[data-reply],button[data-tset],button[data-ds],button[data-dsup],button[data-rst]'); if (!b) return; b.disabled = true;
+  const b = e.target.closest('button[data-open],button[data-send],button[data-make],button[data-apply],button[data-inv],button[data-save],button[data-cn],button[data-cnmk],button[data-refund],button[data-close],button[data-tkt],button[data-reply],button[data-tset],button[data-ds],button[data-dsup],button[data-rst],button[data-otr],button[data-ost],button[data-otk]'); if (!b) return; b.disabled = true;
   try {
     const d = b.dataset;
     if (d.close !== undefined) $('#dlg').close();
@@ -308,6 +316,8 @@ document.addEventListener('click', async e => {
       const r = await api('POST', `/admin/invoices/${d.cnmk}/credit-notes`, { reason, lines }); toast(`Credit note ${r.number} issued (${inr(r.total_paise)})`); await creditDialog(d.cnmk);
     } else if (d.refund) { const r = await api('POST', `/admin/credit-notes/${d.refund}/refund`); toast('Refund ' + r.status); await creditDialog(curInv); }
     else if (d.open) await openRfq(d.open);
+    else if (d.otr) await openOrder(d.otr);
+    else if (d.ost || d.otk) { const id = d.ost || d.otk, f = { carrier: $('#otc').value.trim(), tracking_number: $('#otn').value.trim(), expected_dispatch_date: $('#ods').value, expected_delivery_date: $('#odd').value }, t = Object.fromEntries(Object.entries(f).filter(([, v]) => v)); if (d.ost) { await api('PATCH', `/admin/orders/${id}/status`, { status: $('#ost').value, ...($('#osn').value.trim() ? { note: $('#osn').value.trim() } : {}), ...t }); toast('Order status updated'); } else { await api('PATCH', `/admin/orders/${id}/tracking`, t); toast('Tracking details saved'); } await openOrder(id); }
     else if (d.rst) { await api('PATCH', `/admin/rfqs/${d.rst}/status`, { status: $('#rst').value, ...($('#rsn').value.trim() ? { note: $('#rsn').value.trim() } : {}) }); toast('RFQ status updated'); await openRfq(d.rst); }
     else if (d.make) await makeQuote(d.make);
     else if (d.send) { await api('POST', `/admin/quotations/${d.send}/send`); toast('Quotation sent to the customer'); await openRfq(document.querySelector('[data-make]')?.dataset.make || ''); }
