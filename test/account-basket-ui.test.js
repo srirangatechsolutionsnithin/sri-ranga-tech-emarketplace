@@ -69,3 +69,12 @@ test('another tab changing sr_cart updates the open quote screen; planning estim
   const p = await page(); p.w.localStorage.setItem('sr_plan', JSON.stringify({ text: 'Wireless planning assistant: About 6 access points.' })); await p.open();
   assert.match(p.$('#nt').value, /Preliminary planning estimate \(not a confirmed specification\): Wireless planning assistant: About 6 access points\./);
 });
+test('empty catalogue is explained (not a bare "no matches"); a no-match search offers "Show all items" and it works', async () => {
+  const w0 = await page(); const orig = w0.w.fetch; w0.w.fetch = async (u, o) => String(u).includes('/catalogue') ? { ok: true, status: 200, json: async () => ({ items: [] }) } : orig(u, o); await w0.open(); await wait(100);
+  assert.match(w0.$('#hits').textContent, /catalogue is not available to browse right now/); assert.doesNotMatch(w0.$('#hits').textContent, /No products or services match/);
+  const t = await page(); await t.open(); const q = t.$('#sq'); q.value = 'zzzz'; q.dispatchEvent(new t.w.Event('input')); await wait(450); assert.ok(t.$('[data-browse-all]'));
+  t.$('[data-browse-all]').click(); await wait(200); assert.equal(q.value, ''); assert.match(t.$('#hits').textContent, /Switch A/);
+});
+test('account search asks for up to 12 results so partial matches give a list to choose from', async () => {
+  const t = await page(); await t.open(); await wait(100); assert.ok(t.calls.some(c => c.p.startsWith('/catalogue?limit=12&q=')));
+});
