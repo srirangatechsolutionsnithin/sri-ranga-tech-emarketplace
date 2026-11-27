@@ -30,3 +30,8 @@ test('account: server basket, visible unavailable-item notice, search errors are
   const a = read('account/account.js'); assert.match(a, /'\/basket'/); assert.match(a, /data-dismiss-lost/); assert.match(a, /This is not an empty result/); assert.match(a, /if \(!r \|\| !r\.number\) throw/); assert.match(a, /removeSubmitted/); assert.match(a, /if \(sending\) return/);
   assert.match(read('account/index.html'), /<script src="basket\.js"><\/script><script src="account\.js">/); assert.ok(!/<script>[^<]/.test(read('account/index.html')));
 });
+test('planning tools layout, phone list reflow and admin overview rules are present', () => {
+  const s = read('sri-ranga-emarket.html'); assert.match(s, /\.grid-tools>#audit \.fg\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}/); assert.match(s, /\.grid-tools>\[data-t=cctv\]\{order:5\}/);
+  const c = read('account/account.css'); assert.match(c, /\.qwork\{display:grid/); assert.match(c, /\.sel-table tr:has\(th\)\{display:none\}/); assert.match(c, /\.dash\{display:grid/);
+  assert.match(read('admin/admin.css'), /#view>\.grid\.ov\{/); assert.match(read('admin/admin.js'), /<div class="grid ov">/);
+});

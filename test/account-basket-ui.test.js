@@ -78,3 +78,14 @@ test('empty catalogue is explained (not a bare "no matches"); a no-match search 
 test('account search asks for up to 12 results so partial matches give a list to choose from', async () => {
   const t = await page(); await t.open(); await wait(100); assert.ok(t.calls.some(c => c.p.startsWith('/catalogue?limit=12&q=')));
 });
+test('quote screen is a two-panel workspace: the list (with live count) sits beside search, and list rows can reflow on phones', async () => {
+  const t = await page({ cart: { 'SKU-A': 2, 'SV-1': 1 } }); await t.open(); await wait(100);
+  assert.ok(t.$('.qwork .qfind #hits')); assert.ok(t.$('.qwork .qlist #sel')); assert.match(t.$('#lc').textContent, /\(2 items\)/); assert.ok(t.$('#sel table.sel-table')); assert.ok(t.$('.qlist #bnote'));
+});
+test('dashboard shows real data: saved list, awaiting decision, recent requests, open tickets, quick actions', async () => {
+  const t = await page({ cart: { 'SKU-A': 1, 'SV-1': 1 } }); const orig = t.w.fetch; const J = b => ({ ok: true, status: 200, json: async () => b });
+  t.w.fetch = async (u, o) => { const p = String(u).replace('/api/v1', ''); if (p === '/rfqs') return J({ items: [{ id: 'r9', number: 'SRTS-RFQ-2026-00009', status: 'submitted', created_at: '2026-11-20T10:00:00Z' }] }); if (p === '/quotations') return J({ items: [{ id: 'q1', number: 'SRTS-QUO-1', status: 'sent', total_paise: 1180000, valid_until: '2026-12-31' }, { id: 'q2', number: 'SRTS-QUO-2', status: 'accepted', total_paise: 5, valid_until: '2026-12-31' }] }); if (p === '/tickets') return J({ items: [{ id: 't1', status: 'open' }, { id: 't2', status: 'closed' }, { id: 't3', status: 'pending_customer' }] }); return orig(u, o); };
+  t.w.document.querySelector('[data-tab="home"]').click(); await wait(200); const v = t.$('#view').textContent;
+  assert.match(v, /2 items are saved from the shop/); assert.match(v, /SRTS-RFQ-2026-00009/); assert.match(v, /SRTS-QUO-1/); assert.doesNotMatch(v, /SRTS-QUO-2/); // only quotations awaiting a decision
+  const tiles = [...t.w.document.querySelectorAll('.tile')].map(x => x.textContent); assert.ok(tiles.some(x => /^2Open support tickets/.test(x))); assert.ok(t.$('[data-rfq="r9"]')); assert.ok(t.$('[data-quote="q1"]')); assert.ok(t.$('[data-tab="support"]'));
+});

@@ -445,3 +445,6 @@ th{padding:.6rem .8rem}td{padding:.55rem .8rem}
 :root[data-theme=dark]{--tech-grid:rgba(232,160,64,.08)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--tech-grid:rgba(232,160,64,.08)}}
 .sn,.bar .subnav{background-image:linear-gradient(var(--tech-grid) 1px,transparent 1px),linear-gradient(90deg,var(--tech-grid) 1px,transparent 1px);background-size:1.25rem 1.25rem}
+
+/* Overview tiles: sized so the seven figures sit on one row on wide screens instead of wrapping 6 + 1. */
+#view>.grid.ov{grid-template-columns:repeat(auto-fit,minmax(min(100%,10.25rem),1fr))}

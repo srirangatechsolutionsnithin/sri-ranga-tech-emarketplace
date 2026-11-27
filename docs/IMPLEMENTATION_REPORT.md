@@ -30,6 +30,25 @@ Tested: basket API auth, CSRF and validation; retired and unknown SKUs reported;
 - **Search is now partial-match:** every typed word may match anywhere in SKU, name, brand, model, section or description (`swit`, `ubiq pro`, `24 port poe`, `cis-017`). Ranking: exact SKU, SKU prefix, exact model, name prefix, model prefix, then similarity. A typo fallback (`swtich`) runs only when nothing else matched. `%`, `_` and quotes are treated as plain text. Account shows 12 results, a clear message if the catalogue is empty, and a "Show all items" button after a no-match.
 - Tests added: `test/catalogue-search.test.js` (7), two more UI tests. Suite: 214 pass / 0 fail / 0 skipped. Lint: 0 errors (79 warnings, up from 70, all `security/*` heuristics on the new code).
 
+## Update 3: visual workspace pass, verified in a real browser
+A headless Chromium run against the real server and a PostgreSQL database covered: storefront (add 2 products + 1 service) -> hand-off to My Account -> sign in -> all 3 items present -> quantity change, removal, partial search (`swit` returned 12 results), add -> delivery details -> submit. Result: RFQ number returned, RFQ and item rows (SKU, quantity, installation, delivery) in the database, request listed under My requests, `sr_cart` cleared only after the server confirmed, and the Pending RFQs count in the admin Overview rose. No console errors except the expected 401 from the pre-login session check. Screenshots were reviewed at 1440, 820 and 390 px.
+
+Defects found only by looking at the screens, and fixed:
+| Screen | Problem | Fix |
+|---|---|---|
+| Request a quote | 12 browse results pushed "Your list" below the fold | Two-panel workspace: search left, sticky list (live item count, delivery details, Send) right; results scroll inside their own box; stacked on phones |
+| Request a quote (phone) | Item names wrapped one word per line | List rows reflow: name on its own line, quantity and Remove below (`.sel-table`) |
+| Account header (phone) | Brand truncated to "My Ac..." | Smaller logo, brand no longer shrinks |
+| Planning Tools | Audit form left "Users" alone on row 2; tablet cards left a gap | Audit is a 3x2 grid (2 cols tablet, 1 phone); tablet card order srv/fw, cctv/next |
+| Account dashboard | Four counts only | Real data: saved list, quotations awaiting decision, recent requests, open support tickets, quick actions |
+| Admin Overview | Seven tiles wrapped 6 + 1 | Tile width sized so all seven fit one row on wide screens |
+
+Files changed in this update: `account/account.js`, `account/account.css`, `admin/admin.js`, `admin/admin.css`, `sri-ranga-emarket.html`, `test/account-basket-ui.test.js`, `test/ui-consistency.test.js`, `docs/IMPLEMENTATION_REPORT.md`. No backend, migration or API change.
+
+**Test status after Update 3:** every test file except `test/enhancements.test.js` passes in a single run (211 of 211). `test/enhancements.test.js` (6 tests) passes when it completes, but in this sandbox it **intermittently hangs without producing a result** (about 1 run in 3 to 1 in 2). The same hang occurs on the original uploaded code and on the previous delivery, so it is pre-existing and not caused by these changes. Likely a timing or teardown issue in that file's live-refresh tests (it can also fail one or two of its tests under load before hanging); not investigated further. If CI shows it, rerun that file; do not treat it as a regression without checking against the original code.
+
+Still not visually reviewed: dark theme, account tabs other than Home and Request a quote, admin tabs other than Overview, product detail and catalogue pages, the storefront quote-basket page. The deeper futuristic restyle (new hero, shared token file) is not implemented: the existing shared glass system looks coherent on screen, and changes there should be driven by review of those pages.
+
 ## Not done / not verified
 - **No screenshots or real-browser checks** (no browser available here). The responsive layout at the six target viewports and the new Planning Tools grid are **implemented, not visually verified**.
 - **Full futuristic visual redesign** (new hero, homepage, account dashboard, admin redesign, shared design-token file) is **not implemented**. The repo already has a shared glass design system; restyling it blind risked regressions.
