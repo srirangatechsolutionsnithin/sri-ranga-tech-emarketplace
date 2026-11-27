@@ -716,6 +716,44 @@ export function createApp() {
     const r = await tx(async c => { if (!(await c.query('SELECT 1 FROM orders WHERE id=$1 FOR UPDATE', [req.params.id])).rowCount) return 404; const k = await setTracking(c, req.params.id, b); await audit(c, req.user.id, 'order.tracking', 'order', req.params.id, { fields: k }); return 200; });
     r === 200 ? res.json({ ok: true }) : fail(res, r, 'not_found');
   }));
+  // ---------- Internal procurement (staff only; supplier details and purchase cost never reach customers) ----------
+  const PROC_STATUSES = ['pending', 'po_created', 'supplier_processing', 'shipped_to_us', 'received', 'cancelled'];
+  const procF = { vendor_id: z.string().uuid().nullable().optional(), supplier_sku: z.string().trim().min(1).max(120).optional(), po_reference: z.string().trim().min(1).max(120).optional(), purchase_cost_paise: z.number().int().min(0).max(100_000_000_000).optional(), status: z.enum(PROC_STATUSES).optional(), expected_dispatch_date: ymd.optional(), supplier_tracking_number: z.string().trim().min(1).max(120).optional(), note: z.string().trim().min(1).max(1000).optional() };
+  const PROC_COLS = ['vendor_id', 'supplier_sku', 'po_reference', 'purchase_cost_paise', 'status', 'expected_dispatch_date', 'supplier_tracking_number', 'note'];
+  const PROC_SELECT = `SELECT p.id,p.order_id,p.vendor_id,v.name vendor_name,p.supplier_sku,p.po_reference,p.purchase_cost_paise,p.status,p.expected_dispatch_date::text expected_dispatch_date,p.supplier_confirmed_at,p.supplier_tracking_number,p.note,p.created_at,p.updated_at FROM order_procurement p LEFT JOIN vendors v ON v.id=p.vendor_id`;
+  const vendorOk = async (c, id) => id == null || (await c.query(`SELECT 1 FROM vendors WHERE id=$1 AND status<>'inactive'`, [id])).rowCount > 0;
+  app.get(`${V}/admin/orders/:id/procurement`, need('procurement:read'), ah(async (req, res) => {
+    if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    if (!(await pool.query('SELECT 1 FROM orders WHERE id=$1', [req.params.id])).rowCount) return fail(res, 404, 'not_found');
+    const items = (await pool.query(`${PROC_SELECT} WHERE p.order_id=$1 ORDER BY p.created_at, p.id`, [req.params.id])).rows;
+    const out = { items, statuses: PROC_STATUSES }; if (can(req.user.role, 'procurement:write')) out.vendors = (await pool.query(`SELECT id,name FROM vendors WHERE status<>'inactive' ORDER BY name LIMIT 500`)).rows;
+    res.json(out);
+  }));
+  app.post(`${V}/admin/orders/:id/procurement`, need('procurement:write'), ah(async (req, res) => {
+    const b = parse(z.object(procF).strict(), req.body, res); if (!b) return;
+    if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const r = await tx(async c => {
+      const o = (await c.query('SELECT status FROM orders WHERE id=$1 FOR UPDATE', [req.params.id])).rows[0]; if (!o) return { code: 404, error: 'not_found' };
+      if (o.status === 'cancelled') return { code: 409, error: 'order_cancelled' };
+      if (!(await vendorOk(c, b.vendor_id))) return { code: 400, error: 'unknown_vendor' };
+      const cols = PROC_COLS.filter(k => b[k] !== undefined);
+      const id = (await c.query(`INSERT INTO order_procurement(order_id,created_by${cols.map(k => ',' + k).join('')}) VALUES($1,$2${cols.map((_, n) => `,$${n + 3}`).join('')}) RETURNING id`, [req.params.id, req.user.id, ...cols.map(k => b[k])])).rows[0].id;
+      await audit(c, req.user.id, 'procurement.create', 'order', req.params.id, { procurement: id }); return { code: 201, id };
+    });
+    r.code === 201 ? res.status(201).json({ id: r.id }) : fail(res, r.code, r.error);
+  }));
+  app.patch(`${V}/admin/procurement/:id`, need('procurement:write'), ah(async (req, res) => {
+    const b = parse(z.object({ ...procF, supplier_confirmed: z.boolean().optional() }).strict().refine(v => Object.keys(v).length > 0, { message: 'empty' }), req.body, res); if (!b) return;
+    if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const r = await tx(async c => {
+      if (!(await c.query('SELECT 1 FROM order_procurement WHERE id=$1 FOR UPDATE', [req.params.id])).rowCount) return { code: 404, error: 'not_found' };
+      if (b.vendor_id !== undefined && !(await vendorOk(c, b.vendor_id))) return { code: 400, error: 'unknown_vendor' };
+      const cols = PROC_COLS.filter(k => b[k] !== undefined), sets = cols.map((k, n) => `${k}=$${n + 2}`); if (b.supplier_confirmed !== undefined) sets.push(`supplier_confirmed_at=${b.supplier_confirmed ? 'COALESCE(supplier_confirmed_at, now())' : 'NULL'}`);
+      await c.query(`UPDATE order_procurement SET ${sets.join(',')}, updated_at=now() WHERE id=$1`, [req.params.id, ...cols.map(k => b[k])]);
+      await audit(c, req.user.id, 'procurement.update', 'procurement', req.params.id, { fields: [...cols, ...(b.supplier_confirmed !== undefined ? ['supplier_confirmed'] : [])] }); return { code: 200 };
+    });
+    r.code === 200 ? res.json({ ok: true }) : fail(res, r.code, r.error);
+  }));
   // One order with its progress. Customers receive their own order only, with statuses and times; staff also see who changed what and the notes.
   app.get(`${V}/orders/:id`, auth, ah(async (req, res) => {
     if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
