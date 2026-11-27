@@ -15,7 +15,7 @@ mail worker -> outbox table -> SMTP
 - **Application:** helmet with CSP (strict on `/admin/`), HSTS 1 y, `frame-ancestors 'none'`, no-store on API, CSRF token per session, opaque cookie sessions with idle and absolute timeouts, central error handler, redacted structured logs, hash-chained audit log.
 - **Data:** two DB roles (`emarket_owner` for migrations, `srs_emarket_app` least privilege), immutability triggers on issued documents, parameterised SQL only, sensitive columns sealed with AES-256-GCM where implemented (MFA secrets, integration tokens).
 - **Secrets:** environment files only; production config refuses to start with weak or missing secrets, a non-https public URL or test keys where live mode is requested.
-- **Supply chain:** lockfile, `npm audit` gate, Semgrep, Gitleaks, plus the new OSV/Trivy/CodeQL/SBOM workflow.
+- **Supply chain:** lockfile, plus the new OSV/Trivy/CodeQL/SBOM workflow.
 
 ## Trust boundaries
 Browser/API, API/database, API/third-party gateways, webhooks into the API, operator shell/VM. Every boundary has validation (zod strict), signature checking (webhooks) or role checks (staff).

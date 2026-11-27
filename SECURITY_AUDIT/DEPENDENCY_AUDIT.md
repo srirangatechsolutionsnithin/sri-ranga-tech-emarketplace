@@ -7,7 +7,7 @@
 | SBOM | CycloneDX, 281 components, `SECURITY_AUDIT/sbom.cdx.json`, generated from the lockfile (`npm sbom`) | run here |
 | Lockfile | present, CI uses `npm ci` | read |
 | Automation added | Dependabot (npm, Docker, Actions, weekly), OSV scanner, Trivy image scan, CodeQL, SBOM artifact | YAML parsed; **jobs not yet executed** |
-| Semgrep | job red since before this work (11 findings, triage in `SECURITY_TEST_RESULTS.md`) | CI history |
+| Semgrep | last log available (ci run on `b67b4db`): "Found 0 findings (0 blocking) from 235 rules"; `ci.yml` was later deleted on `main`, so Semgrep no longer runs | CI history |
 | Licences | not reviewed | |
 | Pinning | actions and images pinned by version tag, not digest (recommend digest pinning later) | read |
 

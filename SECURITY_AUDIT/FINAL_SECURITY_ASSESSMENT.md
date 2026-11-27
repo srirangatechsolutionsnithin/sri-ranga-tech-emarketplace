@@ -20,7 +20,7 @@ Exact definitions are in `INITIAL_ASSESSMENT.md`; fixes in `REMEDIATION_REPORT.m
 One, approved: `014_account_active_and_reauth.sql` (two additive columns). Run it before the new application version starts.
 
 ## Remaining risks
-Origin lock (F-11: option built, owner must enable it), step-up covers refunds and credit notes only (order-status changes and a second factor are not covered), limited alerting (F-15), untested object-level authorisation, Semgrep red, integration tests unrun, Cloudflare unreviewed.
+Origin lock (F-11: option built, owner must enable it), step-up covers refunds and credit notes only (order-status changes and a second factor are not covered), limited alerting (F-15), untested object-level authorisation, no Semgrep/Gitleaks scanning since `ci.yml` was deleted, integration tests unrun, Cloudflare unreviewed.
 
 ## Deployment
 1. Review the diff; approve commit and push to the branch; open a PR (never straight to `main`).
