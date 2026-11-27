@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { withSeo, robotsTxt, sitemapXml } from './seo.js';
 
 const FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'sri-ranga-emarket.html');
 export const STORE_PATHS = ['/', '/marketplace', '/marketplace/']; // /marketplace/ is where earlier deployments published it
@@ -23,11 +24,12 @@ export function storefrontHtml(file = FILE) {
 const LEGAL_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'legal');
 export const LEGAL_PAGES = ['terms', 'privacy', 'refund-cancellation', 'shipping', 'pricing', 'contact'];
 export const LEGAL_CSP = "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
-export function mountLegal(app, dir = LEGAL_DIR) {
+export function mountLegal(app, dir = LEGAL_DIR, base = '') {
   app.get('/legal/:name', (req, res, next) => {
     const name = String(req.params.name).replace(/\.html$/, '');
     if (!LEGAL_PAGES.includes(name)) return next();
     let html; try { html = fs.readFileSync(path.join(dir, name + '.html'), 'utf8'); } catch { return next(); }
+    if (base) html = withSeo(html, { base, path: `/legal/${name}` });
     res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': LEGAL_CSP, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' });
     res.send(html);
   });
@@ -40,15 +42,32 @@ export const securityTxt = ({ now = new Date(), contact, base = '' }) => `Contac
 export function mountWellKnown(app, { base = '', contact }) {
   if (!contact) return; // security.txt without a Contact line is invalid, so serve nothing rather than a broken file
   const txt = body => (_q, res) => { res.set({ 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' }); res.send(body()); };
-  app.get('/robots.txt', txt(() => ROBOTS));
+  app.get('/robots.txt', txt(() => robotsTxt(ROBOTS, base)));
   app.get('/.well-known/security.txt', txt(() => securityTxt({ contact, base })));
 }
 
+const LOGO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'logo.png');
+const day = f => { try { return fs.statSync(f).mtime.toISOString().slice(0, 10); } catch { return undefined; } };
+// sitemap.xml lists the public pages that really exist (storefront and policy pages) with their real file dates; the storefront is one page with
+// #-routes, which search engines treat as a single URL. /assets/logo.png is the only file served from assets/ (for sharing previews and structured data).
+export function mountSeo(app, { base, file = FILE, legalDir = LEGAL_DIR, logo = LOGO }) {
+  app.get('/sitemap.xml', (_q, res) => {
+    const pages = [{ path: '/', lastmod: day(file) }, ...LEGAL_PAGES.filter(n => fs.existsSync(path.join(legalDir, n + '.html'))).map(n => ({ path: `/legal/${n}`, lastmod: day(path.join(legalDir, n + '.html')) }))];
+    res.set({ 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' }); res.send(sitemapXml(base, pages));
+  });
+  app.get('/assets/logo.png', (_q, res, next) => { if (!fs.existsSync(logo)) return next(); res.set({ 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' }); res.sendFile(logo, { dotfiles: 'deny' }); });
+}
+
+const seoCache = new Map(); // storefront page with its sharing tags added, built once per host
+const seoHtml = (html, base) => { const k = base + '|' + html.length; if (!seoCache.has(k)) seoCache.set(k, withSeo(html, { base, path: '/', ld: true })); return seoCache.get(k); };
+
 export function mountStorefront(app, file = FILE, wellKnown = null) {
-  mountLegal(app);
+  mountLegal(app, undefined, wellKnown?.base);
   if (wellKnown) mountWellKnown(app, wellKnown);
+  if (wellKnown?.base) mountSeo(app, { base: wellKnown.base, file });
   app.get(STORE_PATHS, (_q, res, next) => {
     let html; try { html = storefrontHtml(file); } catch { return next(); } // file not present in this build: fall through to the normal 404
+    if (wellKnown?.base) html = seoHtml(html, wellKnown.base);
     res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': STORE_CSP, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
     res.send(html);
   });
