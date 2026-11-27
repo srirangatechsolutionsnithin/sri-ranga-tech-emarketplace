@@ -436,3 +436,7 @@ td label>.sel,td .sel{margin-top:0}
 :root[data-theme=dark]{--tech-grid:rgba(232,160,64,.08)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--tech-grid:rgba(232,160,64,.08)}}
 .sn,.bar .subnav{background-image:linear-gradient(var(--tech-grid) 1px,transparent 1px),linear-gradient(90deg,var(--tech-grid) 1px,transparent 1px);background-size:1.25rem 1.25rem}
+
+/* Order fulfilment statuses */
+.pill:is(.completed,.installation_completed){background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok)}
+.pill:is(.ready_for_dispatch,.in_transit,.installation_scheduled,.revision_requested,.quotation_preparation){background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn)}

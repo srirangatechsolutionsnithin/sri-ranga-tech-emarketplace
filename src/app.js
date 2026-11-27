@@ -510,7 +510,7 @@ export function createApp() {
   app.get(`${V}/quotations`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT q.id,q.number,q.status,q.total_paise,q.valid_until,r.number rfq_number FROM quotations q JOIN rfqs r ON r.id=q.rfq_id WHERE r.user_id=$1 AND q.status<>'draft' ORDER BY q.created_at DESC LIMIT 100`, [req.user.id])).rows })));
 
   // ---------- Orders ----------
-  app.get(`${V}/orders`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT o.id,o.status,o.payment_status,o.total_paise,o.created_at,i.id invoice_id,i.number invoice_number,po.file_id po_file_id,po.po_number FROM orders o LEFT JOIN invoices i ON i.order_id=o.id LEFT JOIN LATERAL (SELECT d.file_id,d.po_number FROM order_documents d WHERE d.order_id=o.id ORDER BY d.created_at DESC LIMIT 1) po ON true WHERE o.user_id=$1 ORDER BY o.created_at DESC LIMIT 100', [req.user.id])).rows })));
+  app.get(`${V}/orders`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT o.id,o.status,o.payment_status,o.total_paise,o.created_at,o.carrier,o.tracking_number,o.expected_dispatch_date::text expected_dispatch_date,o.expected_delivery_date::text expected_delivery_date,i.id invoice_id,i.number invoice_number,po.file_id po_file_id,po.po_number FROM orders o LEFT JOIN invoices i ON i.order_id=o.id LEFT JOIN LATERAL (SELECT d.file_id,d.po_number FROM order_documents d WHERE d.order_id=o.id ORDER BY d.created_at DESC LIMIT 1) po ON true WHERE o.user_id=$1 ORDER BY o.created_at DESC LIMIT 100', [req.user.id])).rows })));
   app.get(`${V}/admin/orders`, need('order:read'), ah(async (_q, res) => res.json({ items: (await pool.query('SELECT o.*,u.organisation,i.id invoice_id,i.number invoice_number,po.file_id po_file_id,po.po_number FROM orders o JOIN users u ON u.id=o.user_id LEFT JOIN invoices i ON i.order_id=o.id LEFT JOIN LATERAL (SELECT d.file_id,d.po_number FROM order_documents d WHERE d.order_id=o.id ORDER BY d.created_at DESC LIMIT 1) po ON true ORDER BY o.created_at DESC LIMIT 200')).rows })));
   // ---------- Online payment (Razorpay) ----------
   app.get(`${V}/payments/config`, (_q, res) => res.json({ enabled: payOn(), provider: payOn() ? 'razorpay' : null }));
@@ -670,24 +670,48 @@ export function createApp() {
     sendPdf(res, await creditNotePdf({ cn, lines: lines.rows, inv }), cn.number);
   }));
 
-  const NEXT = { pending_payment: ['confirmed', 'cancelled'], confirmed: ['processing', 'cancelled'], processing: ['dispatched'], dispatched: ['delivered'] };
+  const NEXT = { pending_payment: ['confirmed', 'cancelled'], confirmed: ['processing', 'cancelled'], processing: ['ready_for_dispatch', 'dispatched'], ready_for_dispatch: ['dispatched'], dispatched: ['in_transit', 'delivered'], in_transit: ['delivered'], delivered: ['installation_scheduled', 'completed'], installation_scheduled: ['installation_completed'], installation_completed: ['completed'] };
+  const ORDER_STATUSES = ['confirmed', 'processing', 'ready_for_dispatch', 'dispatched', 'in_transit', 'delivered', 'installation_scheduled', 'installation_completed', 'completed', 'cancelled'];
+  const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v => !Number.isNaN(Date.parse(v)), 'bad_date');
+  const trackingF = { carrier: z.string().trim().min(1).max(80).optional(), tracking_number: z.string().trim().min(1).max(80).regex(/^[A-Za-z0-9][A-Za-z0-9 \-\/]*$/).optional(), expected_dispatch_date: ymd.optional(), expected_delivery_date: ymd.optional() };
+  const TRACK_COLS = ['carrier', 'tracking_number', 'expected_dispatch_date', 'expected_delivery_date'];
+  const setTracking = async (c, id, b) => { const sets = TRACK_COLS.filter(k => b[k] !== undefined); if (sets.length) await c.query(`UPDATE orders SET ${sets.map((k, n) => `${k}=$${n + 2}`).join(',')} WHERE id=$1`, [id, ...sets.map(k => b[k])]); return sets; };
   app.patch(`${V}/admin/orders/:id/status`, need('order:write'), ah(async (req, res) => {
-    const b = parse(z.object({ status: z.enum(['confirmed', 'processing', 'dispatched', 'delivered', 'cancelled']) }).strict(), req.body, res); if (!b) return;
+    const b = parse(z.object({ status: z.enum(ORDER_STATUSES), note: z.string().trim().max(500).optional(), ...trackingF }).strict(), req.body, res); if (!b) return;
     if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
     const r = await tx(async c => {
       const o = (await c.query('SELECT status FROM orders WHERE id=$1 FOR UPDATE', [req.params.id])).rows[0]; if (!o) return 404;
       if (!(NEXT[o.status] || []).includes(b.status)) return 409;
-      await c.query('UPDATE orders SET status=$1 WHERE id=$2', [b.status, req.params.id]); await audit(c, req.user.id, 'order.status', 'order', req.params.id, { from: o.status, to: b.status }); return 200;
+      await c.query(`SELECT set_config('srts.actor',$1,true), set_config('srts.note',$2,true)`, [req.user.id, b.note ?? '']); // read by the order-status history trigger
+      await c.query('UPDATE orders SET status=$1 WHERE id=$2', [b.status, req.params.id]); await setTracking(c, req.params.id, b); await audit(c, req.user.id, 'order.status', 'order', req.params.id, { from: o.status, to: b.status }); return 200;
     });
     r === 200 ? res.json({ ok: true }) : fail(res, r, r === 404 ? 'not_found' : 'invalid_transition');
   }));
+  app.patch(`${V}/admin/orders/:id/tracking`, need('order:write'), ah(async (req, res) => {
+    const b = parse(z.object(trackingF).strict().refine(v => Object.keys(v).length > 0, { message: 'empty' }), req.body, res); if (!b) return;
+    if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const r = await tx(async c => { if (!(await c.query('SELECT 1 FROM orders WHERE id=$1 FOR UPDATE', [req.params.id])).rowCount) return 404; const k = await setTracking(c, req.params.id, b); await audit(c, req.user.id, 'order.tracking', 'order', req.params.id, { fields: k }); return 200; });
+    r === 200 ? res.json({ ok: true }) : fail(res, r, 'not_found');
+  }));
+  // One order with its progress. Customers receive their own order only, with statuses and times; staff also see who changed what and the notes.
+  app.get(`${V}/orders/:id`, auth, ah(async (req, res) => {
+    if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const staff = can(req.user.role, 'order:read');
+    const o = (await pool.query(`SELECT id,status,payment_status,total_paise,created_at,carrier,tracking_number,expected_dispatch_date::text expected_dispatch_date,expected_delivery_date::text expected_delivery_date FROM orders WHERE id=$1 ${staff ? '' : 'AND user_id=$2'}`, staff ? [req.params.id] : [req.params.id, req.user.id])).rows[0];
+    if (!o) return fail(res, 404, 'not_found');
+    const h = (await pool.query('SELECT h.to_status,h.created_at,h.note,u.email FROM order_status_history h LEFT JOIN users u ON u.id=h.actor WHERE h.order_id=$1 ORDER BY h.id', [o.id])).rows;
+    o.history = [{ status: 'pending_payment', at: o.created_at }, ...h.map(x => staff ? { status: x.to_status, at: x.created_at, by: x.email, note: x.note } : { status: x.to_status, at: x.created_at })];
+    if (staff) o.next_statuses = can(req.user.role, 'order:write') ? NEXT[o.status] || [] : [];
+    res.json(o);
+  }));
+
   app.get(`${V}/admin/audit`, need('audit:read'), ah(async (_q, res) => res.json({ items: (await pool.query('SELECT * FROM audit_log ORDER BY id DESC LIMIT 200')).rows })));
 
   // ---------- Admin dashboard data ----------
   const staff = (req, res, next) => !req.user ? fail(res, 401, 'unauthenticated') : req.user.role === 'customer' ? (deny(req), fail(res, 403, 'forbidden')) : next();
   app.get(`${V}/admin/stats`, staff, ah(async (_q, res) => res.json((await pool.query(`SELECT
     (SELECT count(*) FROM rfqs WHERE status='submitted') pending_rfqs, (SELECT count(*) FROM quotations WHERE status='draft') draft_quotations, (SELECT count(*) FROM quotations WHERE status='sent') open_quotations,
-    (SELECT count(*) FROM orders WHERE status NOT IN ('delivered','cancelled')) open_orders, (SELECT count(*) FROM orders WHERE payment_status='unpaid' AND status<>'cancelled') unpaid_orders,
+    (SELECT count(*) FROM orders WHERE status NOT IN ('delivered','installation_completed','completed','cancelled')) open_orders, (SELECT count(*) FROM orders WHERE payment_status='unpaid' AND status<>'cancelled') unpaid_orders,
     (SELECT coalesce(sum(total_paise),0)::bigint FROM invoices) invoiced_paise, (SELECT count(*) FROM users WHERE role='customer') customers`)).rows[0])));
   app.get(`${V}/admin/rfqs/:id/quotations`, need('quotation:read'), ah(async (req, res) => { if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found'); res.json({ items: (await pool.query('SELECT id,number,revision,status,total_paise,valid_until,created_at,change_note,revision_note,responded_at FROM quotations WHERE rfq_id=$1 ORDER BY revision DESC', [req.params.id])).rows }); }));
 
