@@ -37,7 +37,7 @@ Legend for the last column: **R** = regression risk if changed (L low, M medium,
 - Margin calculator exists (internal, finance only). Costs are entered excluding GST; input tax credit is not modelled.
 - SMB network assessment workflow beyond the existing "Book a free network audit" form.
 - Notifications centre and AMC reminders.
-- SEO assets: the storefront has a title, description and viewport tag only; no canonical, Open Graph, structured data, `robots.txt` or sitemap were found in the repository or the nginx sample.
+- SEO assets: added on the SEO branch, injected at serve time from `PUBLIC_URL`: canonical URLs, Open Graph and Twitter card tags, Organization/WebSite structured data (name, address and phone that are already in the footer; no ratings, reviews or prices), `sitemap.xml` (storefront and six policy pages), `robots.txt` with a Sitemap line. Limit: the storefront is a single page with `#` routes, so individual products have no crawlable URL of their own; fixing that needs server-rendered product pages (a separate, larger change).
 
 ## C. Content that conflicts with the master prompt
 

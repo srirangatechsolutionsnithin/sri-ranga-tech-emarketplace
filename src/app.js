@@ -89,6 +89,7 @@ export function createApp() {
   });
   app.use((_q, res, next) => { res.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(self)'); next(); });
   app.use('/api/', (_q, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+  app.use(['/api', '/admin', '/account'], (_q, res, next) => { res.set('X-Robots-Tag', 'noindex, nofollow'); next(); }); // private areas stay out of search results even if linked (robots.txt alone is not enough)
   app.get('/healthz', ah(async (_q, res) => { await pool.query('SELECT 1'); res.json({ ok: true }); }));
 
   // Admin dashboard: static files served same-origin under /admin with a strict, route-specific CSP (no inline scripts).
