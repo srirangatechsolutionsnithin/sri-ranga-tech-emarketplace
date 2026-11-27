@@ -6,6 +6,7 @@ T_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; LINUX="$T_DIR/.."
 PASS=0; FAIL=0
 eq() { if [[ "$2" == "$3" ]]; then PASS=$((PASS+1)); else FAIL=$((FAIL+1)); echo "FAIL: $1 (expected '$3', got '$2')"; fi; }
 has() { if grep -q -- "$3" <<<"$2"; then PASS=$((PASS+1)); else FAIL=$((FAIL+1)); echo "FAIL: $1 (output lacks '$3')"; fi; }
+hasnt() { if grep -q -- "$3" <<<"$2"; then FAIL=$((FAIL+1)); echo "FAIL: $1 (output unexpectedly has '$3')"; else PASS=$((PASS+1)); fi; }
 
 # --- OS classification (each in a subshell so state cannot leak) ---
 cls() { ( export OS_RELEASE_FILE="$T_DIR/fixtures/$1" SRS_CONFIG=/nonexistent; source "$LINUX/lib/common.sh"; srs_init; source "$LINUX/lib/os-detection.sh"; detect_os 2>/dev/null; echo "$OS_ID|$OS_FAMILY|$SUPPORT|$DOCKER_METHOD" ); }
@@ -120,6 +121,21 @@ eq "missing volume UUID stops, formats nothing" "$rc" "1"; has "volume message" 
 if grep -rnE '\bmkfs|\bparted\b|\bfdisk\b|\bwipefs\b|dd if=' "$LINUX/lib" "$LINUX"/*.sh >/dev/null 2>&1; then FAIL=$((FAIL+1)); echo "FAIL: a disk-formatting command exists in the installer"; else PASS=$((PASS+1)); fi
 if grep -rnE 'curl[^|]*\|[[:space:]]*(ba)?sh|wget[^|]*\|[[:space:]]*(ba)?sh' "$LINUX/lib" "$LINUX"/*.sh >/dev/null 2>&1; then FAIL=$((FAIL+1)); echo "FAIL: piped installer script found"; else PASS=$((PASS+1)); fi
 if grep -rnE 'oci |ocid1\.|169\.254\.169\.254|oraclecloud' "$LINUX/lib" "$LINUX"/*.sh >/dev/null 2>&1; then FAIL=$((FAIL+1)); echo "FAIL: Oracle-specific hardcoding in the installer"; else PASS=$((PASS+1)); fi
+
+# --- Cloudflare-only firewall (F-11): ranges validated, nothing changes on a bad download, default stays open, opt-in restricts 80/443 ---
+cfd="$tmp/cf"; mkdir -p "$cfd"; printf '173.245.48.0/20\n103.21.244.0/22\n' >"$cfd/ips-v4"; printf '2400:cb00::/32\n2606:4700::/32\n' >"$cfd/ips-v6"
+cfsrc='export SRS_CONFIG=/nonexistent; source "$LINUX/lib/common.sh"; srs_init; source "$LINUX/lib/networking.sh"; have() { [[ $1 == ufw ]] && return 0; command -v "$1" >/dev/null; }; SSH_ALLOW_CIDR=203.0.113.7/32; DRY_RUN=1'
+out="$( LINUX="$LINUX" CF_IPS_BASE="file://$cfd" bash -c "$cfsrc; cloudflare_ranges" 2>&1 )"
+has "cloudflare ranges: IPv4 listed" "$out" "173.245.48.0/20"; has "cloudflare ranges: IPv6 listed" "$out" "2606:4700::/32"
+out="$( LINUX="$LINUX" CF_IPS_BASE="file://$cfd" bash -c "$cfsrc; configure_ufw" 2>&1 )"
+has "default: 80 stays open to everyone" "$out" "allow 80/tcp"; hasnt "default: no per-range rules" "$out" "173.245.48.0/20"
+out="$( LINUX="$LINUX" CF_IPS_BASE="file://$cfd" bash -c "$cfsrc; CLOUDFLARE_ONLY=1; configure_ufw" 2>&1 )"
+has "opt-in: rule for a Cloudflare range" "$out" "173.245.48.0/20"; has "opt-in: IPv6 range too" "$out" "2606:4700::/32"; hasnt "opt-in: no rule opening 80 to everyone" "$out" "allow 80/tcp"; has "opt-in: SSH still restricted" "$out" "203.0.113.7/32"; has "opt-in: proxied warning" "$out" "proxied"
+printf '999.1.1.1/xx\nrm -rf /\n' >"$cfd/ips-v4"
+out="$( LINUX="$LINUX" CF_IPS_BASE="file://$cfd" bash -c "$cfsrc; CLOUDFLARE_ONLY=1; configure_ufw" 2>&1 )"; rc=$?
+eq "bad Cloudflare list: refuses" "$rc" "1"; hasnt "bad Cloudflare list: no firewall command ran" "$out" "ufw allow"
+out="$( LINUX="$LINUX" CF_IPS_BASE="file:///nonexistent" bash -c "$cfsrc; CLOUDFLARE_ONLY=1; configure_ufw" 2>&1 )"; rc=$?
+eq "failed download: refuses" "$rc" "1"; hasnt "failed download: nothing changed" "$out" "ufw allow"
 
 # --- optional backup encryption (F-09): roundtrip, plaintext removed, verify accepts it, plain backups unchanged ---
 if command -v gpg >/dev/null 2>&1; then

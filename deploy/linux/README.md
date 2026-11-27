@@ -80,7 +80,7 @@ Register with the providers: Razorpay webhook `https://emarket.sri-ranga.com/api
 - Only Nginx is reachable; the app binds `127.0.0.1`. PostgreSQL is external (Neon) and nothing opens 5432/6379.
 - The installer does not add users to the `docker` group (root-equivalent), does not change OCI security lists/NSGs, never formats a disk
   (a data volume is mounted by **UUID** only if it already has a filesystem), and enables UFW only with `--configure-ufw`, an explicit
-  `SSH_ALLOW_CIDR` and typed confirmation. On Oracle Cloud prefer OCI Bastion for SSH.
+  `SSH_ALLOW_CIDR` and typed confirmation. With `CLOUDFLARE_ONLY=1` in the config, ports 80/443 are opened to Cloudflare's published ranges only (downloaded and validated first; a failed download changes nothing), so the origin cannot be reached around Cloudflare. Use it only when the DNS record is proxied, and re-run it after Cloudflare changes its ranges. On Oracle Cloud prefer OCI Bastion for SSH.
 - Nginx sets `X-Forwarded-For` from the Cloudflare-restored address so per-visitor rate limits work (`trust proxy 1` in the app is then correct).
 - Idle sessions expire after 2 h (customers) / 30 min (staff); cookies are HttpOnly, SameSite=Lax, Secure in production.
 

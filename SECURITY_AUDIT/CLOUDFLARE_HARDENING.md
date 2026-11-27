@@ -7,7 +7,7 @@ The live `sri-ranga.com` zone is in a different Cloudflare account from the one 
 | SSL/TLS mode | Full (strict) with a Cloudflare Origin Certificate on nginx |
 | Min TLS | 1.2; enable TLS 1.3; Always Use HTTPS; Automatic HTTPS Rewrites |
 | HSTS | Enable at edge (6 months to start, then 1 year; no preload until all subdomains are HTTPS) |
-| Origin lock | GCP firewall: allow 80/443 only from Cloudflare IP ranges (current list at cloudflare.com/ips); keep 22 restricted to the admin IP. Optionally Authenticated Origin Pulls (mTLS) |
+| Origin lock | Either `CLOUDFLARE_ONLY=1` with `install.sh --configure-ufw` (installer), or a GCP firewall rule: allow 80/443 only from Cloudflare IP ranges (current list at cloudflare.com/ips); keep 22 restricted to the admin IP. Optionally Authenticated Origin Pulls (mTLS) |
 | WAF | Managed ruleset on; OWASP core ruleset in log mode first, then block |
 | Rate limiting | `/api/v1/auth/*` and `/api/v1/*/public*`: e.g. 10 requests/min/IP; challenge on excess |
 | Bot protection | Bot Fight Mode; Turnstile on registration and public RFQ forms if abuse appears |
