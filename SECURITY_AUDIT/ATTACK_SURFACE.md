@@ -128,3 +128,18 @@ Generated from the route declarations in `src/app.js` and `src/routes/integratio
 ## What was not enumerated
 
 Static files under `/admin/` and `/account/` (served with their own CSP, `no-store`), nginx locations, and the Razorpay/GST/DigiLocker/eSign provider endpoints that the server calls outbound. See `SECURITY_ARCHITECTURE.md` for the outbound allow-list.
+
+## Addendum: routes added after the baseline (reviewed 27 Nov 2026 by reading `src/app.js` on `main` at `8121031`)
+
+| Method and path | Guard | Notes from the code |
+|---|---|---|
+| `POST /api/v1/auth/reauth` | signed in + own limiter (30 per 15 min/IP) | password re-entry for step-up; failures count toward the 5-failure lockout and are audited |
+| `GET`, `PUT /api/v1/basket` | signed in | one row per user (`user_id = req.user.id`); body validated (`basketZ`), at most 50 lines, SKUs checked against active products |
+| `PATCH /api/v1/admin/rfqs/:id/status` | `need('quotation:write')` | enum of known statuses, allowed-transition table, row lock, audited |
+| `GET /api/v1/admin/rfqs/:id/quotations` | `need('quotation:read')` | UUID checked |
+| `GET /api/v1/orders/:id` | signed in | owner, or staff with `order:read`; anyone else gets 404; customers see statuses and times only, staff also see actor and notes |
+| `PATCH /api/v1/admin/orders/:id/tracking` | `need('order:write')` | strict schema (carrier, tracking number pattern, dates), row lock, audited |
+| `PATCH /api/v1/admin/orders/:id/status` | `need('order:write')` | extended: note and tracking fields; history written by a database trigger |
+| `POST .../credit-notes`, `POST .../credit-notes/:id/refund` | `need(...)` + `stepUp` | password confirmed within 5 minutes when step-up is on |
+
+None of these is public. Status: PARTIAL (read, not tested live; their integration tests run in CI only).

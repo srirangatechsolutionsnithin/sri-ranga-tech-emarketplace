@@ -47,3 +47,13 @@ A customer reaches only objects whose `user_id` (or `owner_id`) equals the sessi
 ## Not verified here
 
 Cross-customer tests for every document type (quotation, order, invoice, credit note, file, ticket) are listed as open in `docs/SECURITY_REVIEW.md` (S-07). The integration suites that contain such tests run in CI; they could not be run in the audit sandbox (see `SECURITY_TEST_RESULTS.md`).
+
+## Addendum: new object-level and role checks (27 Nov 2026)
+
+- **Orders:** `GET /orders/:id` returns 404 to a customer who does not own the order; staff need `order:read`. Status and tracking changes need `order:write`. The history table is append-only (database trigger).
+- **RFQ status:** `quotation:write`; the quotation list for an RFQ needs `quotation:read`.
+- **Basket:** every query is keyed by `req.user.id`; there is no id in the path to tamper with.
+- **Sensitive finance actions:** credit-note issue and refund also need a fresh password confirmation (`stepUp`).
+- **Deactivated accounts** are rejected at sign-in and by the session lookup (`users.is_active`).
+
+Not tested live: cross-customer access to `/orders/:id`, `/basket` and the new admin routes with each staff role. They stay on the list of staging checks in `SECURITY_TEST_RESULTS.md` §5.
