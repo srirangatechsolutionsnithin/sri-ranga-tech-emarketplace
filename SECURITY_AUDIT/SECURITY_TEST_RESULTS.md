@@ -22,8 +22,8 @@ Every other suite that does not import `pg` also passes offline; the ones that i
 ## 3. Not run at all
 `npm audit` (no registry), Semgrep, Gitleaks, OSV, Trivy, CodeQL, ZAP, any live-instance test, load or race tests, restore drill.
 
-## 4. Semgrep (11 findings, red since before this work)
-Triage by reading: the `innerHTML` template findings use `esc()` on every interpolated value (false positives but fragile); others are in test or script code. None has been dismissed in tooling; resolution should be a reviewed `# nosemgrep` with justification or a refactor to DOM APIs, done in a separate PR.
+## 4. Semgrep and Gitleaks (correction)
+An earlier version of this file said Semgrep had 11 findings. That was not supported by the log. The downloaded log of the `security` job on `b67b4db` shows Semgrep "Found 0 findings (0 blocking) from 235 rules", and the job failed at `gitleaks-action` ("GITHUB_TOKEN is now required to scan pull requests"). Semgrep and Gitleaks have not run since: `ci.yml` was deleted on `main` (commit `a97223b`), and every run of the current `supply-chain` workflow is blocked by the GitHub billing limit. Status: NOT TESTED on current code. Fix: restore a test and security workflow with `GITHUB_TOKEN` passed to Gitleaks once billing is fixed.
 
 ## 5. Dynamic checks to run on staging before any PASS
 Cross-customer access to every document type; role matrix as each staff role; login/lockout behaviour; headers on the wire; upload abuse files; webhook replay; rate limits; direct-to-origin access.

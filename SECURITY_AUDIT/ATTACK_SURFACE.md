@@ -163,3 +163,11 @@ Supplier names, purchase costs and PO references live in `order_procurement`, wh
 | `GET /api/v1/admin/reports` | `need('report:read')` | dates validated, range limited to 366 days, all values bound parameters; the margin block is added only when the caller also has `margin:read` |
 
 Roles: `margin:read` is `finance_manager` and `super_admin`; `report:read` is also given to `order_manager` and `auditor`, who therefore see sales, outstanding and GST totals but not margin or purchase costs. Whether order managers should see GST and outstanding totals is a business decision, recorded here so it is deliberate. Status: PARTIAL (code read; tests not run here).
+
+### SEO routes (PR #34, reviewed by reading `src/seo.js`, `src/storefront.js`, `src/app.js` on `main` at `10c8eb0`)
+| Route | Auth | Finding |
+|---|---|---|
+| `GET /sitemap.xml` | none | Public by design. Base URL comes from `PUBLIC_URL`, not the request `Host`, so no host-header injection into the output. Lists public catalogue pages only. |
+| `GET /assets/logo.png` | none | Static asset. |
+| `X-Robots-Tag: noindex` | n/a | Set on `/api`, `/admin`, `/account`. Hint only, not an access control. |
+| Storefront meta/JSON-LD | n/a | Attributes escaped; JSON-LD escapes `<`. No vulnerability found by reading. Status PARTIAL (not exercised against a running server). |
