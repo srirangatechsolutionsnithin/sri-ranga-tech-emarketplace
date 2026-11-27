@@ -57,7 +57,7 @@ sudo crontab -e     # add the cron line shown at the top of deploy/backup.sh
 - [ ] Secrets set, `.env.production` is `chmod 600` and not in Git
 - [ ] HTTPS valid; `/admin/` loads only over HTTPS; sign-in cookie shows `Secure`
 - [ ] Super admin created; authenticator added; password changed
-- [ ] Catalogue seeded and **prices and availability refreshed** (admin, Products tab)
+- [ ] Catalogue seeded (first install: `npm run seed`; existing live data: `npm run seed:missing`, which never overwrites edited prices) and **prices and availability refreshed** (admin, Products tab)
 - [ ] Test the full flow: register, verify email, request quote, staff creates and sends quotation, customer accepts, staff issues invoice, PDFs look right
 - [ ] CA has approved GST treatment and the **invoice number format** (GST allows 16 characters; `SRTS-INV-YYYYMM-001` is 19)
 - [ ] Backup ran, copied off-server, and a restore was verified

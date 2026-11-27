@@ -301,8 +301,8 @@ async function search() {
   const n = ++sseq, box = $('#hits'); if (!box) return; const q = $('#sq').value.trim().slice(0, 100), kind = $('#sk')?.value || '';
   box.innerHTML = '<p class="muted loading" role="status">Searching…</p>';
   try {
-    const { items: l } = await api('GET', '/catalogue?limit=8&q=' + encodeURIComponent(q) + (kind ? '&kind=' + kind : '')); if (n !== sseq || !$('#hits')) return;
-    box.innerHTML = l.map(p => `<div class="hit"><span>${esc(p.name)}<div class="muted">${esc(p.brand || p.kind)} · ${esc(p.sku)}${p.quote_only ? ' · price on quotation' : ''}</div></span><button class="btn s o" data-add="${esc(p.sku)}" data-n="${esc(p.name)}">Add</button></div>`).join('') || `<p class="muted">No products or services match “${esc(q)}”. Try a SKU, brand or model, or describe it in the notes.</p>`;
+    const { items: l } = await api('GET', '/catalogue?limit=12&q=' + encodeURIComponent(q) + (kind ? '&kind=' + kind : '')); if (n !== sseq || !$('#hits')) return;
+    box.innerHTML = l.map(p => `<div class="hit"><span>${esc(p.name)}<div class="muted">${esc(p.brand || p.kind)} · ${esc(p.sku)}${p.quote_only ? ' · price on quotation' : ''}</div></span><button class="btn s o" data-add="${esc(p.sku)}" data-n="${esc(p.name)}">Add</button></div>`).join('') || (!q && !kind ? '<p class="muted" role="status">Our catalogue is not available to browse right now. Please describe what you need in the notes below and we will quote it, or contact us.</p>' : `<p class="muted">No products or services match “${esc(q)}”. Try fewer letters, a brand or model, or describe it in the notes.</p><div class="row"><button class="btn s o" data-browse-all>Show all items</button></div>`);
   } catch (er) { if (n !== sseq || !$('#hits')) return; box.innerHTML = `<p class="err" role="alert">Search is unavailable right now (${esc(isNet(er) ? 'network problem' : ERR[er.message] || er.message)}). This is not an empty result.</p><div class="row"><button class="btn s o" data-retry-search>Try again</button></div>`; }
 }
 window.addEventListener('storage', e => { if (e.key === SRBasket.KEY && tab === 'new' && $('#sel') && !sending) { clearTimeout(window.__bs); window.__bs = setTimeout(() => loadBasket().catch(() => {}), 200); } }); // another tab changed the list
@@ -327,6 +327,7 @@ document.addEventListener('click', async e => {
     else if (d.dismissLost !== undefined) { lost = []; persist(); drawNote(); }
     else if (d.reloadBasket !== undefined) await loadBasket();
     else if (d.retrySearch !== undefined) await search();
+    else if (d.browseAll !== undefined) { $('#sq').value = ''; if ($('#sk')) $('#sk').value = ''; await search(); }
     else if (d.po) poDialog(d.po);
     else if (d.poup) { const f = $('#pof').files[0]; if (!f) return toast('Choose a file first.'); b.disabled = true; await upload(`/orders/${d.poup}/po?po_number=${encodeURIComponent($('#pon').value.trim())}`, f); $('#dlg').close(); toast('Purchase order uploaded'); go('orders'); }
     else if (d.tkt) await showTicket(d.tkt);
