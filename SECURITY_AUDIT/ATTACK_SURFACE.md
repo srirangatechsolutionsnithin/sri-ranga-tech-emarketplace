@@ -7,7 +7,7 @@ Generated from the route declarations in `src/app.js` and `src/routes/integratio
 - 101 routes declared in `src/app.js` and `src/routes/integrations.js`, plus 4 static-page routes from `src/storefront.js`. **19 are reachable without signing in** (15 API/callback routes and the 4 static ones); the other 86 need a session.
 - Every `/api/v1/admin/*` route is guarded by `need(<permission>)` or the `staff` guard; none relies on a check inside the handler alone.
 - Unsafe methods from a signed-in browser also need the per-session CSRF token (middleware before all routes). The public POSTs below are exempt because they run before a session exists or are authenticated by a signature.
-- `/api/*` responses carry `Cache-Control: no-store`; the global limiter allows 300 requests/minute/IP and the auth limiter 10 per 15 minutes/IP (shared across the five auth routes).
+- `/api/*` responses carry `Cache-Control: no-store`; the global limiter allows 300 requests/minute/IP and the auth limiters 10 per 15 minutes/IP each (one bucket for sign-up and verification, one for login, one for password reset, one for password change since F-13).
 
 ## Public (no session)
 
@@ -153,3 +153,13 @@ None of these is public. Status: PARTIAL (read, not tested live; their integrati
 | `PATCH /api/v1/admin/procurement/:id` | `need('procurement:write')` | strict, non-empty body; same fixed column list; audited |
 
 Supplier names, purchase costs and PO references live in `order_procurement`, which no customer-facing query reads (checked by searching `src/` for the table name; the PR also adds a leak test that needs the database). Roles: `order_manager` read and write; `finance_manager` and `auditor` read. Status: PARTIAL (code read, migration 020 applied and rolled back on PostgreSQL 16, tests not run here).
+
+### Margin and report routes (added by PR #32, reviewed 27 Nov 2026)
+
+| Method and path | Guard | Notes from the code |
+|---|---|---|
+| `POST /api/v1/admin/margin/calculate` | `need('margin:read')` | strict schema, integer paise with upper bounds; pure calculation, no database access |
+| `GET /api/v1/admin/orders/:id/margin` | `need('margin:read')` | UUID checked; reads revenue and recorded procurement costs |
+| `GET /api/v1/admin/reports` | `need('report:read')` | dates validated, range limited to 366 days, all values bound parameters; the margin block is added only when the caller also has `margin:read` |
+
+Roles: `margin:read` is `finance_manager` and `super_admin`; `report:read` is also given to `order_manager` and `auditor`, who therefore see sales, outstanding and GST totals but not margin or purchase costs. Whether order managers should see GST and outstanding totals is a business decision, recorded here so it is deliberate. Status: PARTIAL (code read; tests not run here).
