@@ -33,8 +33,8 @@ Legend for the last column: **R** = regression risk if changed (L low, M medium,
 - Organisations with several contacts and roles (administrator, purchaser, technical, accounts).
 - Warranty records and AMC records. AMC exists only as catalogue service records (`SV-AMC-005`).
 - Procurement: tracking per order exists since migration 020 (staff only). Still missing: supplier purchase-order documents, receipt against stock, and a supplier price history.
-- Reports (sales, margin, RFQ conversion, GST summary, outstanding payments).
-- Margin calculator (internal only).
+- Reports: sales, gross margin, RFQ conversion, outstanding payments, fulfilment and a GST totals summary exist since this branch. Still missing: product performance, supplier performance, AMC renewals, saved or exported reports.
+- Margin calculator exists (internal, finance only). Costs are entered excluding GST; input tax credit is not modelled.
 - SMB network assessment workflow beyond the existing "Book a free network audit" form.
 - Notifications centre and AMC reminders.
 - SEO assets: the storefront has a title, description and viewport tag only; no canonical, Open Graph, structured data, `robots.txt` or sitemap were found in the repository or the nginx sample.

@@ -5,6 +5,7 @@ import express from 'express';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
+import { marginOf, divRound } from './margin.js';
 import { makeStepUpGuard, REAUTH_WINDOW_MINUTES } from './stepUp.js';
 import { z } from 'zod';
 import { config } from './config.js';
@@ -753,6 +754,43 @@ export function createApp() {
       await audit(c, req.user.id, 'procurement.update', 'procurement', req.params.id, { fields: [...cols, ...(b.supplier_confirmed !== undefined ? ['supplier_confirmed'] : [])] }); return { code: 200 };
     });
     r.code === 200 ? res.json({ ok: true }) : fail(res, r.code, r.error);
+  }));
+  // ---------- Internal margin and reports (staff only; margin:* is finance_manager and super_admin) ----------
+  const money = z.number().int().min(0).max(100_000_000_000);
+  app.post(`${V}/admin/margin/calculate`, need('margin:read'), ah(async (req, res) => {
+    const b = parse(z.object({ purchase_paise: money.optional(), freight_paise: money.optional(), other_cost_paise: money.optional(), selling_paise: money, discount_paise: money.optional(), service_paise: money.optional(), gst_bps: z.number().int().min(0).max(4000).optional() }).strict(), req.body, res); if (!b) return;
+    const r = marginOf(b); r.error ? fail(res, 400, r.error) : res.json(r);
+  }));
+  // Gross margin of one order: quotation value excluding GST against the purchase costs recorded in procurement. Says so when no cost has been recorded.
+  app.get(`${V}/admin/orders/:id/margin`, need('margin:read'), ah(async (req, res) => {
+    if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const o = (await pool.query(`SELECT q.taxable_paise revenue, (SELECT count(*)::int FROM order_procurement p WHERE p.order_id=o.id AND p.status<>'cancelled' AND p.purchase_cost_paise IS NOT NULL) cost_rows, (SELECT coalesce(sum(p.purchase_cost_paise),0)::bigint FROM order_procurement p WHERE p.order_id=o.id AND p.status<>'cancelled') cost FROM orders o JOIN quotations q ON q.id=o.quotation_id WHERE o.id=$1`, [req.params.id])).rows[0];
+    if (!o) return fail(res, 404, 'not_found');
+    const revenue = Number(o.revenue), cost = Number(o.cost), have = o.cost_rows > 0;
+    res.json({ revenue_ex_gst_paise: revenue, cost_rows: o.cost_rows, cost_paise: have ? cost : null, gross_profit_paise: have ? revenue - cost : null, margin_bps: have && revenue > 0 ? divRound((revenue - cost) * 10000, revenue) : null });
+  }));
+  app.get(`${V}/admin/reports`, need('report:read'), ah(async (req, res) => {
+    const q = parse(z.object({ from: ymd.optional(), to: ymd.optional() }).strict(), req.query, res); if (!q) return;
+    const today = (await pool.query(`SELECT ((now() AT TIME ZONE 'Asia/Kolkata')::date)::text d, ((now() AT TIME ZONE 'Asia/Kolkata')::date - 29)::text f`)).rows[0];
+    const from = q.from ?? today.f, to = q.to ?? today.d;
+    if (from > to) return fail(res, 400, 'bad_range'); if ((Date.parse(to) - Date.parse(from)) / 86400000 > 366) return fail(res, 400, 'range_too_long');
+    const D = col => `(${col} AT TIME ZONE 'Asia/Kolkata')::date BETWEEN $1::date AND $2::date`, P = [from, to], one = async (sql, p = P) => (await pool.query(sql, p)).rows[0], num = r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v == null ? v : Number(v)]));
+    const [sales, byStatus, rfq, out, gstInv, gstCn] = await Promise.all([
+      one(`SELECT count(*)::int orders, coalesce(sum(total_paise),0)::bigint total_paise, coalesce(sum(total_paise) FILTER (WHERE payment_status='paid'),0)::bigint paid_paise FROM orders o WHERE status<>'cancelled' AND ${D('o.created_at')}`),
+      pool.query(`SELECT status, count(*)::int n FROM orders o WHERE ${D('o.created_at')} GROUP BY status ORDER BY status`, P),
+      one(`SELECT count(*)::int received, count(*) FILTER (WHERE EXISTS (SELECT 1 FROM quotations x WHERE x.rfq_id=r.id AND x.status<>'draft'))::int quoted, count(*) FILTER (WHERE EXISTS (SELECT 1 FROM quotations x JOIN orders o ON o.quotation_id=x.id WHERE x.rfq_id=r.id))::int converted FROM rfqs r WHERE ${D('r.created_at')}`),
+      one(`SELECT count(*)::int orders, coalesce(sum(total_paise),0)::bigint total_paise, min(created_at) oldest FROM orders WHERE payment_status='unpaid' AND status<>'cancelled'`, []),
+      one(`SELECT count(*)::int documents, coalesce(sum(taxable_paise),0)::bigint taxable_paise, coalesce(sum(cgst_paise),0)::bigint cgst_paise, coalesce(sum(sgst_paise),0)::bigint sgst_paise, coalesce(sum(igst_paise),0)::bigint igst_paise, coalesce(sum(total_paise),0)::bigint total_paise FROM invoices WHERE issued_on BETWEEN $1::date AND $2::date`),
+      one(`SELECT count(*)::int documents, coalesce(sum(taxable_paise),0)::bigint taxable_paise, coalesce(sum(cgst_paise),0)::bigint cgst_paise, coalesce(sum(sgst_paise),0)::bigint sgst_paise, coalesce(sum(igst_paise),0)::bigint igst_paise, coalesce(sum(total_paise),0)::bigint total_paise FROM credit_notes WHERE issued_on BETWEEN $1::date AND $2::date`),
+    ]);
+    const out2 = { from, to, sales: num(sales), orders_by_status: byStatus.rows, rfq: { ...num(rfq), conversion_bps: rfq.received ? divRound(rfq.converted * 10000, rfq.received) : null },
+      outstanding: { ...num(out), oldest: out.oldest }, gst: { invoices: num(gstInv), credit_notes: num(gstCn), note: 'Totals of issued documents in the period. This is not a GST return.' } };
+    if (can(req.user.role, 'margin:read')) {
+      const m = await one(`SELECT count(*)::int orders_counted, coalesce(sum(q.taxable_paise),0)::bigint revenue, coalesce(sum(c.cost),0)::bigint cost FROM orders o JOIN quotations q ON q.id=o.quotation_id JOIN LATERAL (SELECT sum(p.purchase_cost_paise) cost FROM order_procurement p WHERE p.order_id=o.id AND p.status<>'cancelled' AND p.purchase_cost_paise IS NOT NULL) c ON c.cost IS NOT NULL WHERE o.status<>'cancelled' AND ${D('o.created_at')}`);
+      const rev = Number(m.revenue), cost = Number(m.cost);
+      out2.margin = { orders_counted: m.orders_counted, orders_without_costs: sales.orders - m.orders_counted, revenue_ex_gst_paise: rev, cost_paise: cost, gross_profit_paise: rev - cost, margin_bps: rev > 0 ? divRound((rev - cost) * 10000, rev) : null, note: 'Only orders with a recorded purchase cost are counted; orders without one are listed separately.' };
+    }
+    res.json(out2);
   }));
   // One order with its progress. Customers receive their own order only, with statuses and times; staff also see who changed what and the notes.
   app.get(`${V}/orders/:id`, auth, ah(async (req, res) => {
