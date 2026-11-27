@@ -57,3 +57,7 @@ Cross-customer tests for every document type (quotation, order, invoice, credit 
 - **Deactivated accounts** are rejected at sign-in and by the session lookup (`users.is_active`).
 
 Not tested live: cross-customer access to `/orders/:id`, `/basket` and the new admin routes with each staff role. They stay on the list of staging checks in `SECURITY_TEST_RESULTS.md` §5.
+
+## Addendum: margin and reports (27 Nov 2026)
+
+`margin:read` (finance_manager, super_admin) is required for the margin calculator, per-order margin and the margin block of the reports. `report:read` (also order_manager and auditor) returns sales, order-status, RFQ conversion, outstanding and GST totals without cost or margin. Purchase costs come from `order_procurement` (`procurement:read`: order_manager, finance_manager, auditor; `procurement:write`: order_manager).

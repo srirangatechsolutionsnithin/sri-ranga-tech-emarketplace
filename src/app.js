@@ -163,14 +163,16 @@ export function createApp() {
   const reauthLimit = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } }); // own bucket, so a few refunds never use up the sign-in allowance
   const stepUp = makeStepUpGuard({ enabled: config.stepUpReauth, fail, isFresh: async req => (await pool.query(`SELECT 1 FROM sessions WHERE id=$1 AND reauth_at > now() - ($2::int * interval '1 minute')`, [sha256(req.cookies?.[SID()] || ''), REAUTH_WINDOW_MINUTES])).rowCount === 1 });
   const need = perm => (req, res, next) => !req.user ? fail(res, 401, 'unauthenticated') : can(req.user.role, perm) ? next() : (deny(req), fail(res, 403, 'forbidden'));
-  const authLimit = rateLimit({ windowMs: 15 * 60_000, limit: config.authRateMax, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } });
+  // One bucket per purpose (F-13): the same allowance each, but sign-ins from an office never use up registration or password-reset attempts, and the reverse.
+  const mkAuthLimit = () => rateLimit({ windowMs: 15 * 60_000, limit: config.authRateMax, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } });
+  const signupLimit = mkAuthLimit(), loginLimit = mkAuthLimit(), resetLimit = mkAuthLimit(), pwdLimit = mkAuthLimit();
   const apiLimit = rateLimit({ windowMs: 60_000, limit: config.apiRateMax, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } });
   app.use('/api/', apiLimit);
   const V = '/api/v1';
 
   // ---------- Auth ----------
   const gstinZ = z.string().trim().toUpperCase().regex(GSTIN_RE, 'invalid GSTIN');
-  app.post(`${V}/auth/register`, authLimit, ah(async (req, res) => {
+  app.post(`${V}/auth/register`, signupLimit, ah(async (req, res) => {
     const b = parse(z.object({ email: z.string().email().max(200), password: z.string().max(128), organisation: z.string().trim().min(1).max(200), phone: z.string().trim().max(20).optional(), gstin: gstinZ.optional() }).strict(), req.body, res); if (!b) return;
     const problem = passwordProblem(b.password, b.email); if (problem) return fail(res, 400, 'weak_password', problem);
     const hash = await hashPassword(b.password);
@@ -184,14 +186,14 @@ export function createApp() {
     });
     res.status(202).json({ message: 'If the address can be registered, a verification email has been sent.' });
   }));
-  app.post(`${V}/auth/verify-email`, authLimit, ah(async (req, res) => {
+  app.post(`${V}/auth/verify-email`, signupLimit, ah(async (req, res) => {
     const b = parse(z.object({ token: z.string().max(100) }).strict(), req.body, res); if (!b) return;
     const r = await pool.query(`UPDATE tokens SET used_at=now() WHERE hash=$1 AND kind='verify' AND used_at IS NULL AND expires_at>now() RETURNING user_id`, [sha256(b.token)]);
     if (!r.rowCount) return fail(res, 400, 'invalid_token');
     await pool.query('UPDATE users SET email_verified=true WHERE id=$1', [r.rows[0].user_id]);
     res.json({ verified: true });
   }));
-  app.post(`${V}/auth/login`, authLimit, ah(async (req, res) => {
+  app.post(`${V}/auth/login`, loginLimit, ah(async (req, res) => {
     const b = parse(z.object({ email: z.string().email().max(200), password: z.string().max(128), totp: z.string().regex(/^\d{6}$/).optional(), backup_code: z.string().regex(/^[A-Za-z2-7]{5}-?[A-Za-z2-7]{5}$/).optional(), next: z.string().max(300).optional() }).strict(), req.body, res); if (!b) return;
     const { rows } = await pool.query('SELECT * FROM users WHERE lower(email)=lower($1)', [b.email]);
     const u = rows[0];
@@ -241,13 +243,13 @@ export function createApp() {
     await audit(pool, req.user.id, 'auth.reauth', 'user', req.user.id);
     res.json({ ok: true, valid_for_seconds: REAUTH_WINDOW_MINUTES * 60 });
   }));
-  app.post(`${V}/auth/password-reset/request`, authLimit, ah(async (req, res) => {
+  app.post(`${V}/auth/password-reset/request`, resetLimit, ah(async (req, res) => {
     const b = parse(z.object({ email: z.string().email().max(200) }).strict(), req.body, res); if (!b) return;
     const u = (await pool.query('SELECT id FROM users WHERE lower(email)=lower($1) AND is_active', [b.email])).rows[0];
     if (u) { const t = randomToken(); await tx(async c => { await c.query(`INSERT INTO tokens(hash,user_id,kind,expires_at) VALUES($1,$2,'reset',now()+interval '30 minutes')`, [sha256(t), u.id]); await email(c, b.email, 'Reset your password', `Reset code (valid 30 minutes, single use): ${t}`, `${config.publicUrl}/account/#reset=${t}`); }); }
     res.status(202).json({ message: 'If the address is registered, a reset email has been sent.' });
   }));
-  app.post(`${V}/auth/password-reset/confirm`, authLimit, ah(async (req, res) => {
+  app.post(`${V}/auth/password-reset/confirm`, resetLimit, ah(async (req, res) => {
     const b = parse(z.object({ token: z.string().max(100), password: z.string().max(128) }).strict(), req.body, res); if (!b) return;
     const p = passwordProblem(b.password); if (p) return fail(res, 400, 'weak_password', p);
     const hash = await hashPassword(b.password);
@@ -261,7 +263,7 @@ export function createApp() {
     });
     ok ? res.json({ ok: true }) : fail(res, 400, 'invalid_token');
   }));
-  app.post(`${V}/me/password`, auth, authLimit, ah(async (req, res) => {
+  app.post(`${V}/me/password`, auth, pwdLimit, ah(async (req, res) => {
     const b = parse(z.object({ current_password: z.string().max(128), new_password: z.string().max(128) }).strict(), req.body, res); if (!b) return;
     const u = (await pool.query('SELECT password_hash,email FROM users WHERE id=$1', [req.user.id])).rows[0];
     if (!(await verifyPassword(u.password_hash, b.current_password))) return fail(res, 400, 'wrong_password');
