@@ -1,0 +1,41 @@
+name: ci
+# Tests (with PostgreSQL 16), npm audit, Semgrep and Gitleaks. Restores the checks that lived in the earlier ci.yml.
+# Note: Gitleaks needs GITHUB_TOKEN on pull requests; it is passed explicitly below.
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: emarket, POSTGRES_PASSWORD: ci-only, POSTGRES_DB: emarket_test }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U emarket" --health-interval 5s --health-retries 10
+    env: { DATABASE_URL: "postgres://emarket:ci-only@localhost:5432/emarket_test", PGHOST: localhost, PGPORT: "5432", PGUSER: emarket, PGPASSWORD: ci-only }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - run: npm ci
+      - run: npm test
+      - run: npm audit --audit-level=high
+  semgrep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Semgrep (JavaScript, Node.js and secrets rules; fails on findings)
+        run: docker run --rm -v "$PWD:/src:ro" semgrep/semgrep:1.97.0 semgrep scan --error --metrics=off --config p/javascript --config p/nodejs --config p/secrets /src
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
