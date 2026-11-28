@@ -185,6 +185,7 @@ const openDlg = d => { const h = d.querySelector('h3'); if (h) { h.id = 'dlgt'; 
 const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2800); };
 const isNet = e => !!e && e.name === 'TypeError'; // fetch rejects with a TypeError when the network is down
 const fail = e => toast(isNet(e) ? 'Network problem. Check your connection and try again. Your list is saved.' : (ERR[e.message] || 'Error: ' + e.message) + (e.detail ? ' (' + [].concat(e.detail).join('; ') + ')' : ''));
+const TKL = { pending_customer: 'waiting for customer', waiting_supplier: 'waiting for supplier', in_progress: 'in progress' }, tpill = s => `<span class="pill ${esc(s)}">${esc(TKL[s] || String(s).replace(/_/g, ' '))}</span>`;
 const pill = s => `<span class="pill ${esc(s)}">${esc(String(s).replace(/_/g, ' '))}</span>`;
 const amsg = (m, ok) => { const e = $('#amsg'); e.textContent = m; e.className = 'msg ' + (ok ? 'ok' : 'err'); };
 function showAuth(which = 'login') { $('#app').hidden = true; $('#auth').hidden = false; csrf = ''; me = null; document.querySelectorAll('[data-form]').forEach(f => { f.hidden = f.dataset.form !== which; }); document.querySelectorAll('.tabs button').forEach(b => { const on = b.dataset.a === which; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }); }
@@ -223,7 +224,7 @@ const table = (head, rows, empty) => `<div class="glass panel tw"><table><tr>${h
 const VIEWS = {
   async home() {
     const [r, q, o, i, t] = await Promise.all([api('GET', '/rfqs'), api('GET', '/quotations'), api('GET', '/orders'), api('GET', '/invoices'), api('GET', '/tickets')]);
-    const wait = q.items.filter(x => x.status === 'sent'), openTk = t.items.filter(x => x.status === 'open' || x.status === 'pending_customer').length, saved = Object.keys(SRBasket.read(localStorage)).length;
+    const wait = q.items.filter(x => x.status === 'sent'), openTk = t.items.filter(x => !['resolved', 'closed'].includes(x.status)).length, saved = Object.keys(SRBasket.read(localStorage)).length;
     const line = (main, sub, right, btn) => `<div class="hit"><span>${main}<div class="muted">${sub}</div></span><span class="row">${right}${btn}</span></div>`;
     $('#view').innerHTML = `<h2>Welcome${me.full_name ? ', ' + esc(me.full_name) : ''}</h2><p class="muted">${esc(me.organisation || me.email)}</p>
     <div class="grid">${[['Quote requests', r.items.length], ['Quotations awaiting your decision', wait.length], ['Orders', o.items.length], ['Invoices', i.items.length], ['Open support tickets', openTk]].map(([a, b]) => `<div class="glass tile"><b>${b}</b><span>${a}</span></div>`).join('')}</div>
@@ -252,7 +253,7 @@ const VIEWS = {
   async support() {
     const [{ items: t }, { items: o }] = await Promise.all([api('GET', '/tickets'), api('GET', '/orders')]);
     $('#view').innerHTML = `<h2>Support</h2><div class="glass panel"><h3>New request</h3><div class="form"><label>Request type<select id="tc"><option value="general">General support</option><option value="installation">Installation</option><option value="amc">AMC / maintenance</option><option value="warranty">Warranty</option></select></label><label>Subject<input id="ts" maxlength="200"></label><label>Related order (optional)<select id="to"><option value="">None</option>${o.map(x => `<option value="${esc(x.id)}">Order ${esc(x.id.slice(0, 8))}</option>`).join('')}</select></label></div><label class="mt-12">Message<textarea id="tb" rows="4" maxlength="5000"></textarea></label><div class="row mt-12"><button class="btn" id="tnew">Send</button></div></div>`
-      + table(['Ticket', 'Type', 'Subject', 'Status', 'Updated', ''], t.map(x => `<tr><td>${esc(x.number)}</td><td>${esc(CAT[x.category] || 'General')}</td><td>${esc(x.subject)}</td><td>${pill(x.status)}</td><td>${when(x.updated_at)}</td><td><button class="btn s o" data-tkt="${esc(x.id)}">Open</button></td></tr>`), 'No support requests yet.');
+      + table(['Ticket', 'Type', 'Subject', 'Status', 'Updated', ''], t.map(x => `<tr><td>${esc(x.number)}</td><td>${esc(CAT[x.category] || 'General')}</td><td>${esc(x.subject)}</td><td>${tpill(x.status)}</td><td>${when(x.updated_at)}</td><td><button class="btn s o" data-tkt="${esc(x.id)}">Open</button></td></tr>`), 'No support requests yet.');
   },
   async profile() {
     me = await api('GET', '/me'); const v = k => esc(me[k] || '');
@@ -269,7 +270,7 @@ async function upload(path, file) {
 const nl = s => esc(s).replace(/\n/g, '<br>');
 async function showTicket(id) {
   const t = await api('GET', '/tickets/' + id), d = $('#dlg');
-  d.innerHTML = `<h3>${esc(t.number)} ${pill(t.status)}</h3><p class="muted">${esc(t.subject)}</p><div>${t.messages.map(m => `<div class="hit"><span><b>${m.staff ? 'Sri Ranga' : 'You'}</b> · ${when(m.created_at)}<br>${nl(m.body)}${m.file_id ? `<br><a target="_blank" rel="noopener" href="/api/v1/files/${esc(m.file_id)}">📎 ${esc(m.file_name)}</a>` : ''}</span></div>`).join('')}</div>`
+  d.innerHTML = `<h3>${esc(t.number)} ${tpill(t.status)}</h3><p class="muted">${esc(t.subject)}</p><div>${t.messages.map(m => `<div class="hit"><span><b>${m.staff ? 'Sri Ranga' : 'You'}</b> · ${when(m.created_at)}<br>${nl(m.body)}${m.file_id ? `<br><a target="_blank" rel="noopener" href="/api/v1/files/${esc(m.file_id)}">📎 ${esc(m.file_name)}</a>` : ''}</span></div>`).join('')}</div>`
     + (t.status === 'closed' ? '<p class="muted">This request is closed. Please open a new one if you need more help.</p>' : `<label class="mt-12">Reply<textarea id="tr" rows="3" maxlength="5000"></textarea></label><label>Attachment (PDF, PNG or JPG, max 5 MB)<input id="tf" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"></label><div class="row mt-12"><button class="btn" data-reply="${esc(id)}">Send reply</button><button class="btn o" data-close>Close</button></div>`);
   if (!d.open) openDlg(d);
 }

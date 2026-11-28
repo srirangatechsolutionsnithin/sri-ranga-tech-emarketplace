@@ -25,7 +25,7 @@ import { mountStorefront } from './storefront.js';
 import { mountPublicCallbacks, mountIntegrationRoutes } from './routes/integrations.js';
 import { openMfaSecret } from './mfaSecret.js';
 import { createAlerter } from './securityAlerts.js';
-import { totpStep, normaliseBackup, hashBackup, sha256, randomToken, safeEq, hashPassword, verifyPassword, passwordProblem, totpOk, can } from './security.js';
+import { totpStep, normaliseBackup, hashBackup, sha256, randomToken, safeEq, hashPassword, verifyPassword, passwordProblem, totpOk, can, PERMS } from './security.js';
 
 const ADMIN_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'admin');
 const ah = fn => (req, res, next) => fn(req, res, next).catch(next);
@@ -611,7 +611,8 @@ export function createApp() {
   const addMessage = async (c, t, user, staff, b) => {
     if (b.file_id && !(await c.query('SELECT 1 FROM ticket_files tf JOIN files f ON f.id=tf.file_id WHERE tf.file_id=$1 AND tf.ticket_id=$2 AND f.owner_id=$3', [b.file_id, t.id, user.id])).rowCount) return false;
     await c.query('INSERT INTO ticket_messages(ticket_id,author_id,staff,body,file_id) VALUES($1,$2,$3,$4,$5)', [t.id, user.id, staff, b.body, b.file_id ?? null]);
-    await c.query('UPDATE tickets SET status=$2, updated_at=now() WHERE id=$1', [t.id, staff ? 'pending_customer' : 'open']); return true;
+    if (staff) await c.query('UPDATE tickets SET status=$2, updated_at=now() WHERE id=$1', [t.id, 'pending_customer']);
+    else await c.query(`UPDATE tickets SET status=CASE WHEN status IN ('pending_customer','resolved') THEN 'open' ELSE status END, updated_at=now() WHERE id=$1`, [t.id]); return true;
   };
   app.post(`${V}/tickets`, auth, ah(async (req, res) => {
     const b = parse(z.object({ subject: z.string().trim().min(3).max(200), body: z.string().trim().min(1).max(5000), order_id: z.string().uuid().optional(), category: z.enum(['general', 'installation', 'amc', 'warranty']).default('general') }).strict(), req.body, res); if (!b) return;
@@ -625,10 +626,18 @@ export function createApp() {
     }); res.status(201).json(r);
   }));
   app.get(`${V}/tickets`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT id,number,subject,category,status,priority,created_at,updated_at FROM tickets WHERE user_id=$1 ORDER BY updated_at DESC LIMIT 100', [req.user.id])).rows })));
-  app.get(`${V}/admin/tickets`, need('ticket:read'), ah(async (_q, res) => res.json({ items: (await pool.query('SELECT t.id,t.number,t.subject,t.category,t.status,t.priority,t.created_at,t.updated_at,u.organisation,u.email FROM tickets t JOIN users u ON u.id=t.user_id ORDER BY (t.status IN (\'open\')) DESC, t.updated_at DESC LIMIT 200')).rows })));
+  const TK_STATUS = ['open', 'assigned', 'in_progress', 'pending_customer', 'waiting_supplier', 'resolved', 'closed'];
+  app.get(`${V}/admin/tickets`, need('ticket:read'), ah(async (req, res) => {
+    const q = parse(z.object({ status: z.enum(TK_STATUS).optional(), assigned: z.enum(['me', 'none']).optional() }).strict(), req.query, res); if (!q) return;
+    const w = [], p = []; if (q.status) { p.push(q.status); w.push(`t.status=$${p.length}`); } if (q.assigned === 'me') { p.push(req.user.id); w.push(`a.staff_id=$${p.length}`); } if (q.assigned === 'none') w.push('a.staff_id IS NULL');
+    res.json({ items: (await pool.query(`SELECT t.id,t.number,t.subject,t.category,t.status,t.priority,t.created_at,t.updated_at,u.organisation,u.email,a.staff_id assigned_to,s.email assigned_email FROM tickets t JOIN users u ON u.id=t.user_id LEFT JOIN ticket_assignments a ON a.ticket_id=t.id LEFT JOIN users s ON s.id=a.staff_id ${w.length ? 'WHERE ' + w.join(' AND ') : ''} ORDER BY (t.status IN ('open','assigned','in_progress')) DESC, t.updated_at DESC LIMIT 200`, p)).rows });
+  }));
+  app.get(`${V}/admin/ticket-assignees`, need('ticket:read'), ah(async (_q, res) => res.json({ items: (await pool.query(`SELECT id,email FROM users WHERE role = ANY($1) AND is_active ORDER BY email`, [Object.keys(PERMS).filter(r => can(r, 'ticket:write'))])).rows })));
   app.get(`${V}/tickets/:id`, auth, ah(async (req, res) => {
     const t = await ticketAccess(req, req.params.id); if (!t) return fail(res, 404, 'not_found');
-    t.messages = (await pool.query('SELECT m.id,m.staff,m.body,m.file_id,m.created_at,f.name file_name FROM ticket_messages m LEFT JOIN files f ON f.id=m.file_id WHERE m.ticket_id=$1 ORDER BY m.id', [t.id])).rows; res.json(t);
+    t.messages = (await pool.query('SELECT m.id,m.staff,m.body,m.file_id,m.created_at,f.name file_name FROM ticket_messages m LEFT JOIN files f ON f.id=m.file_id WHERE m.ticket_id=$1 ORDER BY m.id', [t.id])).rows;
+    if (can(req.user.role, 'ticket:read')) t.assigned_to = (await pool.query('SELECT a.staff_id id,u.email FROM ticket_assignments a JOIN users u ON u.id=a.staff_id WHERE a.ticket_id=$1', [t.id])).rows[0] ?? null;
+    res.json(t);
   }));
   app.post(`${V}/tickets/:id/files`, auth, rawUpload, ah(async (req, res) => {
     const t = await ticketAccess(req, req.params.id, true); if (!t) return fail(res, 404, 'not_found'); if (t.status === 'closed') return fail(res, 409, 'ticket_closed');
@@ -641,9 +650,18 @@ export function createApp() {
     ok ? res.status(201).json({ ok: true }) : fail(res, 400, 'invalid_attachment');
   }));
   app.patch(`${V}/admin/tickets/:id`, need('ticket:write'), ah(async (req, res) => {
-    const b = parse(z.object({ status: z.enum(['open', 'pending_customer', 'resolved', 'closed']).optional(), priority: z.enum(['normal', 'high']).optional() }).strict(), req.body, res); if (!b) return; if (!isId(req.params.id)) return fail(res, 404, 'not_found');
-    const r = await tx(async c => { const u = await c.query('UPDATE tickets SET status=COALESCE($2,status), priority=COALESCE($3,priority), updated_at=now() WHERE id=$1 RETURNING id', [req.params.id, b.status ?? null, b.priority ?? null]); if (u.rowCount) await audit(c, req.user.id, 'ticket.update', 'ticket', req.params.id, b); return u.rowCount; });
-    r ? res.json({ ok: true }) : fail(res, 404, 'not_found');
+    const b = parse(z.object({ status: z.enum(TK_STATUS).optional(), priority: z.enum(['normal', 'high']).optional(), assigned_to: z.string().uuid().nullable().optional() }).strict().refine(v => Object.keys(v).length > 0, { message: 'empty' }), req.body, res); if (!b) return; if (!isId(req.params.id)) return fail(res, 404, 'not_found');
+    const r = await tx(async c => {
+      const cur = (await c.query('SELECT status FROM tickets WHERE id=$1 FOR UPDATE', [req.params.id])).rows[0]; if (!cur) return { code: 404, error: 'not_found' };
+      if (b.assigned_to) { const st = (await c.query('SELECT role FROM users WHERE id=$1 AND is_active', [b.assigned_to])).rows[0]; if (!st || !can(st.role, 'ticket:write')) return { code: 400, error: 'invalid_assignee' }; }
+      let status = b.status ?? null; if (b.assigned_to && !status && cur.status === 'open') status = 'assigned'; // picking an owner moves a fresh ticket to Assigned
+      if (cur.status === 'closed' && status && status !== 'closed') return { code: 409, error: 'ticket_closed' };
+      await c.query('UPDATE tickets SET status=COALESCE($2,status), priority=COALESCE($3,priority), updated_at=now() WHERE id=$1', [req.params.id, status, b.priority ?? null]);
+      if (b.assigned_to === null) await c.query('DELETE FROM ticket_assignments WHERE ticket_id=$1', [req.params.id]);
+      else if (b.assigned_to) await c.query('INSERT INTO ticket_assignments(ticket_id,staff_id,assigned_by) VALUES($1,$2,$3) ON CONFLICT (ticket_id) DO UPDATE SET staff_id=$2, assigned_by=$3, assigned_at=now()', [req.params.id, b.assigned_to, req.user.id]);
+      await audit(c, req.user.id, 'ticket.update', 'ticket', req.params.id, { ...b, ...(status && !b.status ? { status } : {}) }); return { code: 200 };
+    });
+    r.code === 200 ? res.json({ ok: true }) : fail(res, r.code, r.error);
   }));
 
   // ---------- Credit notes and refunds (finance) ----------

@@ -36,6 +36,13 @@ Legend for the last column: **R** = regression risk if changed (L low, M medium,
 - Free first-year AMC: only with all five services (supply, installation, configuration, security, support), linked to a real non-cancelled order, at most one year, one per order. Enforced in the API and by the DB constraint `amc_free_requires_end_to_end`. Customers are shown it as "Free first year (end-to-end package)".
 - Hidden from customers: internal claim notes, visit internal notes, staff identities.
 
+## A3. Support ticket workflow (added after Phase 6)
+
+- Statuses: open, assigned, in progress, waiting for customer (stored as `pending_customer`, unchanged), waiting for supplier, resolved, closed. Migration 022 (down script provided) widens the CHECK and adds `ticket_assignments` (kept apart from `tickets` so customer queries never carry a staff id).
+- `PATCH /admin/tickets/:id` accepts `status`, `priority`, `assigned_to` (active staff who can work tickets, or null). Assigning a fresh ticket moves it to Assigned. A closed ticket cannot be re-opened by a status patch (409). `GET /admin/tickets?status=&assigned=me|none`, `GET /admin/ticket-assignees`.
+- A customer reply no longer drags an in-progress ticket back to Open; it only re-opens tickets that were waiting for the customer or resolved. A staff reply still sets waiting for customer.
+- Customers see the status; assignment is staff-only. Not done: ticket status emails, SLA timers, ticket history table (changes are in the audit log).
+
 ## B. Gaps against the master prompt (nothing below exists in the code today)
 
 - Organisations with several contacts and roles (administrator, purchaser, technical, accounts).
