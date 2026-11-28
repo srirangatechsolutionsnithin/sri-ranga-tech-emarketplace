@@ -33,6 +33,10 @@ No production system, credential or data was touched. The throw-away database li
 
 G-01 audit trail integrity and G-02/G-03 logging and export: addressed by migration 007 and `src/logging/*` per the later audit reports (not re-verified here). G-08 (reset guard) is now in place: `scripts/migrate.js` throws when `NODE_ENV=production`. G-05 plaintext TOTP secrets, G-09 lockout DoS, G-10 session life, G-12 proxy hops, G-14/G-15 dependency and infrastructure assessment: see the register for status; G-14 is now answered (0 known vulnerabilities today).
 
+### Warranty / AMC (Phase 6)
+
+Customer responses for `/warranties`, `/amc`, `/amc/:id` select columns explicitly and are tested for internal notes, claim notes, staff emails and id keys (`test/warranty-amc.test.js`). Another customer's AMC returns 404. Staff writes need `service:write`. The free-AMC policy is also a database CHECK, tested by inserting non-qualifying rows directly.
+
 ## 4. Not assessed
 
 Production server and nginx configuration, TLS settings, Cloudflare, backups and restore tests, SMTP provider settings, DNS, secrets storage, and any live-provider integration (GST, DigiLocker, eSign). No dynamic scan (ZAP, etc.) was run in this session.

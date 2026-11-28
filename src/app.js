@@ -791,12 +791,118 @@ export function createApp() {
     ]);
     const out2 = { from, to, sales: num(sales), orders_by_status: byStatus.rows, rfq: { ...num(rfq), conversion_bps: rfq.received ? divRound(rfq.converted * 10000, rfq.received) : null },
       outstanding: { ...num(out), oldest: out.oldest }, gst: { invoices: num(gstInv), credit_notes: num(gstCn), note: 'Totals of issued documents in the period. This is not a GST return.' } };
+    const IST = `(now() AT TIME ZONE 'Asia/Kolkata')::date`;
+    out2.service = { amc_due_60_days: (await pool.query(`SELECT a.number, coalesce(u.organisation,u.email) customer, a.plan, a.end_date::text end_date, a.renewal_status FROM amc_contracts a JOIN users u ON u.id=a.user_id WHERE a.end_date BETWEEN ${IST} AND ${IST} + 60 AND a.renewal_status NOT IN ('renewed','cancelled','lapsed') ORDER BY a.end_date, a.number LIMIT 50`)).rows, ...num(await one(`SELECT (SELECT count(*) FROM amc_contracts WHERE renewal_status NOT IN ('renewed','cancelled','lapsed') AND end_date >= ${IST})::int amc_active, (SELECT count(*) FROM amc_contracts WHERE plan='free_first_year' AND renewal_status<>'cancelled' AND end_date >= ${IST})::int free_first_year_active, (SELECT count(*) FROM warranty_records WHERE warranty_end BETWEEN ${IST} AND ${IST} + 60)::int warranties_expiring_60_days`, [])) };
     if (can(req.user.role, 'margin:read')) {
       const m = await one(`SELECT count(*)::int orders_counted, coalesce(sum(q.taxable_paise),0)::bigint revenue, coalesce(sum(c.cost),0)::bigint cost FROM orders o JOIN quotations q ON q.id=o.quotation_id JOIN LATERAL (SELECT sum(p.purchase_cost_paise) cost FROM order_procurement p WHERE p.order_id=o.id AND p.status<>'cancelled' AND p.purchase_cost_paise IS NOT NULL) c ON c.cost IS NOT NULL WHERE o.status<>'cancelled' AND ${D('o.created_at')}`);
       const rev = Number(m.revenue), cost = Number(m.cost);
       out2.margin = { orders_counted: m.orders_counted, orders_without_costs: sales.orders - m.orders_counted, revenue_ex_gst_paise: rev, cost_paise: cost, gross_profit_paise: rev - cost, margin_bps: rev > 0 ? divRound((rev - cost) * 10000, rev) : null, note: 'Only orders with a recorded purchase cost are counted; orders without one are listed separately.' };
     }
     res.json(out2);
+  }));
+  // ---------- Warranty and AMC (staff manage; customers read their own) ----------
+  const AMC_SERVICES = ['supply', 'installation', 'configuration', 'security', 'support'], AMC_STATUSES = ['active', 'renewal_due', 'renewed', 'lapsed', 'cancelled'];
+  const uid = z.string().uuid(), txt = n => z.string().trim().min(1).max(n);
+  const addYear = d => { const x = new Date(d + 'T00:00:00Z'); x.setUTCFullYear(x.getUTCFullYear() + 1); return x.toISOString().slice(0, 10); };
+  const whoFor = async (c, b) => { // customer from an order and/or an email; both must agree
+    let o = null; if (b.order_id) { o = (await c.query('SELECT id,user_id,status FROM orders WHERE id=$1', [b.order_id])).rows[0]; if (!o) return { error: 'unknown_order' }; }
+    let u = null; if (b.customer_email) { u = (await c.query(`SELECT id FROM users WHERE lower(email)=lower($1) AND role='customer' AND is_active`, [b.customer_email])).rows[0]; if (!u) return { error: 'unknown_customer' }; }
+    if (o && u && o.user_id !== u.id) return { error: 'customer_mismatch' }; const id = o?.user_id ?? u?.id; return id ? { user_id: id, order: o } : { error: 'customer_required' };
+  };
+  const warrantyZ = { customer_email: z.string().email().max(254).optional(), order_id: uid.optional(), sku: txt(60).optional(), product_name: txt(200), serial_number: txt(120).optional(), purchase_date: ymd.optional(), warranty_start: ymd, warranty_end: ymd, manufacturer_info: txt(1000).optional() };
+  const WARR_COLS = ['sku', 'product_name', 'serial_number', 'purchase_date', 'warranty_start', 'warranty_end', 'manufacturer_info'];
+  const WARR_STAFF = `SELECT w.id,w.user_id,coalesce(u.organisation,u.email) customer,u.email customer_email,w.order_id,w.sku,w.product_name,w.serial_number,w.purchase_date::text purchase_date,w.warranty_start::text warranty_start,w.warranty_end::text warranty_end,w.manufacturer_info,w.claim_status,w.claim_note,w.updated_at FROM warranty_records w JOIN users u ON u.id=w.user_id`;
+  const expiring = z.object({ expiring_in: z.coerce.number().int().min(0).max(730).optional() }).strict();
+  app.get(`${V}/admin/service/warranties`, need('service:read'), ah(async (req, res) => {
+    const q = parse(expiring, req.query, res); if (!q) return;
+    res.json({ items: (await pool.query(`${WARR_STAFF} ${q.expiring_in == null ? '' : `WHERE w.warranty_end BETWEEN (now() AT TIME ZONE 'Asia/Kolkata')::date AND (now() AT TIME ZONE 'Asia/Kolkata')::date + $1::int`} ORDER BY w.warranty_end, w.id LIMIT 300`, q.expiring_in == null ? [] : [q.expiring_in])).rows });
+  }));
+  app.post(`${V}/admin/service/warranties`, need('service:write'), ah(async (req, res) => {
+    const b = parse(z.object(warrantyZ).strict().refine(v => v.warranty_end >= v.warranty_start, { message: 'bad_dates' }), req.body, res); if (!b) return;
+    const r = await tx(async c => {
+      const w = await whoFor(c, b); if (w.error) return { code: 400, error: w.error };
+      const cols = WARR_COLS.filter(k => b[k] !== undefined);
+      const id = (await c.query(`INSERT INTO warranty_records(user_id,order_id,created_by${cols.map(k => ',' + k).join('')}) VALUES($1,$2,$3${cols.map((_, n) => `,$${n + 4}`).join('')}) RETURNING id`, [w.user_id, b.order_id ?? null, req.user.id, ...cols.map(k => b[k])])).rows[0].id;
+      await audit(c, req.user.id, 'warranty.create', 'warranty', id); return { code: 201, id };
+    });
+    r.code === 201 ? res.status(201).json({ id: r.id }) : fail(res, r.code, r.error);
+  }));
+  app.patch(`${V}/admin/service/warranties/:id`, need('service:write'), ah(async (req, res) => {
+    const b = parse(z.object({ product_name: txt(200).optional(), serial_number: txt(120).optional(), purchase_date: ymd.optional(), warranty_start: ymd.optional(), warranty_end: ymd.optional(), manufacturer_info: txt(1000).optional(), claim_status: z.enum(['none', 'claimed', 'in_progress', 'approved', 'rejected', 'resolved']).optional(), claim_note: txt(1000).optional() }).strict().refine(v => Object.keys(v).length > 0, { message: 'empty' }), req.body, res); if (!b) return;
+    if (!uid.safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const r = await tx(async c => {
+      const cur = (await c.query('SELECT warranty_start::text s, warranty_end::text e FROM warranty_records WHERE id=$1 FOR UPDATE', [req.params.id])).rows[0]; if (!cur) return { code: 404, error: 'not_found' };
+      if ((b.warranty_end ?? cur.e) < (b.warranty_start ?? cur.s)) return { code: 400, error: 'bad_dates' };
+      const cols = Object.keys(b); await c.query(`UPDATE warranty_records SET ${cols.map((k, n) => `${k}=$${n + 2}`).join(',')}, updated_at=now() WHERE id=$1`, [req.params.id, ...cols.map(k => b[k])]);
+      await audit(c, req.user.id, 'warranty.update', 'warranty', req.params.id, { fields: cols }); return { code: 200 };
+    });
+    r.code === 200 ? res.json({ ok: true }) : fail(res, r.code, r.error);
+  }));
+
+  const AMC_STAFF = `SELECT a.id,a.number,a.user_id,coalesce(u.organisation,u.email) customer,u.email customer_email,a.order_id,a.plan,a.services,a.start_date::text start_date,a.end_date::text end_date,a.installation_details,a.scope,a.exclusions,a.renewal_status,(SELECT count(*)::int FROM amc_devices d WHERE d.amc_id=a.id) devices,a.updated_at FROM amc_contracts a JOIN users u ON u.id=a.user_id`;
+  const amcZ = { customer_email: z.string().email().max(254).optional(), order_id: uid.optional(), plan: z.enum(['free_first_year', 'paid']), services: z.array(z.enum(AMC_SERVICES)).max(5).refine(a => new Set(a).size === a.length, 'duplicate_service'), start_date: ymd, end_date: ymd, installation_details: txt(2000).optional(), scope: txt(2000), exclusions: txt(2000).optional() };
+  const deviceZ = z.object({ description: txt(300), sku: txt(60).optional(), serial_number: txt(120).optional(), location: txt(200).optional() }).strict();
+  const addDevice = (c, amcId, d) => c.query('INSERT INTO amc_devices(amc_id,description,sku,serial_number,location) VALUES($1,$2,$3,$4,$5)', [amcId, d.description, d.sku ?? null, d.serial_number ?? null, d.location ?? null]);
+  app.get(`${V}/admin/service/amc`, need('service:read'), ah(async (req, res) => {
+    const q = parse(z.object({ expiring_in: z.coerce.number().int().min(0).max(730).optional(), renewal_status: z.enum(AMC_STATUSES).optional() }).strict(), req.query, res); if (!q) return;
+    const w = [], p = []; if (q.expiring_in != null) { p.push(q.expiring_in); w.push(`a.end_date BETWEEN (now() AT TIME ZONE 'Asia/Kolkata')::date AND (now() AT TIME ZONE 'Asia/Kolkata')::date + $${p.length}::int AND a.renewal_status NOT IN ('renewed','cancelled','lapsed')`); } if (q.renewal_status) { p.push(q.renewal_status); w.push(`a.renewal_status=$${p.length}`); }
+    res.json({ items: (await pool.query(`${AMC_STAFF} ${w.length ? 'WHERE ' + w.join(' AND ') : ''} ORDER BY a.end_date, a.number LIMIT 300`, p)).rows });
+  }));
+  app.get(`${V}/admin/service/amc/:id`, need('service:read'), ah(async (req, res) => {
+    if (!uid.safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const a = (await pool.query(`${AMC_STAFF} WHERE a.id=$1`, [req.params.id])).rows[0]; if (!a) return fail(res, 404, 'not_found');
+    a.device_list = (await pool.query('SELECT id,sku,description,serial_number,location FROM amc_devices WHERE amc_id=$1 ORDER BY created_at, id', [a.id])).rows;
+    a.visits = (await pool.query(`SELECT v.id,v.visit_date::text visit_date,v.status,v.summary,v.internal_note,u.email performed_by FROM amc_visits v LEFT JOIN users u ON u.id=v.performed_by WHERE v.amc_id=$1 ORDER BY v.visit_date, v.created_at`, [a.id])).rows; res.json(a);
+  }));
+  app.post(`${V}/admin/service/amc`, need('service:write'), ah(async (req, res) => {
+    const b = parse(z.object({ ...amcZ, devices: z.array(deviceZ).max(100).optional() }).strict().refine(v => v.end_date > v.start_date, { message: 'bad_dates' }), req.body, res); if (!b) return;
+    if (b.plan === 'free_first_year') { // the owner's policy: free only for the end-to-end package, tied to a real order, for at most one year
+      if (!b.order_id) return fail(res, 400, 'order_required'); if (!AMC_SERVICES.every(s => b.services.includes(s))) return fail(res, 400, 'not_eligible_for_free_amc'); if (b.end_date > addYear(b.start_date)) return fail(res, 400, 'free_amc_max_one_year');
+    }
+    const r = await tx(async c => {
+      const w = await whoFor(c, b); if (w.error) return { code: 400, error: w.error };
+      if (b.plan === 'free_first_year' && w.order.status === 'cancelled') return { code: 409, error: 'order_cancelled' };
+      if (b.plan === 'free_first_year' && (await c.query(`SELECT 1 FROM amc_contracts WHERE order_id=$1 AND plan='free_first_year' AND renewal_status<>'cancelled'`, [b.order_id])).rowCount) return { code: 409, error: 'free_amc_already_recorded' };
+      const number = `SRTS-AMC-${cy()}-${await nextNo(c, 'amc-cy-' + cy(), 5)}`;
+      const id = (await c.query('INSERT INTO amc_contracts(number,user_id,order_id,plan,services,start_date,end_date,installation_details,scope,exclusions,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id', [number, w.user_id, b.order_id ?? null, b.plan, b.services, b.start_date, b.end_date, b.installation_details ?? null, b.scope, b.exclusions ?? null, req.user.id])).rows[0].id;
+      for (const d of b.devices ?? []) await addDevice(c, id, d);
+      await audit(c, req.user.id, 'amc.create', 'amc', id, { number, plan: b.plan }); return { code: 201, id, number };
+    });
+    r.code === 201 ? res.status(201).json({ id: r.id, number: r.number }) : fail(res, r.code, r.error);
+  }));
+  app.patch(`${V}/admin/service/amc/:id`, need('service:write'), ah(async (req, res) => {
+    const b = parse(z.object({ scope: txt(2000).optional(), exclusions: txt(2000).optional(), installation_details: txt(2000).optional(), renewal_status: z.enum(AMC_STATUSES).optional() }).strict().refine(v => Object.keys(v).length > 0, { message: 'empty' }), req.body, res); if (!b) return;
+    if (!uid.safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const r = await tx(async c => {
+      if (!(await c.query('SELECT 1 FROM amc_contracts WHERE id=$1 FOR UPDATE', [req.params.id])).rowCount) return 404; const cols = Object.keys(b);
+      await c.query(`UPDATE amc_contracts SET ${cols.map((k, n) => `${k}=$${n + 2}`).join(',')}, updated_at=now() WHERE id=$1`, [req.params.id, ...cols.map(k => b[k])]); await audit(c, req.user.id, 'amc.update', 'amc', req.params.id, { fields: cols }); return 200;
+    });
+    r === 200 ? res.json({ ok: true }) : fail(res, 404, 'not_found');
+  }));
+  app.post(`${V}/admin/service/amc/:id/devices`, need('service:write'), ah(async (req, res) => {
+    const b = parse(deviceZ, req.body, res); if (!b) return; if (!uid.safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const r = await tx(async c => { if (!(await c.query('SELECT 1 FROM amc_contracts WHERE id=$1 FOR UPDATE', [req.params.id])).rowCount) return 404; await addDevice(c, req.params.id, b); await audit(c, req.user.id, 'amc.device', 'amc', req.params.id); return 201; });
+    r === 201 ? res.status(201).json({ ok: true }) : fail(res, 404, 'not_found');
+  }));
+  const visitZ = { visit_date: ymd, status: z.enum(['scheduled', 'completed', 'cancelled']).optional(), summary: txt(2000).optional(), internal_note: txt(2000).optional() };
+  app.post(`${V}/admin/service/amc/:id/visits`, need('service:write'), ah(async (req, res) => {
+    const b = parse(z.object(visitZ).strict(), req.body, res); if (!b) return; if (!uid.safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const r = await tx(async c => { if (!(await c.query('SELECT 1 FROM amc_contracts WHERE id=$1 FOR UPDATE', [req.params.id])).rowCount) return null; const id = (await c.query('INSERT INTO amc_visits(amc_id,visit_date,status,summary,internal_note,performed_by) VALUES($1,$2,$3,$4,$5,$6) RETURNING id', [req.params.id, b.visit_date, b.status ?? 'scheduled', b.summary ?? null, b.internal_note ?? null, req.user.id])).rows[0].id; await audit(c, req.user.id, 'amc.visit', 'amc', req.params.id, { visit: id }); return id; });
+    r ? res.status(201).json({ id: r }) : fail(res, 404, 'not_found');
+  }));
+  app.patch(`${V}/admin/service/visits/:id`, need('service:write'), ah(async (req, res) => {
+    const b = parse(z.object({ ...visitZ, visit_date: ymd.optional() }).strict().refine(v => Object.keys(v).length > 0, { message: 'empty' }), req.body, res); if (!b) return; if (!uid.safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const r = await tx(async c => { if (!(await c.query('SELECT 1 FROM amc_visits WHERE id=$1 FOR UPDATE', [req.params.id])).rowCount) return 404; const cols = Object.keys(b); await c.query(`UPDATE amc_visits SET ${cols.map((k, n) => `${k}=$${n + 2}`).join(',')}, performed_by=$${cols.length + 2}, updated_at=now() WHERE id=$1`, [req.params.id, ...cols.map(k => b[k]), req.user.id]); await audit(c, req.user.id, 'amc.visit', 'visit', req.params.id, { fields: cols }); return 200; });
+    r === 200 ? res.json({ ok: true }) : fail(res, 404, 'not_found');
+  }));
+  // Customer side: own records only; staff identities, internal notes and claim notes are never selected.
+  app.get(`${V}/warranties`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT id,sku,product_name,serial_number,purchase_date::text purchase_date,warranty_start::text warranty_start,warranty_end::text warranty_end,manufacturer_info,claim_status FROM warranty_records WHERE user_id=$1 ORDER BY warranty_end, id`, [req.user.id])).rows })));
+  app.get(`${V}/amc`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT a.id,a.number,a.plan,a.start_date::text start_date,a.end_date::text end_date,a.renewal_status,(SELECT count(*)::int FROM amc_devices d WHERE d.amc_id=a.id) devices FROM amc_contracts a WHERE a.user_id=$1 ORDER BY a.end_date, a.number`, [req.user.id])).rows })));
+  app.get(`${V}/amc/:id`, auth, ah(async (req, res) => {
+    if (!uid.safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const a = (await pool.query(`SELECT id,number,plan,services,start_date::text start_date,end_date::text end_date,installation_details,scope,exclusions,renewal_status FROM amc_contracts WHERE id=$1 AND user_id=$2`, [req.params.id, req.user.id])).rows[0]; if (!a) return fail(res, 404, 'not_found');
+    a.devices = (await pool.query('SELECT description,sku,serial_number,location FROM amc_devices WHERE amc_id=$1 ORDER BY created_at, id', [a.id])).rows;
+    a.visits = (await pool.query('SELECT visit_date::text visit_date,status,summary FROM amc_visits WHERE amc_id=$1 ORDER BY visit_date, created_at', [a.id])).rows; res.json(a);
   }));
   // One order with its progress. Customers receive their own order only, with statuses and times; staff also see who changed what and the notes.
   app.get(`${V}/orders/:id`, auth, ah(async (req, res) => {
@@ -816,7 +922,7 @@ export function createApp() {
   const staff = (req, res, next) => !req.user ? fail(res, 401, 'unauthenticated') : req.user.role === 'customer' ? (deny(req), fail(res, 403, 'forbidden')) : next();
   app.get(`${V}/admin/stats`, staff, ah(async (_q, res) => res.json((await pool.query(`SELECT
     (SELECT count(*) FROM rfqs WHERE status='submitted') pending_rfqs, (SELECT count(*) FROM quotations WHERE status='draft') draft_quotations, (SELECT count(*) FROM quotations WHERE status='sent') open_quotations,
-    (SELECT count(*) FROM orders WHERE status NOT IN ('delivered','installation_completed','completed','cancelled')) open_orders, (SELECT count(*) FROM orders WHERE payment_status='unpaid' AND status<>'cancelled') unpaid_orders,
+    (SELECT count(*) FROM orders WHERE status NOT IN ('delivered','installation_completed','completed','cancelled')) open_orders, (SELECT count(*) FROM orders WHERE payment_status='unpaid' AND status<>'cancelled') unpaid_orders, (SELECT count(*) FROM amc_contracts WHERE renewal_status NOT IN ('renewed','cancelled','lapsed') AND end_date BETWEEN (now() AT TIME ZONE 'Asia/Kolkata')::date AND (now() AT TIME ZONE 'Asia/Kolkata')::date + 30) amc_due_30d,
     (SELECT coalesce(sum(total_paise),0)::bigint FROM invoices) invoiced_paise, (SELECT count(*) FROM users WHERE role='customer') customers`)).rows[0])));
   app.get(`${V}/admin/rfqs/:id/quotations`, need('quotation:read'), ah(async (req, res) => { if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found'); res.json({ items: (await pool.query('SELECT id,number,revision,status,total_paise,valid_until,created_at,change_note,revision_note,responded_at FROM quotations WHERE rfq_id=$1 ORDER BY revision DESC', [req.params.id])).rows }); }));
 
