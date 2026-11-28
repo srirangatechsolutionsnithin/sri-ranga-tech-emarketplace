@@ -25,7 +25,7 @@ Legend for the last column: **R** = regression risk if changed (L low, M medium,
 | 15 | Compliance logging | admin Audit log | `GET /admin/audit`, log-export requests | `audit_events` (hash chain), `log_export_requests` | none | Tamper-evident audit, export with manifest | Operator procedures documented in `docs/compliance/` | None now | M |
 | 16 | Planning tools | storefront `v-tools`: Network infrastructure builder, Wireless planning assistant, CCTV storage calculator, Server and storage sizing, Firewall selection assistant, Book a free network audit | none (client-side) | none | none | Client-side calculators and an audit request form (Formspree is allowed in the storefront CSP `connect-src`) | Assumptions and "preliminary, not a survey" wording not yet verified tool by tool; no BOM-to-RFQ hand-off checked; audit form posts to a third party | Review each tool's maths against the master prompt lists | L |
 | 17 | Legal pages | `legal/*.html` | `GET /legal/:name` | none | none | Six policy pages with consent links | **22 unresolved placeholders** (see section B) | Owner decisions needed | L |
-| 18 | Mail | n/a | outbox written inside transactions | `outbox` | SMTP | Verification, reset, quotation-sent, ticket reply, erasure-request mails | Delivery is by a separate script; failure handling and duplicate suppression not verified | Review `scripts/send-mail.js` | M |
+| 18 | Mail | n/a | outbox written inside transactions | `outbox` | SMTP | Verification, reset, quotation-sent, ticket reply, erasure-request mails | Delivery is by a separate script (`npm run mail`). More notifications, duplicate suppression and failure logging: see A5 | Review `scripts/send-mail.js` | M |
 | 19 | **Sub-navigation row** (new this session) | all three headers, `subnav.js` | none | none | none | Left-aligned section tabs below the header with arrows at both ends | Verified in headless Chrome at 1440, 820 and 390 px for all three surfaces | n/a | L |
 
 ## A2. Warranty and AMC (added in Phase 6)
@@ -41,7 +41,7 @@ Legend for the last column: **R** = regression risk if changed (L low, M medium,
 - Statuses: open, assigned, in progress, waiting for customer (stored as `pending_customer`, unchanged), waiting for supplier, resolved, closed. Migration 022 (down script provided) widens the CHECK and adds `ticket_assignments` (kept apart from `tickets` so customer queries never carry a staff id).
 - `PATCH /admin/tickets/:id` accepts `status`, `priority`, `assigned_to` (active staff who can work tickets, or null). Assigning a fresh ticket moves it to Assigned. A closed ticket cannot be re-opened by a status patch (409). `GET /admin/tickets?status=&assigned=me|none`, `GET /admin/ticket-assignees`.
 - A customer reply no longer drags an in-progress ticket back to Open; it only re-opens tickets that were waiting for the customer or resolved. A staff reply still sets waiting for customer.
-- Customers see the status; assignment is staff-only. Not done: ticket status emails, SLA timers, ticket history table (changes are in the audit log).
+- Customers see the status; assignment is staff-only. Resolved/closed emails: see A5. Not done: SLA timers, ticket history table (changes are in the audit log).
 
 ## A4. Price classification (added after the ticket workflow)
 
@@ -50,10 +50,31 @@ Legend for the last column: **R** = regression risk if changed (L low, M medium,
 - `PUT /admin/products/:sku` accepts `price_type` and `price_verified_on`; a price is never dropped silently (changing to a non-price type requires clearing the price in the same request: 400 `price_not_allowed`; `indicative` needs a price: 400 `price_required`).
 - The storefront wording changed from "list" to "indicative price". The storefront catalogue is still the embedded static data, so it shows no verification date until it is served from the API.
 
+## A5. Customer notifications (added after price classification)
+
+All are queued in the outbox inside the same transaction as the change they report (`src/notify.js`); the existing provider, `MAIL_FROM` identity and `scripts/send-mail.js` worker are unchanged. Migration 024 adds `outbox.dedupe_key` (unique when set) so an event is queued at most once.
+
+| Notification | Trigger |
+|---|---|
+| Account verification, password reset | unchanged |
+| Request received | `POST /rfqs` |
+| Request status (under review, checking supplier prices, checking availability, preparing quotation, expired, closed) | every real RFQ status change; "quoted", revision, rejected and converted are not emailed because they have their own email or are the customer's own action |
+| Quotation sent | unchanged |
+| Quotation expiring (3 days) / expired | worker loop (`queueDueNotices`) |
+| Quotation accepted + order confirmed | one email when the customer accepts |
+| Payment received | payment verified or webhook amount matches; never for an amount mismatch |
+| Dispatched (carrier, tracking number, expected delivery if set) / delivered | `PATCH /admin/orders/:id/status` |
+| Support request resolved / closed | `PATCH /admin/tickets/:id`; staff replies were already emailed |
+| Warranty claim update | claim status changes; the internal claim note is never included |
+| AMC reminder | once at 60 days and once at 30 days before the end date (active or renewal-due contracts only) |
+| Warranty ending soon | 30 days before the end date |
+
+Delivery failures: each failure is stored in `outbox.last_error`, retried up to 5 times, logged as `mail_failed` / `mail_gave_up` (no recipient, body or SMTP setting in the log), and counted on the admin Overview ("Emails that could not be sent"). Not done: customer email preferences or unsubscribe for non-essential reminders, status emails to staff, a retry button for emails that gave up. The time-based notices run only while the mail worker (`npm run mail`, the `mail` service in `deploy/docker-compose.prod.yml`) is running.
+
 ## B. Gaps against the master prompt (nothing below exists in the code today)
 
 - Organisations with several contacts and roles (administrator, purchaser, technical, accounts).
-- Warranty/AMC gaps: no renewal reminder emails, customers cannot raise a claim themselves (they raise a support ticket), no organisation-level view. Records are created by staff only. (The warranty/AMC records themselves now exist: see the Warranty & AMC section below.)
+- Warranty/AMC gaps: AMC and warranty reminders: see A5. Customers cannot raise a claim themselves (they raise a support ticket), no organisation-level view. Records are created by staff only. (The warranty/AMC records themselves now exist: see the Warranty & AMC section below.)
 - Procurement: tracking per order exists since migration 020 (staff only). Still missing: supplier purchase-order documents, receipt against stock, and a supplier price history.
 - Reports: sales, gross margin, RFQ conversion, outstanding payments, fulfilment and a GST totals summary exist since this branch. Still missing: product performance, supplier performance, AMC renewals, saved or exported reports.
 - Margin calculator exists (internal, finance only). Costs are entered excluding GST; input tax credit is not modelled.

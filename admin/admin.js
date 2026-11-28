@@ -223,7 +223,7 @@ const pill = s => `<span class="pill ${esc(s)}">${esc(String(s).replace(/_/g, ' 
 
 const VIEWS = {
   async overview() {
-    const s = await api('GET', '/admin/stats'), t = [['Pending RFQs', s.pending_rfqs], ['Draft quotations', s.draft_quotations], ['Quotations awaiting customer', s.open_quotations], ['Open orders', s.open_orders], ['Unpaid orders', s.unpaid_orders], ['Invoiced to date', inr(s.invoiced_paise)], ['Customers', s.customers]];
+    const s = await api('GET', '/admin/stats'), t = [['Pending RFQs', s.pending_rfqs], ['Draft quotations', s.draft_quotations], ['Quotations awaiting customer', s.open_quotations], ['Open orders', s.open_orders], ['Unpaid orders', s.unpaid_orders], ['Invoiced to date', inr(s.invoiced_paise)], ['Customers', s.customers], ...(Number(s.mail_failed) > 0 ? [['Emails that could not be sent', s.mail_failed]] : [])];
     $('#view').innerHTML = `<h2>Overview</h2><div class="grid ov">${t.map(([a, b]) => `<div class="glass tile"><b>${esc(b)}</b><span>${a}</span></div>`).join('')}</div><p class="muted panel glass">Figures come straight from the database. Nothing here is estimated.</p>`;
   },
   async rfqs() {

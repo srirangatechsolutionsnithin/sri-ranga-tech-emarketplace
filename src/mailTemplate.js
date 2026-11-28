@@ -8,7 +8,7 @@ const LOGO_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 
 let logoBuf = null; try { logoBuf = fs.readFileSync(LOGO_FILE); } catch { /* no logo file: the header falls back to the name only */ }
 const CID = 'srts-logo@sri-ranga';
 // What the message is about, read from its subject, so each kind carries a label like "TAX INVOICE" on the invoice.
-export const mailKind = subject => /verify/i.test(subject) ? 'ACCOUNT VERIFICATION' : /reset/i.test(subject) ? 'PASSWORD RESET' : /security alert/i.test(subject) ? 'SECURITY ALERT'
+export const mailKind = subject => /^we received your request|^your request .* is now:/i.test(subject) ? 'REQUEST UPDATE' : /^(order confirmed|your order has been)/i.test(subject) ? 'ORDER UPDATE' : /^payment received/i.test(subject) ? 'PAYMENT' : /^warranty/i.test(subject) ? 'WARRANTY' : /^amc /i.test(subject) ? 'AMC' : /^your quotation .* (expires soon|has expired)/i.test(subject) ? 'QUOTATION' : /verify/i.test(subject) ? 'ACCOUNT VERIFICATION' : /reset/i.test(subject) ? 'PASSWORD RESET' : /security alert/i.test(subject) ? 'SECURITY ALERT'
   : /ticket|update on|support/i.test(subject) ? 'SUPPORT TICKET' : /quotation/i.test(subject) ? 'QUOTATION' : /invoice|credit note|refund/i.test(subject) ? 'ACCOUNTS' : /erasure|privacy|export/i.test(subject) ? 'PRIVACY REQUEST' : 'NOTIFICATION';
 // "Label: value" lines become detail rows (never URLs); every other line is a paragraph.
 const KV = /^([A-Za-z][A-Za-z0-9 ]{1,28}):\s+(\S.*)$/;

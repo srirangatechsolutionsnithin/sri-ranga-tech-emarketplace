@@ -25,6 +25,7 @@ import { mountStorefront } from './storefront.js';
 import { mountPublicCallbacks, mountIntegrationRoutes } from './routes/integrations.js';
 import { openMfaSecret } from './mfaSecret.js';
 import { createAlerter } from './securityAlerts.js';
+import { rfqReceived, rfqStatus, orderConfirmed, paymentReceived, orderStatus, ticketStatus, warrantyClaim } from './notify.js';
 import { totpStep, normaliseBackup, hashBackup, sha256, randomToken, safeEq, hashPassword, verifyPassword, passwordProblem, totpOk, can, PERMS } from './security.js';
 
 const ADMIN_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'admin');
@@ -47,7 +48,8 @@ const RFQ_FLOW = {
 const setRfqStatus = async (c, rfqId, to, actor, note) => {
   const from = (await c.query('SELECT status FROM rfqs WHERE id=$1 FOR UPDATE', [rfqId])).rows[0]?.status; if (!from || from === to) return false;
   await c.query('UPDATE rfqs SET status=$2 WHERE id=$1', [rfqId, to]);
-  await c.query('INSERT INTO rfq_status_history(rfq_id,from_status,to_status,actor,note) VALUES($1,$2,$3,$4,$5)', [rfqId, from, to, actor ?? null, note ?? null]); return true;
+  const hid = (await c.query('INSERT INTO rfq_status_history(rfq_id,from_status,to_status,actor,note) VALUES($1,$2,$3,$4,$5) RETURNING id', [rfqId, from, to, actor ?? null, note ?? null])).rows[0].id;
+  await rfqStatus(c, rfqId, to, hid); return true; // the customer is told about the statuses that matter to them (the staff note is never included)
 };
 const audit = (c, actor, action, entity, id, detail) => c.query('INSERT INTO audit_log(actor,action,entity,entity_id,detail) VALUES($1,$2,$3,$4,$5)', [actor, action, entity, id, detail ?? null]);
 const fy = (d = new Date()) => { const y = d.getUTCMonth() >= 3 ? d.getUTCFullYear() : d.getUTCFullYear() - 1; return `${y}-${String(y + 1).slice(2)}`; };
@@ -62,6 +64,7 @@ async function markPaid(c, { orderId, paymentId, amount, provider }) {
   if (!ins.rowCount) return 'duplicate';
   const u = await c.query(`UPDATE orders SET payment_status='paid', status=CASE WHEN status='pending_payment' THEN 'confirmed' ELSE status END WHERE id=$1 AND total_paise=$2 AND payment_status='unpaid'`, [orderId, amount]);
   await audit(c, null, u.rowCount ? 'payment.captured' : 'payment.mismatch', 'order', orderId, { provider, payment: paymentId, amount });
+  if (u.rowCount) await paymentReceived(c, orderId);
   return u.rowCount ? 'paid' : 'mismatch';
 }
 // Keep orders.payment_status in step with the refunds that are pending or processed.
@@ -137,6 +140,7 @@ export function createApp() {
       if (e.event === 'payment.captured' && e.order_id) {
         const u = await c.query(`UPDATE orders SET payment_status='paid', status=CASE WHEN status='pending_payment' THEN 'confirmed' ELSE status END WHERE id=$1 AND total_paise=$2 AND payment_status='unpaid'`, [e.order_id, e.amount_paise]);
         await audit(c, null, u.rowCount ? 'payment.captured' : 'payment.mismatch', 'order', e.order_id, { event: e.id, amount: e.amount_paise });
+        if (u.rowCount) await paymentReceived(c, e.order_id);
       }
       return { duplicate: false };
     });
@@ -440,7 +444,7 @@ export function createApp() {
       const number = `SRTS-RFQ-${cy()}-${await nextNo(c, 'rfq-cy-' + cy(), 5)}`; // earlier RFQs keep their SRTS/RFQ/<fy>/<n> numbers
       const id = (await c.query('INSERT INTO rfqs(number,user_id,delivery_location,gstin,place_of_supply,installation,notes) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id', [number, req.user.id, b.delivery_location, b.gstin ?? null, pos, b.installation, b.notes ?? null])).rows[0].id;
       for (const [sku, qty] of merged) await c.query('INSERT INTO rfq_items(rfq_id,sku,qty) VALUES($1,$2,$3)', [id, sku, qty]);
-      await audit(c, req.user.id, 'rfq.create', 'rfq', id, { number }); return { id, number };
+      await audit(c, req.user.id, 'rfq.create', 'rfq', id, { number }); await rfqReceived(c, id); return { id, number };
     });
     r ? res.status(201).json(r) : fail(res, 400, 'unknown_sku');
   }));
@@ -540,7 +544,7 @@ export function createApp() {
       if (b.decision === 'reject') { await c.query(`UPDATE quotations SET status='rejected', responded_at=now() WHERE id=$1`, [q.id]); await setRfqStatus(c, q.rfq_id, 'rejected', req.user.id, `Customer rejected ${q.number}`); await audit(c, req.user.id, 'quotation.reject', 'quotation', q.id); return { code: 200, body: { status: 'rejected' } }; }
       await c.query(`UPDATE quotations SET status='accepted', responded_at=now() WHERE id=$1`, [q.id]);
       const o = (await c.query('INSERT INTO orders(user_id,quotation_id,total_paise) VALUES($1,$2,$3) RETURNING id', [req.user.id, q.id, Math.floor((q.total_paise + 50) / 100) * 100])).rows[0];
-      await setRfqStatus(c, q.rfq_id, 'converted_to_order', req.user.id, `Customer accepted ${q.number}; order created`); await audit(c, req.user.id, 'quotation.accept', 'quotation', q.id, { order: o.id }); return { code: 200, body: { status: 'accepted', order_id: o.id } };
+      await setRfqStatus(c, q.rfq_id, 'converted_to_order', req.user.id, `Customer accepted ${q.number}; order created`); await audit(c, req.user.id, 'quotation.accept', 'quotation', q.id, { order: o.id }); await orderConfirmed(c, o.id); return { code: 200, body: { status: 'accepted', order_id: o.id } };
     });
     r.code === 200 ? res.json(r.body) : fail(res, r.code, r.error ?? 'not_found');
   }));
@@ -668,7 +672,8 @@ export function createApp() {
       await c.query('UPDATE tickets SET status=COALESCE($2,status), priority=COALESCE($3,priority), updated_at=now() WHERE id=$1', [req.params.id, status, b.priority ?? null]);
       if (b.assigned_to === null) await c.query('DELETE FROM ticket_assignments WHERE ticket_id=$1', [req.params.id]);
       else if (b.assigned_to) await c.query('INSERT INTO ticket_assignments(ticket_id,staff_id,assigned_by) VALUES($1,$2,$3) ON CONFLICT (ticket_id) DO UPDATE SET staff_id=$2, assigned_by=$3, assigned_at=now()', [req.params.id, b.assigned_to, req.user.id]);
-      await audit(c, req.user.id, 'ticket.update', 'ticket', req.params.id, { ...b, ...(status && !b.status ? { status } : {}) }); return { code: 200 };
+      await audit(c, req.user.id, 'ticket.update', 'ticket', req.params.id, { ...b, ...(status && !b.status ? { status } : {}) });
+      if (status && status !== cur.status) await ticketStatus(c, req.params.id, status, Date.now()); return { code: 200 };
     });
     r.code === 200 ? res.json({ ok: true }) : fail(res, r.code, r.error);
   }));
@@ -740,7 +745,7 @@ export function createApp() {
       const o = (await c.query('SELECT status FROM orders WHERE id=$1 FOR UPDATE', [req.params.id])).rows[0]; if (!o) return 404;
       if (!(NEXT[o.status] || []).includes(b.status)) return 409;
       await c.query(`SELECT set_config('srts.actor',$1,true), set_config('srts.note',$2,true)`, [req.user.id, b.note ?? '']); // read by the order-status history trigger
-      await c.query('UPDATE orders SET status=$1 WHERE id=$2', [b.status, req.params.id]); await setTracking(c, req.params.id, b); await audit(c, req.user.id, 'order.status', 'order', req.params.id, { from: o.status, to: b.status }); return 200;
+      await c.query('UPDATE orders SET status=$1 WHERE id=$2', [b.status, req.params.id]); await setTracking(c, req.params.id, b); await audit(c, req.user.id, 'order.status', 'order', req.params.id, { from: o.status, to: b.status }); await orderStatus(c, req.params.id, b.status); return 200;
     });
     r === 200 ? res.json({ ok: true }) : fail(res, r, r === 404 ? 'not_found' : 'invalid_transition');
   }));
@@ -858,10 +863,11 @@ export function createApp() {
     const b = parse(z.object({ product_name: txt(200).optional(), serial_number: txt(120).optional(), purchase_date: ymd.optional(), warranty_start: ymd.optional(), warranty_end: ymd.optional(), manufacturer_info: txt(1000).optional(), claim_status: z.enum(['none', 'claimed', 'in_progress', 'approved', 'rejected', 'resolved']).optional(), claim_note: txt(1000).optional() }).strict().refine(v => Object.keys(v).length > 0, { message: 'empty' }), req.body, res); if (!b) return;
     if (!uid.safeParse(req.params.id).success) return fail(res, 404, 'not_found');
     const r = await tx(async c => {
-      const cur = (await c.query('SELECT warranty_start::text s, warranty_end::text e FROM warranty_records WHERE id=$1 FOR UPDATE', [req.params.id])).rows[0]; if (!cur) return { code: 404, error: 'not_found' };
+      const cur = (await c.query('SELECT warranty_start::text s, warranty_end::text e, claim_status cs FROM warranty_records WHERE id=$1 FOR UPDATE', [req.params.id])).rows[0]; if (!cur) return { code: 404, error: 'not_found' };
       if ((b.warranty_end ?? cur.e) < (b.warranty_start ?? cur.s)) return { code: 400, error: 'bad_dates' };
       const cols = Object.keys(b); await c.query(`UPDATE warranty_records SET ${cols.map((k, n) => `${k}=$${n + 2}`).join(',')}, updated_at=now() WHERE id=$1`, [req.params.id, ...cols.map(k => b[k])]);
-      await audit(c, req.user.id, 'warranty.update', 'warranty', req.params.id, { fields: cols }); return { code: 200 };
+      await audit(c, req.user.id, 'warranty.update', 'warranty', req.params.id, { fields: cols });
+      if (b.claim_status && b.claim_status !== cur.cs) await warrantyClaim(c, req.params.id, b.claim_status, Date.now()); return { code: 200 };
     });
     r.code === 200 ? res.json({ ok: true }) : fail(res, r.code, r.error);
   }));
@@ -949,7 +955,7 @@ export function createApp() {
   const staff = (req, res, next) => !req.user ? fail(res, 401, 'unauthenticated') : req.user.role === 'customer' ? (deny(req), fail(res, 403, 'forbidden')) : next();
   app.get(`${V}/admin/stats`, staff, ah(async (_q, res) => res.json((await pool.query(`SELECT
     (SELECT count(*) FROM rfqs WHERE status='submitted') pending_rfqs, (SELECT count(*) FROM quotations WHERE status='draft') draft_quotations, (SELECT count(*) FROM quotations WHERE status='sent') open_quotations,
-    (SELECT count(*) FROM orders WHERE status NOT IN ('delivered','installation_completed','completed','cancelled')) open_orders, (SELECT count(*) FROM orders WHERE payment_status='unpaid' AND status<>'cancelled') unpaid_orders, (SELECT count(*) FROM amc_contracts WHERE renewal_status NOT IN ('renewed','cancelled','lapsed') AND end_date BETWEEN (now() AT TIME ZONE 'Asia/Kolkata')::date AND (now() AT TIME ZONE 'Asia/Kolkata')::date + 30) amc_due_30d,
+    (SELECT count(*) FROM outbox WHERE sent_at IS NULL AND attempts>=5) mail_failed, (SELECT count(*) FROM orders WHERE status NOT IN ('delivered','installation_completed','completed','cancelled')) open_orders, (SELECT count(*) FROM orders WHERE payment_status='unpaid' AND status<>'cancelled') unpaid_orders, (SELECT count(*) FROM amc_contracts WHERE renewal_status NOT IN ('renewed','cancelled','lapsed') AND end_date BETWEEN (now() AT TIME ZONE 'Asia/Kolkata')::date AND (now() AT TIME ZONE 'Asia/Kolkata')::date + 30) amc_due_30d,
     (SELECT coalesce(sum(total_paise),0)::bigint FROM invoices) invoiced_paise, (SELECT count(*) FROM users WHERE role='customer') customers`)).rows[0])));
   app.get(`${V}/admin/rfqs/:id/quotations`, need('quotation:read'), ah(async (req, res) => { if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found'); res.json({ items: (await pool.query('SELECT id,number,revision,status,total_paise,valid_until,created_at,change_note,revision_note,responded_at FROM quotations WHERE rfq_id=$1 ORDER BY revision DESC', [req.params.id])).rows }); }));
 
