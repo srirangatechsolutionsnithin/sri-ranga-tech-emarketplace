@@ -7,7 +7,7 @@ const PUBLIC = new Set(['POST /api/v1/auth/register', 'POST /api/v1/auth/verify-
   // government-API integrations: intentionally public, each authenticated by something other than a session (HMAC signature, single-use state + PKCE) or reveals only on/off
   'POST /api/v1/esign/callback', 'GET /api/v1/digilocker/callback', 'POST /api/v1/digilocker/login/start', 'GET /api/v1/digilocker/availability',
   // static public pages served by src/storefront.js (no data, no session): the storefront and the six policy pages
-  'GET /', 'GET /marketplace', 'GET /marketplace/', 'GET /legal/:name', 'GET /robots.txt', 'GET /.well-known/security.txt', 'GET /sitemap.xml', 'GET /assets/logo.png']);
+  'GET /', 'GET /marketplace', 'GET /marketplace/', 'GET /legal/:name', 'GET /robots.txt', 'GET /.well-known/security.txt', 'GET /sitemap.xml', 'GET /assets/logo.png', 'GET /assets/store/:name']); // the storefront's own css/js (four whitelisted names, no session data)
 const routes = createApp()._router.stack.filter(l => l.route).flatMap(l => Object.keys(l.route.methods).flatMap(m => [l.route.path].flat().map(path => ({ method: m.toUpperCase(), path }))));
 const url = p => app.base + p.replace(/:\w+/g, crypto.randomUUID());
 const call = (r, headers = {}) => fetch(url(r.path), { method: r.method, headers: { 'content-type': 'application/json', ...headers }, body: r.method === 'GET' ? undefined : '{}' });
