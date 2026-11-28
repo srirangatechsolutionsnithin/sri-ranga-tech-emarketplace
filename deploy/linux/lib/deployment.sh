@@ -48,10 +48,17 @@ run_migrations() {
     --entrypoint node "$APP_IMAGE:current" scripts/migrate.js
 }
 
+# First 10 hex chars of the sha256 over the page and the storefront script/style files (same inputs as src/storefront.js buildId).
+storefront_build_id() {
+  local d="$SRS_APP_DIR/assets/store" f; { cat "$SRS_APP_DIR/sri-ranga-emarket.html"; for f in store.css store-theme.js store.js store-nav.js; do cat "$d/$f" 2>/dev/null || printf 'missing:%s' "$f"; done; } | sha256sum | cut -c1-10
+}
+
 publish_storefront() {
   local src="$SRS_APP_DIR/sri-ranga-emarket.html"; [[ -f "$src" ]] || die "$src not found"
   run install -d -m 0755 "$STOREFRONT_DIR"
-  local tmp; tmp="$(mktemp)"; sed 's#name="emarket-account" content=""#name="emarket-account" content="/account/"#' "$src" >"$tmp"
+  local tmp bid; tmp="$(mktemp)"; bid="$(storefront_build_id)"
+  # Stamp a build id (hash of page + script/style) into the page and onto the asset links: stale browser caches cannot keep an old stylesheet, and the live build is visible in the page source.
+  sed -e 's#name="emarket-account" content=""#name="emarket-account" content="/account/"#' -e "s#name=\"emarket-build\" content=\"\"#name=\"emarket-build\" content=\"$bid\"#" -e "s#\(/assets/store/[A-Za-z0-9._-]*\)\"#\1?v=$bid\"#g" "$src" >"$tmp"
   [[ "$DRY_RUN" == 1 ]] && { log "[dry-run] would publish storefront to $STOREFRONT_DIR/index.html"; rm -f "$tmp"; return 0; }
   if [[ -f "$STOREFRONT_DIR/index.html" ]] && cmp -s "$tmp" "$STOREFRONT_DIR/index.html"; then ok "storefront unchanged"; else install -m 0644 "$tmp" "$STOREFRONT_DIR/index.html"; ok "storefront published to $STOREFRONT_DIR"; fi
   rm -f "$tmp"

@@ -162,6 +162,16 @@ for f in "$LINUX"/*.sh "$LINUX"/lib/*.sh; do bash -n "$f" 2>/dev/null && PASS=$(
 for s in install validate deploy update rollback configure healthcheck backup restore diagnostics uninstall; do
   h="$(SRS_CONFIG=/nonexistent bash "$LINUX/$s.sh" --help 2>&1)"; has "$s --help" "$h" "Usage"; has "$s --help lists --dry-run" "$h" "dry-run"
 done
+# --- storefront publish: build id stamped into the page and onto the asset links; assets published ---
+sf="$( export SRS_CONFIG=/nonexistent; source "$LINUX/lib/common.sh"; srs_init; DB_MODE=local; finalize_config; source "$LINUX/lib/environment.sh"; source "$LINUX/lib/deployment.sh"
+  export SRS_APP_DIR="$T_DIR/../../.."; STOREFRONT_DIR="$tmp/web"; DRY_RUN=0; run() { "$@"; }; publish_legal_pages() { :; }
+  publish_storefront >/dev/null 2>&1; echo "ID=$(storefront_build_id)"; grep -o 'name="emarket-build" content="[0-9a-f]*"' "$STOREFRONT_DIR/index.html"; grep -o '/assets/store/store.css?v=[0-9a-f]*' "$STOREFRONT_DIR/index.html" | head -1; ls "$STOREFRONT_DIR/assets/store" | tr '\n' ' ' )"
+bid="$(sed -n 's/^ID=//p' <<<"$sf")"
+eq "build id is 10 hex chars" "$(grep -cE '^[0-9a-f]{10}$' <<<"$bid")" "1"
+has "page carries the build id" "$sf" "emarket-build\" content=\"$bid\""
+has "stylesheet link is versioned" "$sf" "/assets/store/store.css?v=$bid"
+has "all four storefront assets are published" "$sf" "store-nav.js store-theme.js store.css store.js"
+
 # --- the one-off migration container must be able to load the app config (production requires PUBLIC_URL and a webhook secret) ---
 mg="$( export SRS_CONFIG=/nonexistent; source "$LINUX/lib/common.sh"; srs_init; DB_MODE=local; finalize_config; source "$LINUX/lib/environment.sh"; source "$LINUX/lib/deployment.sh"
   printf 'PUBLIC_URL=https://shop.example.test\n' >"$tmp/mg.env"; printf 'DATABASE_URL=postgresql://emarket_owner:x@db:5432/emarket\n' >"$tmp/mg.migrate"; ENV_FILE="$tmp/mg.env"; MIGRATE_ENV_FILE="$tmp/mg.migrate"

@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import crypto from 'node:crypto';
 import { withSeo, robotsTxt, sitemapXml } from './seo.js';
 
 const FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'sri-ranga-emarket.html');
@@ -21,11 +22,22 @@ export function mountStoreAssets(app, dir = STORE_ASSET_DIR) {
   });
 }
 
+// Build id: a short hash of the page and its script/style files. It is written into <meta name="emarket-build"> and appended
+// as ?v=<id> to the asset links, so (a) a browser can never keep using an old stylesheet after a deploy and (b) anyone can see
+// which build is live (view-source, or document.querySelector('meta[name=emarket-build]').content).
+export function buildId(rawHtml, dir = STORE_ASSET_DIR) {
+  const h = crypto.createHash('sha256').update(rawHtml);
+  for (const n of Object.keys(STORE_ASSETS)) { try { h.update(fs.readFileSync(path.join(dir, n))); } catch { h.update('missing:' + n); } }
+  return h.digest('hex').slice(0, 10);
+}
+export const stampBuild = (html, id) => html.replace('name="emarket-build" content=""', `name="emarket-build" content="${id}"`).replace(/(\/assets\/store\/[\w.-]+)"/g, `$1?v=${id}"`);
+
 let cache = null;
 // Reads the page once. The account link meta is filled in so "Continue in my account" works on this origin.
 export function storefrontHtml(file = FILE) {
   if (cache && cache.file === file) return cache.html;
-  const html = fs.readFileSync(file, 'utf8').replace('name="emarket-account" content=""', 'name="emarket-account" content="/account/"');
+  const raw = fs.readFileSync(file, 'utf8');
+  const html = stampBuild(raw, buildId(raw)).replace('name="emarket-account" content=""', 'name="emarket-account" content="/account/"');
   cache = { file, html };
   return html;
 }
