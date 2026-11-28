@@ -171,3 +171,15 @@ Roles: `margin:read` is `finance_manager` and `super_admin`; `report:read` is al
 | `GET /assets/logo.png` | none | Static asset. |
 | `X-Robots-Tag: noindex` | n/a | Set on `/api`, `/admin`, `/account`. Hint only, not an access control. |
 | Storefront meta/JSON-LD | n/a | Attributes escaped; JSON-LD escapes `<`. No vulnerability found by reading. Status PARTIAL (not exercised against a running server). |
+
+### Warranty and AMC routes (PR #39, reviewed 28 Nov 2026 by reading `src/app.js`, `migrations/021_warranty_amc.sql` on `main` at `93b5333`)
+| Route | Auth | Finding |
+|---|---|---|
+| `GET/POST /admin/service/warranties`, `PATCH .../warranties/:id` | `service:read` / `service:write` | zod `.strict()` bodies, UUID check on `:id`, parameterised SQL (dynamic column lists come from fixed allow-lists or from the validated key set). Writes are audited (`warranty.create`, `warranty.update`). |
+| `GET/POST /admin/service/amc`, `GET/PATCH .../amc/:id`, `POST .../amc/:id/devices`, `POST .../amc/:id/visits`, `PATCH /admin/service/visits/:id` | `service:read` / `service:write` | Same validation pattern, row locks (`FOR UPDATE`) on writes, audited. The free-first-year rule is enforced in the route and again by DB constraints (`amc_free_requires_end_to_end`, one free plan per order). |
+| `GET /warranties`, `GET /amc`, `GET /amc/:id` | any signed-in user | Every query filters by `user_id = session user`; another customer's id returns 404. Staff identities, `internal_note` and `claim_note` are not selected. |
+| `GET /admin/reports` (service block) and `GET /admin/stats` | `report:read` / any staff | Adds AMC renewals due in 60 days to the report, and open-AMC counts to the stats; no customer data beyond name and AMC number. |
+
+Roles: `service:read` is held by sales_manager, order_manager, support_engineer, finance_manager and auditor; `service:write` by support_engineer and super_admin (`*`). Customer lists in staff views expose customer email to those read roles.
+
+Verification: migrations 001 to 021 apply in order on PostgreSQL 16 and 021 re-runs cleanly (checked locally); the DB rejected a free-first-year AMC without an order, confirming the constraint. `test/warranty-amc.test.js` needs PostgreSQL and the Express server and was **not run** here (CI only). Cross-customer isolation on `/amc/:id` is therefore PARTIAL (read by code, not exercised).
