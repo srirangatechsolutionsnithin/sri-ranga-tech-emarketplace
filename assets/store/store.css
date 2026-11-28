@@ -380,10 +380,10 @@ main:focus{outline:none}
 .hero .wrap{position:relative;z-index:1}
 .hgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(1.5rem,4vw,3rem);align-items:center}
 .eyebrow{display:inline-flex;margin-bottom:var(--sp-6);padding:.4rem 1.1rem;border-radius:var(--r-pill);background:rgba(232,160,64,.18);border:1px solid rgba(212,129,26,.5);font-size:.74rem;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--accent-ink);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
-.hero h1{max-width:15ch;margin-bottom:var(--sp-5);font-size:clamp(2.3rem,1.4rem + 3.6vw,4.4rem);font-weight:900;line-height:1.08;color:var(--ink)}
+.hero h1{max-width:15ch;margin-bottom:var(--sp-5);font-size:clamp(2.1rem,1.4rem + 2.4vw,3.4rem);font-weight:900;line-height:1.1;color:var(--ink)}
 .hero h1 .ac{background:var(--hero-ac);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
 .hero h1 .gr{color:var(--hero-gr)}
-.hero p{max-width:34rem;margin:0 0 var(--sp-8);color:var(--ink-2);font-size:1.05rem;line-height:1.75}
+.hero p{max-width:34rem;margin:0 0 var(--sp-6);color:var(--ink-2);font-size:1.05rem;line-height:1.65}
 .hero .row{gap:var(--sp-4)}
 .chips{display:flex;flex-wrap:wrap;gap:var(--sp-3);margin-top:var(--sp-10)}
 .chip{padding:.5rem 1rem;border-radius:var(--r-pill);background:var(--glass);border:1px solid var(--glass-border);box-shadow:inset 0 1px 0 var(--glass-hi);font-size:.82rem;font-weight:500;color:var(--ink-2);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
