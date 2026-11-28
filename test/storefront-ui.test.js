@@ -1,7 +1,8 @@
 // Runs the real storefront page (inline scripts included) in jsdom: cart integrity, planning -> quote notes, no script errors.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { JSDOM, VirtualConsole } from 'jsdom';
-const html = fs.readFileSync(new URL('../sri-ranga-emarket.html', import.meta.url), 'utf8').replace('name="emarket-account" content=""', 'name="emarket-account" content="/account/"');
+import { storefrontSource } from './support/storefront.js';
+const html = storefrontSource().replace('name="emarket-account" content=""', 'name="emarket-account" content="/account/"');
 const wait = (ms = 30) => new Promise(r => setTimeout(r, ms));
 async function shop(cart) {
   const errors = [], vc = new VirtualConsole(); vc.on('jsdomError', e => errors.push(e.message)); vc.on('error', m => errors.push(String(m)));

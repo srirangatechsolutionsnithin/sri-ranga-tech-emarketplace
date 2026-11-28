@@ -10,7 +10,7 @@ const get = p => fetch(app.base + p);
 test('storefront carries one canonical URL, Open Graph tags and real-data structured data; its content is otherwise unchanged', async () => {
   const file = read('sri-ranga-emarket.html');
   for (const p of ['/', '/marketplace/']) {
-    const r = await get(p), html = await r.text(); assert.equal(r.status, 200); assert.match(r.headers.get('content-security-policy'), /script-src 'self' 'unsafe-inline'/);
+    const r = await get(p), html = await r.text(); assert.equal(r.status, 200); assert.match(r.headers.get('content-security-policy'), /script-src 'self';/); assert.doesNotMatch(r.headers.get('content-security-policy'), /unsafe-inline/);
     assert.equal((html.match(/rel="canonical"/g) || []).length, 1); assert.ok(html.includes(`<link rel="canonical" href="${base}/">`), `${p} canonical is the one home URL`);
     for (const t of ['og:type', 'og:site_name', 'og:url', 'og:title', 'og:description', 'og:image']) assert.ok(html.includes(`property="${t}"`), t); assert.ok(html.includes('name="twitter:card"'));
     assert.ok(html.includes(`property="og:image" content="${base}/assets/logo.png"`)); assert.equal(/<meta name="description" content="([^"]*)"/.exec(html)[1], /property="og:description" content="([^"]*)"/.exec(html)[1]);

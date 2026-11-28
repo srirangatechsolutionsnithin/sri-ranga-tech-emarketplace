@@ -14,8 +14,8 @@ test('serves the real storefront page at /, /marketplace and /marketplace/', () 
 test('fills the account link and links to the portal', () => {
   const html = storefrontHtml(); assert.match(html, /name="emarket-account" content="\/account\/"/); assert.match(html, /<a href="\/account\/" id="nav-login">Login<\/a>/);
 });
-test('CSP allows only what the page needs (inline script for this page only, same-origin API, no framing)', () => {
-  assert.match(STORE_CSP, /connect-src 'self' https:\/\/formspree\.io/); assert.match(STORE_CSP, /frame-ancestors 'none'/); assert.match(STORE_CSP, /base-uri 'none'/); assert.doesNotMatch(STORE_CSP, /\*|http:/);
+test('CSP allows only what the page needs (own script and styles only, same-origin API, no framing)', () => {
+  assert.match(STORE_CSP, /connect-src 'self' https:\/\/formspree\.io/); assert.match(STORE_CSP, /frame-ancestors 'none'/); assert.match(STORE_CSP, /base-uri 'none'/); assert.doesNotMatch(STORE_CSP, /\*|http:|unsafe-inline|unsafe-eval/);
 });
 test('a build without the file falls through to the normal 404 instead of a 500', () => {
   const app = fakeApp(); mountStorefront(app, path.join(os.tmpdir(), 'no-such-storefront.html')); let called = false; const res = fakeRes(); const sf = app.routes.find(r => Array.isArray(r.p));

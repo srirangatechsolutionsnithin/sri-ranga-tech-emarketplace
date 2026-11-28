@@ -23,7 +23,7 @@ Anonymous internet user, registered customer, malicious customer (targets other 
 | DoS | Login/OTP/API flooding, heavy uploads | per-route limiters, nginx limits, upload size caps | F-11 origin reachable directly unless firewall locked to Cloudflare |
 | Elevation | Staff role escalation | `need(perm)` on every admin route, no role self-edit | F-08 no step-up for sensitive actions |
 | Elevation | Compromised dependency or CI | lockfile, `npm audit` in CI | **F-06 addressed** (Dependabot, OSV, Trivy, CodeQL, SBOM) |
-| Elevation | Stored XSS to steal staff session | strict CSP on `/admin/`, `esc()`, HttpOnly cookie | F-10 inline allowances elsewhere |
+| Elevation | Stored XSS to steal staff session | strict CSP on `/admin/`, `esc()`, HttpOnly cookie | F-10: the storefront no longer allows inline code; the portal still allows inline styles |
 
 ## Highest residual risks
 1. Compromised staff account (no step-up, alerting only for lockouts). 2. Origin reachable bypassing Cloudflare. 3. Unencrypted backups on the same VM. 4. Untested object-level authorisation for every document type.

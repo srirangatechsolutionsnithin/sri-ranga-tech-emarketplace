@@ -36,3 +36,13 @@ Branch `security/owasp-2025-hardening`, based on `63afddb`. Only confirmed gaps 
 ## Branded email (27 Nov 2026, not a vulnerability fix)
 
 Transactional emails (verification, password reset, quotation, support tickets, alerts) now use the quotation/invoice look with the round logo, a message-type label, "details" rows and the issuer footer (`src/mailTemplate.js`, `assets/logo-email.png`). Security-relevant details: every dynamic value is HTML-escaped; only `http(s)` links become a button (a `javascript:` link is dropped); the logo is an inline attachment, so no remote image is fetched and nothing is tracked. Tests: `test/mail-template.test.js` (5, run offline). The real SMTP send with the inline logo was not run here (nodemailer is not installed in the sandbox).
+
+## F-10: storefront without inline script or style
+| Change | Files | Behaviour | Rollback |
+|---|---|---|---|
+| Moved the storefront stylesheet and three scripts to `assets/store/` (`store.css`, `store-theme.js`, `store.js`, `store-nav.js`), referenced from `sri-ranga-emarket.html` | `sri-ranga-emarket.html`, `assets/store/*` | Same code, same order; theme script still runs in `<head>` before first paint | revert the commit |
+| `'unsafe-inline'` removed from the storefront CSP (Node and both nginx configs); new fixed-name asset route and nginx `location ^~ /assets/store/` | `src/storefront.js`, `deploy/linux/nginx/emarket.conf`, `deploy/nginx-marketplace.conf` | Only the four names are served; path traversal returns 404 | revert |
+| Installer publishes `assets/store/*` next to `index.html` (`publish_storefront_assets`) | `deploy/linux/lib/deployment.sh` | **Deploy order matters**: publish the new HTML and the assets together (the installer does) | revert |
+| Tests: `test/storefront-csp.test.js` (no inline code, asset allow-list, traversal, nginx CSP); page-inspecting tests read the page through `test/support/storefront.js` | `test/` | | |
+
+Verification: page loaded in Chromium from the old and new code (old CSP vs new CSP): identical element count and computed styles, theme toggle, filter, basket add, compare dialog and form submits behave identically, 0 CSP violations or page errors. `test/storefront-ui.test.js` (jsdom) could not run here (jsdom not installed) and runs in CI. Installer tests: 129 pass.
