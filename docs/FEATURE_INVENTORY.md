@@ -43,6 +43,13 @@ Legend for the last column: **R** = regression risk if changed (L low, M medium,
 - A customer reply no longer drags an in-progress ticket back to Open; it only re-opens tickets that were waiting for the customer or resolved. A staff reply still sets waiting for customer.
 - Customers see the status; assignment is staff-only. Not done: ticket status emails, SLA timers, ticket history table (changes are in the audit log).
 
+## A4. Price classification (added after the ticket workflow)
+
+- `products.price_type`: `indicative` (a list price shown as a guide), `quote_required`, `contact_availability`. A confirmed price exists only on a quotation, never in the catalogue. `products.price_verified_on` is the last price verification date, set by staff and shown only when it exists (no date is ever invented). Migration 023 (down script provided); a trigger plus a CHECK keep `price_type` consistent with `list_price_paise` for every writer, so existing code and the seed still work.
+- `GET /catalogue` and `/catalogue/:sku` now also return `price_type` and `price_verified_on`; the list takes optional `price_type`, `price_min`, `price_max` (paise) and `sort` (relevance default, name, price_asc, price_desc). Existing parameters and responses are unchanged.
+- `PUT /admin/products/:sku` accepts `price_type` and `price_verified_on`; a price is never dropped silently (changing to a non-price type requires clearing the price in the same request: 400 `price_not_allowed`; `indicative` needs a price: 400 `price_required`).
+- The storefront wording changed from "list" to "indicative price". The storefront catalogue is still the embedded static data, so it shows no verification date until it is served from the API.
+
 ## B. Gaps against the master prompt (nothing below exists in the code today)
 
 - Organisations with several contacts and roles (administrator, purchaser, technical, accounts).
