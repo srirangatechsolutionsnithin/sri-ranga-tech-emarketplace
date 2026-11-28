@@ -20,7 +20,7 @@
   /* ---- radii ---- */
   --r-sm:.5rem;--r-input:.75rem;--r-md:.875rem;--r-card:1.25rem;--r-dialog:1.5rem;--r-panel:1.25rem;--r-pill:999px;
   --tr:.2s cubic-bezier(.4,0,.2,1);
-  --blur:16px;
+  --blur:12px;
   --gutter:clamp(1rem,4vw,3rem);--maxw:84rem;--hdr-h:4.5rem;
 }
 /*@THEME_LIGHT@*/
@@ -122,11 +122,11 @@
   --bar-bg:var(--hdr-bg);
 }}
 
-/* On very large monitors scale the whole UI gently so it is not tiny at 100% OS scaling.
-   Browser zoom changes the CSS viewport width, so these steps never compound with zoom. */
-@media(min-width:1800px){html{font-size:106.25%}}
-@media(min-width:2400px){html{font-size:118.75%}}
-@media(min-width:3200px){html{font-size:131.25%}}
+/* Root size is the user's own browser setting (16px by default), never a function of viewport width.
+   Earlier versions raised it to 17px/19px/21px on 1800/2400/3200px-wide windows, which made every rem-based size
+   (type, controls, cards, spacing) larger on Windows monitors at 100% scaling. Windows display scaling and browser zoom
+   already change the CSS viewport, so the layout adapts through breakpoints and fluid grids instead. */
+html{font-size:100%}
 
 *,*::before,*::after{box-sizing:border-box}
 *{margin:0}
@@ -139,8 +139,8 @@ button{padding:0}
 [hidden]{display:none!important}
 ::selection{background:rgba(212,129,26,.34)}
 h1,h2,h3,h4{font-family:var(--serif);font-weight:700;line-height:1.18;color:var(--ink);text-wrap:balance}
-h1{font-size:clamp(1.75rem,1.25rem + 2.2vw,2.6rem)}
-h2{font-size:clamp(1.55rem,1.15rem + 1.6vw,2.5rem);margin-bottom:var(--sp-3)}
+h1{font-size:clamp(1.75rem,1.4rem + 1.5vw,2.4rem)}
+h2{font-size:clamp(1.4rem,1.15rem + 1vw,2rem);margin-bottom:var(--sp-3)}
 h3{font-size:clamp(1.05rem,1rem + .3vw,1.2rem)}
 p{text-wrap:pretty}
 a{color:var(--link);text-underline-offset:.2em}
@@ -296,7 +296,7 @@ dialog li{margin:.25rem 0}dialog ul{padding-left:var(--sp-5)}
 /* ---------- header (glass) ---------- */
 header{position:sticky;top:0;z-index:60;padding-top:env(safe-area-inset-top,0px);background:var(--glass-strong);border-bottom:1px solid var(--hdr-line);box-shadow:var(--sh-1)}
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){header{background:var(--hdr-bg);-webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%)}}
-.hd{display:grid;grid-template-columns:auto minmax(14rem,1fr) auto auto;grid-template-areas:"brand search nav theme";align-items:center;gap:var(--sp-2) var(--sp-5);width:100%;max-width:calc(var(--maxw) + 2*var(--gutter));margin-inline:auto;padding:var(--sp-3) var(--gutter)}
+.hd{display:grid;align-items:center;gap:var(--sp-2) var(--sp-5);width:100%;max-width:calc(var(--maxw) + 2*var(--gutter));margin-inline:auto;padding:var(--sp-3) var(--gutter)}
 .brand{grid-area:brand;display:flex;align-items:center;gap:var(--sp-3);min-width:0;text-decoration:none;color:var(--ink)}
 .brand img{width:3rem;height:3rem;flex:none;border-radius:50%;object-fit:cover;border:2px solid var(--saffron);background:var(--brown-900);box-shadow:0 0 0 4px rgba(232,160,64,.18)}
 .brand span{min-width:0}
@@ -319,9 +319,8 @@ nav a.nav-cta::after{display:none}
 nav a.nav-cta:hover{background:linear-gradient(180deg,#F1B35B,#DC8A21);color:var(--brown-900)}
 .badge{display:inline-block;min-width:1.4rem;margin-left:.45rem;padding:0 .45rem;border-radius:var(--r-pill);background:var(--brown-900);color:var(--saffron-light);font-size:.74rem;font-weight:700;text-align:center;line-height:1.4rem}
 .hd .theme-toggle{grid-area:theme}
-@media(max-width:1099.98px){.hd{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"brand nav theme" "search search search"}}
 @media(max-width:859.98px){
-  .hd{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"brand theme" "search search" "nav nav";padding-block:var(--sp-2)}
+  .hd{padding-block:var(--sp-2)}
   .brand img{width:2.5rem;height:2.5rem}
   nav{overflow-x:auto;gap:var(--sp-5);padding:.1rem .25rem .3rem;margin-inline:-.25rem;scrollbar-width:none}
   nav::-webkit-scrollbar{display:none}
@@ -332,7 +331,6 @@ nav a.nav-cta:hover{background:linear-gradient(180deg,#F1B35B,#DC8A21);color:var
 /* v1.0.18 header: no overflow at any width, richer detail */
 header{position:sticky}
 header::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px;pointer-events:none;background:linear-gradient(90deg,transparent,var(--saffron) 18%,var(--saffron-light) 50%,var(--saffron) 82%,transparent);opacity:.75}
-.hd{grid-template-columns:minmax(0,auto) minmax(9rem,1fr) auto auto}
 .brand{max-width:100%}
 nav{min-width:0;gap:.15rem;padding:.3rem;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--glass-inner);box-shadow:inset 0 1px 0 var(--glass-hi)}
 nav a{padding:.45rem .85rem;border-radius:var(--r-pill);font-size:.88rem;font-weight:600;transition:color var(--tr),background var(--tr)}
@@ -343,8 +341,8 @@ nav a#nav-login{border:1px solid var(--line-strong)}
 nav a#nav-login::before{content:'';display:inline-block;width:.55rem;height:.55rem;margin-right:.45rem;border-radius:50%;border:2px solid var(--saffron);vertical-align:-.02em}
 nav a.nav-cta{margin-left:.1rem;padding:.45rem 1.05rem}
 nav a.nav-cta:hover{background:linear-gradient(180deg,#F1B35B,#DC8A21)}
-@media(max-width:1279.98px){.hd{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"brand nav theme" "search search search"}.brand small{display:none}}
-@media(max-width:1019.98px){.hd{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"brand theme" "search search" "nav nav"}
+@media(max-width:1279.98px){.brand small{display:none}}
+@media(max-width:1019.98px){
   nav{overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 .6rem,#000 calc(100% - .9rem),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 .6rem,#000 calc(100% - .9rem),transparent 100%)}
   nav a{flex:none}}
 @media(max-width:859.98px){nav{gap:.15rem;margin-inline:0;padding:.3rem}nav a.nav-cta{position:static}}
@@ -376,16 +374,16 @@ nav a.nav-cta:hover{background:linear-gradient(180deg,#F1B35B,#DC8A21)}
 main:focus{outline:none}
 
 /* ---------- hero ---------- */
-.hero{position:relative;overflow:hidden;display:flex;align-items:center;min-height:min(88vh,52rem);padding:clamp(3rem,8vw,6.5rem) 0 clamp(4.5rem,9vw,7rem);color:var(--ink)}
+.hero{position:relative;overflow:hidden;display:flex;align-items:center;min-height:min(72vh,38rem);padding:clamp(2rem,5vw,3.5rem) 0 clamp(3.5rem,6vw,5rem);color:var(--ink)}
 .hero-bg{position:absolute;inset:0;background:var(--hero-bg)}
 .hero-grid{position:absolute;inset:0;background-image:linear-gradient(var(--hero-grid) 1px,transparent 1px),linear-gradient(90deg,var(--hero-grid) 1px,transparent 1px);background-size:3.75rem 3.75rem;-webkit-mask-image:radial-gradient(ellipse 80% 80% at 60% 45%,#000 30%,transparent 100%);mask-image:radial-gradient(ellipse 80% 80% at 60% 45%,#000 30%,transparent 100%)}
 .hero .wrap{position:relative;z-index:1}
-.hgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(2rem,6vw,5rem);align-items:center}
+.hgrid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(1.5rem,4vw,3rem);align-items:center}
 .eyebrow{display:inline-flex;margin-bottom:var(--sp-6);padding:.4rem 1.1rem;border-radius:var(--r-pill);background:rgba(232,160,64,.18);border:1px solid rgba(212,129,26,.5);font-size:.74rem;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--accent-ink);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
-.hero h1{max-width:15ch;margin-bottom:var(--sp-5);font-size:clamp(2.3rem,1.4rem + 3.6vw,4.4rem);font-weight:900;line-height:1.08;color:var(--ink)}
+.hero h1{max-width:15ch;margin-bottom:var(--sp-5);font-size:clamp(2.1rem,1.4rem + 2.4vw,3.4rem);font-weight:900;line-height:1.1;color:var(--ink)}
 .hero h1 .ac{background:var(--hero-ac);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
 .hero h1 .gr{color:var(--hero-gr)}
-.hero p{max-width:34rem;margin:0 0 var(--sp-8);color:var(--ink-2);font-size:1.05rem;line-height:1.75}
+.hero p{max-width:34rem;margin:0 0 var(--sp-6);color:var(--ink-2);font-size:1.05rem;line-height:1.65}
 .hero .row{gap:var(--sp-4)}
 .chips{display:flex;flex-wrap:wrap;gap:var(--sp-3);margin-top:var(--sp-10)}
 .chip{padding:.5rem 1rem;border-radius:var(--r-pill);background:var(--glass);border:1px solid var(--glass-border);box-shadow:inset 0 1px 0 var(--glass-hi);font-size:.82rem;font-weight:500;color:var(--ink-2);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
@@ -395,15 +393,15 @@ main:focus{outline:none}
 .stat{padding:var(--sp-5) var(--sp-6);border-radius:var(--r-card);box-shadow:var(--sh-2),inset 0 1px 0 var(--glass-hi)}
 .stat b{display:block;font:900 clamp(1.5rem,1.2rem + 1vw,2rem)/1.1 var(--serif);color:var(--accent-ink)}
 .stat span{font-size:.82rem;color:var(--ink-3)}
-.sec{margin-top:clamp(3rem,6vw,5rem)}
-.sec .grid{margin-top:var(--sp-5)}
+.sec{margin-top:clamp(2rem,4vw,3rem)}
+.sec .grid{margin-top:var(--sp-4)}
 
 /* feature panel: tinted glass, gives the home page its rhythm in both themes */
 .sec-feature{padding:clamp(1.5rem,4vw,3rem);border-radius:var(--r-dialog);border:1px solid var(--glass-border);background:var(--feature-bg);box-shadow:var(--sh-2),inset 0 1px 0 var(--glass-hi);-webkit-backdrop-filter:blur(var(--blur)) saturate(170%);backdrop-filter:blur(var(--blur)) saturate(170%)}
 
 /* ---------- cards & catalogue ---------- */
 .grid{display:grid;gap:clamp(1rem,2vw,1.5rem);grid-template-columns:repeat(auto-fill,minmax(min(100%,16.5rem),1fr))}
-.card{position:relative;display:flex;flex-direction:column;gap:var(--sp-2);min-width:0;padding:var(--sp-6);border-radius:var(--r-card);color:var(--ink);transition:transform var(--tr),border-color var(--tr),box-shadow var(--tr)}
+.card{position:relative;display:flex;flex-direction:column;gap:var(--sp-2);min-width:0;padding:var(--sp-5);border-radius:var(--r-card);color:var(--ink);transition:transform var(--tr),border-color var(--tr),box-shadow var(--tr)}
 .card:hover{transform:translateY(-3px);border-color:rgba(212,129,26,.6);box-shadow:var(--sh-2),inset 0 1px 0 var(--glass-hi)}
 form.card:hover,#audit:hover,.filters:hover,.tool:hover{transform:none;box-shadow:var(--sh-1),inset 0 1px 0 var(--glass-hi);border-color:var(--glass-border)}
 .card h3{font-size:1.1rem;overflow-wrap:anywhere}
@@ -414,6 +412,9 @@ form.card:hover,#audit:hover,.filters:hover,.tool:hover{transform:none;box-shado
 .cat{width:100%;font:inherit;text-align:left;cursor:pointer;text-decoration:none;color:inherit}
 .cat small{font-weight:700;color:var(--accent-ink)}
 .num{position:absolute;top:.6rem;right:1.1rem;font:900 3rem/1 var(--serif);color:rgba(212,129,26,.2)}
+.grid.bal{grid-template-columns:repeat(auto-fit,minmax(min(100%,16.5rem),1fr))}
+@media(min-width:56rem){.grid.bal:has(>:nth-child(3):last-child),.grid.bal:has(>:nth-child(6):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}.grid.bal:has(>:nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:36rem) and (max-width:55.99rem){.grid.bal:has(>:nth-child(4):last-child),.grid.bal:has(>:nth-child(6):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}}
 .paths{grid-template-columns:repeat(auto-fit,minmax(min(100%,14.5rem),1fr))}
 .path{text-decoration:none}
 .path p{color:var(--ink-2);font-size:.92rem;line-height:1.6}
@@ -451,12 +452,12 @@ form.card:hover,#audit:hover,.filters:hover,.tool:hover{transform:none;box-shado
 #more{grid-column:1/-1}
 
 /* ---------- planning tools: cards size to their content (no stretched empty space) ---------- */
-.grid-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-5,1.25rem);align-items:start}
+.grid-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-5,1.25rem);align-items:stretch}
 .grid-tools>.card{container-type:inline-size;margin:0;display:flex;flex-direction:column;gap:var(--sp-4)}
 .grid-tools>.card h3{margin:0}
 .grid-tools>.card .fg{margin:0;grid-template-columns:minmax(0,1fr)}
 @container (min-width:19rem){.grid-tools>.card .fg{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.grid-tools>.card .fg+.btn{width:100%;margin:0}
+.grid-tools>.card .fg+.btn{width:100%;margin:auto 0 0}   /* equal-height cards: the action stays pinned to the bottom */
 .grid-tools .res{margin:0}
 .grid-tools .res:empty{min-height:0;padding:0;border:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 .grid-tools .res .btn{margin-top:var(--sp-3)}

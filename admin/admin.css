@@ -20,7 +20,7 @@
   /* ---- radii ---- */
   --r-sm:.5rem;--r-input:.75rem;--r-md:.875rem;--r-card:1.25rem;--r-dialog:1.5rem;--r-panel:1.25rem;--r-pill:999px;
   --tr:.2s cubic-bezier(.4,0,.2,1);
-  --blur:16px;
+  --blur:12px;
   --gutter:clamp(1rem,4vw,3rem);--maxw:84rem;--hdr-h:4.5rem;
 }
 /*@THEME_LIGHT@*/
@@ -122,11 +122,11 @@
   --bar-bg:var(--hdr-bg);
 }}
 
-/* On very large monitors scale the whole UI gently so it is not tiny at 100% OS scaling.
-   Browser zoom changes the CSS viewport width, so these steps never compound with zoom. */
-@media(min-width:1800px){html{font-size:106.25%}}
-@media(min-width:2400px){html{font-size:118.75%}}
-@media(min-width:3200px){html{font-size:131.25%}}
+/* Root size is the user's own browser setting (16px by default), never a function of viewport width.
+   Earlier versions raised it to 17px/19px/21px on 1800/2400/3200px-wide windows, which made every rem-based size
+   (type, controls, cards, spacing) larger on Windows monitors at 100% scaling. Windows display scaling and browser zoom
+   already change the CSS viewport, so the layout adapts through breakpoints and fluid grids instead. */
+html{font-size:100%}
 
 *,*::before,*::after{box-sizing:border-box}
 *{margin:0}
@@ -139,8 +139,8 @@ button{padding:0}
 [hidden]{display:none!important}
 ::selection{background:rgba(212,129,26,.34)}
 h1,h2,h3,h4{font-family:var(--serif);font-weight:700;line-height:1.18;color:var(--ink);text-wrap:balance}
-h1{font-size:clamp(1.75rem,1.25rem + 2.2vw,2.6rem)}
-h2{font-size:clamp(1.55rem,1.15rem + 1.6vw,2.5rem);margin-bottom:var(--sp-3)}
+h1{font-size:clamp(1.75rem,1.4rem + 1.5vw,2.4rem)}
+h2{font-size:clamp(1.4rem,1.15rem + 1vw,2rem);margin-bottom:var(--sp-3)}
 h3{font-size:clamp(1.05rem,1rem + .3vw,1.2rem)}
 p{text-wrap:pretty}
 a{color:var(--link);text-underline-offset:.2em}
@@ -316,12 +316,12 @@ h3{margin:0 0 var(--sp-2)}
 .bar nav button.on{background:rgba(232,160,64,.24);border-color:rgba(212,129,26,.5);color:var(--accent-ink);box-shadow:inset 0 1px 0 var(--glass-hi)}
 .who{display:flex;align-items:center;gap:var(--sp-3);margin-left:auto;min-width:0}
 .who .muted{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:20rem}
-main{position:relative;width:100%;max-width:calc(var(--maxw) + 2*var(--gutter));margin-inline:auto;padding:var(--sp-8) var(--gutter) calc(var(--sp-16) + 3rem)}
+main{position:relative;width:100%;max-width:calc(var(--maxw) + 2*var(--gutter));margin-inline:auto;padding:var(--sp-8) var(--gutter) var(--sp-12)}
 
 /* ---------- dashboard blocks ---------- */
 .glass{border-radius:var(--r-panel)}
 .grid{display:grid;gap:var(--sp-4);grid-template-columns:repeat(auto-fit,minmax(min(100%,12.5rem),1fr))}
-.tile{padding:var(--sp-5) var(--sp-6);border-radius:var(--r-panel);box-shadow:var(--sh-2),inset 0 1px 0 var(--glass-hi)}
+.tile{padding:var(--sp-4) var(--sp-5);border-radius:var(--r-panel);box-shadow:var(--sh-2),inset 0 1px 0 var(--glass-hi)}
 .tile b{display:block;font:900 clamp(1.6rem,1.3rem + 1vw,2.1rem)/1.1 var(--serif);color:var(--accent-ink)}
 .tile span{display:block;margin-top:var(--sp-1);font-size:.82rem;color:var(--ink-3)}
 .panel{padding:var(--sp-6);margin-top:var(--sp-4);border-radius:var(--r-panel)}
