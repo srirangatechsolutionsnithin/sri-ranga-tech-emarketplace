@@ -32,3 +32,18 @@ The first 282 lines of the three stylesheets (tokens, reset, buttons, forms, tab
 5. Resize the window from 1920 down to 360px wide and confirm the navigation scrolls instead of overflowing.
 
 Automated checks run in Chromium (emulated device pixel ratio 1 to 2 and zoom 80 to 150%) are described in the pull request; a real Windows display was not available.
+
+## "The site still looks enlarged after deploying": check which build is live
+The storefront page and its stylesheet are copies published to the web root (`$STOREFRONT_DIR`) by `deploy.sh`, `update.sh` or `configure.sh`.
+They only change when that step runs on a checkout that already contains the change (`git pull` first).
+
+Since the build-id change, every published page carries a build id:
+* view-source of `https://emarket.sri-ranga.com/` and look for `<meta name="emarket-build" content="...">`, or run
+  `document.querySelector('meta[name=emarket-build]').content` in the console. An empty value or a missing tag means the old page is still published.
+* the stylesheet link must read `/assets/store/store.css?v=<same id>`.
+* `curl -s https://emarket.sri-ranga.com/assets/store/store.css | grep -c "Root size is"` must print `1`; `0` means an old stylesheet is on disk.
+* on the server: `cd <checkout> && git log -1 --oneline && sudo bash deploy/linux/update.sh --dry-run`, then `update.sh`.
+* in the browser: `getComputedStyle(document.documentElement).fontSize` must be `16px`.
+
+If all of the above are right and the page still feels large, the cause is the Windows display scale or browser zoom, not the site: at 125% to 150%
+scaling a 1920x1080 screen has a CSS viewport of 1536 to 1280px, and the site is designed for that. Send the scale, zoom, window size and a screenshot.
