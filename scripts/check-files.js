@@ -75,7 +75,7 @@ const required = [
   "src/payments.js",
   "src/security.js",
   "src/server.js",
-  "sri-ranga-emarket.html",
+  "sri-ranga-emarket.html", "assets/store/store.css", "assets/store/store-theme.js", "assets/store/store.js", "assets/store/store-nav.js", "test/support/storefront.js", "test/storefront-csp.test.js",
   "test/account.test.js",
   "test/admin.test.js",
   "test/api.test.js",

@@ -23,7 +23,7 @@ Status: discovery snapshot taken on 2026-11-25 from the checked-out source (`552
 
 | Surface | Path | Files | Served by | CSP |
 |---|---|---|---|---|
-| Storefront | `/`, `/marketplace/` | `sri-ranga-emarket.html` | nginx in production; Express also serves it (`src/storefront.js`) | `script-src 'self' 'unsafe-inline'` (inline script/style used) |
+| Storefront | `/`, `/marketplace/` | `sri-ranga-emarket.html` | nginx in production; Express also serves it (`src/storefront.js`) | `script-src 'self'; style-src 'self'` (script and style in `assets/store/*`; no inline code) |
 | Customer portal | `/account/` | `index.html`, `account.css/js`, `trust.js`, `enhancements.js`, `subnav.js` | Express static | `script-src 'self' https://checkout.razorpay.com`; inline styles allowed |
 | Admin console | `/admin/` | `index.html`, `admin.css/js`, `trust.js`, `vendors.js`, `customers.js`, `enhancements.js`, `subnav.js` | Express static | `script-src 'self'`, **no inline script or style** |
 | Legal pages | `/legal/{terms,privacy,refund-cancellation,shipping,pricing,contact}` | `legal/*.html` | Express | `default-src 'none'; style-src 'self' 'unsafe-inline'` |

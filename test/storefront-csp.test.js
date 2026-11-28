@@ -1,0 +1,41 @@
+// F-10: the storefront must not need inline script or style. The page references assets/store/* and its CSP has no 'unsafe-inline'.
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import { STORE_CSP, STORE_ASSETS, mountStoreAssets } from '../src/storefront.js';
+const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+const html = read('sri-ranga-emarket.html');
+
+test('the page has no inline <script>, no <style> block, no inline event attributes and no style attributes', () => {
+  assert.deepEqual(html.match(/<script(?![^>]*\bsrc=)(?![^>]*type="application\/ld\+json")[^>]*>/g) || [], []);
+  assert.equal(/<style[\s>]/i.test(html), false);
+  assert.equal(/\son[a-z]+\s*=\s*["']/i.test(html), false);
+  assert.equal(/\sstyle\s*=\s*["']/i.test(html), false);
+  assert.equal(/javascript:/i.test(html), false);
+});
+test('every referenced store asset exists and only the four known names are referenced', () => {
+  const refs = [...html.matchAll(/(?:src|href)="\/assets\/store\/([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(refs.sort(), Object.keys(STORE_ASSETS).sort());
+  for (const n of refs) assert.ok(read('assets/store/' + n).length > 50, n);
+});
+test('script and style code no longer assign inline style attributes or use eval', () => {
+  const js = ['store-theme.js', 'store.js', 'store-nav.js'].map(n => read('assets/store/' + n)).join('\n');
+  assert.equal(/setAttribute\(\s*['"]style['"]/.test(js), false);
+  assert.equal(/\beval\(|new Function\(/.test(js), false);
+  assert.equal(/\sstyle\s*=\s*\\?["']/.test(js), false, 'markup built in script must not carry style attributes');
+});
+test('STORE_CSP has no unsafe-inline/unsafe-eval and keeps the other restrictions', () => {
+  assert.doesNotMatch(STORE_CSP, /unsafe-/); assert.match(STORE_CSP, /script-src 'self';/); assert.match(STORE_CSP, /style-src 'self' https:\/\/fonts\.googleapis\.com;/);
+  assert.match(STORE_CSP, /frame-ancestors 'none'/); assert.match(STORE_CSP, /base-uri 'none'/);
+});
+test('the asset route serves only the four allow-listed names with the right type and nosniff', () => {
+  const routes = []; mountStoreAssets({ get: (p, h) => routes.push({ p, h }) }); const h = routes[0].h;
+  const call = name => { const res = { headers: {}, set(o) { Object.assign(this.headers, o); return this; }, send(b) { this.body = b; } }; let nexted = false; h({ params: { name } }, res, () => { nexted = true; }); return { res, nexted }; };
+  for (const [n, type] of Object.entries(STORE_ASSETS)) { const { res, nexted } = call(n); assert.equal(nexted, false, n); assert.equal(res.headers['Content-Type'], type); assert.equal(res.headers['X-Content-Type-Options'], 'nosniff'); assert.ok(res.body.length > 50); }
+  for (const bad of ['../../src/config.js', 'store.js/../../app.js', '..%2Fapp.js', 'constructor', '__proto__', 'toString', 'nope.js']) assert.equal(call(bad).nexted, true, bad);
+});
+test('nginx configs: storefront CSP has no unsafe-inline and the asset location exists', () => {
+  for (const f of ['deploy/linux/nginx/emarket.conf', 'deploy/nginx-marketplace.conf']) {
+    const s = read(f); assert.match(s, /location \^~ \/assets\/store\//, f);
+    const csp = s.split('\n').find(l => l.includes('Content-Security-Policy') && l.includes('formspree')); assert.ok(csp, f); assert.doesNotMatch(csp, /unsafe-inline/, f);
+  }
+  assert.match(read('deploy/linux/lib/deployment.sh'), /publish_storefront_assets\(\)/);
+});

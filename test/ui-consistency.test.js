@@ -1,6 +1,7 @@
 // Brand, design rules and SKU integrity across storefront, account and admin.
 import test, { before, after } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+import { storefrontSource } from './support/storefront.js';
+const read = f => f === 'sri-ranga-emarket.html' ? storefrontSource() : fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const UI = ['sri-ranga-emarket.html', 'account/index.html', 'account/account.js', 'account/account.css', 'admin/index.html', 'admin/admin.js', 'admin/admin.css', 'src/app.js', 'legal/terms.html', 'legal/privacy.html', 'legal/contact.html', 'legal/shipping.html', 'legal/pricing.html', 'legal/refund-cancellation.html'];
 test('the marketplace is only ever called "Sri Ranga Tech Emarket" in customer-facing files', () => {
   for (const f of UI) { const s = read(f); assert.doesNotMatch(s, /Sri Ranga Tech eMarket/, f); assert.doesNotMatch(s, /Sri Ranga eMarket/i, f); assert.doesNotMatch(s, /Sri Ranga Emarket/, f); assert.doesNotMatch(s, /Sri Ranga Tech Emarketplace/i, f); }

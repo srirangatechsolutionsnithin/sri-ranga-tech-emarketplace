@@ -55,7 +55,17 @@ publish_storefront() {
   [[ "$DRY_RUN" == 1 ]] && { log "[dry-run] would publish storefront to $STOREFRONT_DIR/index.html"; rm -f "$tmp"; return 0; }
   if [[ -f "$STOREFRONT_DIR/index.html" ]] && cmp -s "$tmp" "$STOREFRONT_DIR/index.html"; then ok "storefront unchanged"; else install -m 0644 "$tmp" "$STOREFRONT_DIR/index.html"; ok "storefront published to $STOREFRONT_DIR"; fi
   rm -f "$tmp"
+  publish_storefront_assets
   publish_legal_pages
+}
+
+# Publishes the storefront's own script and stylesheet (assets/store/*) next to index.html; the page and its CSP depend on them.
+publish_storefront_assets() {
+  local src="$SRS_APP_DIR/assets/store"; [[ -d "$src" ]] || die "$src not found (the storefront needs its script and stylesheet)"
+  [[ "$DRY_RUN" == 1 ]] && { log "[dry-run] would publish storefront assets to $STOREFRONT_DIR/assets/store"; return 0; }
+  run install -d -m 0755 "$STOREFRONT_DIR/assets/store"
+  local f; for f in "$src"/*; do [[ -f "$f" ]] && install -m 0644 "$f" "$STOREFRONT_DIR/assets/store/$(basename "$f")"; done
+  ok "storefront assets published to $STOREFRONT_DIR/assets/store"
 }
 
 # Publishes the static policy pages (legal/*.html) next to the storefront. Skipped quietly if the folder is absent.

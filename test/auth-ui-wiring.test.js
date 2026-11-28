@@ -1,6 +1,7 @@
 // Pure source checks (no server): the three front ends hand users over to each other instead of dead-ending.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+import { storefrontSource } from './support/storefront.js';
+const read = f => f === 'sri-ranga-emarket.html' ? storefrontSource() : fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const acc = read('account/account.js'), adm = read('admin/admin.js'), accH = read('account/index.html'), admH = read('admin/index.html'), shop = read('sri-ranga-emarket.html');
 
 test('customer portal sends staff to the admin dashboard; admin sends customers to the portal (no loop: roles are exclusive)', () => {
