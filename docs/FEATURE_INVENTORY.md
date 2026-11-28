@@ -28,10 +28,18 @@ Legend for the last column: **R** = regression risk if changed (L low, M medium,
 | 18 | Mail | n/a | outbox written inside transactions | `outbox` | SMTP | Verification, reset, quotation-sent, ticket reply, erasure-request mails | Delivery is by a separate script; failure handling and duplicate suppression not verified | Review `scripts/send-mail.js` | M |
 | 19 | **Sub-navigation row** (new this session) | all three headers, `subnav.js` | none | none | none | Left-aligned section tabs below the header with arrows at both ends | Verified in headless Chrome at 1440, 820 and 390 px for all three surfaces | n/a | L |
 
+## A2. Warranty and AMC (added in Phase 6)
+
+- Tables: `warranty_records`, `amc_contracts`, `amc_devices`, `amc_visits` (migration 021, down script provided).
+- Staff API: `GET/POST /admin/service/warranties`, `PATCH /admin/service/warranties/:id`, `GET/POST /admin/service/amc`, `GET/PATCH /admin/service/amc/:id`, `POST /admin/service/amc/:id/devices`, `POST /admin/service/amc/:id/visits`, `PATCH /admin/service/visits/:id`. Permissions: `service:read` (sales, order, finance, auditor, support) and `service:write` (support engineer, super admin).
+- Customer API: `GET /warranties`, `GET /amc`, `GET /amc/:id` (own records only).
+- Free first-year AMC: only with all five services (supply, installation, configuration, security, support), linked to a real non-cancelled order, at most one year, one per order. Enforced in the API and by the DB constraint `amc_free_requires_end_to_end`. Customers are shown it as "Free first year (end-to-end package)".
+- Hidden from customers: internal claim notes, visit internal notes, staff identities.
+
 ## B. Gaps against the master prompt (nothing below exists in the code today)
 
 - Organisations with several contacts and roles (administrator, purchaser, technical, accounts).
-- Warranty records and AMC records. AMC exists only as catalogue service records (`SV-AMC-005`).
+- Warranty/AMC gaps: no renewal reminder emails, customers cannot raise a claim themselves (they raise a support ticket), no organisation-level view. Records are created by staff only. (The warranty/AMC records themselves now exist: see the Warranty & AMC section below.)
 - Procurement: tracking per order exists since migration 020 (staff only). Still missing: supplier purchase-order documents, receipt against stock, and a supplier price history.
 - Reports: sales, gross margin, RFQ conversion, outstanding payments, fulfilment and a GST totals summary exist since this branch. Still missing: product performance, supplier performance, AMC renewals, saved or exported reports.
 - Margin calculator exists (internal, finance only). Costs are entered excluding GST; input tax credit is not modelled.
