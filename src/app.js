@@ -301,12 +301,14 @@ export function createApp() {
   const editDistance = (a, b) => { const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
     for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) { d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1); } return d[a.length][b.length]; };
   // ---------- Catalogue ----------
-  const pub = 'sku,kind,section,brand,model,name,description,hsn_sac,gst_bps,list_price_paise,availability,warranty,(datasheet_file_id IS NOT NULL) AS has_datasheet';
+  const pub = 'sku,kind,section,brand,model,name,description,hsn_sac,gst_bps,list_price_paise,price_type,price_verified_on::text AS price_verified_on,availability,warranty,(datasheet_file_id IS NOT NULL) AS has_datasheet';
   app.get(`${V}/catalogue`, ah(async (req, res) => {
-    const q = parse(z.object({ q: z.string().max(100).optional(), section: z.string().max(80).optional(), brand: z.string().max(80).optional(), kind: z.enum(['product', 'service']).optional(), limit: z.coerce.number().int().min(1).max(50).default(24), offset: z.coerce.number().int().min(0).max(10000).default(0) }), req.query, res); if (!q) return;
+    const q = parse(z.object({ q: z.string().max(100).optional(), section: z.string().max(80).optional(), brand: z.string().max(80).optional(), kind: z.enum(['product', 'service']).optional(), price_type: z.enum(['indicative', 'quote_required', 'contact_availability']).optional(), price_min: z.coerce.number().int().min(0).optional(), price_max: z.coerce.number().int().min(0).optional(), sort: z.enum(['relevance', 'name', 'price_asc', 'price_desc']).default('relevance'), limit: z.coerce.number().int().min(1).max(50).default(24), offset: z.coerce.number().int().min(0).max(10000).default(0) }), req.query, res); if (!q) return;
     const p = [], w = ['active']; const add = v => (p.push(v), '$' + p.length);
     let order = 'name';
     for (const k of ['section', 'brand', 'kind']) if (q[k]) w.push(`${k}=${add(q[k])}`); // filters first: the typo fallback below reuses them
+    if (q.price_type) w.push(`price_type=${add(q.price_type)}`); // prices are in paise; a price filter only ever matches products that show an indicative price
+    if (q.price_min != null) w.push(`list_price_paise>=${add(q.price_min)}`); if (q.price_max != null) w.push(`list_price_paise<=${add(q.price_max)}`);
     const filterWhere = w.join(' AND '), filterParams = [...p];
     if (q.q) {
       // Partial matching: every word the customer typed must appear somewhere in the SKU, name, brand, model, section or description
@@ -315,9 +317,12 @@ export function createApp() {
       const hay = "(sku||' '||coalesce(name,'')||' '||coalesce(brand,'')||' '||coalesce(model,'')||' '||coalesce(section,'')||' '||coalesce(description,''))";
       const all = words.map(t => `${hay} ILIKE '%'||${add(esc(t))}||'%'`).join(' AND '), raw = add(q.q.trim());
       w.push(`((${all}) OR search @@ plainto_tsquery('simple',${raw}) OR name % ${raw})`);
-      const pre = add(esc(q.q.trim()) + '%');
-      order = `CASE WHEN lower(sku)=lower(${raw}) THEN 0 WHEN sku ILIKE ${pre} THEN 1 WHEN lower(model)=lower(${raw}) THEN 2 WHEN name ILIKE ${pre} THEN 3 WHEN model ILIKE ${pre} THEN 4 ELSE 5 END, similarity(name,${raw}) DESC, name`;
+      if (q.sort === 'relevance') { // an explicit sort replaces this ordering, so its parameters are only added when it is used
+        const pre = add(esc(q.q.trim()) + '%');
+        order = `CASE WHEN lower(sku)=lower(${raw}) THEN 0 WHEN sku ILIKE ${pre} THEN 1 WHEN lower(model)=lower(${raw}) THEN 2 WHEN name ILIKE ${pre} THEN 3 WHEN model ILIKE ${pre} THEN 4 ELSE 5 END, similarity(name,${raw}) DESC, name`;
+      }
     }
+    if (q.sort === 'name') order = 'name, sku'; else if (q.sort === 'price_asc') order = 'list_price_paise ASC NULLS LAST, name, sku'; else if (q.sort === 'price_desc') order = 'list_price_paise DESC NULLS LAST, name, sku';
     const lim = add(q.limit), off = add(q.offset);
     let { rows } = await pool.query(`SELECT ${pub}, list_price_paise IS NULL AS quote_only FROM products WHERE ${w.join(' AND ')} ORDER BY ${order} LIMIT ${lim} OFFSET ${off}`, p);
     // Typo recovery, only when nothing matched: compare each typed word with the words of the active catalogue (one transposition or slip allowed).
@@ -336,12 +341,16 @@ export function createApp() {
     rows[0] ? res.json(rows[0]) : fail(res, 404, 'not_found');
   }));
   app.put(`${V}/admin/products/:sku`, need('product:write'), ah(async (req, res) => {
-    const b = parse(z.object({ list_price_paise: z.number().int().min(0).nullable().optional(), availability: z.string().max(200).optional(), active: z.boolean().optional() }).strict(), req.body, res); if (!b) return;
+    const b = parse(z.object({ list_price_paise: z.number().int().min(0).nullable().optional(), availability: z.string().max(200).optional(), active: z.boolean().optional(), price_type: z.enum(['indicative', 'quote_required', 'contact_availability']).optional(), price_verified_on: ymd.nullable().optional() }).strict(), req.body, res); if (!b) return;
     const r = await tx(async c => {
-      const old = (await c.query('SELECT list_price_paise FROM products WHERE sku=$1 FOR UPDATE', [req.params.sku])).rows[0]; if (!old) return null;
-      await c.query(`UPDATE products SET list_price_paise=CASE WHEN $1 THEN $2 ELSE list_price_paise END, availability=COALESCE($3,availability), active=COALESCE($4,active) WHERE sku=$5`, ['list_price_paise' in b, b.list_price_paise ?? null, b.availability ?? null, b.active ?? null, req.params.sku]);
+      const old = (await c.query('SELECT list_price_paise,price_type FROM products WHERE sku=$1 FOR UPDATE', [req.params.sku])).rows[0]; if (!old) return null;
+      const price = 'list_price_paise' in b ? b.list_price_paise ?? null : old.list_price_paise; // the price after this change
+      if (b.price_type === 'indicative' && price === null) return 'price_required'; // an indicative price needs a number
+      if (b.price_type && b.price_type !== 'indicative' && price !== null) return 'price_not_allowed'; // clear the price in the same request to change its type
+      await c.query(`UPDATE products SET list_price_paise=CASE WHEN $1 THEN $2 ELSE list_price_paise END, price_type=COALESCE($6,price_type), price_verified_on=CASE WHEN $7 THEN $8::date ELSE price_verified_on END, availability=COALESCE($3,availability), active=COALESCE($4,active) WHERE sku=$5`, ['list_price_paise' in b, b.list_price_paise ?? null, b.availability ?? null, b.active ?? null, req.params.sku, b.price_type ?? null, 'price_verified_on' in b, b.price_verified_on ?? null]);
       await audit(c, req.user.id, 'product.update', 'product', req.params.sku, { before: old.list_price_paise, change: b }); return true;
     });
+    if (r === 'price_required' || r === 'price_not_allowed') return fail(res, 400, r);
     r ? res.json({ ok: true }) : fail(res, 404, 'not_found');
   }));
 
