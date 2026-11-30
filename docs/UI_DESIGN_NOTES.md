@@ -47,3 +47,10 @@ Since the build-id change, every published page carries a build id:
 
 If all of the above are right and the page still feels large, the cause is the Windows display scale or browser zoom, not the site: at 125% to 150%
 scaling a 1920x1080 screen has a CSS viewport of 1536 to 1280px, and the site is designed for that. Send the scale, zoom, window size and a screenshot.
+
+## Accessibility checks (WCAG 2.2 AA)
+Run in Chromium on the storefront (4 views), customer portal (12 tabs) and admin (14 tabs), in light and dark, with a mocked API (empty data, layout only):
+* No images without `alt`, no buttons or links without a name, no unlabelled form fields, no duplicate ids, no skipped heading levels, one `main`/`nav`/`header` landmark, `lang="en"`, no interactive target under 24x24 CSS px.
+* Keyboard: the first Tab stop is the skip link; 45 consecutive Tab stops per UI all show a visible focus ring. `prefers-reduced-motion` reduces transitions to about 0.
+* Contrast: dark-theme table headers (4.3:1), tags (3.7:1) and placeholders (4.4:1) were below 4.5:1 and are fixed (lighter header tint, cream tag text, stronger placeholder). The decorative category numerals are now `aria-hidden`. `test/ui-contrast.test.js` computes the token contrast in both themes and fails below 4.5:1.
+* Limits: this was a scripted check, not a screen-reader session; text over gradient backgrounds was measured from rendered pixels only for items the script flagged.
