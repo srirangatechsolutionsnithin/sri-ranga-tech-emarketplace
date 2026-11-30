@@ -1,0 +1,83 @@
+// Server-rendered public product pages: /products (index by category) and /products/:sku. They read the catalogue table, so a page exists only for
+// a product that really is in the catalogue and active. Nothing is invented: no stock claims, no star ratings, and no schema.org Offer, because the
+// listed price is indicative and the confirmed price is the quotation (a structured "price" would claim more than we promise).
+import { withSeo, attr, ldScript, BUSINESS } from './seo.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { LEGAL_PAGES } from './storefront.js';
+const CSS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'store', 'product-page.css');
+
+export const PRODUCT_CSP = "default-src 'none'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const SKU = /^[A-Za-z0-9._-]{1,60}$/;
+const e = attr;
+const inr = p => '₹' + (Number(p) / 100).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const dayText = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const clip = (s, n) => { s = String(s).replace(/\s+/g, ' ').trim(); return s.length <= n ? s : s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…'; };
+const slug = s => String(s ?? 'other').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'other';
+const LEGAL_LABEL = { terms: 'Terms', privacy: 'Privacy', 'refund-cancellation': 'Refunds and cancellation', shipping: 'Shipping', pricing: 'Pricing', contact: 'Contact' };
+
+const priceBlock = p => {
+  if (p.price_type === 'indicative') return `<p class="price"><span class="amt">${e(inr(p.list_price_paise))}</span> <span class="note">indicative price, excluding GST (${e(p.gst_bps / 100)}% GST is added on your quotation)</span></p>` + (p.price_verified_on ? `<p class="fine">Price last checked on ${e(dayText(p.price_verified_on))}. The confirmed price is the one on your quotation.</p>` : '<p class="fine">The confirmed price is the one on your quotation.</p>');
+  if (p.price_type === 'contact_availability') return '<p class="price"><span class="amt">Contact us for availability</span></p><p class="fine">We confirm availability and price before quoting.</p>';
+  return '<p class="price"><span class="amt">Price on quotation</span></p><p class="fine">Send a request and we will quote this item with GST.</p>';
+};
+const shell = ({ title, description, body, robots = '' }) => `<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#FFF8EA">
+<title>${e(title)}</title><meta name="description" content="${e(description)}">${robots ? `<meta name="robots" content="${robots}">` : ''}
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/products/static/page.css">
+</head><body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="top"><a class="brand" href="/">Sri Ranga Tech <span>Emarket</span></a><nav aria-label="Main"><a href="/products">All products</a><a href="/#products">Search and compare</a><a href="/account/">My account</a></nav></header>
+<main id="main">${body}</main>
+<footer><p>${e(BUSINESS.name)}, ${e(BUSINESS.street)}, ${e(BUSINESS.locality)}, ${e(BUSINESS.region)} ${e(BUSINESS.postal)}. Phone ${e(BUSINESS.phone)}.</p><nav aria-label="Policies">${LEGAL_PAGES.map(n => `<a href="/legal/${n}">${e(LEGAL_LABEL[n] ?? n)}</a>`).join('')}</nav></footer>
+</body></html>`;
+
+export function renderProduct(p, related, base) {
+  const name = p.name, desc = p.description || [p.brand, p.model, p.section].filter(Boolean).join(' ');
+  const meta = clip(`${name}${p.model && !name.includes(p.model) ? ' (' + p.model + ')' : ''}. ${desc}. Request a GST-ready quotation from ${BUSINESS.name}, ${BUSINESS.locality}.`, 158);
+  const facts = [['Brand', p.brand], ['Model', p.model], ['Category', p.section], ['SKU', p.sku], ['HSN/SAC', p.hsn_sac], ['GST rate', p.gst_bps != null ? p.gst_bps / 100 + '%' : null], ['Warranty', /^not stated/i.test(p.warranty ?? '') ? null : p.warranty]].filter(([, v]) => v); // seed text meaning "unknown" is not shown as a fact
+  const crumbs = [['Home', '/'], ['Products', '/products'], [p.section || 'Other', '/products#' + slug(p.section)], [name, `/products/${encodeURIComponent(p.sku)}`]];
+  const body = `<nav class="crumbs" aria-label="Breadcrumb">${crumbs.slice(0, 3).map(([t, h]) => `<a href="${e(h)}">${e(t)}</a>`).join(' / ')} / <span aria-current="page">${e(name)}</span></nav>
+<article class="product"><h1>${e(name)}</h1>${p.brand ? `<p class="by">${e(p.brand)}${p.model ? ' · ' + e(p.model) : ''}</p>` : ''}<p class="desc">${e(desc)}</p>
+${priceBlock(p)}<p class="fine">Availability and delivery time are confirmed on your quotation.</p>
+<p class="cta"><a class="btn" href="/account/#new">Request a quotation</a> <a class="btn alt" href="/#products">Compare other products</a></p>
+<h2>Details</h2><dl class="facts">${facts.map(([k, v]) => `<dt>${e(k)}</dt><dd>${e(v)}</dd>`).join('')}</dl></article>
+${related.length ? `<section aria-labelledby="rel"><h2 id="rel">More in ${e(p.section || 'this catalogue')}</h2><ul class="list">${related.map(r => `<li><a href="/products/${encodeURIComponent(r.sku)}">${e(r.name)}</a></li>`).join('')}</ul></section>` : ''}`;
+  let html = shell({ title: clip(`${name} | Sri Ranga Tech Emarketplace`, 70), description: meta, body });
+  if (base) {
+    const url = `${base}/products/${encodeURIComponent(p.sku)}`;
+    const ld = [{ '@context': 'https://schema.org', '@type': p.kind === 'service' ? 'Service' : 'Product', name, description: desc, url, ...(p.kind === 'service' ? { provider: { '@type': 'Organization', name: BUSINESS.name, url: base } } : { sku: p.sku, ...(p.brand ? { brand: { '@type': 'Brand', name: p.brand } } : {}), ...(p.model ? { mpn: p.model, model: p.model } : {}), ...(p.section ? { category: p.section } : {}) }) },
+      { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumbs.map(([t, h], i) => ({ '@type': 'ListItem', position: i + 1, name: t, item: base + h })) }];
+    html = withSeo(html, { base, path: `/products/${encodeURIComponent(p.sku)}` }).replace('</head>', ld.map(ldScript).join('') + '</head>');
+  }
+  return html;
+}
+export function renderIndex(rows, base) {
+  const by = new Map(); for (const r of rows) { const k = r.section || 'Other'; (by.get(k) ?? by.set(k, []).get(k)).push(r); }
+  const body = `<h1>Networking, security and IT products</h1><p class="desc">Products and services available through ${e(BUSINESS.name)}. Prices shown are indicative; every order is confirmed by a GST-ready quotation.</p>
+<nav class="sections" aria-label="Categories">${[...by.keys()].map(k => `<a href="#${e(slug(k))}">${e(k)}</a>`).join('')}</nav>
+${[...by].map(([k, list]) => `<section aria-labelledby="s-${e(slug(k))}"><h2 id="${e(slug(k))}"><span id="s-${e(slug(k))}">${e(k)}</span></h2><ul class="list">${list.map(r => `<li><a href="/products/${encodeURIComponent(r.sku)}">${e(r.name)}</a>${r.price_type === 'indicative' ? ` <span class="note">from ${e(inr(r.list_price_paise))} (indicative)</span>` : ''}</li>`).join('')}</ul></section>`).join('')}`;
+  const html = shell({ title: 'Products | Sri Ranga Tech Emarketplace', description: `Networking, wireless, security and IT products and services from ${BUSINESS.name}, ${BUSINESS.locality}. Request a GST-ready quotation.`, body });
+  return base ? withSeo(html, { base, path: '/products' }) : html;
+}
+
+export function mountProductPages(app, { pool, base = '' }) {
+  const send = (res, code, html) => { res.status(code).set({ 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': PRODUCT_CSP, 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' }).send(html); };
+  const gone = res => send(res.set('X-Robots-Tag', 'noindex'), 404, shell({ title: 'Product not found | Sri Ranga Tech Emarketplace', robots: 'noindex', description: 'This product is not in the catalogue.', body: '<h1>Product not found</h1><p class="desc">This product is not in our catalogue.</p><p class="cta"><a class="btn" href="/products">See all products</a></p>' }));
+  const COLS = 'sku,kind,section,brand,model,name,description,hsn_sac,gst_bps,list_price_paise,price_type,price_verified_on::text AS price_verified_on,warranty';
+  app.use('/products', (req, res, next) => { try { decodeURIComponent(req.path); } catch { return gone(res); } next(); }); // a malformed %-sequence is a missing page, not a server error
+  app.get('/products/static/page.css', (_q, res, next) => { let css; try { css = fs.readFileSync(CSS); } catch { return next(); } res.set({ 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' }).send(css); });
+  app.get('/products', async (_q, res, next) => { try { send(res, 200, renderIndex((await pool.query(`SELECT ${COLS} FROM products WHERE active ORDER BY section NULLS LAST, name, sku LIMIT 1000`)).rows, base)); } catch (err) { next(err); } });
+  app.get('/products/:sku', async (req, res, next) => {
+    try {
+      if (!SKU.test(req.params.sku)) return gone(res);
+      const p = (await pool.query(`SELECT ${COLS} FROM products WHERE active AND sku=$1`, [req.params.sku])).rows[0]; if (!p) return gone(res);
+      const related = p.section ? (await pool.query('SELECT sku,name FROM products WHERE active AND section=$1 AND sku<>$2 ORDER BY name, sku LIMIT 6', [p.section, p.sku])).rows : [];
+      send(res, 200, renderProduct(p, related, base));
+    } catch (err) { next(err); }
+  });
+  return async () => (await pool.query('SELECT sku FROM products WHERE active ORDER BY sku LIMIT 49000')).rows.map(r => ({ path: `/products/${encodeURIComponent(r.sku)}` })); // for the sitemap
+}

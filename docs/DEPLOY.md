@@ -38,6 +38,15 @@ The `mail` container sends queued emails over SMTP. Check with `docker compose .
 ## 3d. Uploads and virus scanning
 Uploads live in the `uploads` Docker volume (`/app/data/uploads`). To scan with ClamAV, run `clamd` (for example the `clamav/clamav` container), set `CLAMD_HOST` and `CLAMD_PORT` in `.env.production`, and restart. If the scanner is configured but down, uploads are refused rather than accepted unscanned. Set `SUPPORT_EMAIL` for new-ticket notifications.
 
+## 3e. Public product pages (optional, needs one nginx rule from the owner)
+The app serves a crawlable page for every active catalogue product at `/products/<sku>` and an index at `/products`, built from the database (no extra data to maintain). The repo's nginx snippet only forwards `/api/`, `/account/` and `/admin/`, so **these pages are not reachable on the live domain until a rule like this is added to the server block that serves `sri-ranga.com` (reviewed and applied by the owner; the repo's nginx file was deliberately not changed):**
+
+```
+location /products { proxy_pass http://127.0.0.1:4000; proxy_set_header Host $host; proxy_set_header X-Forwarded-Proto $scheme; }
+```
+
+Check `https://<domain>/products` and one product page in a browser, then set `SITEMAP_PRODUCT_PAGES=true` in `.env.production` and restart the app so `sitemap.xml` lists them (it does not by default, so the sitemap never advertises URLs that do not load). `/sitemap.xml` and `/robots.txt` also need to reach the app; check them after deploy.
+
 ## 4. Backups (do this before going live)
 ```
 sudo mkdir -p /var/backups/emarket && sudo chmod 700 /var/backups/emarket

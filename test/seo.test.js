@@ -2,7 +2,7 @@
 import test, { before, after } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 process.env.AUTH_RATE_MAX = '1000';
 const { boot } = await import('./helpers.js'); const { config } = await import('../src/config.js');
-const { seoTags, withSeo, organizationLd, BUSINESS } = await import('../src/seo.js'); const { LEGAL_PAGES } = await import('../src/storefront.js');
+const { seoTags, withSeo, organizationLd, BUSINESS } = await import('../src/seo.js'); const { LEGAL_PAGES, stampBuild, buildId } = await import('../src/storefront.js');
 let app; before(async () => { app = await boot(); }); after(async () => { await app.close(); });
 const base = config.publicUrl, read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const get = p => fetch(app.base + p);
@@ -14,7 +14,8 @@ test('storefront carries one canonical URL, Open Graph tags and real-data struct
     assert.equal((html.match(/rel="canonical"/g) || []).length, 1); assert.ok(html.includes(`<link rel="canonical" href="${base}/">`), `${p} canonical is the one home URL`);
     for (const t of ['og:type', 'og:site_name', 'og:url', 'og:title', 'og:description', 'og:image']) assert.ok(html.includes(`property="${t}"`), t); assert.ok(html.includes('name="twitter:card"'));
     assert.ok(html.includes(`property="og:image" content="${base}/assets/logo.png"`)); assert.equal(/<meta name="description" content="([^"]*)"/.exec(html)[1], /property="og:description" content="([^"]*)"/.exec(html)[1]);
-    assert.equal(html.replace(seoTags(file.replace('name="emarket-account" content=""', 'name="emarket-account" content="/account/"'), { base, path: '/', ld: true }), ''), file.replace('name="emarket-account" content=""', 'name="emarket-account" content="/account/"'), 'only the new tags were added');
+    const served = stampBuild(file, buildId(file)).replace('name="emarket-account" content=""', 'name="emarket-account" content="/account/"'); // the server also stamps the build id; the SEO step adds only its own tags on top
+    assert.equal(html.replace(seoTags(served, { base, path: '/', ld: true }), ''), served, 'only the new tags were added');
   }
   const html = await (await get('/')).text(), ld = JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/s.exec(html)[1]), org = ld['@graph'].find(x => x['@type'] === 'Organization');
   assert.equal(org.name, 'Sri Ranga Tech Solutions'); assert.equal(org.url, `${base}/`); assert.equal(org.logo, `${base}/assets/logo.png`);

@@ -74,8 +74,9 @@ const day = f => { try { return fs.statSync(f).mtime.toISOString().slice(0, 10);
 // sitemap.xml lists the public pages that really exist (storefront and policy pages) with their real file dates; the storefront is one page with
 // #-routes, which search engines treat as a single URL. /assets/logo.png is the only file served from assets/ (for sharing previews and structured data).
 export function mountSeo(app, { base, file = FILE, legalDir = LEGAL_DIR, logo = LOGO }) {
-  app.get('/sitemap.xml', (_q, res) => {
-    const pages = [{ path: '/', lastmod: day(file) }, ...LEGAL_PAGES.filter(n => fs.existsSync(path.join(legalDir, n + '.html'))).map(n => ({ path: `/legal/${n}`, lastmod: day(path.join(legalDir, n + '.html')) }))];
+  app.get('/sitemap.xml', async (req, res, next) => {
+    let extra = []; try { extra = req.app.locals.sitemapExtra ? await req.app.locals.sitemapExtra() : []; } catch (err) { return next(err); } // other modules (product pages) add their URLs here
+    const pages = [{ path: '/', lastmod: day(file) }, ...LEGAL_PAGES.filter(n => fs.existsSync(path.join(legalDir, n + '.html'))).map(n => ({ path: `/legal/${n}`, lastmod: day(path.join(legalDir, n + '.html')) })), ...extra];
     res.set({ 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' }); res.send(sitemapXml(base, pages));
   });
   app.get('/assets/logo.png', (_q, res, next) => { if (!fs.existsSync(logo)) return next(); res.set({ 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' }); res.sendFile(logo, { dotfiles: 'deny' }); });

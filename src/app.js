@@ -22,6 +22,7 @@ import { requestContext, setActor } from './logging/context.js';
 import { createIntegrations } from './integrations/index.js';
 import { safeNext, homeFor } from './redirect.js';
 import { mountStorefront } from './storefront.js';
+import { mountProductPages } from './productPages.js';
 import { mountPublicCallbacks, mountIntegrationRoutes } from './routes/integrations.js';
 import { openMfaSecret } from './mfaSecret.js';
 import { createAlerter } from './securityAlerts.js';
@@ -107,7 +108,9 @@ export function createApp() {
     res.setHeader('Cache-Control', 'no-store'); next();
   }, express.static(path.join(ADMIN_DIR, '..', 'account'), { index: 'index.html', dotfiles: 'deny' }));
 
-  mountStorefront(app, undefined, { base: config.publicUrl, contact: `mailto:${config.supportEmail}` }); // public website at / (and /marketplace/); the portal, admin and API keep their own paths and CSP
+  mountStorefront(app, undefined, { base: config.publicUrl, contact: `mailto:${config.supportEmail}` });
+  const productUrls = mountProductPages(app, { pool, base: config.publicUrl });
+  app.locals.sitemapExtra = async () => config.sitemapProductPages ? [{ path: '/products' }, ...await productUrls()] : []; // product pages are listed in sitemap.xml only when SITEMAP_PRODUCT_PAGES=true // public website at / (and /marketplace/); the portal, admin and API keep their own paths and CSP
 
   // Payment webhook: raw body so the HMAC is computed over exactly what the gateway signed. Idempotent by event id.
   app.post('/api/v1/payments/webhook', express.raw({ type: 'application/json', limit: '100kb' }), ah(async (req, res) => {
