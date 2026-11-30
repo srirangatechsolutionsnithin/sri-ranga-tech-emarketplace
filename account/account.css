@@ -67,8 +67,8 @@
   --glass:rgba(245,230,192,.085);--glass-strong:rgba(42,30,16,.93);--glass-solid:#2E2010;--glass-inner:rgba(245,230,192,.05);
   --glass-border:rgba(245,230,192,.2);--glass-hi:rgba(255,240,210,.16);
   --line:rgba(245,230,192,.14);--line-strong:rgba(245,230,192,.32);
-  --field:rgba(245,230,192,.07);--field-border:rgba(245,230,192,.3);--placeholder:rgba(245,230,192,.58);
-  --hover:rgba(232,160,64,.16);--th-bg:rgba(232,160,64,.17);--th-ink:#E8A040;
+  --field:rgba(245,230,192,.07);--field-border:rgba(245,230,192,.3);--placeholder:rgba(245,230,192,.68);
+  --hover:rgba(232,160,64,.16);--th-bg:rgba(232,160,64,.10);--th-ink:#E8A040;
   --btn-o-bg:rgba(245,230,192,.09);
   --ok:#9BD28F;--ok-bg:rgba(106,171,94,.22);--ok-line:rgba(155,210,143,.45);
   --warn:#F0B866;--warn-bg:rgba(232,160,64,.22);--warn-line:rgba(240,184,102,.45);
@@ -98,8 +98,8 @@
   --glass:rgba(245,230,192,.085);--glass-strong:rgba(42,30,16,.93);--glass-solid:#2E2010;--glass-inner:rgba(245,230,192,.05);
   --glass-border:rgba(245,230,192,.2);--glass-hi:rgba(255,240,210,.16);
   --line:rgba(245,230,192,.14);--line-strong:rgba(245,230,192,.32);
-  --field:rgba(245,230,192,.07);--field-border:rgba(245,230,192,.3);--placeholder:rgba(245,230,192,.58);
-  --hover:rgba(232,160,64,.16);--th-bg:rgba(232,160,64,.17);--th-ink:#E8A040;
+  --field:rgba(245,230,192,.07);--field-border:rgba(245,230,192,.3);--placeholder:rgba(245,230,192,.68);
+  --hover:rgba(232,160,64,.16);--th-bg:rgba(232,160,64,.10);--th-ink:#E8A040;
   --btn-o-bg:rgba(245,230,192,.09);
   --ok:#9BD28F;--ok-bg:rgba(106,171,94,.22);--ok-line:rgba(155,210,143,.45);
   --warn:#F0B866;--warn-bg:rgba(232,160,64,.22);--warn-line:rgba(240,184,102,.45);
