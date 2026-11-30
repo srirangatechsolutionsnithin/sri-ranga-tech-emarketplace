@@ -19,6 +19,7 @@ export const config = {
   supportEmail: e.SUPPORT_EMAIL || 'nithin@sri-ranga.com',
   supplierState: '29',
   publicUrl: (e.PUBLIC_URL || 'http://localhost:4000').replace(/\/$/, ''),
+  sitemapProductPages: e.SITEMAP_PRODUCT_PAGES === 'true', // list /products pages in sitemap.xml only once the reverse proxy forwards /products to this app
   integrations: loadIntegrationConfig(e),
   mfaKeys: parseKeyring(e.MFA_ENCRYPTION_KEYS),
   stepUpReauth: stepUpEnabled(e.STEP_UP_REAUTH, e.NODE_ENV), // optional: encrypts staff TOTP secrets at rest; see docs/security

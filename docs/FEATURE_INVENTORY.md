@@ -71,6 +71,14 @@ All are queued in the outbox inside the same transaction as the change they repo
 
 Delivery failures: each failure is stored in `outbox.last_error`, retried up to 5 times, logged as `mail_failed` / `mail_gave_up` (no recipient, body or SMTP setting in the log), and counted on the admin Overview ("Emails that could not be sent"). Not done: customer email preferences or unsubscribe for non-essential reminders, status emails to staff, a retry button for emails that gave up. The time-based notices run only while the mail worker (`npm run mail`, the `mail` service in `deploy/docker-compose.prod.yml`) is running.
 
+## A6. Public product pages (SEO)
+
+- `GET /products` (index by category) and `GET /products/:sku` (one page per active product), rendered by the server from the catalogue table (`src/productPages.js`), with `assets/store/product-page.css` served at `/products/static/page.css`. No JavaScript is needed or allowed (CSP `default-src 'none'`).
+- Each page has one h1, title and description, canonical URL, Open Graph tags, breadcrumb and Product (or Service) JSON-LD built from real fields only. There is deliberately **no schema.org Offer, rating or stock status**: the catalogue price is indicative and stock is confirmed on the quotation, so the page says so in plain words. Price wording follows the price type (indicative with GST note and last-verified date only if recorded, price on quotation, contact for availability). Seed text "Not stated on page" is not shown as a warranty.
+- Inactive, unknown or malformed SKUs return 404 with `noindex` (never 500). Names and descriptions are HTML-escaped; JSON-LD escapes `<`.
+- `sitemap.xml` lists the pages only when `SITEMAP_PRODUCT_PAGES=true`. **Production needs an nginx rule forwarding `/products` to the app (docs/DEPLOY.md 3e); the repo's nginx file was not changed.** Until then the pages work when the Node app is reached directly.
+- Not done: links from the single-page storefront cards to these pages (its catalogue is embedded static data), product images, per-category URLs, lastmod dates (the catalogue has no updated-at column).
+
 ## B. Gaps against the master prompt (nothing below exists in the code today)
 
 - Organisations with several contacts and roles (administrator, purchaser, technical, accounts).

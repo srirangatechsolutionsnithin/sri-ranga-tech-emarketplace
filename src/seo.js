@@ -1,7 +1,7 @@
 // Search and sharing metadata, added when a page is served so the host always comes from PUBLIC_URL (never hard-coded) and no content file is edited.
 // Only facts already shown publicly on the site are used. No ratings, reviews, prices, awards or social profiles are ever generated here.
 export const BUSINESS = { name: 'Sri Ranga Tech Solutions', phone: '+91 81477 19129', street: '#2470, 3rd Floor, E Block, 10th Cross, 13th Main, Sahakaranagar', locality: 'Bengaluru', region: 'Karnataka', postal: '560092', country: 'IN' }; // must match the storefront footer (a test checks)
-const attr = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+export const attr = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const pick = (html, re) => { const m = re.exec(html); return m ? m[1] : ''; };
 const unesc = s => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
 
@@ -10,7 +10,7 @@ export const organizationLd = base => ({ '@context': 'https://schema.org', '@gra
     address: { '@type': 'PostalAddress', streetAddress: BUSINESS.street, addressLocality: BUSINESS.locality, addressRegion: BUSINESS.region, postalCode: BUSINESS.postal, addressCountry: BUSINESS.country } },
   { '@type': 'WebSite', '@id': `${base}/#site`, url: `${base}/`, name: 'Sri Ranga Tech Emarket', publisher: { '@id': `${base}/#org` }, inLanguage: 'en-IN' },
 ] });
-const ldScript = o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
+export const ldScript = o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
 
 // Canonical URL, Open Graph and Twitter card tags. Title and description are read from the page itself so they cannot drift apart.
 export function seoTags(html, { base, path, ld = false }) {

@@ -1,0 +1,29 @@
+/* Styles for the server-rendered product pages (/products, /products/:sku). Same brand tokens and fonts as the storefront: saffron accent, Playfair Display headings, DM Sans text. */
+:root{--saffron:#D4811A;--saffron-deep:#9E5C10;--bg:#FFF8EA;--bg-alt:#FBEFD5;--ink:#1C130A;--ink-2:#4B3A22;--ink-3:#6F5733;--link:#7A4608;--line:#E8D6AE;--serif:'Playfair Display',Georgia,'Times New Roman',serif;--sans:'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color-scheme:light}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans)}
+a{color:var(--link);text-underline-offset:3px}
+a:focus-visible{outline:3px solid var(--saffron-deep);outline-offset:2px;border-radius:2px}
+.skip{position:absolute;left:-999px;top:0;background:var(--ink);color:#fff;padding:10px 14px;z-index:10}.skip:focus{left:8px;top:8px}
+.top{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;justify-content:space-between;padding:14px 20px;background:var(--bg-alt);border-bottom:1px solid var(--line)}
+.brand{font:900 1.25rem var(--serif);color:var(--ink);text-decoration:none}.brand span{color:var(--saffron-deep)}
+.top nav{display:flex;flex-wrap:wrap;gap:6px 18px}.top nav a{font-weight:600;text-decoration:none;padding:6px 0}
+main{max-width:920px;margin:0 auto;padding:24px 20px 48px}
+h1{font:900 clamp(1.6rem,4vw,2.3rem)/1.2 var(--serif);margin:.4em 0 .2em}
+h2{font:700 1.3rem var(--serif);margin:1.6em 0 .6em}
+.crumbs{font-size:.9rem;color:var(--ink-3)}
+.by{margin:0;color:var(--ink-3);font-weight:600}
+.desc{color:var(--ink-2);max-width:68ch}
+.price{margin:1.2em 0 .2em}.amt{font:700 1.7rem var(--serif);color:var(--ink)}.note{color:var(--ink-3);font-size:.95rem}
+.fine{margin:.2em 0;color:var(--ink-3);font-size:.9rem}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin:1.4em 0}
+.btn{display:inline-block;padding:12px 20px;border-radius:10px;background:var(--saffron-deep);color:#fff;font-weight:700;text-decoration:none;border:2px solid var(--saffron-deep)}
+.btn.alt{background:transparent;color:var(--link)}
+.facts{display:grid;grid-template-columns:max-content 1fr;gap:6px 24px;margin:0}.facts dt{font-weight:600;color:var(--ink-2)}.facts dd{margin:0}
+.list{padding-left:20px}.list li{margin:.4em 0}
+.sections{display:flex;flex-wrap:wrap;gap:8px;margin:1.2em 0}.sections a{padding:6px 12px;border:1px solid var(--line);border-radius:999px;text-decoration:none;font-size:.92rem;background:#FFFCF4}
+footer{border-top:1px solid var(--line);background:var(--bg-alt);padding:20px;font-size:.9rem;color:var(--ink-2)}
+footer nav{display:flex;flex-wrap:wrap;gap:6px 16px}
+@media (max-width:520px){.facts{grid-template-columns:1fr}.facts dt{margin-top:.6em}}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
