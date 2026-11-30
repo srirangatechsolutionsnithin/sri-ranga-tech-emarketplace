@@ -73,9 +73,9 @@ const LOGO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'asse
 const day = f => { try { return fs.statSync(f).mtime.toISOString().slice(0, 10); } catch { return undefined; } };
 // sitemap.xml lists the public pages that really exist (storefront and policy pages) with their real file dates; the storefront is one page with
 // #-routes, which search engines treat as a single URL. /assets/logo.png is the only file served from assets/ (for sharing previews and structured data).
-export function mountSeo(app, { base, file = FILE, legalDir = LEGAL_DIR, logo = LOGO, extraPages = null }) {
-  app.get('/sitemap.xml', async (_q, res, next) => {
-    let extra = []; try { extra = extraPages ? await extraPages() : []; } catch (err) { return next(err); }
+export function mountSeo(app, { base, file = FILE, legalDir = LEGAL_DIR, logo = LOGO }) {
+  app.get('/sitemap.xml', async (req, res, next) => {
+    let extra = []; try { extra = req.app.locals.sitemapExtra ? await req.app.locals.sitemapExtra() : []; } catch (err) { return next(err); } // other modules (product pages) add their URLs here
     const pages = [{ path: '/', lastmod: day(file) }, ...LEGAL_PAGES.filter(n => fs.existsSync(path.join(legalDir, n + '.html'))).map(n => ({ path: `/legal/${n}`, lastmod: day(path.join(legalDir, n + '.html')) })), ...extra];
     res.set({ 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' }); res.send(sitemapXml(base, pages));
   });
@@ -89,7 +89,7 @@ export function mountStorefront(app, file = FILE, wellKnown = null) {
   mountLegal(app, undefined, wellKnown?.base);
   mountStoreAssets(app);
   if (wellKnown) mountWellKnown(app, wellKnown);
-  if (wellKnown?.base) mountSeo(app, { base: wellKnown.base, file, extraPages: wellKnown.extraPages });
+  if (wellKnown?.base) mountSeo(app, { base: wellKnown.base, file });
   app.get(STORE_PATHS, (_q, res, next) => {
     let html; try { html = storefrontHtml(file); } catch { return next(); } // file not present in this build: fall through to the normal 404
     if (wellKnown?.base) html = seoHtml(html, wellKnown.base);

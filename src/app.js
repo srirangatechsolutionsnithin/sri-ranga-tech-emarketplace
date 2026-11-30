@@ -108,9 +108,9 @@ export function createApp() {
     res.setHeader('Cache-Control', 'no-store'); next();
   }, express.static(path.join(ADMIN_DIR, '..', 'account'), { index: 'index.html', dotfiles: 'deny' }));
 
-  let productUrls = async () => []; // filled in below; only listed in sitemap.xml when SITEMAP_PRODUCT_PAGES=true
-  mountStorefront(app, undefined, { base: config.publicUrl, contact: `mailto:${config.supportEmail}`, extraPages: async () => config.sitemapProductPages ? [{ path: '/products' }, ...await productUrls()] : [] });
-  productUrls = mountProductPages(app, { pool, base: config.publicUrl }); // public website at / (and /marketplace/); the portal, admin and API keep their own paths and CSP
+  mountStorefront(app, undefined, { base: config.publicUrl, contact: `mailto:${config.supportEmail}` });
+  const productUrls = mountProductPages(app, { pool, base: config.publicUrl });
+  app.locals.sitemapExtra = async () => config.sitemapProductPages ? [{ path: '/products' }, ...await productUrls()] : []; // product pages are listed in sitemap.xml only when SITEMAP_PRODUCT_PAGES=true // public website at / (and /marketplace/); the portal, admin and API keep their own paths and CSP
 
   // Payment webhook: raw body so the HMAC is computed over exactly what the gateway signed. Idempotent by event id.
   app.post('/api/v1/payments/webhook', express.raw({ type: 'application/json', limit: '100kb' }), ah(async (req, res) => {

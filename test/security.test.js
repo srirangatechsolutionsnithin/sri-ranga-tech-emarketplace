@@ -7,7 +7,7 @@ const PUBLIC = new Set(['POST /api/v1/auth/register', 'POST /api/v1/auth/verify-
   // government-API integrations: intentionally public, each authenticated by something other than a session (HMAC signature, single-use state + PKCE) or reveals only on/off
   'POST /api/v1/esign/callback', 'GET /api/v1/digilocker/callback', 'POST /api/v1/digilocker/login/start', 'GET /api/v1/digilocker/availability',
   // static public pages served by src/storefront.js (no data, no session): the storefront and the six policy pages
-  'GET /', 'GET /marketplace', 'GET /marketplace/', 'GET /legal/:name', 'GET /robots.txt', 'GET /.well-known/security.txt', 'GET /sitemap.xml', 'GET /assets/logo.png', 'GET /assets/store/:name']); // the storefront's own css/js (four whitelisted names, no session data)
+  'GET /', 'GET /marketplace', 'GET /marketplace/', 'GET /legal/:name', 'GET /robots.txt', 'GET /.well-known/security.txt', 'GET /sitemap.xml', 'GET /assets/logo.png', 'GET /assets/store/:name', 'GET /products', 'GET /products/:sku', 'GET /products/static/page.css']); /* product pages: public catalogue data only */ // // the storefront's own css/js (four whitelisted names, no session data)
 const routes = createApp()._router.stack.filter(l => l.route).flatMap(l => Object.keys(l.route.methods).flatMap(m => [l.route.path].flat().map(path => ({ method: m.toUpperCase(), path }))));
 const url = p => app.base + p.replace(/:\w+/g, crypto.randomUUID());
 const call = (r, headers = {}) => fetch(url(r.path), { method: r.method, headers: { 'content-type': 'application/json', ...headers }, body: r.method === 'GET' ? undefined : '{}' });
@@ -68,7 +68,9 @@ test('stored XSS: customer-supplied HTML is shown as text in the admin dashboard
   const evil = '<img src=x onerror="window.__pwned=1">'; const c = new Client(app.base); await c.loginCustomer('xss@x.in', evil); const sku = (await pool.query(`SELECT sku FROM products WHERE kind='product' LIMIT 1`)).rows[0].sku;
   await c.req('POST', '/api/v1/rfqs', { items: [{ sku, qty: 1 }], delivery_location: evil + ' street', place_of_supply: '29', notes: evil }); const adm = new Client(app.base); await adm.loginStaff('xss-adm@sri.in', 'super_admin');
   const html = (await (await fetch(app.base + '/admin/')).text()).replace(/<link[^>]*fonts\.googleapis[^>]*>/, ''); const dom = new JSDOM(html, { url: app.base + '/admin/', runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w) { w.fetch = async (u, o = {}) => fetch(new URL(u, app.base), { ...o, headers: { ...(o.headers || {}), cookie: adm.cookie } }); } });
+  try {
   const d = dom.window.document, wait = async fn => { for (let i = 0; i < 240; i++) { const v = fn(); if (v) return v; await new Promise(r => setTimeout(r, 25)); } throw new Error('timeout'); };
   await wait(() => !d.querySelector('#app').hidden); d.querySelector('[data-tab=rfqs]').click(); await wait(() => d.querySelector('[data-open]')); d.querySelector('[data-open]').click(); await wait(() => d.querySelector('#detail').textContent.includes('Deliver to'));
-  assert.equal(d.querySelectorAll('#view img').length, 0); assert.ok(d.querySelector('#view').textContent.includes('<img src=x')); assert.equal(dom.window.__pwned, undefined); dom.window.close();
+  assert.equal(d.querySelectorAll('#view img').length, 0); assert.ok(d.querySelector('#view').textContent.includes('<img src=x')); assert.equal(dom.window.__pwned, undefined);
+  } finally { dom.window.close(); } // a failed wait must not leave the page's timers running and hang the whole run
 });
