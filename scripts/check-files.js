@@ -24,7 +24,7 @@ const required = [
   "admin/enhancements.js",
   "admin/index.html",
   "admin/logo.png",
-  "admin/subnav.js",
+  "admin/subnav.js", "admin/shell.js",
   "admin/trust.js",
   "assets/fonts/Caladea-Bold.ttf",
   "assets/fonts/Caladea-BoldItalic.ttf",
