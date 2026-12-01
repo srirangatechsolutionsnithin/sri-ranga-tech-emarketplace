@@ -14,9 +14,19 @@ setting, 16px by default). Measured in Chromium before the change: root 17px at 
 Windows display scaling (125% to 200%) and browser zoom (80% to 150%) both change the CSS viewport width and the device pixel
 ratio. The layout adapts through breakpoints and fluid grids; there is no `zoom` or `transform: scale` anywhere.
 
-## Shared base
-The first 282 lines of the three stylesheets (tokens, reset, buttons, forms, tables, dialogs) are intentionally identical.
-`test/ui-design-system.test.js` fails if they drift. Change them in all three files together.
+## Shared base: "Ember Lattice"
+The design system lives in one file, `design/ui-base.css` (tokens, themes, reset, plates, buttons, forms, dropdowns, tables, dialogs, toast).
+`node scripts/sync-ui-base.js` copies it between the `/*@BASE:START*/` and `/*@BASE:END*/` markers of `assets/store/store.css`,
+`account/account.css` and `admin/admin.css`; `test/ui-design-system.test.js` fails if any copy drifts. Edit the source, then run the script.
+
+Direction: solid plates with hairline edges and small radii (no glass blur), luminous saffron edge-light, a static lattice
+atmosphere, technical micro-labels (`.kicker`), corner registration marks on focal plates (`.ticks`), and a dark "command deck"
+surface (`--deck*`) used for the hero, mega-menu feature panel and footer in both themes. Brand colours and fonts are unchanged.
+
+Storefront structure: utility strip (scrolls away) + brand/search/account/quote-basket bar + navigation bar with mega menus
+(`store-nav.js`; hover on mouse, click/Enter on touch and keyboard, Escape closes, drawer below 64rem). Product cards are
+"spec plates" (`.pc`), the catalogue page uses a filter rail (`#frail`) with category facets and counts, product detail is a
+two-panel dialog, and the quote page is a two-column workspace (items and totals, then the request form).
 
 ## Spacing and cards
 * Spacing uses the `--sp-*` tokens (4px steps). Hero, section and card padding were reduced; the storefront home page is about 15% shorter at 1920.
