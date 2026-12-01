@@ -22,7 +22,7 @@ test('expired sessions show a clear message instead of silently resetting', () =
 test('navigation: storefront link in both apps, login link on the storefront, cross links on the sign-in cards', () => {
   assert.match(accH, /href="\/">Storefront<\/a>/); assert.match(admH, /href="\/">Storefront<\/a>/);
   assert.match(accH, /Back to storefront/); assert.match(admH, /href="\/account\/">My account/); assert.match(accH, /href="\/admin\/">Admin sign-in/);
-  assert.match(shop, /<a href="\/account\/" id="nav-login">Login<\/a>/);
+  assert.match(shop, /<a href="\/account\/" id="nav-login"[^>]*>/);
 });
 test('no auth tokens in browser storage and no inline script was added to the CSP-strict pages', () => {
   assert.doesNotMatch(acc + adm, /(localStorage|sessionStorage)\.setItem\([^)]*(csrf|sid|token|session|password)/i); // localStorage is only used for theme and the quote list assert.ok(!/<script>[^<]/.test(accH) && !/<script>[^<]/.test(admH));

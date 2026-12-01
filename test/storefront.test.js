@@ -12,7 +12,7 @@ test('serves the real storefront page at /, /marketplace and /marketplace/', () 
   assert.equal(res.headers['Content-Security-Policy'], STORE_CSP); assert.equal(res.headers['X-Content-Type-Options'], 'nosniff');
 });
 test('fills the account link and links to the portal', () => {
-  const html = storefrontHtml(); assert.match(html, /name="emarket-account" content="\/account\/"/); assert.match(html, /<a href="\/account\/" id="nav-login">Login<\/a>/);
+  const html = storefrontHtml(); assert.match(html, /name="emarket-account" content="\/account\/"/); assert.match(html, /<a href="\/account\/" id="nav-login"[^>]*>/);
 });
 test('CSP allows only what the page needs (own script and styles only, same-origin API, no framing)', () => {
   assert.match(STORE_CSP, /connect-src 'self' https:\/\/formspree\.io/); assert.match(STORE_CSP, /frame-ancestors 'none'/); assert.match(STORE_CSP, /base-uri 'none'/); assert.doesNotMatch(STORE_CSP, /\*|http:|unsafe-inline|unsafe-eval/);

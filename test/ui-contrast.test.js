@@ -21,3 +21,9 @@ for (const [name, t] of Object.entries(THEMES)) {
 test('decorative category numerals are hidden from assistive technology', () => {
   assert.match(fs.readFileSync(new URL('../assets/store/store.js', import.meta.url), 'utf8'), /<span class="num" aria-hidden="true">/);
 });
+
+test('the dark command-deck surface (hero, mega-menu feature, footer) keeps text and accent contrast in both themes', () => {
+  const t = { ...tokens(block(':root')), ...THEMES.light }, deck = parse(t.deck), on = (fg, min) => { const r = ratio(parse(fg), deck); assert.ok(r >= min, fg + ' ' + r.toFixed(2)); };
+  on(t['deck-ink'], 7); on(t['deck-ink-2'], 7); on('#E8A040', 7);   // saffron-light accent text on the deck
+  const ftr = parse(t['ftr-bg']); assert.ok(ratio(parse(t['ftr-ink']), ftr) >= 7); assert.ok(ratio(parse('#E8A040'), ftr) >= 7);
+});
