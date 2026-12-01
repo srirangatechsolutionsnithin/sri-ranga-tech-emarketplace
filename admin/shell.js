@@ -1,0 +1,44 @@
+// Workspace navigation polish for the staff console: an icon on every section button and group headings.
+// Purely presentational. The buttons, their data-tab values and click handling stay exactly as admin.js, trust.js,
+// vendors.js, service.js and customers.js build them; if any of them rebuilds #nav, this re-decorates it.
+(() => {
+  'use strict';
+  const nav = document.getElementById('nav');
+  if (!nav || typeof MutationObserver === 'undefined') return;
+  const I = d => `<svg class="ni" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${d}</svg>`;
+  const DOC = '<path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4M10 13h6M10 17h4"/>';
+  const ICON = {
+    overview: I('<path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>'),
+    rfqs: I(DOC),
+    orders: I('<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>'),
+    products: I('<rect x="3" y="4" width="18" height="6" rx="1"/><rect x="3" y="14" width="18" height="6" rx="1"/><path d="M7 7h.01M7 17h.01"/>'),
+    vendors: I('<path d="M3 21V9l9-5 9 5v12M9 21v-6h6v6"/>'),
+    customers: I('<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.6 3.1-6 7-6s7 2.4 7 6M17 5a3.5 3.5 0 0 1 0 7M22 20c0-2.6-1.6-4.5-4-5.4"/>'),
+    support: I('<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1"/><rect x="17" y="14" width="4" height="6" rx="1"/>'),
+    service: I('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="m9 12 2 2 4-4"/>'),
+    reports: I('<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>'),
+    audit: I('<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>'),
+    trust_verify: I('<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>'),
+    trust_agree: I('<path d="M5 4h10l4 4v12H5z"/><path d="M9 14l2 2 4-4"/>'),
+    trust_evidence: I(DOC),
+    trust_compliance: I('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>')
+  };
+  const GROUPS = [['Overview', ['overview']], ['Sales', ['rfqs', 'customers', 'orders']], ['Catalogue', ['products', 'vendors']], ['Service', ['support', 'service']], ['Insight', ['reports', 'audit']], ['Trust', ['trust_verify', 'trust_agree', 'trust_evidence', 'trust_compliance']]];
+  const groupOf = k => GROUPS.find(g => g[1].includes(k));
+  let busy = false;
+  const decorate = () => {
+    if (busy) return; busy = true;
+    nav.querySelectorAll('.ng').forEach(n => n.remove());
+    let last = null;
+    nav.querySelectorAll('button[data-tab]').forEach(b => {
+      const k = b.dataset.tab;
+      if (ICON[k] && !b.querySelector('.ni')) b.insertAdjacentHTML('afterbegin', ICON[k]);
+      const g = groupOf(k);
+      if (g && g !== last) { const h = document.createElement('span'); h.className = 'ng'; h.setAttribute('aria-hidden', 'true'); h.textContent = g[0]; nav.insertBefore(h, b); last = g; }
+    });
+    mo.takeRecords(); busy = false;
+  };
+  const mo = new MutationObserver(decorate);
+  mo.observe(nav, { childList: true });
+  decorate();
+})();
