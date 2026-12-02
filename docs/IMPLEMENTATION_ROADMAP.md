@@ -57,3 +57,7 @@ Inspect, propose, implement the smallest safe change, run the relevant tests, in
 ## Organisations (multiple contacts)
 
 **Done (first version)**: migration 025, `src/orgs.js`, `src/routes/orgs.js`, role scope on every customer document route, Team tab, `test/organisations.test.js` (roles, invitations, last-admin, removal, cross-organisation IDOR with a planted-bug check). Individual accounts unchanged. See FEATURE_INVENTORY A7 for what is not covered.
+
+## Reporting
+
+**Done**: product and supplier performance added to the reports page (FEATURE_INVENTORY A8). All nine reports in the master prompt now exist. Open: supplier on-time delivery needs actual dispatch/receipt dates recorded; per-product margin needs per-line costs; CSV export of reports.
