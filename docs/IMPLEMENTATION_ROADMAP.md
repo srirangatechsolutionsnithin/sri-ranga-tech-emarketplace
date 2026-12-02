@@ -53,3 +53,7 @@ Inspect, propose, implement the smallest safe change, run the relevant tests, in
 ## Decisions needed from the owner (collected)
 
 1. Legal placeholder values (22), owner will supply. 2. Shipping coverage and dispatch estimates. 3. Official replacement for Formspree (kept for now). 4. Whether to approve any change in the payment flow (default: none). Settled on 2026-11-25: AMC eligibility (end-to-end customers only) and RFQ format `SRTS-RFQ-2026-00001`.
+
+## Organisations (multiple contacts)
+
+**Done (first version)**: migration 025, `src/orgs.js`, `src/routes/orgs.js`, role scope on every customer document route, Team tab, `test/organisations.test.js` (roles, invitations, last-admin, removal, cross-organisation IDOR with a planted-bug check). Individual accounts unchanged. See FEATURE_INVENTORY A7 for what is not covered.

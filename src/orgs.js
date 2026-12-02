@@ -21,5 +21,6 @@ export async function orgAccess(db, user) {
   if (!m) return { userId: user.id, orgId: null, orgName: null, role: null, memberIds: [user.id], can: () => true, ids: () => [user.id] };
   const memberIds = (await db.query('SELECT user_id FROM org_members WHERE org_id=$1', [m.org_id])).rows.map(r => r.user_id);
   const can = perm => roleCan(m.role, perm);
-  return { userId: user.id, orgId: m.org_id, orgName: m.name, role: m.role, memberIds, can, ids: perm => can(perm) ? memberIds : [user.id] };
+  // own=false: documents the staff issue to the organisation (invoices, warranty, AMC) are role-only for members, even if the member's account is the one on the order
+  return { userId: user.id, orgId: m.org_id, orgName: m.name, role: m.role, memberIds, can, ids: (perm, own = true) => can(perm) ? memberIds : own ? [user.id] : [] };
 }

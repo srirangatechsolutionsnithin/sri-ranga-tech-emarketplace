@@ -170,7 +170,7 @@ export function createApp() {
   });
   const auth = (req, res, next) => req.user ? next() : fail(res, 401, 'unauthenticated');
   // Organisation scope (src/orgs.js): ids a customer may read for an area (themselves only if they are an individual or their role lacks the area), and whether their role allows an action.
-  const scoped = async (req, perm) => (await orgAccess(pool, req.user)).ids(perm);
+  const scoped = async (req, perm, own = true) => (await orgAccess(pool, req.user)).ids(perm, own);
   const mayDo = async (req, perm) => (await orgAccess(pool, req.user)).can(perm);
   const alertOp = createAlerter({ send: (subject, body) => email(pool, config.supportEmail, subject, body) }); // F-15: threshold alerts to the operator
   const deny = req => { alertOp('access_denied'); ia.logger.warn('access_denied', { path: req.path, method: req.method, role: req.user?.role, user_id: req.user?.id, request_id: req.ctx?.requestId }); }; // A01/A09: failed access checks are logged (no body, no query string)
@@ -735,9 +735,9 @@ export function createApp() {
     }
   }));
   const ownCn = async (id, user, ids) => (await pool.query(`SELECT n.*, i.number inv_number FROM credit_notes n JOIN invoices i ON i.id=n.invoice_id WHERE n.id=$1 ${can(user.role, 'credit_note:read') ? '' : 'AND i.user_id = ANY($2::uuid[])'}`, can(user.role, 'credit_note:read') ? [id] : [id, ids])).rows[0];
-  app.get(`${V}/credit-notes`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT n.id,n.number,n.issued_on,n.total_paise,i.number invoice_number FROM credit_notes n JOIN invoices i ON i.id=n.invoice_id WHERE i.user_id = ANY($1::uuid[]) ORDER BY n.created_at DESC LIMIT 100', [await scoped(req, 'invoice:read')])).rows })));
+  app.get(`${V}/credit-notes`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT n.id,n.number,n.issued_on,n.total_paise,i.number invoice_number FROM credit_notes n JOIN invoices i ON i.id=n.invoice_id WHERE i.user_id = ANY($1::uuid[]) ORDER BY n.created_at DESC LIMIT 100', [await scoped(req, 'invoice:read', false)])).rows })));
   app.get(`${V}/credit-notes/:id/pdf`, auth, ah(async (req, res) => {
-    if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const cn = await ownCn(req.params.id, req.user, await scoped(req, 'invoice:read')); if (!cn) return fail(res, 404, 'not_found');
+    if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const cn = await ownCn(req.params.id, req.user, await scoped(req, 'invoice:read', false)); if (!cn) return fail(res, 404, 'not_found');
     const [lines, inv] = await Promise.all([pool.query('SELECT * FROM credit_note_lines WHERE credit_note_id=$1 ORDER BY line_no', [cn.id]), invFull(cn.invoice_id, null)]);
     sendPdf(res, await creditNotePdf({ cn, lines: lines.rows, inv }), cn.number);
   }));
@@ -939,11 +939,11 @@ export function createApp() {
     r === 200 ? res.json({ ok: true }) : fail(res, 404, 'not_found');
   }));
   // Customer side: own records only; staff identities, internal notes and claim notes are never selected.
-  app.get(`${V}/warranties`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT id,sku,product_name,serial_number,purchase_date::text purchase_date,warranty_start::text warranty_start,warranty_end::text warranty_end,manufacturer_info,claim_status FROM warranty_records WHERE user_id = ANY($1::uuid[]) ORDER BY warranty_end, id`, [await scoped(req, 'service:read')])).rows })));
-  app.get(`${V}/amc`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT a.id,a.number,a.plan,a.start_date::text start_date,a.end_date::text end_date,a.renewal_status,(SELECT count(*)::int FROM amc_devices d WHERE d.amc_id=a.id) devices FROM amc_contracts a WHERE a.user_id = ANY($1::uuid[]) ORDER BY a.end_date, a.number`, [await scoped(req, 'service:read')])).rows })));
+  app.get(`${V}/warranties`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT id,sku,product_name,serial_number,purchase_date::text purchase_date,warranty_start::text warranty_start,warranty_end::text warranty_end,manufacturer_info,claim_status FROM warranty_records WHERE user_id = ANY($1::uuid[]) ORDER BY warranty_end, id`, [await scoped(req, 'service:read', false)])).rows })));
+  app.get(`${V}/amc`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT a.id,a.number,a.plan,a.start_date::text start_date,a.end_date::text end_date,a.renewal_status,(SELECT count(*)::int FROM amc_devices d WHERE d.amc_id=a.id) devices FROM amc_contracts a WHERE a.user_id = ANY($1::uuid[]) ORDER BY a.end_date, a.number`, [await scoped(req, 'service:read', false)])).rows })));
   app.get(`${V}/amc/:id`, auth, ah(async (req, res) => {
     if (!uid.safeParse(req.params.id).success) return fail(res, 404, 'not_found');
-    const a = (await pool.query(`SELECT id,number,plan,services,start_date::text start_date,end_date::text end_date,installation_details,scope,exclusions,renewal_status FROM amc_contracts WHERE id=$1 AND user_id = ANY($2::uuid[])`, [req.params.id, await scoped(req, 'service:read')])).rows[0]; if (!a) return fail(res, 404, 'not_found');
+    const a = (await pool.query(`SELECT id,number,plan,services,start_date::text start_date,end_date::text end_date,installation_details,scope,exclusions,renewal_status FROM amc_contracts WHERE id=$1 AND user_id = ANY($2::uuid[])`, [req.params.id, await scoped(req, 'service:read', false)])).rows[0]; if (!a) return fail(res, 404, 'not_found');
     a.devices = (await pool.query('SELECT description,sku,serial_number,location FROM amc_devices WHERE amc_id=$1 ORDER BY created_at, id', [a.id])).rows;
     a.visits = (await pool.query('SELECT visit_date::text visit_date,status,summary FROM amc_visits WHERE amc_id=$1 ORDER BY visit_date, created_at', [a.id])).rows; res.json(a);
   }));
@@ -1008,9 +1008,9 @@ export function createApp() {
     r.code === 201 ? res.status(201).json(r.body) : fail(res, r.code, r.error ?? 'not_found');
   }));
   const invFull = async (id, userId) => { const i = (await pool.query(`SELECT * FROM invoices WHERE id=$1 ${userId ? 'AND user_id = ANY($2::uuid[])' : ''}`, userId ? [id, userId] : [id])).rows[0]; if (i) i.lines = (await pool.query('SELECT * FROM invoice_lines WHERE invoice_id=$1 ORDER BY line_no', [id])).rows; return i; };
-  app.get(`${V}/invoices`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT id,number,issued_on,total_paise FROM invoices WHERE user_id = ANY($1::uuid[]) ORDER BY created_at DESC LIMIT 100', [await scoped(req, 'invoice:read')])).rows })));
-  app.get(`${V}/invoices/:id`, auth, ah(async (req, res) => { if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const i = await invFull(req.params.id, can(req.user.role, 'invoice:read') ? null : await scoped(req, 'invoice:read')); i ? res.json(i) : fail(res, 404, 'not_found'); }));
-  app.get(`${V}/invoices/:id/pdf`, auth, ah(async (req, res) => { if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const i = await invFull(req.params.id, can(req.user.role, 'invoice:read') ? null : await scoped(req, 'invoice:read')); if (!i) return fail(res, 404, 'not_found'); sendPdf(res, await invoicePdf({ inv: i, lines: i.lines }), i.number); }));
+  app.get(`${V}/invoices`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT id,number,issued_on,total_paise FROM invoices WHERE user_id = ANY($1::uuid[]) ORDER BY created_at DESC LIMIT 100', [await scoped(req, 'invoice:read', false)])).rows })));
+  app.get(`${V}/invoices/:id`, auth, ah(async (req, res) => { if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const i = await invFull(req.params.id, can(req.user.role, 'invoice:read') ? null : await scoped(req, 'invoice:read', false)); i ? res.json(i) : fail(res, 404, 'not_found'); }));
+  app.get(`${V}/invoices/:id/pdf`, auth, ah(async (req, res) => { if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const i = await invFull(req.params.id, can(req.user.role, 'invoice:read') ? null : await scoped(req, 'invoice:read', false)); if (!i) return fail(res, 404, 'not_found'); sendPdf(res, await invoicePdf({ inv: i, lines: i.lines }), i.number); }));
 
   mountOrgRoutes(app, { auth, fail, parse, ah, z, V, pool, tx, config, sha256, randomToken, hashPassword, passwordProblem, signupLimit, audit, email });
   mountIntegrationRoutes(app, { ia, express, auth, need, fail, parse, ah, z, V, pool, config, sha256, randomToken, STAFF, SID, rateLimit, can, audit });

@@ -19,6 +19,7 @@ const required = [
   "account/logo.png",
   "account/subnav.js",
   "account/trust.js",
+  "account/team.js",
   "admin/admin.css",
   "admin/admin.js",
   "admin/enhancements.js",

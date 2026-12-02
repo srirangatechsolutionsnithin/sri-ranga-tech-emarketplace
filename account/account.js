@@ -213,6 +213,7 @@ async function start() {
   const h = location.hash;
   if (h.startsWith('#verify=')) { try { await api('POST', '/auth/verify-email', { token: h.slice(8) }); showAuth(); amsg('Email verified. You can sign in now.', true); } catch { showAuth(); amsg(ERR.invalid_token); } history.replaceState(null, '', location.pathname); return; }
   if (h.startsWith('#reset=')) { showAuth('reset'); return; }
+  if (h.startsWith('#join=')) { const tok = h.slice(6); addEventListener('load', () => (window.showJoin ? window.showJoin(tok) : boot()), { once: true }); return; } // team invitation: account/team.js is loaded after this file, so wait for it
   if (h === '#new') { try { sessionStorage.setItem('sr_next', 'new'); } catch { /* private mode */ } history.replaceState(null, '', location.pathname); }
   await boot();
 }
