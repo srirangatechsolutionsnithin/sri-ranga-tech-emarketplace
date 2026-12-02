@@ -41,4 +41,28 @@
   const mo = new MutationObserver(decorate);
   mo.observe(nav, { childList: true });
   decorate();
+
+  // ---- top bar: breadcrumb follows the active section, avatar shows the signed-in identity, header shortcuts ----
+  const crumb = document.getElementById('crumb'), who = document.getElementById('who'), av = document.getElementById('av'), view = document.getElementById('view');
+  const active = () => nav.querySelector('button.on');
+  const label = b => b ? [...b.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim() : '';
+  const initials = t => { const w = String(t || '').split(/[^A-Za-z0-9]+/).filter(Boolean); return ((w[0] || '?')[0] + (w.length > 1 ? w[1][0] : '')).toUpperCase(); };
+  const syncTop = () => { if (crumb) { const l = label(active()); if (l) crumb.textContent = l; } if (av && who) av.textContent = initials(who.textContent); };
+  new MutationObserver(() => { syncTop(); pageHead(); }).observe(nav, { attributes: true, attributeFilter: ['class'], subtree: true });
+  if (who) new MutationObserver(syncTop).observe(who, { childList: true, characterData: true, subtree: true });
+  
+  // ---- page header: kicker (section group) above the first heading of every screen; the home screen gets the hero band ----
+  let wrapping = false;
+  function pageHead() {
+    if (wrapping || !view) return; const h = view.firstElementChild;
+    if (!h || h.tagName !== 'H2') return; wrapping = true;
+    const k = active() ? active().dataset.tab : '', g = groupOf(k), box = document.createElement('div');
+    box.className = 'pg-hd' + '';
+    if (g) { const kk = document.createElement('p'); kk.className = 'kicker'; kk.textContent = g[0]; box.appendChild(kk); }
+    const sub = h.nextElementSibling && h.nextElementSibling.matches('p.muted') ? h.nextElementSibling : null;
+    h.before(box); box.appendChild(h); if (sub) box.appendChild(sub);
+    wrapping = false;
+  }
+  if (view) new MutationObserver(pageHead).observe(view, { childList: true });
+  syncTop(); pageHead();
 })();
