@@ -170,6 +170,21 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const inr = p => '₹' + (p / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const when = d => new Date(d).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
 const day = d => new Date(d).toLocaleDateString('en-IN', { dateStyle: 'medium' });
+// Company logo for the profile picture: stored in this browser only (no upload to the server), scaled down to 256px first.
+window.srtsLogo = {
+  key() { return 'srts-logo:' + ((typeof me !== 'undefined' && me && me.email) || ''); },
+  get() { try { return (typeof me !== 'undefined' && me && me.email) ? localStorage.getItem(this.key()) : null; } catch { return null; } },
+  set(v) { try { localStorage.setItem(this.key(), v); } catch { return false; } window.dispatchEvent(new Event('srts-logo')); return true; },
+  clear() { try { localStorage.removeItem(this.key()); } catch { /* storage unavailable */ } window.dispatchEvent(new Event('srts-logo')); }
+};
+const logoFromFile = file => new Promise((ok, no) => {
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return no(new Error('Choose a PNG, JPG or WebP image.'));
+  if (file.size > 5 * 1024 * 1024) return no(new Error('That image is over 5 MB. Choose a smaller one.'));
+  const url = URL.createObjectURL(file), im = new Image();
+  im.onload = () => { const r = Math.min(1, 256 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * r)); c.height = Math.max(1, Math.round(im.height * r)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url); let d = c.toDataURL('image/png'); if (d.length > 300000) d = c.toDataURL('image/jpeg', 0.85); ok(d); };
+  im.onerror = () => { URL.revokeObjectURL(url); no(new Error('That file could not be read as an image.')); };
+  im.src = url;
+});
 const STATES = { '29': 'Karnataka', '27': 'Maharashtra', '33': 'Tamil Nadu', '36': 'Telangana', '32': 'Kerala', '37': 'Andhra Pradesh', '07': 'Delhi', '24': 'Gujarat', '09': 'Uttar Pradesh', '19': 'West Bengal', '08': 'Rajasthan', '03': 'Punjab', '06': 'Haryana', '23': 'Madhya Pradesh', '21': 'Odisha', '10': 'Bihar', '30': 'Goa' };
 const stateOpts = sel => Object.entries(STATES).map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${v}</option>`).join('');
 const CAT = { general: 'General', installation: 'Installation', amc: 'AMC', warranty: 'Warranty' };
@@ -258,12 +273,15 @@ const VIEWS = {
   },
   async profile() {
     me = await api('GET', '/me'); const v = k => esc(me[k] || ''), val = k => me[k] ? esc(me[k]) : '<span class="none">Not added</span>';
-    const initials = ((me.full_name || me.organisation || me.email || '?').split(/[^A-Za-z0-9]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('') || '?').toUpperCase();
+    const logoSrc = window.srtsLogo.get(), initials = ((me.full_name || me.organisation || me.email || '?').split(/[^A-Za-z0-9]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('') || '?').toUpperCase();
     $('#view').innerHTML = `<h2>Profile</h2><p class="muted">These details appear on your quotations and invoices.</p>
-    <div class="pro"><aside class="panel pro-card" aria-label="Saved profile"><div class="pro-hd"><span class="pro-av" aria-hidden="true">${esc(initials)}</span><div><b>${esc(me.full_name || me.organisation || me.email)}</b><span>${esc(me.organisation && me.full_name ? me.organisation : me.email)}</span></div></div>
+    <div class="pro"><aside class="panel pro-card" aria-label="Saved profile"><div class="pro-hd">${logoSrc ? `<span class="pro-av has-logo"><img src="${esc(logoSrc)}" alt="Company logo"></span>` : `<span class="pro-av" aria-hidden="true">${esc(initials)}</span>`}<div><b>${esc(me.full_name || me.organisation || me.email)}</b><span>${esc(me.organisation && me.full_name ? me.organisation : me.email)}</span></div></div>
       <div class="pro-chips"><span class="chip">${me.gstin ? 'GSTIN ' + esc(me.gstin) : 'No GSTIN added'}</span><span class="chip">${esc(STATES[me.billing_state] || STATES['29'])}</span></div>
-      <dl class="kv"><div><dt>Contact name</dt><dd>${val('full_name')}</dd></div><div><dt>Organisation</dt><dd>${val('organisation')}</dd></div><div><dt>Email</dt><dd>${val('email')}</dd></div><div><dt>Phone</dt><dd>${val('phone')}</dd></div><div><dt>GSTIN</dt><dd>${val('gstin')}</dd></div><div><dt>Billing address</dt><dd>${val('billing_address')}${me.billing_pincode ? ', ' + esc(me.billing_pincode) : ''}</dd></div></dl></aside>
+      <div class="pro-logo"><input type="file" id="logo-in" class="logo-in" accept="image/png,image/jpeg,image/webp"><label for="logo-in" class="btn o s">${logoSrc ? 'Change company logo' : 'Upload company logo'}</label>${logoSrc ? '<button type="button" class="btn o s" id="logo-rm">Remove</button>' : ''}<p class="note" id="logo-msg" role="status">PNG, JPG or WebP. Used as your profile picture on this device.</p></div><dl class="kv"><div><dt>Contact name</dt><dd>${val('full_name')}</dd></div><div><dt>Organisation</dt><dd>${val('organisation')}</dd></div><div><dt>Email</dt><dd>${val('email')}</dd></div><div><dt>Phone</dt><dd>${val('phone')}</dd></div><div><dt>GSTIN</dt><dd>${val('gstin')}</dd></div><div><dt>Billing address</dt><dd>${val('billing_address')}${me.billing_pincode ? ', ' + esc(me.billing_pincode) : ''}</dd></div></dl></aside>
     <form id="pf" class="panel"><h3>Edit details</h3><div class="form"><label>Contact name<input name="full_name" value="${v('full_name')}"></label><label>Organisation<input name="organisation" value="${v('organisation')}"></label><label>Phone<input name="phone" value="${v('phone')}"></label><label>GSTIN<input name="gstin" maxlength="15" value="${v('gstin')}"></label><label>Billing state<select name="billing_state">${stateOpts(me.billing_state || '29')}</select></label><label>PIN code<input name="billing_pincode" pattern="\\d{6}" maxlength="6" value="${v('billing_pincode')}"></label></div><label class="mt-12">Billing address<textarea name="billing_address" rows="3">${v('billing_address')}</textarea></label><div class="row mt-12"><button class="btn">Save profile</button><span id="pfmsg" class="pf-ok" role="status" aria-live="polite"></span></div></form></div>`;
+    const li = $('#logo-in'), lm = $('#logo-msg');
+    if (li) li.addEventListener('change', async () => { const f = li.files && li.files[0]; if (!f) return; try { const d = await logoFromFile(f); if (!window.srtsLogo.set(d)) throw new Error('Your browser would not store the logo (private mode or storage full).'); await VIEWS.profile(); const m = $('#logo-msg'); if (m) m.textContent = 'Logo updated.'; } catch (er) { lm.textContent = er.message; lm.classList.add('bad'); } });
+    const lr = $('#logo-rm'); if (lr) lr.addEventListener('click', async () => { window.srtsLogo.clear(); await VIEWS.profile(); });
   },
 };
 // The storefront keeps its quote list in localStorage (key sr_cart). When both live on one domain, carry it over once.
