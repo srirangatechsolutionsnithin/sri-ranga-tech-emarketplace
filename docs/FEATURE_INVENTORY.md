@@ -94,12 +94,20 @@ Additive (migration 025 `organisations`, `org_members`, `org_invites`; rollback 
 
 Not extended to organisations (deliberately still per person): GST verification, DigiLocker, eSign agreements, credit applications, basket, data export. Payment start/verify is allowed to Administrator and Accounts contact only; the payment code itself is unchanged.
 
+## A8. Product and supplier performance reports
+
+Added to `GET /admin/reports` and the admin Reports page; no schema change. Permission `report:read`, same as the other reports.
+
+- **Product performance:** top 10 catalogue products by sales excluding GST on non-cancelled orders created in the period (orders, units, sales); lines without a SKU are shown as one figure. Per-product margin is deliberately not produced because purchase costs are recorded per order, not per line.
+- **Supplier performance:** per supplier, procurement rows created in the period: items, open, received, cancelled, average days from row creation to supplier confirmation. Purchase total is returned and shown only to roles with `margin:read`. Delivery lateness is not reported because actual dispatch dates are not recorded.
+- Tests: `test/performance-reports.test.js`.
+
 ## B. Gaps against the master prompt (nothing below exists in the code today)
 
 - Organisations: first version done (A7). Remaining: staff view of organisations in the admin console, notifying all relevant contacts (emails still go to the record owner), moving an existing separate account into an organisation, per-contact notification choices.
 - Warranty/AMC gaps: AMC and warranty reminders: see A5. Customers cannot raise a claim themselves (they raise a support ticket), no organisation-level view. Records are created by staff only. (The warranty/AMC records themselves now exist: see the Warranty & AMC section below.)
 - Procurement: tracking per order exists since migration 020 (staff only). Still missing: supplier purchase-order documents, receipt against stock, and a supplier price history.
-- Reports: sales, gross margin, RFQ conversion, outstanding payments, fulfilment and a GST totals summary exist since this branch. Still missing: product performance, supplier performance, AMC renewals, saved or exported reports.
+- Reports: sales, gross margin, RFQ conversion, outstanding payments, fulfilment and a GST totals summary exist since this branch. Product performance and supplier performance were added later (see A8). Still missing: AMC renewals, saved or exported reports.
 - Margin calculator exists (internal, finance only). Costs are entered excluding GST; input tax credit is not modelled.
 - SMB network assessment workflow beyond the existing "Book a free network audit" form.
 - Notifications centre and AMC reminders.
