@@ -17,19 +17,22 @@
     const i = $('#cq'); if (window.__cFocus) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
   };
   let h; document.addEventListener('input', e => { if (e.target.id !== 'cq') return; clearTimeout(h); const v = e.target.value.trim(); h = setTimeout(() => { window.__cQ = v; window.__cOff = 0; window.__cFocus = true; go('customers'); }, 350); });
-  const list = (title, arr, f) => `<h3 class="mt-16">${title}</h3>${arr.length ? `<ul>${arr.map(f).join('')}</ul>` : '<p class="muted">None.</p>'}`;
+  const list = (title, arr, f) => `<section class="cd-sec"><h4>${title}<span class="cd-n">${arr.length}</span></h4>${arr.length ? `<ul class="cd-list">${arr.map(f).join('')}</ul>` : '<p class="muted">None yet.</p>'}</section>`;
   document.addEventListener('click', async e => {
     const b = e.target.closest('button[data-cx]'); if (!b) return; const x = b.dataset.cx;
     if (x === 'prev' || x === 'next') { window.__cOff = Math.max(0, (window.__cOff || 0) + (x === 'next' ? PAGE : -PAGE)); window.__cFocus = false; return go('customers'); }
     if (x !== 'open') return; b.disabled = true;
     try {
       const c = await api('GET', '/admin/customers/' + encodeURIComponent(b.dataset.id)), d = $('#dlg');
-      d.innerHTML = `<h3>${esc(c.organisation || c.email)}</h3><p class="muted">${esc(c.full_name || '')} · ${esc(c.email)} ${c.email_verified ? '' : '(unverified)'} · ${esc(c.phone || 'no phone')} · joined ${when(c.created_at)}</p>
-        <p>GSTIN: ${esc(c.gstin || '—')}<br>Billing: ${esc([c.billing_address, c.billing_pincode].filter(Boolean).join(', ') || '—')}</p>
-        ${list('GST verification', c.verifications, v => `<li>${esc(v.gstin)} ${tp(v.verification_status)} ${esc(v.legal_name || '')}</li>`)}
-        ${list('Recent RFQs', c.rfqs, r => `<li>${esc(r.number)} ${tp(r.status)} · ${when(r.created_at)}</li>`)}
-        ${list('Recent orders', c.orders, o => `<li>${esc(String(o.id).slice(0, 8))} ${tp(o.status)} · ${inr(o.total_paise)} · ${when(o.created_at)}</li>`)}
-        ${list('Support', c.tickets, t => `<li>${esc(t.number)} · ${esc(t.category)} · ${esc(t.subject)} ${tp(t.status)}</li>`)}
+      const nm = c.organisation || c.email, ini = String(nm).split(/[^A-Za-z0-9]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?', kv = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
+      d.innerHTML = `<div class="cd-hd"><span class="cd-av" aria-hidden="true">${esc(ini)}</span><div class="cd-t"><h3>${esc(nm)}</h3><p class="muted">${esc(c.full_name || 'No contact name')}</p><p class="cd-chips"><span class="chip">${c.email_verified ? 'Email verified' : 'Email unverified'}</span><span class="chip">GSTIN ${esc(c.gstin || 'not added')}</span><span class="chip">Joined ${when(c.created_at)}</span></p></div><button class="btn o s cd-x" data-close aria-label="Close">Close</button></div>
+        <dl class="kv cd-kv">${kv('Email', esc(c.email))}${kv('Phone', esc(c.phone || 'Not added'))}${kv('Billing address', esc([c.billing_address, c.billing_pincode].filter(Boolean).join(', ') || 'Not added'))}</dl>
+        <div class="cd-grid">
+        ${list('GST verification', c.verifications, v => `<li><b>${esc(v.gstin)}</b>${tp(v.verification_status)}<span class="when">${esc(v.legal_name || '')}</span></li>`)}
+        ${list('Recent RFQs', c.rfqs, r => `<li><b>${esc(r.number)}</b>${tp(r.status)}<span class="when">${when(r.created_at)}</span></li>`)}
+        ${list('Recent orders', c.orders, o => `<li><b>${esc(String(o.id).slice(0, 8))}</b>${tp(o.status)}<span class="when">${inr(o.total_paise)} · ${when(o.created_at)}</span></li>`)}
+        ${list('Support', c.tickets, t => `<li><b>${esc(t.number)}</b>${tp(t.status)}<span class="when">${esc(t.category)} · ${esc(t.subject)}</span></li>`)}
+        </div>
         <div class="row mt-16"><button class="btn o" data-close>Close</button></div>`; openDlg(d);
     } catch (er) { toast(er.message === 'forbidden' ? 'Your role cannot view this.' : er.message); } finally { b.disabled = false; }
   });
