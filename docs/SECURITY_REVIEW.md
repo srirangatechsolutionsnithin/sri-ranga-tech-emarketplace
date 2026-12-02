@@ -48,3 +48,9 @@ Production server and nginx configuration, TLS settings, Cloudflare, backups and
 3. Add a test asserting that no supplier cost or margin field appears in any non-staff response (S-04, S-05).
 4. Formspree stays for now (owner decision); when its official replacement is chosen, update the privacy policy (S-03).
 5. Add `robots.txt` and keep private pages out of indexes (S-08).
+
+## Organisation access and IDOR (organisations phase)
+
+- Every customer route that returns a quotation, invoice, credit note, order, ticket, file, warranty or AMC filters by `user_id = ANY(<ids the caller may read>)`; an unauthorised ID returns the same 404 as a missing one. `test/organisations.test.js` exercises each of those by ID from another organisation, an individual and a different role in the same organisation.
+- Verified by test: purchaser cannot read invoices, accounts cannot read RFQs, technical cannot read quotations or invoices, non-administrators cannot manage the team, another organisation's administrator cannot change or remove members or cancel invitations, removal revokes sessions at once.
+- Not covered: IDOR checks on GST verification, DigiLocker, eSign and credit routes (still strictly per person, so stricter than organisation scope, but not re-tested here).

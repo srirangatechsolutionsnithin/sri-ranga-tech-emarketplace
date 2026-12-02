@@ -24,6 +24,8 @@ import { safeNext, homeFor } from './redirect.js';
 import { mountStorefront } from './storefront.js';
 import { mountProductPages } from './productPages.js';
 import { mountPublicCallbacks, mountIntegrationRoutes } from './routes/integrations.js';
+import { mountOrgRoutes } from './routes/orgs.js';
+import { orgAccess } from './orgs.js';
 import { openMfaSecret } from './mfaSecret.js';
 import { createAlerter } from './securityAlerts.js';
 import { rfqReceived, rfqStatus, orderConfirmed, paymentReceived, orderStatus, ticketStatus, warrantyClaim } from './notify.js';
@@ -167,6 +169,9 @@ export function createApp() {
     next();
   });
   const auth = (req, res, next) => req.user ? next() : fail(res, 401, 'unauthenticated');
+  // Organisation scope (src/orgs.js): ids a customer may read for an area (themselves only if they are an individual or their role lacks the area), and whether their role allows an action.
+  const scoped = async (req, perm, own = true) => (await orgAccess(pool, req.user)).ids(perm, own);
+  const mayDo = async (req, perm) => (await orgAccess(pool, req.user)).can(perm);
   const alertOp = createAlerter({ send: (subject, body) => email(pool, config.supportEmail, subject, body) }); // F-15: threshold alerts to the operator
   const deny = req => { alertOp('access_denied'); ia.logger.warn('access_denied', { path: req.path, method: req.method, role: req.user?.role, user_id: req.user?.id, request_id: req.ctx?.requestId }); }; // A01/A09: failed access checks are logged (no body, no query string)
   const reauthLimit = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } }); // own bucket, so a few refunds never use up the sign-in allowance
@@ -437,7 +442,7 @@ export function createApp() {
   // ---------- RFQ (customer-owned) ----------
   const rfqZ = z.object({ items: z.array(z.object({ sku: z.string().max(40), qty: z.number().int().min(1).max(10000) }).strict()).min(1).max(100), delivery_location: z.string().trim().min(3).max(500), gstin: gstinZ.optional(), place_of_supply: z.string().regex(/^\d{2}$/).optional(), installation: z.boolean().default(false), notes: z.string().max(2000).optional() }).strict();
   app.post(`${V}/rfqs`, auth, ah(async (req, res) => {
-    const b = parse(rfqZ, req.body, res); if (!b) return;
+    const b = parse(rfqZ, req.body, res); if (!b) return; if (!(await mayDo(req, 'rfq:write'))) return fail(res, 403, 'forbidden');
     const pos = b.gstin ? stateFromGstin(b.gstin) : b.place_of_supply; if (!pos) return fail(res, 400, 'invalid_request', ['provide gstin or place_of_supply']);
     const merged = new Map(); for (const i of b.items) merged.set(i.sku, (merged.get(i.sku) || 0) + i.qty);
     const r = await tx(async c => {
@@ -473,11 +478,11 @@ export function createApp() {
     res.json({ items: view.filter(i => i.available), rejected: view.filter(i => !i.available).map(({ sku, qty, reason }) => ({ sku, qty, reason })) });
   }));
   const rfqFull = async (where, p) => { const r = (await pool.query(`SELECT * FROM rfqs WHERE ${where}`, p)).rows[0]; if (r) r.items = (await pool.query('SELECT i.sku,i.qty,p.name,p.list_price_paise FROM rfq_items i JOIN products p USING(sku) WHERE rfq_id=$1', [r.id])).rows; return r; };
-  app.get(`${V}/rfqs`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT id,number,status,created_at FROM rfqs WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100', [req.user.id])).rows })));
+  app.get(`${V}/rfqs`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT id,number,status,created_at FROM rfqs WHERE user_id = ANY($1::uuid[]) ORDER BY created_at DESC LIMIT 100', [await scoped(req, 'rfq:read')])).rows })));
   app.get(`${V}/rfqs/:id`, auth, ah(async (req, res) => { // object-level authorisation: owner or permitted staff; otherwise indistinguishable 404
     if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
     const staff = can(req.user.role, 'rfq:read');
-    const r = await rfqFull(staff ? 'id=$1' : 'id=$1 AND user_id=$2', staff ? [req.params.id] : [req.params.id, req.user.id]);
+    const r = await rfqFull(staff ? 'id=$1' : 'id=$1 AND user_id = ANY($2::uuid[])', staff ? [req.params.id] : [req.params.id, await scoped(req, 'rfq:read')]);
     if (!r) return fail(res, 404, 'not_found');
     const h = (await pool.query('SELECT h.to_status,h.created_at,h.note,u.email FROM rfq_status_history h LEFT JOIN users u ON u.id=h.actor WHERE h.rfq_id=$1 ORDER BY h.id', [r.id])).rows;
     r.history = [{ status: 'submitted', at: r.created_at }, ...h.map(x => staff ? { status: x.to_status, at: x.created_at, by: x.email, note: x.note } : { status: x.to_status, at: x.created_at })]; // customers never receive staff names or internal notes
@@ -529,19 +534,20 @@ export function createApp() {
     });
     r ? res.json({ ok: true }) : fail(res, 409, 'not_a_draft');
   }));
-  const quoteFull = async (id, userId) => { // userId null = staff view
-    const q = (await pool.query(`SELECT q.* FROM quotations q JOIN rfqs r ON r.id=q.rfq_id WHERE q.id=$1 ${userId ? `AND r.user_id=$2 AND q.status<>'draft'` : ''}`, userId ? [id, userId] : [id])).rows[0];
+  const quoteFull = async (id, userId) => { // userId: null = staff view, otherwise the array of customer ids that may see it
+    const q = (await pool.query(`SELECT q.* FROM quotations q JOIN rfqs r ON r.id=q.rfq_id WHERE q.id=$1 ${userId ? `AND r.user_id = ANY($2::uuid[]) AND q.status<>'draft'` : ''}`, userId ? [id, userId] : [id])).rows[0];
     if (q) q.lines = (await pool.query('SELECT * FROM quotation_lines WHERE quotation_id=$1 ORDER BY line_no', [id])).rows; return q;
   };
   app.get(`${V}/quotations/:id`, auth, ah(async (req, res) => {
     if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
-    const q = await quoteFull(req.params.id, can(req.user.role, 'quotation:read') ? null : req.user.id); q ? res.json(q) : fail(res, 404, 'not_found');
+    const q = await quoteFull(req.params.id, can(req.user.role, 'quotation:read') ? null : await scoped(req, 'quotation:read')); q ? res.json(q) : fail(res, 404, 'not_found');
   }));
   app.post(`${V}/quotations/:id/respond`, auth, ah(async (req, res) => {
     const b = parse(z.object({ decision: z.enum(['accept', 'reject', 'revise']), note: z.string().trim().min(3).max(1000).optional() }).strict().refine(v => v.decision !== 'revise' || v.note, { message: 'note_required' }), req.body, res); if (!b) return;
     if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    if (!(await mayDo(req, 'quotation:write'))) return fail(res, 403, 'forbidden'); const owners = await scoped(req, 'quotation:write');
     const r = await tx(async c => {
-      const q = (await c.query(`SELECT q.* FROM quotations q JOIN rfqs r ON r.id=q.rfq_id WHERE q.id=$1 AND r.user_id=$2 AND q.status='sent' FOR UPDATE OF q`, [req.params.id, req.user.id])).rows[0];
+      const q = (await c.query(`SELECT q.* FROM quotations q JOIN rfqs r ON r.id=q.rfq_id WHERE q.id=$1 AND r.user_id = ANY($2::uuid[]) AND q.status='sent' FOR UPDATE OF q`, [req.params.id, owners])).rows[0];
       if (!q) return { code: 404 }; if (new Date(q.valid_until) < new Date(new Date().toDateString())) { await c.query(`UPDATE quotations SET status='expired' WHERE id=$1`, [q.id]); return { code: 409, error: 'expired' }; }
       if (b.decision === 'revise') { await c.query(`UPDATE quotations SET status='revision_requested', revision_note=$2, responded_at=now() WHERE id=$1`, [q.id, b.note]); await setRfqStatus(c, q.rfq_id, 'revision_requested', req.user.id, `Customer requested changes to ${q.number}`); await audit(c, req.user.id, 'quotation.revise', 'quotation', q.id); return { code: 200, body: { status: 'revision_requested' } }; }
       if (b.decision === 'reject') { await c.query(`UPDATE quotations SET status='rejected', responded_at=now() WHERE id=$1`, [q.id]); await setRfqStatus(c, q.rfq_id, 'rejected', req.user.id, `Customer rejected ${q.number}`); await audit(c, req.user.id, 'quotation.reject', 'quotation', q.id); return { code: 200, body: { status: 'rejected' } }; }
@@ -552,17 +558,18 @@ export function createApp() {
     r.code === 200 ? res.json(r.body) : fail(res, r.code, r.error ?? 'not_found');
   }));
 
-  app.get(`${V}/quotations`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT q.id,q.number,q.status,q.total_paise,q.valid_until,r.number rfq_number FROM quotations q JOIN rfqs r ON r.id=q.rfq_id WHERE r.user_id=$1 AND q.status<>'draft' ORDER BY q.created_at DESC LIMIT 100`, [req.user.id])).rows })));
+  app.get(`${V}/quotations`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT q.id,q.number,q.status,q.total_paise,q.valid_until,r.number rfq_number FROM quotations q JOIN rfqs r ON r.id=q.rfq_id WHERE r.user_id = ANY($1::uuid[]) AND q.status<>'draft' ORDER BY q.created_at DESC LIMIT 100`, [await scoped(req, 'quotation:read')])).rows })));
 
   // ---------- Orders ----------
-  app.get(`${V}/orders`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT o.id,o.status,o.payment_status,o.total_paise,o.created_at,o.carrier,o.tracking_number,o.expected_dispatch_date::text expected_dispatch_date,o.expected_delivery_date::text expected_delivery_date,i.id invoice_id,i.number invoice_number,po.file_id po_file_id,po.po_number FROM orders o LEFT JOIN invoices i ON i.order_id=o.id LEFT JOIN LATERAL (SELECT d.file_id,d.po_number FROM order_documents d WHERE d.order_id=o.id ORDER BY d.created_at DESC LIMIT 1) po ON true WHERE o.user_id=$1 ORDER BY o.created_at DESC LIMIT 100', [req.user.id])).rows })));
+  app.get(`${V}/orders`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT o.id,o.status,o.payment_status,o.total_paise,o.created_at,o.carrier,o.tracking_number,o.expected_dispatch_date::text expected_dispatch_date,o.expected_delivery_date::text expected_delivery_date,i.id invoice_id,i.number invoice_number,po.file_id po_file_id,po.po_number FROM orders o LEFT JOIN invoices i ON i.order_id=o.id LEFT JOIN LATERAL (SELECT d.file_id,d.po_number FROM order_documents d WHERE d.order_id=o.id ORDER BY d.created_at DESC LIMIT 1) po ON true WHERE o.user_id = ANY($1::uuid[]) ORDER BY o.created_at DESC LIMIT 100', [await scoped(req, 'order:read')])).rows })));
   app.get(`${V}/admin/orders`, need('order:read'), ah(async (_q, res) => res.json({ items: (await pool.query('SELECT o.*,u.organisation,i.id invoice_id,i.number invoice_number,po.file_id po_file_id,po.po_number FROM orders o JOIN users u ON u.id=o.user_id LEFT JOIN invoices i ON i.order_id=o.id LEFT JOIN LATERAL (SELECT d.file_id,d.po_number FROM order_documents d WHERE d.order_id=o.id ORDER BY d.created_at DESC LIMIT 1) po ON true ORDER BY o.created_at DESC LIMIT 200')).rows })));
   // ---------- Online payment (Razorpay) ----------
   app.get(`${V}/payments/config`, (_q, res) => res.json({ enabled: payOn(), provider: payOn() ? 'razorpay' : null }));
-  const ownOrder = async (id, uid) => (await pool.query('SELECT * FROM orders WHERE id=$1 AND user_id=$2', [id, uid])).rows[0];
+  const ownOrder = async (id, ids) => (await pool.query('SELECT * FROM orders WHERE id=$1 AND user_id = ANY($2::uuid[])', [id, ids])).rows[0];
   app.post(`${V}/orders/:id/pay`, auth, ah(async (req, res) => {
     if (!payOn()) return fail(res, 503, 'payments_not_configured'); if (!isId(req.params.id)) return fail(res, 404, 'not_found');
-    const o = await ownOrder(req.params.id, req.user.id); if (!o) return fail(res, 404, 'not_found');
+    if (!(await mayDo(req, 'order:pay'))) return fail(res, 403, 'forbidden');
+    const o = await ownOrder(req.params.id, await scoped(req, 'order:read')); if (!o) return fail(res, 404, 'not_found');
     if (o.payment_status !== 'unpaid' || o.status !== 'pending_payment') return fail(res, 409, 'not_payable');
     let gid = o.gateway_order_id;
     if (!gid) {
@@ -574,7 +581,7 @@ export function createApp() {
   }));
   app.post(`${V}/orders/:id/pay/verify`, auth, ah(async (req, res) => {
     const b = parse(z.object({ razorpay_payment_id: z.string().max(64), razorpay_order_id: z.string().max(64), razorpay_signature: z.string().max(128) }).strict(), req.body, res); if (!b) return;
-    if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const o = await ownOrder(req.params.id, req.user.id); if (!o) return fail(res, 404, 'not_found');
+    if (!isId(req.params.id)) return fail(res, 404, 'not_found'); if (!(await mayDo(req, 'order:pay'))) return fail(res, 403, 'forbidden'); const o = await ownOrder(req.params.id, await scoped(req, 'order:read')); if (!o) return fail(res, 404, 'not_found');
     if (!o.gateway_order_id || o.gateway_order_id !== b.razorpay_order_id) return fail(res, 400, 'order_mismatch');
     if (!verifyCheckout(b.razorpay_order_id, b.razorpay_payment_id, b.razorpay_signature)) return fail(res, 400, 'bad_signature');
     const r = await tx(c => markPaid(c, { orderId: o.id, paymentId: b.razorpay_payment_id, amount: o.total_paise, provider: 'razorpay' }));
@@ -604,7 +611,7 @@ export function createApp() {
     const f = (await pool.query(`SELECT f.* FROM products p JOIN files f ON f.id=p.datasheet_file_id WHERE p.sku=$1 AND p.active`, [req.params.sku.slice(0, 40)])).rows[0]; f ? await sendFile(res, f) : fail(res, 404, 'not_found');
   }));
   app.post(`${V}/orders/:id/po`, auth, rawUpload, ah(async (req, res) => {
-    if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const o = await ownOrder(req.params.id, req.user.id); if (!o) return fail(res, 404, 'not_found');
+    if (!isId(req.params.id)) return fail(res, 404, 'not_found'); if (!(await mayDo(req, 'order:write'))) return fail(res, 403, 'forbidden'); const o = await ownOrder(req.params.id, await scoped(req, 'order:read')); if (!o) return fail(res, 404, 'not_found');
     const poNo = String(req.query.po_number || '').trim().slice(0, 60) || null;
     if (Number((await pool.query('SELECT count(*) c FROM order_documents WHERE order_id=$1', [o.id])).rows[0].c) >= 5) return fail(res, 409, 'too_many_documents');
     const f = await ingest(req, res, { kind: 'po', allowed: ['pdf', 'png', 'jpeg'], ownerId: req.user.id, bind: async (c, id) => { await c.query('INSERT INTO order_documents(file_id,order_id,po_number) VALUES($1,$2,$3)', [id, o.id, poNo]); await audit(c, req.user.id, 'po.upload', 'order', o.id, { file: id, po_number: poNo }); } }); if (f) res.status(201).json({ id: f.id, name: f.name, po_number: poNo });
@@ -612,9 +619,9 @@ export function createApp() {
   app.get(`${V}/files/:id`, auth, ah(async (req, res) => { // owner, or staff with the permission that matches the file's purpose
     if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const f = (await pool.query('SELECT * FROM files WHERE id=$1', [req.params.id])).rows[0]; if (!f) return fail(res, 404, 'not_found');
     let ok = f.owner_id === req.user.id;
-    if (!ok && f.kind === 'po') ok = can(req.user.role, 'order:read');
+    if (!ok && f.kind === 'po') ok = can(req.user.role, 'order:read') || (await scoped(req, 'order:read')).includes(f.owner_id); // an organisation's purchase orders are visible to members whose role may see orders
     if (!ok && f.kind === 'datasheet') ok = can(req.user.role, 'product:read');
-    if (!ok && f.kind === 'ticket') ok = can(req.user.role, 'ticket:read') || !!(await pool.query('SELECT 1 FROM ticket_files tf JOIN tickets t ON t.id=tf.ticket_id WHERE tf.file_id=$1 AND t.user_id=$2', [f.id, req.user.id])).rowCount;
+    if (!ok && f.kind === 'ticket') ok = can(req.user.role, 'ticket:read') || !!(await pool.query('SELECT 1 FROM ticket_files tf JOIN tickets t ON t.id=tf.ticket_id WHERE tf.file_id=$1 AND t.user_id = ANY($2::uuid[])', [f.id, await scoped(req, 'ticket:read')])).rowCount;
     ok ? await sendFile(res, f) : fail(res, 404, 'not_found');
   }));
 
@@ -622,7 +629,7 @@ export function createApp() {
   const msgZ = z.object({ body: z.string().trim().min(1).max(5000), file_id: z.string().uuid().optional() }).strict();
   const ticketAccess = async (req, id, write = false) => { // returns the ticket if the caller owns it or is permitted staff
     if (!isId(id)) return null; const staff = can(req.user.role, write ? 'ticket:write' : 'ticket:read');
-    return (await pool.query(`SELECT t.*,u.email,u.organisation FROM tickets t JOIN users u ON u.id=t.user_id WHERE t.id=$1 ${staff ? '' : 'AND t.user_id=$2'}`, staff ? [id] : [id, req.user.id])).rows[0] ?? null;
+    return (await pool.query(`SELECT t.*,u.email,u.organisation FROM tickets t JOIN users u ON u.id=t.user_id WHERE t.id=$1 ${staff ? '' : 'AND t.user_id = ANY($2::uuid[])'}`, staff ? [id] : [id, await scoped(req, 'ticket:read')])).rows[0] ?? null;
   };
   const addMessage = async (c, t, user, staff, b) => {
     if (b.file_id && !(await c.query('SELECT 1 FROM ticket_files tf JOIN files f ON f.id=tf.file_id WHERE tf.file_id=$1 AND tf.ticket_id=$2 AND f.owner_id=$3', [b.file_id, t.id, user.id])).rowCount) return false;
@@ -633,7 +640,7 @@ export function createApp() {
   app.post(`${V}/tickets`, auth, ah(async (req, res) => {
     const b = parse(z.object({ subject: z.string().trim().min(3).max(200), body: z.string().trim().min(1).max(5000), order_id: z.string().uuid().optional(), category: z.enum(['general', 'installation', 'amc', 'warranty']).default('general') }).strict(), req.body, res); if (!b) return;
     if (Number((await pool.query(`SELECT count(*) c FROM tickets WHERE user_id=$1 AND created_at > now() - interval '1 hour'`, [req.user.id])).rows[0].c) >= 10) return fail(res, 429, 'rate_limited');
-    if (b.order_id && !(await ownOrder(b.order_id, req.user.id))) return fail(res, 404, 'not_found');
+    if (b.order_id && !(await ownOrder(b.order_id, await scoped(req, 'order:read')))) return fail(res, 404, 'not_found');
     const r = await tx(async c => {
       const number = `SRTS-TKT-${ym()}-${await nextNo(c, 'tkt-' + ym(), 3)}`;
       const t = (await c.query('INSERT INTO tickets(number,user_id,order_id,subject,category) VALUES($1,$2,$3,$4,$5) RETURNING id,number', [number, req.user.id, b.order_id ?? null, b.subject, b.category])).rows[0];
@@ -641,7 +648,7 @@ export function createApp() {
       await email(c, config.supportEmail, `New support ticket ${number}`, `${b.subject}\n\nFrom: ${req.user.email}`, `${config.publicUrl}/admin/`); await audit(c, req.user.id, 'ticket.create', 'ticket', t.id, { number, category: b.category }); return t;
     }); res.status(201).json(r);
   }));
-  app.get(`${V}/tickets`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT id,number,subject,category,status,priority,created_at,updated_at FROM tickets WHERE user_id=$1 ORDER BY updated_at DESC LIMIT 100', [req.user.id])).rows })));
+  app.get(`${V}/tickets`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT id,number,subject,category,status,priority,created_at,updated_at FROM tickets WHERE user_id = ANY($1::uuid[]) ORDER BY updated_at DESC LIMIT 100', [await scoped(req, 'ticket:read')])).rows })));
   const TK_STATUS = ['open', 'assigned', 'in_progress', 'pending_customer', 'waiting_supplier', 'resolved', 'closed'];
   app.get(`${V}/admin/tickets`, need('ticket:read'), ah(async (req, res) => {
     const q = parse(z.object({ status: z.enum(TK_STATUS).optional(), assigned: z.enum(['me', 'none']).optional() }).strict(), req.query, res); if (!q) return;
@@ -727,10 +734,10 @@ export function createApp() {
       e.gateway ? fail(res, 502, 'gateway_error') : (() => { throw e; })();
     }
   }));
-  const ownCn = async (id, user) => (await pool.query(`SELECT n.*, i.number inv_number FROM credit_notes n JOIN invoices i ON i.id=n.invoice_id WHERE n.id=$1 ${can(user.role, 'credit_note:read') ? '' : 'AND i.user_id=$2'}`, can(user.role, 'credit_note:read') ? [id] : [id, user.id])).rows[0];
-  app.get(`${V}/credit-notes`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT n.id,n.number,n.issued_on,n.total_paise,i.number invoice_number FROM credit_notes n JOIN invoices i ON i.id=n.invoice_id WHERE i.user_id=$1 ORDER BY n.created_at DESC LIMIT 100', [req.user.id])).rows })));
+  const ownCn = async (id, user, ids) => (await pool.query(`SELECT n.*, i.number inv_number FROM credit_notes n JOIN invoices i ON i.id=n.invoice_id WHERE n.id=$1 ${can(user.role, 'credit_note:read') ? '' : 'AND i.user_id = ANY($2::uuid[])'}`, can(user.role, 'credit_note:read') ? [id] : [id, ids])).rows[0];
+  app.get(`${V}/credit-notes`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT n.id,n.number,n.issued_on,n.total_paise,i.number invoice_number FROM credit_notes n JOIN invoices i ON i.id=n.invoice_id WHERE i.user_id = ANY($1::uuid[]) ORDER BY n.created_at DESC LIMIT 100', [await scoped(req, 'invoice:read', false)])).rows })));
   app.get(`${V}/credit-notes/:id/pdf`, auth, ah(async (req, res) => {
-    if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const cn = await ownCn(req.params.id, req.user); if (!cn) return fail(res, 404, 'not_found');
+    if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const cn = await ownCn(req.params.id, req.user, await scoped(req, 'invoice:read', false)); if (!cn) return fail(res, 404, 'not_found');
     const [lines, inv] = await Promise.all([pool.query('SELECT * FROM credit_note_lines WHERE credit_note_id=$1 ORDER BY line_no', [cn.id]), invFull(cn.invoice_id, null)]);
     sendPdf(res, await creditNotePdf({ cn, lines: lines.rows, inv }), cn.number);
   }));
@@ -932,11 +939,11 @@ export function createApp() {
     r === 200 ? res.json({ ok: true }) : fail(res, 404, 'not_found');
   }));
   // Customer side: own records only; staff identities, internal notes and claim notes are never selected.
-  app.get(`${V}/warranties`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT id,sku,product_name,serial_number,purchase_date::text purchase_date,warranty_start::text warranty_start,warranty_end::text warranty_end,manufacturer_info,claim_status FROM warranty_records WHERE user_id=$1 ORDER BY warranty_end, id`, [req.user.id])).rows })));
-  app.get(`${V}/amc`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT a.id,a.number,a.plan,a.start_date::text start_date,a.end_date::text end_date,a.renewal_status,(SELECT count(*)::int FROM amc_devices d WHERE d.amc_id=a.id) devices FROM amc_contracts a WHERE a.user_id=$1 ORDER BY a.end_date, a.number`, [req.user.id])).rows })));
+  app.get(`${V}/warranties`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT id,sku,product_name,serial_number,purchase_date::text purchase_date,warranty_start::text warranty_start,warranty_end::text warranty_end,manufacturer_info,claim_status FROM warranty_records WHERE user_id = ANY($1::uuid[]) ORDER BY warranty_end, id`, [await scoped(req, 'service:read', false)])).rows })));
+  app.get(`${V}/amc`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT a.id,a.number,a.plan,a.start_date::text start_date,a.end_date::text end_date,a.renewal_status,(SELECT count(*)::int FROM amc_devices d WHERE d.amc_id=a.id) devices FROM amc_contracts a WHERE a.user_id = ANY($1::uuid[]) ORDER BY a.end_date, a.number`, [await scoped(req, 'service:read', false)])).rows })));
   app.get(`${V}/amc/:id`, auth, ah(async (req, res) => {
     if (!uid.safeParse(req.params.id).success) return fail(res, 404, 'not_found');
-    const a = (await pool.query(`SELECT id,number,plan,services,start_date::text start_date,end_date::text end_date,installation_details,scope,exclusions,renewal_status FROM amc_contracts WHERE id=$1 AND user_id=$2`, [req.params.id, req.user.id])).rows[0]; if (!a) return fail(res, 404, 'not_found');
+    const a = (await pool.query(`SELECT id,number,plan,services,start_date::text start_date,end_date::text end_date,installation_details,scope,exclusions,renewal_status FROM amc_contracts WHERE id=$1 AND user_id = ANY($2::uuid[])`, [req.params.id, await scoped(req, 'service:read', false)])).rows[0]; if (!a) return fail(res, 404, 'not_found');
     a.devices = (await pool.query('SELECT description,sku,serial_number,location FROM amc_devices WHERE amc_id=$1 ORDER BY created_at, id', [a.id])).rows;
     a.visits = (await pool.query('SELECT visit_date::text visit_date,status,summary FROM amc_visits WHERE amc_id=$1 ORDER BY visit_date, created_at', [a.id])).rows; res.json(a);
   }));
@@ -944,7 +951,7 @@ export function createApp() {
   app.get(`${V}/orders/:id`, auth, ah(async (req, res) => {
     if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
     const staff = can(req.user.role, 'order:read');
-    const o = (await pool.query(`SELECT id,status,payment_status,total_paise,created_at,carrier,tracking_number,expected_dispatch_date::text expected_dispatch_date,expected_delivery_date::text expected_delivery_date FROM orders WHERE id=$1 ${staff ? '' : 'AND user_id=$2'}`, staff ? [req.params.id] : [req.params.id, req.user.id])).rows[0];
+    const o = (await pool.query(`SELECT id,status,payment_status,total_paise,created_at,carrier,tracking_number,expected_dispatch_date::text expected_dispatch_date,expected_delivery_date::text expected_delivery_date FROM orders WHERE id=$1 ${staff ? '' : 'AND user_id = ANY($2::uuid[])'}`, staff ? [req.params.id] : [req.params.id, await scoped(req, 'order:read')])).rows[0];
     if (!o) return fail(res, 404, 'not_found');
     const h = (await pool.query('SELECT h.to_status,h.created_at,h.note,u.email FROM order_status_history h LEFT JOIN users u ON u.id=h.actor WHERE h.order_id=$1 ORDER BY h.id', [o.id])).rows;
     o.history = [{ status: 'pending_payment', at: o.created_at }, ...h.map(x => staff ? { status: x.to_status, at: x.created_at, by: x.email, note: x.note } : { status: x.to_status, at: x.created_at })];
@@ -975,7 +982,7 @@ export function createApp() {
   const isId = id => z.string().uuid().safeParse(id).success;
   app.get(`${V}/quotations/:id/pdf`, auth, ah(async (req, res) => {
     if (!isId(req.params.id)) return fail(res, 404, 'not_found');
-    const q = await quoteFull(req.params.id, can(req.user.role, 'quotation:read') ? null : req.user.id); if (!q) return fail(res, 404, 'not_found');
+    const q = await quoteFull(req.params.id, can(req.user.role, 'quotation:read') ? null : await scoped(req, 'quotation:read')); if (!q) return fail(res, 404, 'not_found');
     const kinds = new Map((await pool.query('SELECT sku,kind FROM products WHERE sku=ANY($1)', [q.lines.map(l => l.sku).filter(Boolean)])).rows.map(r => [r.sku, r.kind]));
     q.lines = q.lines.map(l => ({ ...l, kind: l.sku ? kinds.get(l.sku) : 'service' }));
     const x = (await pool.query('SELECT r.number ref,r.gstin,r.delivery_location,u.organisation,u.full_name,u.email,u.phone,u.billing_address,c.full_name prep FROM rfqs r JOIN users u ON u.id=r.user_id LEFT JOIN users c ON c.id=$2 WHERE r.id=$1', [q.rfq_id, q.created_by])).rows[0];
@@ -1000,11 +1007,12 @@ export function createApp() {
     });
     r.code === 201 ? res.status(201).json(r.body) : fail(res, r.code, r.error ?? 'not_found');
   }));
-  const invFull = async (id, userId) => { const i = (await pool.query(`SELECT * FROM invoices WHERE id=$1 ${userId ? 'AND user_id=$2' : ''}`, userId ? [id, userId] : [id])).rows[0]; if (i) i.lines = (await pool.query('SELECT * FROM invoice_lines WHERE invoice_id=$1 ORDER BY line_no', [id])).rows; return i; };
-  app.get(`${V}/invoices`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT id,number,issued_on,total_paise FROM invoices WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100', [req.user.id])).rows })));
-  app.get(`${V}/invoices/:id`, auth, ah(async (req, res) => { if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const i = await invFull(req.params.id, can(req.user.role, 'invoice:read') ? null : req.user.id); i ? res.json(i) : fail(res, 404, 'not_found'); }));
-  app.get(`${V}/invoices/:id/pdf`, auth, ah(async (req, res) => { if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const i = await invFull(req.params.id, can(req.user.role, 'invoice:read') ? null : req.user.id); if (!i) return fail(res, 404, 'not_found'); sendPdf(res, await invoicePdf({ inv: i, lines: i.lines }), i.number); }));
+  const invFull = async (id, userId) => { const i = (await pool.query(`SELECT * FROM invoices WHERE id=$1 ${userId ? 'AND user_id = ANY($2::uuid[])' : ''}`, userId ? [id, userId] : [id])).rows[0]; if (i) i.lines = (await pool.query('SELECT * FROM invoice_lines WHERE invoice_id=$1 ORDER BY line_no', [id])).rows; return i; };
+  app.get(`${V}/invoices`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT id,number,issued_on,total_paise FROM invoices WHERE user_id = ANY($1::uuid[]) ORDER BY created_at DESC LIMIT 100', [await scoped(req, 'invoice:read', false)])).rows })));
+  app.get(`${V}/invoices/:id`, auth, ah(async (req, res) => { if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const i = await invFull(req.params.id, can(req.user.role, 'invoice:read') ? null : await scoped(req, 'invoice:read', false)); i ? res.json(i) : fail(res, 404, 'not_found'); }));
+  app.get(`${V}/invoices/:id/pdf`, auth, ah(async (req, res) => { if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const i = await invFull(req.params.id, can(req.user.role, 'invoice:read') ? null : await scoped(req, 'invoice:read', false)); if (!i) return fail(res, 404, 'not_found'); sendPdf(res, await invoicePdf({ inv: i, lines: i.lines }), i.number); }));
 
+  mountOrgRoutes(app, { auth, fail, parse, ah, z, V, pool, tx, config, sha256, randomToken, hashPassword, passwordProblem, signupLimit, audit, email });
   mountIntegrationRoutes(app, { ia, express, auth, need, fail, parse, ah, z, V, pool, config, sha256, randomToken, STAFF, SID, rateLimit, can, audit });
 
   app.use((_q, res) => fail(res, 404, 'not_found'));

@@ -79,9 +79,24 @@ Delivery failures: each failure is stored in `outbox.last_error`, retried up to 
 - `sitemap.xml` lists the pages only when `SITEMAP_PRODUCT_PAGES=true`. **Production needs an nginx rule forwarding `/products` to the app (docs/DEPLOY.md 3e); the repo's nginx file was not changed.** Until then the pages work when the Node app is reached directly.
 - Not done: links from the single-page storefront cards to these pages (its catalogue is embedded static data), product images, per-category URLs, lastmod dates (the catalogue has no updated-at column).
 
+## A7. Organisations with several contacts (added after SEO product pages)
+
+Additive (migration 025 `organisations`, `org_members`, `org_invites`; rollback in `migrations/down/025_organisations.down.sql`). A customer with no organisation is an **individual** and behaves exactly as before.
+
+| Item | Where | Notes |
+|---|---|---|
+| Roles | `src/orgs.js` | Organisation administrator, Purchaser, Technical contact, Accounts contact. Role is read from the database on every request, so a change or removal applies at once. |
+| Scope | `scoped()/mayDo()` in `src/app.js` | Records keep the `user_id` of whoever created them; members see the organisation's records through `org_members`, limited by role. RFQs, quotations, orders, tickets and PO files also show a member what they created themselves; invoices, credit notes, warranty and AMC follow the role only. |
+| Team API | `src/routes/orgs.js` | `GET/POST /orgs`, `PATCH /orgs/me`, `POST/DELETE /orgs/invites`, `PATCH/DELETE /orgs/members/:id`, public `POST /auth/org-invite` and `/auth/org-invite/accept`. Only an administrator manages the team; the last administrator cannot be demoted or removed. |
+| Invitations | same | Single-use, 7-day link, only a hash stored, re-inviting replaces the old link. An email that already has an account cannot join through a link (no account merging). The invited account starts with the organisation's billing details copied once. |
+| Removal | same | Sessions revoked at once; an account that exists only because of an invitation is deactivated; what they created stays with the organisation. |
+| Portal | `account/team.js` | "Team" tab (also the create-organisation entry point for individuals) and the `#join=` page. |
+
+Not extended to organisations (deliberately still per person): GST verification, DigiLocker, eSign agreements, credit applications, basket, data export. Payment start/verify is allowed to Administrator and Accounts contact only; the payment code itself is unchanged.
+
 ## B. Gaps against the master prompt (nothing below exists in the code today)
 
-- Organisations with several contacts and roles (administrator, purchaser, technical, accounts).
+- Organisations: first version done (A7). Remaining: staff view of organisations in the admin console, notifying all relevant contacts (emails still go to the record owner), moving an existing separate account into an organisation, per-contact notification choices.
 - Warranty/AMC gaps: AMC and warranty reminders: see A5. Customers cannot raise a claim themselves (they raise a support ticket), no organisation-level view. Records are created by staff only. (The warranty/AMC records themselves now exist: see the Warranty & AMC section below.)
 - Procurement: tracking per order exists since migration 020 (staff only). Still missing: supplier purchase-order documents, receipt against stock, and a supplier price history.
 - Reports: sales, gross margin, RFQ conversion, outstanding payments, fulfilment and a GST totals summary exist since this branch. Still missing: product performance, supplier performance, AMC renewals, saved or exported reports.

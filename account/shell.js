@@ -16,12 +16,13 @@
     invoices: I('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'),
     support: I('<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1"/><rect x="17" y="14" width="4" height="6" rx="1"/>'),
     service: I('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="m9 12 2 2 4-4"/>'),
+    team: I('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.3c2 .7 3.5 2.6 3.5 5.7"/>'),
     profile: I('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>'),
     verify: I('<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>'),
     agree: I('<path d="M5 4h10l4 4v12H5z"/><path d="M9 14l2 2 4-4"/>'),
     privacy: I('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>')
   };
-  const GROUPS = [['Overview', ['home']], ['Procurement', ['new', 'rfqs', 'quotes', 'orders', 'invoices']], ['Service', ['support', 'service']], ['Account', ['profile', 'verify', 'agree', 'privacy']]];
+  const GROUPS = [['Overview', ['home']], ['Procurement', ['new', 'rfqs', 'quotes', 'orders', 'invoices']], ['Service', ['support', 'service']], ['Account', ['team', 'profile', 'verify', 'agree', 'privacy']]];
   const groupOf = k => GROUPS.find(g => g[1].includes(k));
   let busy = false;
   const decorate = () => {
