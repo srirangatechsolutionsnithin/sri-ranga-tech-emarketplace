@@ -1,0 +1,25 @@
+// Organisation access: who may see and do what for a customer account.
+//
+// A customer with no active org_members row is an individual and keeps full access to their own records, exactly
+// as before. A member sees records created by any member of the same organisation, limited by role; they always
+// still see what they created themselves. Roles are looked up from the database on every request, so a role change
+// or removal takes effect at once. Staff never use this: they have their own permission model in security.js.
+export const ORG_ROLES = ['org_admin', 'purchaser', 'technical', 'accounts'];
+export const ROLE_LABEL = { org_admin: 'Organisation administrator', purchaser: 'Purchaser', technical: 'Technical contact', accounts: 'Accounts contact' };
+// Areas (read) and actions (write). Every member may raise and answer support tickets of their own.
+export const ORG_PERMS = {
+  org_admin: ['org:manage', 'rfq:read', 'rfq:write', 'quotation:read', 'quotation:write', 'order:read', 'order:write', 'order:pay', 'invoice:read', 'ticket:read', 'ticket:write', 'service:read'],
+  purchaser: ['rfq:read', 'rfq:write', 'quotation:read', 'quotation:write', 'order:read', 'order:write', 'ticket:write'],
+  technical: ['order:read', 'ticket:read', 'ticket:write', 'service:read'],
+  accounts: ['quotation:read', 'order:read', 'order:write', 'order:pay', 'invoice:read', 'ticket:write']
+};
+export const roleCan = (role, perm) => !!ORG_PERMS[role]?.includes(perm);
+
+// -> { userId, orgId|null, role|null, memberIds: uuid[], can(perm), ids(perm) }
+export async function orgAccess(db, user) {
+  const m = (await db.query(`SELECT m.org_id, m.role, o.name FROM org_members m JOIN organisations o ON o.id=m.org_id WHERE m.user_id=$1 AND m.removed_at IS NULL`, [user.id])).rows[0];
+  if (!m) return { userId: user.id, orgId: null, orgName: null, role: null, memberIds: [user.id], can: () => true, ids: () => [user.id] };
+  const memberIds = (await db.query('SELECT user_id FROM org_members WHERE org_id=$1', [m.org_id])).rows.map(r => r.user_id);
+  const can = perm => roleCan(m.role, perm);
+  return { userId: user.id, orgId: m.org_id, orgName: m.name, role: m.role, memberIds, can, ids: perm => can(perm) ? memberIds : [user.id] };
+}
