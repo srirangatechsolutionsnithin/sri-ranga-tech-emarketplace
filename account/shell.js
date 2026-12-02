@@ -64,5 +64,42 @@
     wrapping = false;
   }
   if (view) new MutationObserver(pageHead).observe(view, { childList: true });
+
+  // ---- header identity (name over role), live indicator in the sidebar, avatar logo ----
+  const idc = document.querySelector('.idc'), side = document.querySelector('aside.side'), whoBox = document.querySelector('.who');
+  let idn = null;
+  const paintIdentity = () => {
+    if (!who || !idc) return; const parts = who.textContent.split(' \u00b7 ').map(x => x.trim()).filter(Boolean);
+    if (!idn) { idn = document.createElement('span'); idn.className = 'idn'; idc.appendChild(idn); }
+    const role = parts[1] || (document.body.dataset.portal === 'admin' ? '' : 'Customer account');
+    idn.innerHTML = ''; const b = document.createElement('b'); b.textContent = parts[0] || ''; idn.appendChild(b);
+    if (role) { const s = document.createElement('small'); s.textContent = role; idn.appendChild(s); }
+    idc.title = who.textContent;
+  };
+  const paintLogo = () => {
+    if (!av) return; const src = window.srtsLogo && window.srtsLogo.get();
+    if (src) { av.textContent = ''; const im = document.createElement('img'); im.src = src; im.alt = ''; av.appendChild(im); av.classList.add('has-logo'); }
+    else { av.classList.remove('has-logo'); av.textContent = initials(who ? who.textContent : ''); }
+  };
+  const moveLive = () => { const l = document.getElementById('live'); if (!l || !side) return; let f = side.querySelector('.side-foot'); if (!f) { f = document.createElement('div'); f.className = 'side-foot'; side.appendChild(f); } if (l.parentNode !== f) f.appendChild(l); };
+  if (who) new MutationObserver(() => { paintIdentity(); paintLogo(); }).observe(who, { childList: true, characterData: true, subtree: true });
+  if (whoBox) new MutationObserver(moveLive).observe(whoBox, { childList: true });
+  addEventListener('srts-logo', paintLogo);
+  paintIdentity(); paintLogo(); moveLive();
+
+  // ---- tables: label every cell and switch a table to stacked cards when it does not fit its panel ----
+  const labelTables = root => root.querySelectorAll('table').forEach(t => {
+    const hr = [...t.rows].find(r => r.querySelector('th')); if (!hr) return; const heads = [...hr.cells].map(c => c.textContent.trim());
+    [...t.rows].forEach(r => { if (r !== hr && !r.querySelector('th')) [...r.cells].forEach((c, i) => { if (!c.hasAttribute('data-label')) c.setAttribute('data-label', heads[i] || ''); }); });
+  });
+  let fitting = false;
+  const fitTables = () => {
+    if (fitting || !view) return; fitting = true;
+    view.querySelectorAll('.tw table').forEach(t => { t.removeAttribute('data-stack'); if (t.scrollWidth > t.parentElement.clientWidth + 1) t.setAttribute('data-stack', ''); });
+    fitting = false;
+  };
+  let raf = 0; const schedule = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (view) labelTables(view); fitTables(); }); };
+  if (view) { new MutationObserver(schedule).observe(view, { childList: true, subtree: true }); addEventListener('resize', schedule); if (window.ResizeObserver) new ResizeObserver(schedule).observe(view); }
+  schedule();
   syncTop(); pageHead();
 })();
