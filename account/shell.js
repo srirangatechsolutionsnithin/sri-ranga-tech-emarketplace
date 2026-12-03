@@ -46,7 +46,7 @@
   const active = () => nav.querySelector('button.on');
   const label = b => b ? [...b.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim() : '';
   const initials = t => { const w = String(t || '').split(/[^A-Za-z0-9]+/).filter(Boolean); return ((w[0] || '?')[0] + (w.length > 1 ? w[1][0] : '')).toUpperCase(); };
-  const syncTop = () => { if (crumb) { const l = label(active()); if (l) crumb.textContent = l; } if (av && who) av.textContent = initials(who.textContent); };
+  const syncTop = () => { if (crumb) { const l = label(active()); if (l) crumb.textContent = l; } if (av && who && !av.classList.contains('has-logo')) av.textContent = initials(who.textContent); };
   new MutationObserver(() => { syncTop(); pageHead(); }).observe(nav, { attributes: true, attributeFilter: ['class'], subtree: true });
   if (who) new MutationObserver(syncTop).observe(who, { childList: true, characterData: true, subtree: true });
   document.addEventListener('click', e => { const g = e.target.closest('[data-goto]'); if (!g) return; const b = nav.querySelector('button[data-tab="' + g.dataset.goto + '"]'); if (b) b.click(); });
@@ -81,7 +81,7 @@
     if (src) { av.textContent = ''; const im = document.createElement('img'); im.src = src; im.alt = ''; av.appendChild(im); av.classList.add('has-logo'); }
     else { av.classList.remove('has-logo'); av.textContent = initials(who ? who.textContent : ''); }
   };
-  const moveLive = () => { const l = document.getElementById('live'); if (!l || !side) return; let f = side.querySelector('.side-foot'); if (!f) { f = document.createElement('div'); f.className = 'side-foot'; side.appendChild(f); } if (l.parentNode !== f) f.appendChild(l); };
+  const moveLive = () => { const l = document.getElementById('live'); if (!l || !side) return; let f = side.querySelector('.side-live'); if (!f) { f = document.createElement('div'); f.className = 'side-live'; const tag = side.querySelector('.ptag'); if (tag) tag.after(f); else side.appendChild(f); } if (l.parentNode !== f) f.appendChild(l); };
   if (who) new MutationObserver(() => { paintIdentity(); paintLogo(); }).observe(who, { childList: true, characterData: true, subtree: true });
   if (whoBox) new MutationObserver(moveLive).observe(whoBox, { childList: true });
   addEventListener('srts-logo', paintLogo);
