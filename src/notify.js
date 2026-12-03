@@ -6,6 +6,19 @@ import { config } from './config.js';
 export const queueMail = (c, { to, subject, body, link = null, key = null }) =>
   c.query('INSERT INTO outbox(to_email,subject,body,link,dedupe_key) VALUES($1,$2,$3,$4,$5) ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING', [to, subject, body, link, key]);
 
+// The owner of the record always gets the email, exactly as before. If the owner belongs to an organisation, the other active
+// members whose role may see this kind of record get it too (same wording, one queued row each, deduped per person).
+import { roleCan } from './orgs.js';
+export async function fanMail(c, ownerId, perm, mail) { await queueMail(c, mail); await fanExtras(c, ownerId, perm, mail); }
+async function fanExtras(c, ownerId, perm, mail) {
+  const rs = (await c.query(`SELECT u.id,u.email,m.role FROM org_members m JOIN users u ON u.id=m.user_id WHERE m.org_id=(SELECT org_id FROM org_members WHERE user_id=$1) AND m.removed_at IS NULL AND u.is_active AND u.email_verified AND u.id<>$1 ORDER BY u.id`, [ownerId])).rows;
+  const seen = new Set([String(mail.to).toLowerCase()]);
+  for (const r of rs) {
+    const e = r.email.toLowerCase(); if (!roleCan(r.role, perm) || seen.has(e)) continue; seen.add(e);
+    await queueMail(c, { ...mail, to: r.email, key: mail.key ? `${mail.key}:u:${r.id}` : null });
+  }
+}
+
 const acct = tab => `${config.publicUrl}/account/#${tab}`;
 const inr = p => '₹' + (Number(p) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const day = d => new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
@@ -21,56 +34,56 @@ export const RFQ_NOTICE = {
   closed: ['Closed', 'This request has been closed. You can send a new request any time.'],
 };
 export async function rfqReceived(c, rfqId) {
-  const r = (await c.query('SELECT r.number,u.email FROM rfqs r JOIN users u ON u.id=r.user_id WHERE r.id=$1', [rfqId])).rows[0]; if (!r) return;
-  await queueMail(c, { to: r.email, subject: `We received your request ${r.number}`, body: `Thank you. We have received your request and our team will review it.\nReference: ${r.number}\nWe will email you when there is an update.`, link: acct('rfqs'), key: `rfq-received:${rfqId}` });
+  const r = (await c.query('SELECT r.number,u.email,u.id uid FROM rfqs r JOIN users u ON u.id=r.user_id WHERE r.id=$1', [rfqId])).rows[0]; if (!r) return;
+  await fanMail(c, r.uid, 'rfq:read', { to: r.email, subject: `We received your request ${r.number}`, body: `Thank you. We have received your request and our team will review it.\nReference: ${r.number}\nWe will email you when there is an update.`, link: acct('rfqs'), key: `rfq-received:${rfqId}` });
 }
 export async function rfqStatus(c, rfqId, status, historyId) {
   const n = RFQ_NOTICE[status]; if (!n) return;
-  const r = (await c.query('SELECT r.number,u.email FROM rfqs r JOIN users u ON u.id=r.user_id WHERE r.id=$1', [rfqId])).rows[0]; if (!r) return;
-  await queueMail(c, { to: r.email, subject: `Your request ${r.number} is now: ${n[0]}`, body: `${n[1]}\nReference: ${r.number}\nStatus: ${n[0]}`, link: acct('rfqs'), key: `rfq-status:${historyId}` });
+  const r = (await c.query('SELECT r.number,u.email,u.id uid FROM rfqs r JOIN users u ON u.id=r.user_id WHERE r.id=$1', [rfqId])).rows[0]; if (!r) return;
+  await fanMail(c, r.uid, 'rfq:read', { to: r.email, subject: `Your request ${r.number} is now: ${n[0]}`, body: `${n[1]}\nReference: ${r.number}\nStatus: ${n[0]}`, link: acct('rfqs'), key: `rfq-status:${historyId}` });
 }
 // Acceptance and order confirmation are one email: the order is created in the same step as the acceptance.
 export async function orderConfirmed(c, orderId) {
-  const o = (await c.query('SELECT q.number,o.total_paise,u.email FROM orders o JOIN quotations q ON q.id=o.quotation_id JOIN users u ON u.id=o.user_id WHERE o.id=$1', [orderId])).rows[0]; if (!o) return;
-  await queueMail(c, { to: o.email, subject: `Order confirmed: quotation ${o.number} accepted`, body: `Thank you. You accepted quotation ${o.number} and your order has been created.\nQuotation: ${o.number}\nOrder total: ${inr(o.total_paise)}\nYou can pay online from the Orders tab, or upload your purchase order.`, link: acct('orders'), key: `order-confirmed:${orderId}` });
+  const o = (await c.query('SELECT q.number,o.total_paise,u.email,u.id uid FROM orders o JOIN quotations q ON q.id=o.quotation_id JOIN users u ON u.id=o.user_id WHERE o.id=$1', [orderId])).rows[0]; if (!o) return;
+  await fanMail(c, o.uid, 'order:read', { to: o.email, subject: `Order confirmed: quotation ${o.number} accepted`, body: `Thank you. You accepted quotation ${o.number} and your order has been created.\nQuotation: ${o.number}\nOrder total: ${inr(o.total_paise)}\nYou can pay online from the Orders tab, or upload your purchase order.`, link: acct('orders'), key: `order-confirmed:${orderId}` });
 }
 export async function paymentReceived(c, orderId) {
-  const o = (await c.query('SELECT q.number,o.total_paise,u.email FROM orders o JOIN quotations q ON q.id=o.quotation_id JOIN users u ON u.id=o.user_id WHERE o.id=$1', [orderId])).rows[0]; if (!o) return;
-  await queueMail(c, { to: o.email, subject: `Payment received for quotation ${o.number}`, body: `We have received your payment.\nQuotation: ${o.number}\nAmount: ${inr(o.total_paise)}\nYour order is confirmed and our team will process it.`, link: acct('orders'), key: `payment:${orderId}` });
+  const o = (await c.query('SELECT q.number,o.total_paise,u.email,u.id uid FROM orders o JOIN quotations q ON q.id=o.quotation_id JOIN users u ON u.id=o.user_id WHERE o.id=$1', [orderId])).rows[0]; if (!o) return;
+  await fanMail(c, o.uid, 'invoice:read', { to: o.email, subject: `Payment received for quotation ${o.number}`, body: `We have received your payment.\nQuotation: ${o.number}\nAmount: ${inr(o.total_paise)}\nYour order is confirmed and our team will process it.`, link: acct('orders'), key: `payment:${orderId}` });
 }
 const ORDER_NOTICE = { dispatched: 'Your order has been dispatched', delivered: 'Your order has been delivered' };
 export async function orderStatus(c, orderId, status) {
   if (!ORDER_NOTICE[status]) return;
-  const o = (await c.query('SELECT q.number,o.carrier,o.tracking_number,o.expected_delivery_date::text edd,u.email FROM orders o JOIN quotations q ON q.id=o.quotation_id JOIN users u ON u.id=o.user_id WHERE o.id=$1', [orderId])).rows[0]; if (!o) return;
+  const o = (await c.query('SELECT q.number,o.carrier,o.tracking_number,o.expected_delivery_date::text edd,u.email,u.id uid FROM orders o JOIN quotations q ON q.id=o.quotation_id JOIN users u ON u.id=o.user_id WHERE o.id=$1', [orderId])).rows[0]; if (!o) return;
   const lines = [`${ORDER_NOTICE[status]}.`, `Quotation: ${o.number}`];
   if (status === 'dispatched') { if (o.carrier) lines.push(`Carrier: ${o.carrier}`); if (o.tracking_number) lines.push(`Tracking number: ${o.tracking_number}`); if (o.edd) lines.push(`Expected delivery: ${day(o.edd)}`); }
-  await queueMail(c, { to: o.email, subject: `${ORDER_NOTICE[status]}: quotation ${o.number}`, body: lines.join('\n'), link: acct('orders'), key: `order-${status}:${orderId}` });
+  await fanMail(c, o.uid, 'order:read', { to: o.email, subject: `${ORDER_NOTICE[status]}: quotation ${o.number}`, body: lines.join('\n'), link: acct('orders'), key: `order-${status}:${orderId}` });
 }
 export async function ticketStatus(c, ticketId, status, stamp) {
   if (!['resolved', 'closed'].includes(status)) return;
-  const t = (await c.query('SELECT t.number,u.email FROM tickets t JOIN users u ON u.id=t.user_id WHERE t.id=$1', [ticketId])).rows[0]; if (!t) return;
-  await queueMail(c, { to: t.email, subject: `Your support request ${t.number} is ${status}`, body: `Your support request has been marked ${status}.\nReference: ${t.number}\nIf the problem continues, reply from the Support tab and we will reopen it.`, link: acct('support'), key: `ticket-${status}:${ticketId}:${stamp}` });
+  const t = (await c.query('SELECT t.number,u.email,u.id uid FROM tickets t JOIN users u ON u.id=t.user_id WHERE t.id=$1', [ticketId])).rows[0]; if (!t) return;
+  await fanMail(c, t.uid, 'ticket:read', { to: t.email, subject: `Your support request ${t.number} is ${status}`, body: `Your support request has been marked ${status}.\nReference: ${t.number}\nIf the problem continues, reply from the Support tab and we will reopen it.`, link: acct('support'), key: `ticket-${status}:${ticketId}:${stamp}` });
 }
 const CLAIM_NOTICE = { claimed: 'Claim received', in_progress: 'Claim in progress', approved: 'Claim approved', rejected: 'Claim not accepted', resolved: 'Claim resolved' };
 export async function warrantyClaim(c, warrantyId, status, stamp) {
   if (!CLAIM_NOTICE[status]) return;
-  const w = (await c.query('SELECT w.product_name,u.email FROM warranty_records w JOIN users u ON u.id=w.user_id WHERE w.id=$1', [warrantyId])).rows[0]; if (!w) return; // the internal claim note is never included
-  await queueMail(c, { to: w.email, subject: `Warranty update: ${w.product_name}`, body: `There is an update on your warranty claim.\nProduct: ${w.product_name}\nStatus: ${CLAIM_NOTICE[status]}`, link: acct('service'), key: `warranty-claim:${warrantyId}:${status}:${stamp}` });
+  const w = (await c.query('SELECT w.product_name,u.email,u.id uid FROM warranty_records w JOIN users u ON u.id=w.user_id WHERE w.id=$1', [warrantyId])).rows[0]; if (!w) return; // the internal claim note is never included
+  await fanMail(c, w.uid, 'service:read', { to: w.email, subject: `Warranty update: ${w.product_name}`, body: `There is an update on your warranty claim.\nProduct: ${w.product_name}\nStatus: ${CLAIM_NOTICE[status]}`, link: acct('service'), key: `warranty-claim:${warrantyId}:${status}:${stamp}` });
 }
 
 // Time-based notices. Safe to run as often as you like: each window is queued once per record (dedupe_key).
 export async function queueDueNotices(c) {
   const made = { quotation_expiring: 0, quotation_expired: 0, amc: 0, warranty: 0 };
-  const add = async (m, k) => { const r = await queueMail(c, m); made[k] += r.rowCount; };
-  for (const q of (await c.query(`SELECT q.id,q.number,q.valid_until::text vu,(q.valid_until - (now() AT TIME ZONE 'Asia/Kolkata')::date) days,u.email FROM quotations q JOIN rfqs r ON r.id=q.rfq_id JOIN users u ON u.id=r.user_id WHERE q.status='sent' AND q.valid_until <= (now() AT TIME ZONE 'Asia/Kolkata')::date + 3`)).rows) {
-    if (q.days < 0) await add({ to: q.email, subject: `Your quotation ${q.number} has expired`, body: `Your quotation expired on ${day(q.vu)}, so it can no longer be accepted.\nQuotation: ${q.number}\nTell us if you would like an updated quotation.`, link: acct('quotes'), key: `quote-expired:${q.id}` }, 'quotation_expired');
-    else await add({ to: q.email, subject: `Your quotation ${q.number} expires soon`, body: `Your quotation is valid until ${day(q.vu)}. Please accept it before then, or ask us for changes.\nQuotation: ${q.number}\nValid until: ${day(q.vu)}`, link: acct('quotes'), key: `quote-expiring:${q.id}` }, 'quotation_expiring');
+  const add = async ({ uid, perm, ...m }, k) => { const r = await queueMail(c, m); made[k] += r.rowCount; if (r.rowCount) await fanExtras(c, uid, perm, m); }; // only when the owner's row was newly queued, so a re-run never mails colleagues twice
+  for (const q of (await c.query(`SELECT q.id,q.number,q.valid_until::text vu,(q.valid_until - (now() AT TIME ZONE 'Asia/Kolkata')::date) days,u.email,u.id uid FROM quotations q JOIN rfqs r ON r.id=q.rfq_id JOIN users u ON u.id=r.user_id WHERE q.status='sent' AND q.valid_until <= (now() AT TIME ZONE 'Asia/Kolkata')::date + 3`)).rows) {
+    if (q.days < 0) await add({ uid: q.uid, perm: 'quotation:read', to: q.email, subject: `Your quotation ${q.number} has expired`, body: `Your quotation expired on ${day(q.vu)}, so it can no longer be accepted.\nQuotation: ${q.number}\nTell us if you would like an updated quotation.`, link: acct('quotes'), key: `quote-expired:${q.id}` }, 'quotation_expired');
+    else await add({ uid: q.uid, perm: 'quotation:read', to: q.email, subject: `Your quotation ${q.number} expires soon`, body: `Your quotation is valid until ${day(q.vu)}. Please accept it before then, or ask us for changes.\nQuotation: ${q.number}\nValid until: ${day(q.vu)}`, link: acct('quotes'), key: `quote-expiring:${q.id}` }, 'quotation_expiring');
   }
-  for (const a of (await c.query(`SELECT a.id,a.number,a.plan,a.end_date::text ed,(a.end_date - (now() AT TIME ZONE 'Asia/Kolkata')::date) days,u.email FROM amc_contracts a JOIN users u ON u.id=a.user_id WHERE a.renewal_status IN ('active','renewal_due') AND a.end_date >= (now() AT TIME ZONE 'Asia/Kolkata')::date AND a.end_date <= (now() AT TIME ZONE 'Asia/Kolkata')::date + 60`)).rows) {
+  for (const a of (await c.query(`SELECT a.id,a.number,a.plan,a.end_date::text ed,(a.end_date - (now() AT TIME ZONE 'Asia/Kolkata')::date) days,u.email,u.id uid FROM amc_contracts a JOIN users u ON u.id=a.user_id WHERE a.renewal_status IN ('active','renewal_due') AND a.end_date >= (now() AT TIME ZONE 'Asia/Kolkata')::date AND a.end_date <= (now() AT TIME ZONE 'Asia/Kolkata')::date + 60`)).rows) {
     const win = a.days <= 30 ? 30 : 60; // one reminder per window; a contract recorded with less than 30 days left only gets the 30-day one
-    await add({ to: a.email, subject: `AMC ${a.number} ends on ${day(a.ed)}`, body: `Your ${a.plan === 'free_first_year' ? 'free first-year ' : ''}AMC ends on ${day(a.ed)}.\nContract: ${a.number}\nEnds: ${day(a.ed)}\nContact us if you would like to continue cover after that date.`, link: acct('service'), key: `amc-${win}:${a.id}` }, 'amc');
+    await add({ uid: a.uid, perm: 'service:read', to: a.email, subject: `AMC ${a.number} ends on ${day(a.ed)}`, body: `Your ${a.plan === 'free_first_year' ? 'free first-year ' : ''}AMC ends on ${day(a.ed)}.\nContract: ${a.number}\nEnds: ${day(a.ed)}\nContact us if you would like to continue cover after that date.`, link: acct('service'), key: `amc-${win}:${a.id}` }, 'amc');
   }
-  for (const w of (await c.query(`SELECT w.id,w.product_name,w.warranty_end::text we,u.email FROM warranty_records w JOIN users u ON u.id=w.user_id WHERE w.warranty_end >= (now() AT TIME ZONE 'Asia/Kolkata')::date AND w.warranty_end <= (now() AT TIME ZONE 'Asia/Kolkata')::date + 30`)).rows)
-    await add({ to: w.email, subject: `Warranty ends soon: ${w.product_name}`, body: `The warranty on this product ends on ${day(w.we)}.\nProduct: ${w.product_name}\nWarranty ends: ${day(w.we)}\nRaise any issue before then so it can be recorded.`, link: acct('service'), key: `warranty-30:${w.id}` }, 'warranty');
+  for (const w of (await c.query(`SELECT w.id,w.product_name,w.warranty_end::text we,u.email,u.id uid FROM warranty_records w JOIN users u ON u.id=w.user_id WHERE w.warranty_end >= (now() AT TIME ZONE 'Asia/Kolkata')::date AND w.warranty_end <= (now() AT TIME ZONE 'Asia/Kolkata')::date + 30`)).rows)
+    await add({ uid: w.uid, perm: 'service:read', to: w.email, subject: `Warranty ends soon: ${w.product_name}`, body: `The warranty on this product ends on ${day(w.we)}.\nProduct: ${w.product_name}\nWarranty ends: ${day(w.we)}\nRaise any issue before then so it can be recorded.`, link: acct('service'), key: `warranty-30:${w.id}` }, 'warranty');
   return made;
 }

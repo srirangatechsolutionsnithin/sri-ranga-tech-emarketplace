@@ -61,3 +61,7 @@ Inspect, propose, implement the smallest safe change, run the relevant tests, in
 ## Reporting
 
 **Done**: product and supplier performance added to the reports page (FEATURE_INVENTORY A8). All nine reports in the master prompt now exist. Open: supplier on-time delivery needs actual dispatch/receipt dates recorded; per-product margin needs per-line costs; CSV export of reports.
+
+## Organisation notifications
+
+**Done**: notices reach the record owner plus the organisation members whose role may see that record (FEATURE_INVENTORY A9).
