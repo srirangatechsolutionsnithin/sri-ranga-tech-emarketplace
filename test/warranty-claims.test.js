@@ -1,0 +1,47 @@
+// Customer-raised warranty claims: ownership, one claim at a time, expiry, role limits inside an organisation, staff visibility, notifications.
+import test, { before, after } from 'node:test'; import assert from 'node:assert/strict';
+process.env.PAYMENT_WEBHOOK_SECRET = 'test-webhook-secret-0123456789abcdef'; process.env.AUTH_RATE_MAX = '100000';
+const { boot, Client } = await import('./helpers.js'); const { pool } = await import('../src/db.js');
+let app; before(async () => { app = await boot(); }); after(async () => { await app.close(); });
+const A = () => new Client(app.base), PW = 'Correct-Horse-Battery-9', TXT = 'The device powers off by itself every few hours.';
+const U = '00000000-0000-0000-0000-000000000000';
+const warranty = async (email, days = 365) => (await pool.query(`INSERT INTO warranty_records(user_id,product_name,serial_number,warranty_start,warranty_end,created_by,claim_note) SELECT id,'Core Switch','SN-${Math.random().toString(36).slice(2, 8)}',current_date-400,current_date+$2::int,id,'internal: do not show' FROM users WHERE email=$1 RETURNING id`, [email, days])).rows[0].id;
+const claim = (c, id, description = TXT) => c.req('POST', `/api/v1/warranties/${id}/claim`, { description });
+async function join(admin, email, role) {
+  assert.equal((await admin.req('POST', '/api/v1/orgs/invites', { email, role })).status, 201);
+  const token = (await pool.query(`SELECT link FROM outbox WHERE to_email=$1 ORDER BY id DESC LIMIT 1`, [email])).rows[0].link.split('#join=')[1];
+  const c = A(); assert.equal((await c.req('POST', '/api/v1/auth/org-invite/accept', { token, password: PW })).status, 201);
+  const l = await c.req('POST', '/api/v1/auth/login', { email, password: PW }); c.csrf = l.body.csrfToken; return c;
+}
+
+test('an individual customer can raise one claim on their own running warranty', async () => {
+  const c = A(), other = A(), staff = A(); await c.loginCustomer('wc-a@x.in', 'A Co'); await other.loginCustomer('wc-b@x.in', 'B Co'); await staff.loginStaff('wc-s@sri.in', 'support_engineer');
+  const id = await warranty('wc-a@x.in'), expired = await warranty('wc-a@x.in', -5);
+  assert.equal((await claim(A(), id)).status, 401);
+  assert.equal((await claim(c, id, 'short')).status, 400); assert.equal((await c.req('POST', `/api/v1/warranties/${id}/claim`, { description: TXT, claim_status: 'approved' })).status, 400, 'strict body: cannot set status');
+  assert.equal((await claim(other, id)).status, 404, 'another customer cannot claim on it'); assert.equal((await claim(c, U)).status, 404); assert.equal((await claim(c, 'not-a-uuid')).status, 404);
+  assert.equal((await pool.query('SELECT claim_status FROM warranty_records WHERE id=$1', [id])).rows[0].claim_status, 'none', 'failed attempts changed nothing');
+  assert.equal((await claim(c, expired)).body.error, 'warranty_expired');
+  const m = Number((await pool.query('SELECT coalesce(max(id),0) m FROM outbox')).rows[0].m);
+  const r = await claim(c, id); assert.equal(r.status, 200); assert.equal(r.body.claim_status, 'claimed');
+  assert.equal((await claim(c, id)).body.error, 'claim_exists');
+  const mine = (await c.req('GET', '/api/v1/warranties')).body.items.find(x => x.id === id); assert.equal(mine.claim_status, 'claimed'); assert.equal(mine.claim_description, TXT);
+  assert.equal(JSON.stringify(mine).includes('internal'), false, 'the internal claim note is never shown to the customer');
+  assert.equal((await other.req('GET', '/api/v1/warranties')).body.items.length, 0);
+  const sv = (await staff.req('GET', '/api/v1/admin/service/warranties')).body.items.find(x => x.id === id); assert.equal(sv.claim_description, TXT); assert.equal(sv.claim_status, 'claimed');
+  const mails = (await pool.query(`SELECT to_email, subject FROM outbox WHERE id>$1`, [m])).rows;
+  assert.ok(mails.some(x => x.to_email === 'wc-a@x.in' && /Warranty update/.test(x.subject)), 'customer is told it was received'); assert.ok(mails.some(x => /Warranty claim raised/.test(x.subject) && x.to_email !== 'wc-a@x.in'), 'staff are told');
+  assert.equal((await pool.query(`SELECT count(*)::int n FROM audit_log WHERE action='warranty.claim_raised' AND entity_id=$1`, [id])).rows[0].n, 1);
+  // staff carry on through the existing workflow
+  assert.equal((await staff.req('PATCH', `/api/v1/admin/service/warranties/${id}`, { claim_status: 'in_progress' })).status, 200);
+});
+
+test('inside an organisation only the administrator and technical contact can raise claims; other organisations cannot', async () => {
+  const admin = A(); await admin.loginCustomer('wo-admin@x.in', 'Wo Co'); assert.equal((await admin.req('POST', '/api/v1/orgs', {})).status, 201);
+  const buyer = await join(admin, 'wo-buyer@x.in', 'purchaser'), tech = await join(admin, 'wo-tech@x.in', 'technical'), acct = await join(admin, 'wo-acct@x.in', 'accounts');
+  const outsider = A(); await outsider.loginCustomer('wo-out@x.in', 'Out Co'); assert.equal((await outsider.req('POST', '/api/v1/orgs', {})).status, 201);
+  const w1 = await warranty('wo-buyer@x.in'), w2 = await warranty('wo-buyer@x.in'); // the warranty belongs to the purchaser's order
+  for (const who of [buyer, acct]) assert.equal((await claim(who, w1)).status, 403);
+  assert.equal((await claim(outsider, w1)).status, 404); assert.equal((await claim(tech, w1)).status, 200); assert.equal((await claim(admin, w2)).status, 200);
+  assert.equal((await pool.query(`SELECT count(*)::int n FROM warranty_records WHERE id IN ($1,$2) AND claim_status='claimed'`, [w1, w2])).rows[0].n, 2);
+});

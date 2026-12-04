@@ -65,3 +65,7 @@ Inspect, propose, implement the smallest safe change, run the relevant tests, in
 ## Organisation notifications
 
 **Done**: notices reach the record owner plus the organisation members whose role may see that record (FEATURE_INVENTORY A9).
+
+## Customer warranty claims
+
+**Done**: customers raise a claim from the portal (FEATURE_INVENTORY A10). Open: attachments (photos) on a claim, reopening a resolved claim, a claim timeline for the customer.
