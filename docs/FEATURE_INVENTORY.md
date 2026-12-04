@@ -108,10 +108,14 @@ Added to `GET /admin/reports` and the admin Reports page; no schema change. Perm
 
 Still open: per-person email preferences, staff-side notices, and a digest option.
 
+## A10. Customer-raised warranty claims
+
+Migration 026 adds `claim_description` and `claimed_at` to `warranty_records` (rollback in `migrations/down/026_warranty_customer_claim.down.sql`). `POST /warranties/:id/claim` lets the owner raise one claim (10 to 1000 characters) while the warranty is running and no claim exists; it sets `claim_status` to `claimed`, emails the customer (and their organisation's administrator and technical contacts) and the support address, and writes an audit row. Inside an organisation only the administrator and technical contact may do it (`service:write`). After that, staff continue through the existing claim workflow; the customer's text appears in the staff warranty dialog next to the internal note, which customers never see. A repeat problem after a closed claim goes through a support request. Portal: "Raise a claim" button in the Warranty & AMC tab. Tests: `test/warranty-claims.test.js`.
+
 ## B. Gaps against the master prompt (nothing below exists in the code today)
 
 - Organisations: first version done (A7). Remaining: staff view of organisations in the admin console, notifying all relevant contacts (emails still go to the record owner), moving an existing separate account into an organisation, per-contact notification choices.
-- Warranty/AMC gaps: AMC and warranty reminders: see A5. Customers cannot raise a claim themselves (they raise a support ticket), no organisation-level view. Records are created by staff only. (The warranty/AMC records themselves now exist: see the Warranty & AMC section below.)
+- Warranty/AMC gaps: AMC and warranty reminders: see A5. Customers can now raise a claim themselves (A10); still no claim photos or reopening. Records are created by staff only. (The warranty/AMC records themselves now exist: see the Warranty & AMC section below.)
 - Procurement: tracking per order exists since migration 020 (staff only). Still missing: supplier purchase-order documents, receipt against stock, and a supplier price history.
 - Reports: sales, gross margin, RFQ conversion, outstanding payments, fulfilment and a GST totals summary exist since this branch. Product performance and supplier performance were added later (see A8). Still missing: AMC renewals, saved or exported reports.
 - Margin calculator exists (internal, finance only). Costs are entered excluding GST; input tax credit is not modelled.

@@ -8,9 +8,9 @@ export const ORG_ROLES = ['org_admin', 'purchaser', 'technical', 'accounts'];
 export const ROLE_LABEL = { org_admin: 'Organisation administrator', purchaser: 'Purchaser', technical: 'Technical contact', accounts: 'Accounts contact' };
 // Areas (read) and actions (write). Every member may raise and answer support tickets of their own.
 export const ORG_PERMS = {
-  org_admin: ['org:manage', 'rfq:read', 'rfq:write', 'quotation:read', 'quotation:write', 'order:read', 'order:write', 'order:pay', 'invoice:read', 'ticket:read', 'ticket:write', 'service:read'],
+  org_admin: ['org:manage', 'rfq:read', 'rfq:write', 'quotation:read', 'quotation:write', 'order:read', 'order:write', 'order:pay', 'invoice:read', 'ticket:read', 'ticket:write', 'service:read', 'service:write'],
   purchaser: ['rfq:read', 'rfq:write', 'quotation:read', 'quotation:write', 'order:read', 'order:write', 'ticket:write'],
-  technical: ['order:read', 'ticket:read', 'ticket:write', 'service:read'],
+  technical: ['order:read', 'ticket:read', 'ticket:write', 'service:read', 'service:write'],
   accounts: ['quotation:read', 'order:read', 'order:write', 'order:pay', 'invoice:read', 'ticket:write']
 };
 export const roleCan = (role, perm) => !!ORG_PERMS[role]?.includes(perm);
