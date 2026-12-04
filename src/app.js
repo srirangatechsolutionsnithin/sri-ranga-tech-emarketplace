@@ -28,7 +28,7 @@ import { mountOrgRoutes } from './routes/orgs.js';
 import { orgAccess } from './orgs.js';
 import { openMfaSecret } from './mfaSecret.js';
 import { createAlerter } from './securityAlerts.js';
-import { rfqReceived, rfqStatus, orderConfirmed, paymentReceived, orderStatus, ticketStatus, warrantyClaim } from './notify.js';
+import { rfqReceived, rfqStatus, orderConfirmed, paymentReceived, orderStatus, ticketStatus, warrantyClaim, fanMail } from './notify.js';
 import { totpStep, normaliseBackup, hashBackup, sha256, randomToken, safeEq, hashPassword, verifyPassword, passwordProblem, totpOk, can, PERMS } from './security.js';
 
 const ADMIN_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'admin');
@@ -529,8 +529,8 @@ export function createApp() {
     if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
     const r = await tx(async c => {
       const q = (await c.query(`UPDATE quotations SET status='sent' WHERE id=$1 AND status='draft' RETURNING number, rfq_id`, [req.params.id])).rows[0]; if (!q) return false;
-      const u = (await c.query('SELECT u.email FROM rfqs r JOIN users u ON u.id=r.user_id WHERE r.id=$1', [q.rfq_id])).rows[0];
-      await email(c, u.email, `Quotation ${q.number}`, 'Your quotation is ready. Sign in to review and accept it.', `${config.publicUrl}/account/#quotes`); await audit(c, req.user.id, 'quotation.send', 'quotation', req.params.id); return true;
+      const u = (await c.query('SELECT u.email,u.id uid FROM rfqs r JOIN users u ON u.id=r.user_id WHERE r.id=$1', [q.rfq_id])).rows[0];
+      await fanMail(c, u.uid, 'quotation:read', { to: u.email, subject: `Quotation ${q.number}`, body: 'Your quotation is ready. Sign in to review and accept it.', link: `${config.publicUrl}/account/#quotes` }); await audit(c, req.user.id, 'quotation.send', 'quotation', req.params.id); return true;
     });
     r ? res.json({ ok: true }) : fail(res, 409, 'not_a_draft');
   }));
@@ -669,7 +669,7 @@ export function createApp() {
   app.post(`${V}/tickets/:id/messages`, auth, ah(async (req, res) => {
     const b = parse(msgZ, req.body, res); if (!b) return; const staff = can(req.user.role, 'ticket:write'), t = await ticketAccess(req, req.params.id, true); if (!t) return fail(res, 404, 'not_found'); // writing needs ownership or ticket:write; read-only roles cannot post
     if (t.status === 'closed') return fail(res, 409, 'ticket_closed');
-    const ok = await tx(async c => { const added = await addMessage(c, t, req.user, staff, b); if (added && staff) { await email(c, t.email, `Update on ${t.number}`, `We replied to your support request "${t.subject}".`, `${config.publicUrl}/account/#tickets`); await audit(c, req.user.id, 'ticket.reply', 'ticket', t.id); } return added; });
+    const ok = await tx(async c => { const added = await addMessage(c, t, req.user, staff, b); if (added && staff) { await fanMail(c, t.user_id, 'ticket:read', { to: t.email, subject: `Update on ${t.number}`, body: `We replied to your support request "${t.subject}".`, link: `${config.publicUrl}/account/#tickets` }); await audit(c, req.user.id, 'ticket.reply', 'ticket', t.id); } return added; });
     ok ? res.status(201).json({ ok: true }) : fail(res, 400, 'invalid_attachment');
   }));
   app.patch(`${V}/admin/tickets/:id`, need('ticket:write'), ah(async (req, res) => {
@@ -863,7 +863,7 @@ export function createApp() {
   };
   const warrantyZ = { customer_email: z.string().email().max(254).optional(), order_id: uid.optional(), sku: txt(60).optional(), product_name: txt(200), serial_number: txt(120).optional(), purchase_date: ymd.optional(), warranty_start: ymd, warranty_end: ymd, manufacturer_info: txt(1000).optional() };
   const WARR_COLS = ['sku', 'product_name', 'serial_number', 'purchase_date', 'warranty_start', 'warranty_end', 'manufacturer_info'];
-  const WARR_STAFF = `SELECT w.id,w.user_id,coalesce(u.organisation,u.email) customer,u.email customer_email,w.order_id,w.sku,w.product_name,w.serial_number,w.purchase_date::text purchase_date,w.warranty_start::text warranty_start,w.warranty_end::text warranty_end,w.manufacturer_info,w.claim_status,w.claim_note,w.updated_at FROM warranty_records w JOIN users u ON u.id=w.user_id`;
+  const WARR_STAFF = `SELECT w.id,w.user_id,coalesce(u.organisation,u.email) customer,u.email customer_email,w.order_id,w.sku,w.product_name,w.serial_number,w.purchase_date::text purchase_date,w.warranty_start::text warranty_start,w.warranty_end::text warranty_end,w.manufacturer_info,w.claim_status,w.claim_note,w.claim_description,w.claimed_at,w.updated_at FROM warranty_records w JOIN users u ON u.id=w.user_id`;
   const expiring = z.object({ expiring_in: z.coerce.number().int().min(0).max(730).optional() }).strict();
   app.get(`${V}/admin/service/warranties`, need('service:read'), ah(async (req, res) => {
     const q = parse(expiring, req.query, res); if (!q) return;
@@ -949,7 +949,24 @@ export function createApp() {
     r === 200 ? res.json({ ok: true }) : fail(res, 404, 'not_found');
   }));
   // Customer side: own records only; staff identities, internal notes and claim notes are never selected.
-  app.get(`${V}/warranties`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT id,sku,product_name,serial_number,purchase_date::text purchase_date,warranty_start::text warranty_start,warranty_end::text warranty_end,manufacturer_info,claim_status FROM warranty_records WHERE user_id = ANY($1::uuid[]) ORDER BY warranty_end, id`, [await scoped(req, 'service:read', false)])).rows })));
+  // A customer raises a warranty claim on their own record: once, while the warranty is running, and only if their role may manage service records.
+  // Staff take over from there through the existing claim_status workflow; the customer's text is shown to staff next to the internal note.
+  app.post(`${V}/warranties/:id/claim`, auth, ah(async (req, res) => {
+    if (!uid.safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const b = parse(z.object({ description: z.string().trim().min(10).max(1000) }).strict(), req.body, res); if (!b) return;
+    if (!(await mayDo(req, 'service:write'))) return fail(res, 403, 'forbidden'); const owners = await scoped(req, 'service:read', false);
+    const r = await tx(async c => {
+      const w = (await c.query(`SELECT id,product_name,serial_number,claim_status,(warranty_end >= (now() AT TIME ZONE 'Asia/Kolkata')::date) running FROM warranty_records WHERE id=$1 AND user_id = ANY($2::uuid[]) FOR UPDATE`, [req.params.id, owners])).rows[0];
+      if (!w) return { code: 404, error: 'not_found' }; if (w.claim_status !== 'none') return { code: 409, error: 'claim_exists' }; if (!w.running) return { code: 409, error: 'warranty_expired' };
+      await c.query(`UPDATE warranty_records SET claim_status='claimed', claim_description=$2, claimed_at=now(), updated_at=now() WHERE id=$1`, [w.id, b.description]);
+      await audit(c, req.user.id, 'warranty.claim_raised', 'warranty', w.id, {});
+      await warrantyClaim(c, w.id, 'claimed', Date.now());
+      await email(c, config.supportEmail, `Warranty claim raised: ${w.product_name}`, `${req.user.email} raised a warranty claim.\nProduct: ${w.product_name}${w.serial_number ? `\nSerial: ${w.serial_number}` : ''}`, `${config.publicUrl}/admin/`);
+      return { code: 200 };
+    });
+    r.code === 200 ? res.json({ claim_status: 'claimed' }) : fail(res, r.code, r.error);
+  }));
+  app.get(`${V}/warranties`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT id,sku,product_name,serial_number,purchase_date::text purchase_date,warranty_start::text warranty_start,warranty_end::text warranty_end,manufacturer_info,claim_status,claim_description,claimed_at FROM warranty_records WHERE user_id = ANY($1::uuid[]) ORDER BY warranty_end, id`, [await scoped(req, 'service:read', false)])).rows })));
   app.get(`${V}/amc`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT a.id,a.number,a.plan,a.start_date::text start_date,a.end_date::text end_date,a.renewal_status,(SELECT count(*)::int FROM amc_devices d WHERE d.amc_id=a.id) devices FROM amc_contracts a WHERE a.user_id = ANY($1::uuid[]) ORDER BY a.end_date, a.number`, [await scoped(req, 'service:read', false)])).rows })));
   app.get(`${V}/amc/:id`, auth, ah(async (req, res) => {
     if (!uid.safeParse(req.params.id).success) return fail(res, 404, 'not_found');

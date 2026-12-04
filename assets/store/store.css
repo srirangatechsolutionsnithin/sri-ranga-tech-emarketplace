@@ -485,7 +485,7 @@ form.card:hover,#audit:hover,.filters:hover,.empty:hover,.seg:hover,.why .card:h
 .pc-body{display:flex;flex-direction:column;gap:.3rem;flex:1 1 auto;padding:var(--sp-4) var(--sp-4) var(--sp-3)}
 .pc-body .kicker{margin:0}
 .pc-name{font-size:1.02rem;line-height:1.3;min-height:2.6em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.pc-link{padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.pc-link{padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;text-decoration:none;cursor:pointer;overflow-wrap:anywhere}
 .pc-link:hover{color:var(--accent-ink);text-decoration:underline;text-underline-offset:.2em}
 .pc-meta{font-size:.78rem;color:var(--ink-3);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .pc-desc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.86rem;line-height:1.45}

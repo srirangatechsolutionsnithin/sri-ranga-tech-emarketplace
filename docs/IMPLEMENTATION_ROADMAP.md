@@ -61,3 +61,15 @@ Inspect, propose, implement the smallest safe change, run the relevant tests, in
 ## Reporting
 
 **Done**: product and supplier performance added to the reports page (FEATURE_INVENTORY A8). All nine reports in the master prompt now exist. Open: supplier on-time delivery needs actual dispatch/receipt dates recorded; per-product margin needs per-line costs; CSV export of reports.
+
+## Organisation notifications
+
+**Done**: notices reach the record owner plus the organisation members whose role may see that record (FEATURE_INVENTORY A9).
+
+## Customer warranty claims
+
+**Done**: customers raise a claim from the portal (FEATURE_INVENTORY A10). Open: attachments (photos) on a claim, reopening a resolved claim, a claim timeline for the customer.
+
+## Storefront to product page links
+
+**Done** (FEATURE_INVENTORY A11). Open: the storefront still embeds its own catalogue data; serving it from the database API would keep storefront, product pages and quotes in one source of truth.

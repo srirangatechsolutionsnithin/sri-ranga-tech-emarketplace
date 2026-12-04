@@ -102,10 +102,28 @@ Added to `GET /admin/reports` and the admin Reports page; no schema change. Perm
 - **Supplier performance:** per supplier, procurement rows created in the period: items, open, received, cancelled, average days from row creation to supplier confirmation. Purchase total is returned and shown only to roles with `margin:read`. Delivery lateness is not reported because actual dispatch dates are not recorded.
 - Tests: `test/performance-reports.test.js`.
 
+## A9. Notifications to organisation contacts
+
+`fanMail()` in `src/notify.js`. The owner of a record still gets every email exactly as before (individuals: one row, unchanged). If the owner belongs to an organisation, the other **active, verified** members whose role may see that kind of record get the same email: RFQ receipt/status and quotation notices go to administrator and purchaser (quotations also to accounts); order notices to everyone; payment received to administrator and accounts; ticket notices to administrator and technical; warranty, AMC and expiry reminders to administrator and technical (quotation expiry as quotations). Removed or deactivated members are skipped. Each extra recipient has their own dedupe key, so time-based reminders are not repeated on re-runs. Tests: `test/org-notifications.test.js`.
+
+Still open: per-person email preferences, staff-side notices, and a digest option.
+
+## A10. Customer-raised warranty claims
+
+Migration 026 adds `claim_description` and `claimed_at` to `warranty_records` (rollback in `migrations/down/026_warranty_customer_claim.down.sql`). `POST /warranties/:id/claim` lets the owner raise one claim (10 to 1000 characters) while the warranty is running and no claim exists; it sets `claim_status` to `claimed`, emails the customer (and their organisation's administrator and technical contacts) and the support address, and writes an audit row. Inside an organisation only the administrator and technical contact may do it (`service:write`). After that, staff continue through the existing claim workflow; the customer's text appears in the staff warranty dialog next to the internal note, which customers never see. A repeat problem after a closed claim goes through a support request. Portal: "Raise a claim" button in the Warranty & AMC tab. Tests: `test/warranty-claims.test.js`.
+
+## A11. Storefront links to product pages
+
+In `assets/store/store.js`: the product name on every card is now a real link to `/products/<sku>` (crawlable; a plain click still opens the details dialog, ctrl/cmd/shift/middle-click opens the page), and the details dialog has a "Full page" button. All 67 storefront SKUs have a live product page (tested), so the links cannot 404. Tests: `test/storefront-product-links.test.js`. Known data issue, not changed here: some embedded price-basis text is cut off ("tax inclusion NOT sta"); it comes from the source data and needs the owner to correct it.
+
+## A12. Fix: messages inside dialogs (AMC / warranty "Create does nothing")
+
+A modal `<dialog>` is drawn in the browser's top layer, above the fixed toast. Every message raised while a dialog was open (validation, or a server refusal such as "A free first-year AMC must be linked to an order") was therefore invisible, so Create appeared to do nothing. `toast()` in `admin/admin.js` and `account/account.js` now shows the message at the top of the open dialog (role=alert, neutral style) and the toast is used otherwise. No server or policy change; the free-first-year rules are unchanged. Test: `test/service-create-ui.test.js` (fails on the old behaviour). The storefront has its own toast; its details dialog is not changed here.
+
 ## B. Gaps against the master prompt (nothing below exists in the code today)
 
 - Organisations: first version done (A7). Remaining: staff view of organisations in the admin console, notifying all relevant contacts (emails still go to the record owner), moving an existing separate account into an organisation, per-contact notification choices.
-- Warranty/AMC gaps: AMC and warranty reminders: see A5. Customers cannot raise a claim themselves (they raise a support ticket), no organisation-level view. Records are created by staff only. (The warranty/AMC records themselves now exist: see the Warranty & AMC section below.)
+- Warranty/AMC gaps: AMC and warranty reminders: see A5. Customers can now raise a claim themselves (A10); still no claim photos or reopening. Records are created by staff only. (The warranty/AMC records themselves now exist: see the Warranty & AMC section below.)
 - Procurement: tracking per order exists since migration 020 (staff only). Still missing: supplier purchase-order documents, receipt against stock, and a supplier price history.
 - Reports: sales, gross margin, RFQ conversion, outstanding payments, fulfilment and a GST totals summary exist since this branch. Product performance and supplier performance were added later (see A8). Still missing: AMC renewals, saved or exported reports.
 - Margin calculator exists (internal, finance only). Costs are entered excluding GST; input tax credit is not modelled.
