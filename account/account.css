@@ -628,3 +628,4 @@ dialog>.row>label{flex:1 1 12rem}
 .pro-hint{display:block;margin-top:.35rem;font-size:.75rem;font-weight:500;color:var(--ink-3)}
 .pro-hint.bad{color:var(--danger)}
 .lnk{padding:0;border:0;background:none;color:var(--accent-ink);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
+dialog .dlg-msg{margin:0 0 var(--sp-3);padding:.7rem 1rem;border:1px solid var(--line-strong);border-left:4px solid var(--saffron);border-radius:var(--r-sm);background:var(--bg-alt);color:var(--ink);font-weight:600}dialog .dlg-msg[hidden]{display:none}

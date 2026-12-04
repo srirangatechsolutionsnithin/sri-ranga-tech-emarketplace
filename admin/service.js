@@ -20,7 +20,7 @@
       <div class="glass panel tw mt-16"><h3>Warranty records</h3><table><tr><th>Customer</th><th>Product</th><th>Serial</th><th>Warranty</th><th>Claim</th><th></th></tr>${w.items.map(x => `<tr><td>${esc(x.customer)}</td><td>${esc(x.product_name)}</td><td>${esc(x.serial_number || '')}</td><td>${esc(x.warranty_start)} to ${esc(x.warranty_end)}</td><td>${pill(x.claim_status)}</td><td><button class="btn s o" data-sv="war" data-id="${esc(x.id)}">Open</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">No warranty records yet.</td></tr>'}</table></div>`;
   };
 
-  const amcForm = () => `<div class="form"><label>Customer email<input id="sa-e" type="email" maxlength="254"></label><label>Order ID (needed for the free first year)<input id="sa-o" maxlength="40"></label>
+  const amcForm = () => `<div class="form"><label>Customer email<input id="sa-e" type="email" maxlength="254"></label><label>Order ID (required for the free first year)<input id="sa-o" maxlength="40"></label>
     <label>Plan<select id="sa-p"><option value="free_first_year">Free first year (end-to-end package)</option><option value="paid">Paid plan</option></select></label><label>Start date<input id="sa-s" type="date"></label><label>End date<input id="sa-n" type="date"></label></div>
     <fieldset class="mt-12"><legend>Services covered</legend>${SV.map(s => `<label><input type="checkbox" name="sa-sv" value="${s}"> ${pl(s)}</label>`).join(' ')}</fieldset>
     <p class="muted">The free first year applies only when all five services are included, the contract is linked to an order, and it runs for at most one year.</p>
