@@ -1,0 +1,1888 @@
+{
+ "source": "SRTS-FWK-01 v01 DRAFT (23-11-2026), Sri Ranga Tech Solutions",
+ "layers": {
+  "A": "Edge",
+  "B": "Core LAN",
+  "C": "Access",
+  "D": "Data",
+  "E": "Operations",
+  "F": "Governance"
+ },
+ "classes": [
+  {
+   "code": "A1",
+   "name": "Internet & WAN",
+   "layer": "Edge",
+   "typical": [
+    "Slow / unstable / single-ISP links",
+    "no failover",
+    "bandwidth mis-sizing"
+   ],
+   "typical_text": "Slow / unstable / single-ISP links; no failover; bandwidth mis-sizing",
+   "keywords": [
+    "internet slow",
+    "slow internet",
+    "isp",
+    "bandwidth",
+    "leased line",
+    "broadband",
+    "internet down",
+    "internet drops",
+    "latency",
+    "packet loss",
+    "video call",
+    "single isp",
+    "no failover",
+    "failover",
+    "wan"
+   ]
+  },
+  {
+   "code": "A2",
+   "name": "Firewall & perimeter",
+   "layer": "Edge",
+   "typical": [
+    "No/weak firewall",
+    "open ports",
+    "undersized UTM",
+    "licence lapse",
+    "no segmentation at edge"
+   ],
+   "typical_text": "No/weak firewall, open ports, undersized UTM, licence lapse, no segmentation at edge",
+   "keywords": [
+    "firewall",
+    "ransomware",
+    "perimeter",
+    "utm",
+    "open port",
+    "port forward",
+    "threat",
+    "licence expired",
+    "license expired",
+    "subscription lapsed",
+    "router only",
+    "no firewall"
+   ]
+  },
+  {
+   "code": "A3",
+   "name": "Remote access & VPN",
+   "layer": "Edge",
+   "typical": [
+    "Staff VPN",
+    "site-to-site tunnels",
+    "shared credentials",
+    "no MFA on remote access"
+   ],
+   "typical_text": "Staff VPN, site-to-site tunnels, shared credentials, no MFA on remote access",
+   "keywords": [
+    "vpn",
+    "remote access",
+    "work from home",
+    "remote work",
+    "rdp",
+    "remote desktop",
+    "mfa",
+    "two factor",
+    "2fa",
+    "site to site",
+    "from home"
+   ]
+  },
+  {
+   "code": "A4",
+   "name": "Multi-site connectivity",
+   "layer": "Edge",
+   "typical": [
+    "Branch links",
+    "overlapping subnets",
+    "central policy",
+    "SD-WAN decisions"
+   ],
+   "typical_text": "Branch links, overlapping subnets, central policy, SD-WAN decisions",
+   "keywords": [
+    "branch",
+    "multi site",
+    "multi-site",
+    "multiple sites",
+    "second office",
+    "head office",
+    "hq",
+    "sd-wan",
+    "sdwan",
+    "site to site",
+    "overlapping subnet"
+   ]
+  },
+  {
+   "code": "B1",
+   "name": "LAN switching",
+   "layer": "Core LAN",
+   "typical": [
+    "Unmanaged switches",
+    "loops",
+    "no VLANs",
+    "port/PoE shortfall",
+    "no uplink headroom"
+   ],
+   "typical_text": "Unmanaged switches, loops, no VLANs, port/PoE shortfall, no uplink headroom",
+   "keywords": [
+    "switch",
+    "unmanaged",
+    "vlan",
+    "loop",
+    "broadcast",
+    "poe",
+    "ports",
+    "port exhaustion",
+    "no spare ports",
+    "uplink",
+    "network slow",
+    "random outage",
+    "segmentation"
+   ]
+  },
+  {
+   "code": "B2",
+   "name": "Structured cabling & racks",
+   "layer": "Core LAN",
+   "typical": [
+    "Uncertified/untagged cabling",
+    "no rack",
+    "poor airflow",
+    "no patch discipline"
+   ],
+   "typical_text": "Uncertified/untagged cabling, no rack, poor airflow, no patch discipline",
+   "keywords": [
+    "cabling",
+    "cable",
+    "rack",
+    "patch panel",
+    "label",
+    "untraceable",
+    "structured cabling",
+    "cat6",
+    "messy",
+    "server corner",
+    "airflow"
+   ]
+  },
+  {
+   "code": "B3",
+   "name": "Power & environment",
+   "layer": "Core LAN",
+   "typical": [
+    "No UPS / undersized UPS",
+    "no PDU",
+    "heat",
+    "earthing",
+    "brown-outs"
+   ],
+   "typical_text": "No UPS / undersized UPS, no PDU, heat, earthing, brown-outs",
+   "keywords": [
+    "ups",
+    "power cut",
+    "power failure",
+    "reboot",
+    "overheat",
+    "heat",
+    "earthing",
+    "brown-out",
+    "brownout",
+    "battery",
+    "pdu",
+    "generator",
+    "inverter"
+   ]
+  },
+  {
+   "code": "C1",
+   "name": "Wi-Fi coverage & capacity",
+   "layer": "Access",
+   "typical": [
+    "Dead zones",
+    "interference",
+    "too few/many APs",
+    "roaming",
+    "guest isolation"
+   ],
+   "typical_text": "Dead zones, interference, too few/many APs, roaming, guest isolation",
+   "keywords": [
+    "wifi",
+    "wi-fi",
+    "wireless",
+    "dead zone",
+    "access point",
+    "signal",
+    "roaming",
+    "guest wifi",
+    "guest wi-fi",
+    "guest network",
+    "coverage",
+    "interference",
+    "warehouse wifi"
+   ]
+  },
+  {
+   "code": "C2",
+   "name": "Endpoints & identity",
+   "layer": "Access",
+   "typical": [
+    "Unpatched PCs",
+    "no EDR",
+    "local admin",
+    "no MFA",
+    "shared logins"
+   ],
+   "typical_text": "Unpatched PCs, no EDR, local admin, no MFA, shared logins",
+   "keywords": [
+    "endpoint",
+    "antivirus",
+    "malware",
+    "patch",
+    "edr",
+    "local admin",
+    "shared login",
+    "shared password",
+    "laptop",
+    "pc",
+    "unpatched",
+    "virus"
+   ]
+  },
+  {
+   "code": "C3",
+   "name": "Voice, printing & IoT",
+   "layer": "Access",
+   "typical": [
+    "IP phones/QoS",
+    "printers",
+    "biometric/IoT on flat network"
+   ],
+   "typical_text": "IP phones/QoS, printers, biometric/IoT on flat network",
+   "keywords": [
+    "phone",
+    "voip",
+    "ip phone",
+    "printer",
+    "biometric",
+    "iot",
+    "voice quality",
+    "qos",
+    "attendance"
+   ]
+  },
+  {
+   "code": "C4",
+   "name": "CCTV & physical security network",
+   "layer": "Access",
+   "typical": [
+    "Camera/NVR bandwidth",
+    "retention",
+    "camera exposure",
+    "PoE budget"
+   ],
+   "typical_text": "Camera/NVR bandwidth, retention, camera exposure, PoE budget",
+   "keywords": [
+    "cctv",
+    "camera",
+    "nvr",
+    "surveillance",
+    "retention",
+    "dvr",
+    "video recorder"
+   ]
+  },
+  {
+   "code": "D1",
+   "name": "Data protection & recovery",
+   "layer": "Data",
+   "typical": [
+    "No/untested backup",
+    "ransomware exposure",
+    "NAS single copy",
+    "no RPO/RTO"
+   ],
+   "typical_text": "No/untested backup, ransomware exposure, NAS single copy, no RPO/RTO",
+   "keywords": [
+    "backup",
+    "restore",
+    "nas",
+    "ransomware backup",
+    "data loss",
+    "recovery",
+    "rpo",
+    "rto",
+    "offsite",
+    "cloud backup",
+    "file server"
+   ]
+  },
+  {
+   "code": "E1",
+   "name": "Visibility & monitoring",
+   "layer": "Operations",
+   "typical": [
+    "No logs",
+    "no alerts",
+    "no inventory",
+    "no baseline",
+    "outages found by users"
+   ],
+   "typical_text": "No logs, no alerts, no inventory, no baseline; outages found by users",
+   "keywords": [
+    "monitoring",
+    "alerts",
+    "visibility",
+    "no logs",
+    "inventory",
+    "outage found",
+    "nms",
+    "dashboard",
+    "uptime"
+   ]
+  },
+  {
+   "code": "E2",
+   "name": "Change, config & patch management",
+   "layer": "Operations",
+   "typical": [
+    "Undocumented configs",
+    "no config backup",
+    "firmware drift",
+    "risky changes"
+   ],
+   "typical_text": "Undocumented configs, no config backup, firmware drift, risky changes",
+   "keywords": [
+    "config backup",
+    "configuration",
+    "firmware",
+    "change management",
+    "documentation",
+    "nobody knows",
+    "undocumented",
+    "patching schedule"
+   ]
+  },
+  {
+   "code": "E3",
+   "name": "Support, SLA & AMC",
+   "layer": "Operations",
+   "typical": [
+    "No named owner",
+    "slow response",
+    "undefined scope",
+    "no escalation"
+   ],
+   "typical_text": "No named owner, slow response, undefined scope, no escalation",
+   "keywords": [
+    "support",
+    "sla",
+    "amc",
+    "escalation",
+    "response time",
+    "maintenance contract",
+    "who supports",
+    "no owner",
+    "helpdesk"
+   ]
+  },
+  {
+   "code": "E4",
+   "name": "Vendor, licence & procurement",
+   "layer": "Operations",
+   "typical": [
+    "Wrong product fit",
+    "licence/subscription lapse",
+    "lead-time and warranty surprises"
+   ],
+   "typical_text": "Wrong product fit, licence/subscription lapse, lead-time and warranty surprises",
+   "keywords": [
+    "licence",
+    "license",
+    "renewal",
+    "warranty",
+    "lead time",
+    "wrong product",
+    "procurement",
+    "subscription renewal",
+    "vendor"
+   ]
+  },
+  {
+   "code": "F1",
+   "name": "Security policy & hardening",
+   "layer": "Governance",
+   "typical": [
+    "No baseline",
+    "default credentials",
+    "weak admin access",
+    "no review cadence"
+   ],
+   "typical_text": "No baseline, default credentials, weak admin access, no review cadence",
+   "keywords": [
+    "hardening",
+    "default password",
+    "default credentials",
+    "baseline",
+    "admin access",
+    "weak password",
+    "open management"
+   ]
+  },
+  {
+   "code": "F2",
+   "name": "Compliance & audit readiness",
+   "layer": "Governance",
+   "typical": [
+    "Log retention",
+    "access control evidence",
+    "vendor/customer security questionnaires",
+    "DPDP Act 2023 readiness"
+   ],
+   "typical_text": "Log retention, access control evidence, vendor/customer security questionnaires, DPDP Act 2023 readiness",
+   "keywords": [
+    "compliance",
+    "audit",
+    "dpdp",
+    "questionnaire",
+    "log retention",
+    "evidence",
+    "security questionnaire",
+    "iso",
+    "data protection"
+   ]
+  },
+  {
+   "code": "F3",
+   "name": "Email, web & phishing",
+   "layer": "Governance",
+   "typical": [
+    "Spoofed email",
+    "malicious web",
+    "no DNS filtering",
+    "user awareness gaps"
+   ],
+   "typical_text": "Spoofed email, malicious web, no DNS filtering, user awareness gaps",
+   "keywords": [
+    "email",
+    "phishing",
+    "spoof",
+    "spf",
+    "dkim",
+    "dmarc",
+    "dns filtering",
+    "web filtering",
+    "malicious",
+    "spam",
+    "awareness"
+   ]
+  },
+  {
+   "code": "F4",
+   "name": "Business continuity & growth",
+   "layer": "Governance",
+   "typical": [
+    "Single points of failure",
+    "no spares",
+    "no growth plan",
+    "no exit/documentation"
+   ],
+   "typical_text": "Single points of failure, no spares, no growth plan, no exit/documentation",
+   "keywords": [
+    "single point of failure",
+    "spof",
+    "spare",
+    "growth",
+    "continuity",
+    "expansion",
+    "business continuity",
+    "no documentation",
+    "expanding",
+    "new office",
+    "new fit-out",
+    "fit-out"
+   ]
+  },
+  {
+   "code": "F5",
+   "name": "Cost, budget & ownership",
+   "layer": "Governance",
+   "typical": [
+    "Budget caps",
+    "hidden recurring cost",
+    "wrong tier",
+    "no TCO view"
+   ],
+   "typical_text": "Budget caps, hidden recurring cost, wrong tier, no TCO view",
+   "keywords": [
+    "budget",
+    "cost",
+    "tco",
+    "price",
+    "expensive",
+    "cap",
+    "hidden cost",
+    "recurring cost",
+    "affordable"
+   ]
+  }
+ ],
+ "exclusivity_tests": [
+  {
+   "when": "Wi-Fi speed complaint",
+   "primary": "C1",
+   "unless": "WAN test fails",
+   "then": "A1"
+  },
+  {
+   "when": "Camera freezing",
+   "primary": "C4",
+   "unless": "PoE shortfall",
+   "then": "B1"
+  },
+  {
+   "when": "Backup problem",
+   "primary": "D1",
+   "unless": "security exposure is the cause (ransomware)",
+   "then": "F1/C2 contributing"
+  },
+  {
+   "when": "Licence lapse",
+   "primary": "E4",
+   "unless": "it disables the firewall",
+   "then": "A2 primary, E4 contributing"
+  }
+ ],
+ "matrix": [
+  {
+   "code": "A1",
+   "symptom": "Slow or dropping internet; video calls break",
+   "root_causes": [
+    "Link saturation",
+    "ISP fault",
+    "bad router/NAT table",
+    "Wi-Fi mistaken for WAN"
+   ],
+   "diagnostic": "Speed/latency/loss test at demarcation; per-user usage; ISP ticket history",
+   "resolution": "Fix ISP/ QoS first; add second ISP or LTE failover only if outage cost justifies; size WAN to calculated demand (§7)",
+   "srts_service": "Audit; WAN sizing; failover test (MAN-07 gate)"
+  },
+  {
+   "code": "A2",
+   "symptom": "Router-only perimeter; ransomware fear; licence lapsed",
+   "root_causes": [
+    "No stateful policy",
+    "open inbound ports",
+    "expired subscription",
+    "firewall undersized for threat-protection load"
+   ],
+   "diagnostic": "Rule-set review; port scan; licence dates; CPU during peak",
+   "resolution": "Right-size to the threat-protection (not headline) throughput; close inbound; renew or replace; open-source NGFW where budget requires",
+   "srts_service": "Hardening baseline (34 controls); firewall config backup"
+  },
+  {
+   "code": "A3",
+   "symptom": "Staff need office access from home",
+   "root_causes": [
+    "Shared credentials",
+    "port-forwarded RDP",
+    "no MFA"
+   ],
+   "diagnostic": "Inbound exposure scan; account review",
+   "resolution": "Replace port-forwards with VPN + MFA; per-user accounts; split-tunnel decision documented",
+   "srts_service": "VPN setup; MFA; access review"
+  },
+  {
+   "code": "A4",
+   "symptom": "Branch cannot reach HQ apps; IP clashes",
+   "root_causes": [
+    "Overlapping subnets",
+    "single WAN",
+    "no tunnel monitoring"
+   ],
+   "diagnostic": "IP plan audit; tunnel logs",
+   "resolution": "Unique per-site IP plan; site-to-site VPN; SD-WAN only if > 2 sites or application steering is proven necessary",
+   "srts_service": "IP plan; VPN; tunnel monitoring"
+  },
+  {
+   "code": "B1",
+   "symptom": "Network slows; random outages; no VLANs",
+   "root_causes": [
+    "Loop",
+    "unmanaged switch",
+    "broadcast storm",
+    "undersized uplink",
+    "PoE budget exceeded"
+   ],
+   "diagnostic": "Port statistics; STP state; PoE draw vs budget",
+   "resolution": "Replace unmanaged with managed; VLAN design; add ports with 20–25% spare; uplink ≥ aggregate need",
+   "srts_service": "Port & PoE sizing; VLAN plan; config backup"
+  },
+  {
+   "code": "B2",
+   "symptom": "Cables untraceable; intermittent links",
+   "root_causes": [
+    "No labelling",
+    "uncertified runs",
+    "over-length",
+    "bad terminations"
+   ],
+   "diagnostic": "Cable test; label audit",
+   "resolution": "Re-terminate/certify; label; rack with patch panel and cable managers",
+   "srts_service": "Cabling & rack work; test report"
+  },
+  {
+   "code": "B3",
+   "symptom": "Reboots during power cuts; devices overheat",
+   "root_causes": [
+    "No UPS",
+    "UPS overloaded or batteries dead",
+    "no earthing check"
+   ],
+   "diagnostic": "Load calculation; battery age; earthing reading",
+   "resolution": "Size UPS to calculated load (§7) + runtime target; PDU; ventilation; earthing check by electrician",
+   "srts_service": "UPS sizing; shutdown test"
+  },
+  {
+   "code": "C1",
+   "symptom": "Wi-Fi dead zones; guests on staff network",
+   "root_causes": [
+    "Poor AP placement",
+    "channel overlap",
+    "too few/too many APs",
+    "no guest isolation"
+   ],
+   "diagnostic": "Heatmap/walk survey; channel scan; client count",
+   "resolution": "Re-site APs per survey; coverage ≈ 1 AP/2,000 sq ft and capacity ≈ 35 devices/AP, whichever is larger; guest VLAN",
+   "srts_service": "Wi-Fi survey; controller config"
+  },
+  {
+   "code": "C2",
+   "symptom": "Malware; unpatched PCs; shared admin",
+   "root_causes": [
+    "No EDR",
+    "no patch process",
+    "local admin rights",
+    "no MFA"
+   ],
+   "diagnostic": "Inventory; patch level; admin audit",
+   "resolution": "EDR + patch policy + MFA; remove local admin; not a hardware problem",
+   "srts_service": "Endpoint hardening; recurring subscription disclosed"
+  },
+  {
+   "code": "C3",
+   "symptom": "Phones/printers/IoT on flat LAN; voice quality poor",
+   "root_causes": [
+    "No QoS",
+    "no IoT segmentation"
+   ],
+   "diagnostic": "VLAN/QoS review; packet capture",
+   "resolution": "Voice and IoT VLANs; QoS; static reservations",
+   "srts_service": "VLAN plan; QoS test"
+  },
+  {
+   "code": "C4",
+   "symptom": "Camera freezes; NVR full; cameras exposed online",
+   "root_causes": [
+    "Insufficient PoE/bandwidth",
+    "wrong retention",
+    "port-forwarded cameras"
+   ],
+   "diagnostic": "Bitrate × cameras; disk days; exposure scan",
+   "resolution": "CCTV VLAN; size storage to retention (§7: 4 Mbps/camera assumption); remove port-forwards; NVR on UPS",
+   "srts_service": "CCTV network design; retention test"
+  },
+  {
+   "code": "D1",
+   "symptom": "No usable backup; ransomware risk",
+   "root_causes": [
+    "Single copy",
+    "no offsite",
+    "never restored"
+   ],
+   "diagnostic": "Backup inventory; restore test",
+   "resolution": "3-2-1 policy; NAS + offsite/cloud copy; quarterly restore test; define RPO/RTO with customer",
+   "srts_service": "Backup design; restore test"
+  },
+  {
+   "code": "E1",
+   "symptom": "Outages discovered by users",
+   "root_causes": [
+    "No monitoring",
+    "alerts or inventory"
+   ],
+   "diagnostic": "Asset inventory; alert coverage",
+   "resolution": "Monitoring and alerting; baseline dashboard (Sri Ranga Sentinel optional add-on, automated monitoring only)",
+   "srts_service": "SRS add-on; asset register"
+  },
+  {
+   "code": "E2",
+   "symptom": "Change broke network; nobody knows config",
+   "root_causes": [
+    "No config backup",
+    "firmware drift"
+   ],
+   "diagnostic": "Config export; firmware audit",
+   "resolution": "Config backup; change log; firmware schedule (Business and above)",
+   "srts_service": "Patching / backup per plan level"
+  },
+  {
+   "code": "E3",
+   "symptom": "Support unclear; no owner",
+   "root_causes": [
+    "No SLA",
+    "no escalation",
+    "unclear scope"
+   ],
+   "diagnostic": "Contract/gap review",
+   "resolution": "Support plan chosen by need; response ≠ resolution; escalation path",
+   "srts_service": "AMC / SLA (§10)"
+  },
+  {
+   "code": "E4",
+   "symptom": "Wrong product; licence lapse; delays",
+   "root_causes": [
+    "No fit check; no renewal calendar; lead time ignored"
+   ],
+   "diagnostic": "BOM fit check; licence dates",
+   "resolution": "Fit-to-need sourcing via distributors; renewal calendar; lead-time disclosure",
+   "srts_service": "Procurement flow (§11)"
+  },
+  {
+   "code": "F1",
+   "symptom": "Default credentials; open management",
+   "root_causes": [
+    "No baseline; no review"
+   ],
+   "diagnostic": "Baseline checklist (34 controls)",
+   "resolution": "Apply baseline; quarterly review (Business and above)",
+   "srts_service": "Hardening review"
+  },
+  {
+   "code": "F2",
+   "symptom": "Customer/vendor security questionnaire; DPDP Act 2023 duties",
+   "root_causes": [
+    "No evidence trail"
+   ],
+   "diagnostic": "Gap check vs questionnaire",
+   "resolution": "Log retention, access evidence, policy set; legal interpretation by the customer's advisor, not Sri Ranga",
+   "srts_service": "Evidence pack; advocate review where legal"
+  },
+  {
+   "code": "F3",
+   "symptom": "Phishing/spoofed mail; web threats",
+   "root_causes": [
+    "No SPF/DKIM/DMARC; no DNS filtering; no awareness"
+   ],
+   "diagnostic": "Mail header/DNS record review",
+   "resolution": "SPF/DKIM/DMARC; email security; DNS filtering; awareness briefing",
+   "srts_service": "Email/DNS setup; recurring licences disclosed"
+  },
+  {
+   "code": "F4",
+   "symptom": "Single point of failure; no growth room",
+   "root_causes": [
+    "One firewall/ISP/UPS; no spares; no documentation"
+   ],
+   "diagnostic": "SPOF review; spare list",
+   "resolution": "Remove SPOFs in proportion to downtime cost; spares plan; as-built documentation; 25% growth headroom",
+   "srts_service": "Continuity plan; handover pack"
+  },
+  {
+   "code": "F5",
+   "symptom": "Budget cap; surprise renewals",
+   "root_causes": [
+    "Wrong tier; hidden subscriptions"
+   ],
+   "diagnostic": "TCO view (§9)",
+   "resolution": "Choose tier by risk and cost; show 3/5-year TCO incl. recurring",
+   "srts_service": "Itemised quote in 48 hrs"
+  }
+ ],
+ "vendors": [
+  {
+   "vendor": "Fortinet",
+   "best_fit": "Security-first SMB; UTM with SD-WAN",
+   "licensing": "FortiGate; security subscriptions are recurring",
+   "watch_outs": "Threat-protection throughput is a fraction of headline: ≈13% (70G), ≈22% (50G), ≈12.5% (30G) on checked datasheets",
+   "typical_use": "Professional / Advanced firewall"
+  },
+  {
+   "vendor": "Sophos",
+   "best_fit": "Strong UTM with simple console",
+   "licensing": "XGS firewalls; subscription bundles",
+   "watch_outs": "Datasheet methodology varies between generations – compare like-for-like",
+   "typical_use": "Professional firewall"
+  },
+  {
+   "vendor": "Cisco",
+   "best_fit": "Brand-sensitive customers; Catalyst 1200/1300 licence-free switches; Business Dashboard",
+   "licensing": "Switches licence-free; dashboard available",
+   "watch_outs": "Partner approval pending; do not claim status; price/availability by distributor only",
+   "typical_use": "Switching, where requested"
+  },
+  {
+   "vendor": "HPE Aruba",
+   "best_fit": "Instant On: no-fee cloud management, small sites",
+   "licensing": "Cloud app; up to 125 devices, 8 SSIDs per vendor page",
+   "watch_outs": "Scale ceiling; feature depth below enterprise Aruba",
+   "typical_use": "Budget/Professional Wi-Fi and switching"
+  },
+  {
+   "vendor": "TP-Link Omada",
+   "best_fit": "Best value; ER605/ER7206 routers, software controller, WireGuard",
+   "licensing": "Software controller, no licence fee",
+   "watch_outs": "Lighter security stack – pair with UTM if threats are in scope",
+   "typical_use": "Budget tier, Wi-Fi, small VPN"
+  },
+  {
+   "vendor": "D-Link",
+   "best_fit": "Entry networking; Nuclias Connect (free) vs Nuclias Cloud (subscription)",
+   "licensing": "Choose Connect to avoid recurring fees",
+   "watch_outs": "Confirm the cloud subscription before quoting",
+   "typical_use": "Budget access layer"
+  },
+  {
+   "vendor": "Ubiquiti UniFi",
+   "best_fit": "Design-led; UniFi OS Server licence-free",
+   "licensing": "Self-hosted or console-based",
+   "watch_outs": "Availability/lead time through distributors varies; confirm",
+   "typical_use": "Wi-Fi, small sites"
+  },
+  {
+   "vendor": "Open-source (pfSense/OPNsense)",
+   "best_fit": "Cost-capped customers needing a real firewall",
+   "licensing": "Sri Ranga-configured appliance",
+   "watch_outs": "Support responsibility is Sri Ranga's; document scope clearly",
+   "typical_use": "Budget firewall"
+  }
+ ],
+ "product_categories": [
+  {
+   "name": "Small-business multi-WAN VPN router",
+   "band_low_paise": 400000,
+   "band_high_paise": 1200000,
+   "status_note": "Confirm vendor/model with distributor"
+  },
+  {
+   "name": "4G/5G LTE failover router",
+   "band_low_paise": 800000,
+   "band_high_paise": 3000000,
+   "status_note": "Confirm vendor/model with distributor"
+  },
+  {
+   "name": "Open-source NGFW appliance (Sri Ranga-configured)",
+   "band_low_paise": 2500000,
+   "band_high_paise": 10000000,
+   "status_note": "Confirm vendor/model with distributor"
+  },
+  {
+   "name": "Entry UTM / NGFW (up to ~50 users)",
+   "band_low_paise": 3500000,
+   "band_high_paise": 12000000,
+   "status_note": "Confirm vendor/model with distributor"
+  },
+  {
+   "name": "SD-WAN edge appliance",
+   "band_low_paise": 6000000,
+   "band_high_paise": 40000000,
+   "status_note": "Confirm vendor/model with distributor"
+  },
+  {
+   "name": "Managed / smart L2 switch (24/48-port)",
+   "band_low_paise": 800000,
+   "band_high_paise": 4500000,
+   "status_note": "Confirm vendor/model with distributor"
+  },
+  {
+   "name": "PoE/PoE+ managed switch (8/24/48-port)",
+   "band_low_paise": 900000,
+   "band_high_paise": 12000000,
+   "status_note": "Confirm vendor/model with distributor"
+  },
+  {
+   "name": "Layer 3 core / aggregation switch",
+   "band_low_paise": 6000000,
+   "band_high_paise": 50000000,
+   "status_note": "Confirm vendor/model with distributor"
+  },
+  {
+   "name": "Wi-Fi 6 indoor access point",
+   "band_low_paise": 500000,
+   "band_high_paise": 1500000,
+   "status_note": "Confirm vendor/model with distributor"
+  },
+  {
+   "name": "Wi-Fi 6E / Wi-Fi 7 high-density AP",
+   "band_low_paise": 1500000,
+   "band_high_paise": 4500000,
+   "status_note": "Confirm vendor/model with distributor"
+  },
+  {
+   "name": "Wireless controller / management appliance",
+   "band_low_paise": 800000,
+   "band_high_paise": 2500000,
+   "status_note": "Confirm vendor/model with distributor"
+  },
+  {
+   "name": "Line-interactive UPS (600 VA–2 kVA)",
+   "band_low_paise": 250000,
+   "band_high_paise": 2000000,
+   "status_note": "Confirm vendor/model with distributor"
+  },
+  {
+   "name": "Online double-conversion UPS (1–3 kVA)",
+   "band_low_paise": 1500000,
+   "band_high_paise": 6000000,
+   "status_note": "Confirm vendor/model with distributor"
+  },
+  {
+   "name": "Network video recorder",
+   "band_low_paise": 600000,
+   "band_high_paise": 4500000,
+   "status_note": "Confirm vendor/model with distributor"
+  },
+  {
+   "name": "2/4-bay NAS (diskless)",
+   "band_low_paise": 1800000,
+   "band_high_paise": 9000000,
+   "status_note": "Confirm vendor/model with distributor"
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "S01",
+   "situation": "10-user office, flat network, consumer router",
+   "root_cause": "Router-only; no segmentation",
+   "solution": "Managed PoE switch, 2 APs, VPN router, small rack, UPS; guest VLAN",
+   "band_low_paise": 4180000,
+   "band_high_paise": 23510000,
+   "vs_budget": "Within"
+  },
+  {
+   "id": "S02",
+   "situation": "35-user office, slow network and no firewall",
+   "root_cause": "Unmanaged switches; no UTM",
+   "solution": "Entry UTM, PoE + L2 managed switches, 4 APs, online UPS, VLANs",
+   "band_low_paise": 10530000,
+   "band_high_paise": 46260000,
+   "vs_budget": "High end over"
+  },
+  {
+   "id": "S03",
+   "situation": "Single-ISP shop, outages cost billing",
+   "root_cause": "No failover",
+   "solution": "UTM + 4G/5G failover router + UPS; failover test",
+   "band_low_paise": 4550000,
+   "band_high_paise": 17000000,
+   "vs_budget": "Within"
+  },
+  {
+   "id": "S04",
+   "situation": "Wi-Fi dead zones in 5-room clinic",
+   "root_cause": "AP placement",
+   "solution": "Survey-led 5 APs + controller + PoE switch",
+   "band_low_paise": 4200000,
+   "band_high_paise": 22000000,
+   "vs_budget": "Within"
+  },
+  {
+   "id": "S05",
+   "situation": "CCTV + Wi-Fi on same switch, camera drops",
+   "root_cause": "No CCTV VLAN; PoE exhausted",
+   "solution": "2 PoE switches, VLAN 40, NVR with retention sizing, 5 APs",
+   "band_low_paise": 8200000,
+   "band_high_paise": 47900000,
+   "vs_budget": "High end over"
+  },
+  {
+   "id": "S06",
+   "situation": "Messy server corner, cabling chaos",
+   "root_cause": "No rack/labelling",
+   "solution": "Wall rack, patch panel, managers, PDU, PoE switch, UPS",
+   "band_low_paise": 1980000,
+   "band_high_paise": 16810000,
+   "vs_budget": "Within"
+  },
+  {
+   "id": "S07",
+   "situation": "Two-department firm needs HA firewall",
+   "root_cause": "Single firewall SPOF",
+   "solution": "2 UTMs (HA-capable model), 2 PoE switches, 6 APs, 2 UPS",
+   "band_low_paise": 13100000,
+   "band_high_paise": 63500000,
+   "vs_budget": "High end over"
+  },
+  {
+   "id": "S08",
+   "situation": "Budget-limited office wants a real firewall",
+   "root_cause": "Cost ceiling",
+   "solution": "Open-source NGFW appliance configured by Sri Ranga; support plan agreed",
+   "band_low_paise": 5950000,
+   "band_high_paise": 31000000,
+   "vs_budget": "High end over"
+  },
+  {
+   "id": "S09",
+   "situation": "No backup; ransomware scare",
+   "root_cause": "Single copy on file server",
+   "solution": "NAS with 4 NAS-grade disks, offsite copy, online UPS, restore test",
+   "band_low_paise": 10200000,
+   "band_high_paise": 42200000,
+   "vs_budget": "High end over"
+  },
+  {
+   "id": "S10",
+   "situation": "Guest Wi-Fi mixes with staff",
+   "root_cause": "No guest VLAN",
+   "solution": "3 APs + controller; guest VLAN/SSID isolation",
+   "band_low_paise": 2300000,
+   "band_high_paise": 7000000,
+   "vs_budget": "Within"
+  },
+  {
+   "id": "S11",
+   "situation": "Warehouse/high-density Wi-Fi",
+   "root_cause": "Capacity not coverage",
+   "solution": "Wi-Fi 6E/7 high-density APs, PoE switch, controller",
+   "band_low_paise": 7700000,
+   "band_high_paise": 32500000,
+   "vs_budget": "High end over"
+  },
+  {
+   "id": "S12",
+   "situation": "Switch port exhaustion after growth",
+   "root_cause": "No spare ports",
+   "solution": "2 PoE + 1 L2 switch, 48-port patch panel; 25% spare",
+   "band_low_paise": 3030000,
+   "band_high_paise": 29760000,
+   "vs_budget": "High end over"
+  },
+  {
+   "id": "S13",
+   "situation": "Floor-to-floor link saturated",
+   "root_cause": "Uplink bottleneck",
+   "solution": "2 L2 switches with SFP uplinks, patch panel",
+   "band_low_paise": 2270000,
+   "band_high_paise": 12060000,
+   "vs_budget": "Within"
+  },
+  {
+   "id": "S14",
+   "situation": "Branch office needs secure HQ access",
+   "root_cause": "No tunnel",
+   "solution": "Branch UTM + LTE failover + PoE switch + 4 APs + site VPN",
+   "band_low_paise": 8250000,
+   "band_high_paise": 37500000,
+   "vs_budget": "High end over"
+  },
+  {
+   "id": "S15",
+   "situation": "Renewal: firewall licence lapsed",
+   "root_cause": "Subscription expiry",
+   "solution": "Renew or replace UTM; compare 3-yr subscription vs new unit",
+   "band_low_paise": 3500000,
+   "band_high_paise": 12000000,
+   "vs_budget": "Within"
+  },
+  {
+   "id": "S16",
+   "situation": "Reboots during power cuts",
+   "root_cause": "UPS undersized",
+   "solution": "Online UPS for core + line-interactive for edge + PDU",
+   "band_low_paise": 2150000,
+   "band_high_paise": 10800000,
+   "vs_budget": "Within"
+  },
+  {
+   "id": "S17",
+   "situation": "Remote work: staff need VPN + MFA",
+   "root_cause": "Port-forwarded RDP",
+   "solution": "UTM VPN, MFA, LTE failover, PoE switch",
+   "band_low_paise": 6700000,
+   "band_high_paise": 33000000,
+   "vs_budget": "High end over"
+  },
+  {
+   "id": "S18",
+   "situation": "50-user growth, HA and 10G uplink",
+   "root_cause": "Outgrown design",
+   "solution": "2 UTMs, 2 PoE + L2, 4 Wi-Fi 6E/7 APs, SFP+, 2 online UPS",
+   "band_low_paise": 20180000,
+   "band_high_paise": 90200000,
+   "vs_budget": "High end over"
+  },
+  {
+   "id": "S19",
+   "situation": "Audit/questionnaire from key customer",
+   "root_cause": "No evidence trail",
+   "solution": "Controller/logging, config backup; evidence pack (mostly services)",
+   "band_low_paise": 1600000,
+   "band_high_paise": 7000000,
+   "vs_budget": "Within"
+  },
+  {
+   "id": "S20",
+   "situation": "New 50-user fit-out, greenfield",
+   "root_cause": "Needs everything",
+   "solution": "Floor rack, 2 patch panels, UTM, 2 PoE + L2, 6 APs, 2 online UPS, SFP",
+   "band_low_paise": 14840000,
+   "band_high_paise": 72720000,
+   "vs_budget": "High end over"
+  }
+ ],
+ "sizing_reference": [
+  {
+   "item": "Wired + PoE devices (ports)",
+   "values": [
+    "27",
+    "45",
+    "71",
+    "46",
+    "21"
+   ]
+  },
+  {
+   "item": "Switch ports incl. 25% spare",
+   "values": [
+    "34",
+    "57",
+    "89",
+    "58",
+    "27"
+   ]
+  },
+  {
+   "item": "PoE ports needed",
+   "values": [
+    "7",
+    "17",
+    "26",
+    "17",
+    "8"
+   ]
+  },
+  {
+   "item": "PoE draw / budget with margin (W)",
+   "values": [
+    "93 / 121",
+    "191 / 249",
+    "274 / 357",
+    "191 / 249",
+    "92 / 120"
+   ]
+  },
+  {
+   "item": "APs: coverage / capacity",
+   "values": [
+    "2 / 2",
+    "2 / 3",
+    "3 / 4",
+    "2 / 3",
+    "1 / 2"
+   ]
+  },
+  {
+   "item": "APs recommended",
+   "values": [
+    "3",
+    "4",
+    "4",
+    "4",
+    "2"
+   ]
+  },
+  {
+   "item": "Concurrent demand (Mbps)",
+   "values": [
+    "67.5",
+    "94.5",
+    "135",
+    "94.5",
+    "40.5"
+   ]
+  },
+  {
+   "item": "Demand +30% (Mbps)",
+   "values": [
+    "87.8",
+    "122.9",
+    "175.5",
+    "122.9",
+    "52.6"
+   ]
+  },
+  {
+   "item": "WAN plan (Mbps)",
+   "values": [
+    "100",
+    "200",
+    "200",
+    "200",
+    "100"
+   ]
+  },
+  {
+   "item": "Camera bitrate (Mbps)",
+   "values": [
+    "16",
+    "32",
+    "48",
+    "32",
+    "16"
+   ]
+  },
+  {
+   "item": "30-day CCTV storage (TB)",
+   "values": [
+    "5.2",
+    "10.4",
+    "15.6",
+    "10.4",
+    "5.2"
+   ]
+  },
+  {
+   "item": "Connected load (W)",
+   "values": [
+    "258",
+    "356",
+    "384",
+    "356",
+    "187"
+   ]
+  },
+  {
+   "item": "UPS rating (VA)",
+   "values": [
+    "461",
+    "636",
+    "686",
+    "636",
+    "334"
+   ]
+  }
+ ],
+ "vlan_plan": [
+  {
+   "vlan": 10,
+   "purpose": "Staff / PCs",
+   "subnet": "192.168.10.0/24",
+   "policy": "Internet, servers, printers; no inbound from guest"
+  },
+  {
+   "vlan": 20,
+   "purpose": "Voice / IoT / printers",
+   "subnet": "192.168.20.0/24",
+   "policy": "Only required services; QoS for voice"
+  },
+  {
+   "vlan": 30,
+   "purpose": "Guest Wi-Fi",
+   "subnet": "192.168.30.0/24",
+   "policy": "Internet only, client isolation, rate limit"
+  },
+  {
+   "vlan": 40,
+   "purpose": "CCTV",
+   "subnet": "192.168.40.0/24",
+   "policy": "NVR only; no Internet; no port-forwards"
+  },
+  {
+   "vlan": 50,
+   "purpose": "Servers / NAS",
+   "subnet": "192.168.50.0/24",
+   "policy": "Staff access by rule; backup traffic"
+  },
+  {
+   "vlan": 99,
+   "purpose": "Management",
+   "subnet": "192.168.99.0/24",
+   "policy": "Admin only; MFA where supported"
+  }
+ ],
+ "bom_templates": {
+  "budget": [
+   {
+    "item": "Small-business multi-WAN VPN router",
+    "qty": 1,
+    "band_low_paise": 400000,
+    "band_high_paise": 1200000
+   },
+   {
+    "item": "PoE/PoE+ managed switch (8/24/48-port)",
+    "qty": 1,
+    "band_low_paise": 900000,
+    "band_high_paise": 12000000
+   },
+   {
+    "item": "Managed / smart L2 switch (24/48-port)",
+    "qty": 1,
+    "band_low_paise": 800000,
+    "band_high_paise": 4500000
+   },
+   {
+    "item": "Wi-Fi 6 indoor access point",
+    "qty": 4,
+    "band_low_paise": 500000,
+    "band_high_paise": 1500000
+   },
+   {
+    "item": "Wireless controller / management appliance",
+    "qty": 1,
+    "band_low_paise": 800000,
+    "band_high_paise": 2500000
+   },
+   {
+    "item": "Wall-mount network rack (6U/9U/12U)",
+    "qty": 1,
+    "band_low_paise": 450000,
+    "band_high_paise": 1200000
+   },
+   {
+    "item": "48-port Cat6 loaded patch panel",
+    "qty": 1,
+    "band_low_paise": 350000,
+    "band_high_paise": 900000
+   },
+   {
+    "item": "24-port Cat6 loaded patch panel",
+    "qty": 1,
+    "band_low_paise": 150000,
+    "band_high_paise": 450000
+   },
+   {
+    "item": "Horizontal cable manager (1U/2U)",
+    "qty": 3,
+    "band_low_paise": 40000,
+    "band_high_paise": 180000
+   },
+   {
+    "item": "Rack PDU (6/8-way)",
+    "qty": 1,
+    "band_low_paise": 150000,
+    "band_high_paise": 800000
+   },
+   {
+    "item": "Line-interactive UPS (600 VA–2 kVA)",
+    "qty": 1,
+    "band_low_paise": 250000,
+    "band_high_paise": 2000000
+   }
+  ],
+  "professional": [
+   {
+    "item": "Entry UTM / NGFW (up to ~50 users)",
+    "qty": 1,
+    "band_low_paise": 3500000,
+    "band_high_paise": 12000000
+   },
+   {
+    "item": "4G/5G LTE failover router",
+    "qty": 1,
+    "band_low_paise": 800000,
+    "band_high_paise": 3000000
+   },
+   {
+    "item": "PoE/PoE+ managed switch (8/24/48-port)",
+    "qty": 1,
+    "band_low_paise": 900000,
+    "band_high_paise": 12000000
+   },
+   {
+    "item": "Managed / smart L2 switch (24/48-port)",
+    "qty": 1,
+    "band_low_paise": 800000,
+    "band_high_paise": 4500000
+   },
+   {
+    "item": "Wi-Fi 6 indoor access point",
+    "qty": 4,
+    "band_low_paise": 500000,
+    "band_high_paise": 1500000
+   },
+   {
+    "item": "Wireless controller / management appliance",
+    "qty": 1,
+    "band_low_paise": 800000,
+    "band_high_paise": 2500000
+   },
+   {
+    "item": "Wall-mount network rack (6U/9U/12U)",
+    "qty": 1,
+    "band_low_paise": 450000,
+    "band_high_paise": 1200000
+   },
+   {
+    "item": "48-port Cat6 loaded patch panel",
+    "qty": 1,
+    "band_low_paise": 350000,
+    "band_high_paise": 900000
+   },
+   {
+    "item": "24-port Cat6 loaded patch panel",
+    "qty": 1,
+    "band_low_paise": 150000,
+    "band_high_paise": 450000
+   },
+   {
+    "item": "Horizontal cable manager (1U/2U)",
+    "qty": 3,
+    "band_low_paise": 40000,
+    "band_high_paise": 180000
+   },
+   {
+    "item": "Rack PDU (6/8-way)",
+    "qty": 1,
+    "band_low_paise": 150000,
+    "band_high_paise": 800000
+   },
+   {
+    "item": "Online double-conversion UPS (1–3 kVA)",
+    "qty": 1,
+    "band_low_paise": 1500000,
+    "band_high_paise": 6000000
+   }
+  ],
+  "advanced": [
+   {
+    "item": "Entry UTM / NGFW (up to ~50 users)",
+    "qty": 2,
+    "band_low_paise": 3500000,
+    "band_high_paise": 12000000
+   },
+   {
+    "item": "4G/5G LTE failover router",
+    "qty": 1,
+    "band_low_paise": 800000,
+    "band_high_paise": 3000000
+   },
+   {
+    "item": "PoE/PoE+ managed switch (8/24/48-port)",
+    "qty": 2,
+    "band_low_paise": 900000,
+    "band_high_paise": 12000000
+   },
+   {
+    "item": "Wi-Fi 6E / Wi-Fi 7 high-density AP",
+    "qty": 4,
+    "band_low_paise": 1500000,
+    "band_high_paise": 4500000
+   },
+   {
+    "item": "Wireless controller / management appliance",
+    "qty": 1,
+    "band_low_paise": 800000,
+    "band_high_paise": 2500000
+   },
+   {
+    "item": "Wall-mount network rack (6U/9U/12U)",
+    "qty": 1,
+    "band_low_paise": 450000,
+    "band_high_paise": 1200000
+   },
+   {
+    "item": "48-port Cat6 loaded patch panel",
+    "qty": 1,
+    "band_low_paise": 350000,
+    "band_high_paise": 900000
+   },
+   {
+    "item": "24-port Cat6 loaded patch panel",
+    "qty": 1,
+    "band_low_paise": 150000,
+    "band_high_paise": 450000
+   },
+   {
+    "item": "Horizontal cable manager (1U/2U)",
+    "qty": 3,
+    "band_low_paise": 40000,
+    "band_high_paise": 180000
+   },
+   {
+    "item": "Rack PDU (6/8-way)",
+    "qty": 2,
+    "band_low_paise": 150000,
+    "band_high_paise": 800000
+   },
+   {
+    "item": "Online double-conversion UPS (1–3 kVA)",
+    "qty": 2,
+    "band_low_paise": 1500000,
+    "band_high_paise": 6000000
+   },
+   {
+    "item": "SFP/SFP+ transceiver module",
+    "qty": 4,
+    "band_low_paise": 120000,
+    "band_high_paise": 900000
+   }
+  ]
+ },
+ "tiers": [
+  {
+   "tier": "Budget / Essential",
+   "for": "Cost-capped offices with low downtime cost",
+   "includes": "Managed switch + AP + VPN router; Essential AMC; endpoint protection",
+   "leaves_out": "No UTM, no failover; limited segmentation of threats"
+  },
+  {
+   "tier": "Professional / Recommended",
+   "for": "Most 25–50-user offices",
+   "includes": "UTM, 4G/5G failover, VLANs, online UPS, email security, MFA; Business AMC",
+   "leaves_out": "No HA; no 10G"
+  },
+  {
+   "tier": "Advanced / High Availability",
+   "for": "Customers with high downtime cost",
+   "includes": "HA firewalls, Wi-Fi 6E/7, redundant UPS, DNS filtering; Enterprise AMC",
+   "leaves_out": "Highest cost; custom service quotation"
+  }
+ ],
+ "tco": [
+  [
+   "Hardware band",
+   "₹ 63,700 – 3,20,900",
+   "₹ 1,15,200 – 4,98,900",
+   "₹ 2,12,500 – 9,17,900"
+  ],
+  [
+   "Recurring licences / subscriptions per year",
+   "₹ 42,000 – 1,57,500",
+   "₹ 1,09,000 – 4,36,500",
+   "₹ 1,48,000 – 5,79,000"
+  ],
+  [
+   "Services (package)",
+   "₹ 25,000 – 30,000",
+   "₹ 48,000",
+   "Custom quotation – not included"
+  ],
+  [
+   "Year-1 AMC",
+   "Included (plan: Essential)",
+   "Included (plan: Business)",
+   "Included (plan: Enterprise / Fully Managed)"
+  ],
+  [
+   "First-year total",
+   "₹ 1,30,700 – 5,08,400",
+   "₹ 2,72,200 – 9,83,400",
+   "₹ 3,60,500 – 14,96,900"
+  ],
+  [
+   "AMC per year from Year 2 (rate × hardware)",
+   "₹ 5,096 – 32,090",
+   "₹ 11,520 – 59,868",
+   "₹ 25,500 – 1,65,222"
+  ],
+  [
+   "3-year TCO",
+   "₹ 2,24,892 – 8,87,580",
+   "₹ 5,13,240 – 19,76,136",
+   "₹ 7,07,500 – 29,85,344"
+  ],
+  [
+   "5-year TCO",
+   "₹ 3,19,084 – 12,66,760",
+   "₹ 7,54,280 – 29,68,872",
+   "₹ 10,54,500 – 44,73,788"
+  ],
+  [
+   "First-year total incl. 18% GST",
+   "₹ 1,54,226 – 5,99,912",
+   "₹ 3,21,196 – 11,60,412",
+   "₹ 4,25,390 – 17,66,342"
+  ]
+ ],
+ "sla": [
+  {
+   "level": "P1",
+   "definition": "Complete outage or security incident",
+   "response": "Within 1 hour",
+   "target": "Workaround target 4 hours; fix on best effort"
+  },
+  {
+   "level": "P2",
+   "definition": "Major degradation of a key service",
+   "response": "Within 2 hours",
+   "target": "1 business day"
+  },
+  {
+   "level": "P3",
+   "definition": "Single-user or minor issue",
+   "response": "Within 1 business day",
+   "target": "3 business days"
+  },
+  {
+   "level": "P4",
+   "definition": "Request / advice / planned change",
+   "response": "Within 2 business days",
+   "target": "Scheduled"
+  }
+ ],
+ "amc": [
+  {
+   "plan": "Essential",
+   "rate": "8–10%",
+   "includes": "Remote support, fault diagnosis, warranty coordination",
+   "excludes": "Patching, config backup, hardening review"
+  },
+  {
+   "plan": "Business",
+   "rate": "10–12%",
+   "includes": "Essential + patching, config backup, quarterly hardening review",
+   "excludes": "After-hours human cover"
+  },
+  {
+   "plan": "Enterprise",
+   "rate": "12–18%",
+   "includes": "Business + priority, review meetings, spares plan",
+   "excludes": "Fully managed operation"
+  },
+  {
+   "plan": "Fully Managed",
+   "rate": "Quoted",
+   "includes": "Proactive management, monitoring, reporting",
+   "excludes": "Hardware replacement unless stated"
+  }
+ ],
+ "procurement": [
+  {
+   "class": "Ready-stock",
+   "lead_time": "3–7 working days",
+   "when": "Common switches, APs, routers, UPS",
+   "rule": "Confirm stock with distributor on quote day"
+  },
+  {
+   "class": "Short-lead",
+   "lead_time": "7–15 working days",
+   "when": "UTMs, higher-end switches, NAS",
+   "rule": "Customer informed of lead time before advance"
+  },
+  {
+   "class": "Special order",
+   "lead_time": "As confirmed by distributor",
+   "when": "Uncommon models, HA pairs",
+   "rule": "Written confirmation; no promise before distributor reply"
+  }
+ ],
+ "questionnaire": [
+  {
+   "area": "Business",
+   "questions": "Users (now / 12 months), sites, working hours, critical applications, downtime cost per hour"
+  },
+  {
+   "area": "Internet",
+   "questions": "ISP(s), plan, static IP, outage history, failover need"
+  },
+  {
+   "area": "Network",
+   "questions": "Existing router/firewall/switches/AP models; VLANs; IP plan; cabling type"
+  },
+  {
+   "area": "Security",
+   "questions": "Remote access, MFA, endpoint protection, email security, previous incidents"
+  },
+  {
+   "area": "Data",
+   "questions": "Where data lives, backup method, last restore test, RPO/RTO"
+  },
+  {
+   "area": "Compliance",
+   "questions": "Customer security questionnaires, contractual duties, DPDP Act 2023 exposure (advice from customer's legal advisor)"
+  },
+  {
+   "area": "Budget",
+   "questions": "Ceiling, preference for capex or opex, tolerance for subscriptions"
+  },
+  {
+   "area": "Support",
+   "questions": "Who administers today, support hours needed, current vendor"
+  }
+ ],
+ "methodology": [
+  {
+   "phase": "1 Audit",
+   "activities": "Questionnaire, audit, survey",
+   "output": "Findings, root causes (§3 codes)",
+   "control": "Customer sign-off"
+  },
+  {
+   "phase": "2 Design",
+   "activities": "Architecture, sizing, BOM band",
+   "output": "Design and itemised quote (48 hrs)",
+   "control": "Quote approval; 50% advance"
+  },
+  {
+   "phase": "3 Procure",
+   "activities": "Distributor orders",
+   "output": "Confirmed delivery plan",
+   "control": "Stock/lead-time confirmation"
+  },
+  {
+   "phase": "4 Build",
+   "activities": "Staging, configuration, hardening (34 controls)",
+   "output": "Pre-configured kit",
+   "control": "Internal review"
+  },
+  {
+   "phase": "5 Install",
+   "activities": "Site deployment, cutover",
+   "output": "Working network",
+   "control": "Rollback plan ready"
+  },
+  {
+   "phase": "6 Test",
+   "activities": "Failover, VPN, Wi-Fi, UPS, backup restore",
+   "output": "Test report",
+   "control": "STOP/GO gates (MAN-07)"
+  },
+  {
+   "phase": "7 Handover",
+   "activities": "As-built documentation, training, config backup",
+   "output": "Handover pack",
+   "control": "Acceptance; Year-1 AMC starts; balance paid"
+  }
+ ],
+ "packages": [
+  {
+   "package": "Package 1 – SMB Network Essentials",
+   "charge": "₹ 25,000 – 30,000 (about 25 users)",
+   "fit": "Essential",
+   "scope": "Audit, VLAN and Wi-Fi design, hardening baseline subset, documentation, Year-1 AMC"
+  },
+  {
+   "package": "Package 2 – SMB Business Shield",
+   "charge": "₹ 48,000 (25–50 users)",
+   "fit": "Business",
+   "scope": "Package 1 + firewall policy, VPN/MFA, backup design, restore test, patching and config backup, quarterly review"
+  },
+  {
+   "package": "Package 3 – SMB Enterprise Continuity",
+   "charge": "Custom quotation",
+   "fit": "Enterprise / Fully Managed",
+   "scope": "Package 2 + HA design, continuity plan, spares, review meetings, monitoring add-on"
+  }
+ ],
+ "assumptions": [
+  {
+   "n": "1",
+   "item": "Catalogue price ranges are indicative and current as of the catalogue issue; confirm with distributors",
+   "owner": "Proprietor"
+  },
+  {
+   "n": "2",
+   "item": "Sizing parameters in §7 (watts, Mbps, concurrency, 4 Mbps per camera)",
+   "owner": "Pre-sales at survey"
+  },
+  {
+   "n": "3",
+   "item": "Vendor facts in §5 reconfirmed on current datasheets",
+   "owner": "Pre-sales"
+  },
+  {
+   "n": "4",
+   "item": "SLA values in §10 achievable by current team",
+   "owner": "Proprietor"
+  },
+  {
+   "n": "5",
+   "item": "Package charges in §14 vs actual cost",
+   "owner": "Proprietor"
+  },
+  {
+   "n": "6",
+   "item": "Cisco partner approval status",
+   "owner": "Proprietor"
+  },
+  {
+   "n": "7",
+   "item": "Advocate review of contract, SLA and DPDP-related wording",
+   "owner": "Advocate"
+  },
+  {
+   "n": "8",
+   "item": "Insurance position",
+   "owner": "Proprietor"
+  },
+  {
+   "n": "9",
+   "item": "Document reference SRTS-FWK-01 and file name SRTS_Catalogue_Solution_Framework_v01_MASTER",
+   "owner": "Document owner"
+  },
+  {
+   "n": "10",
+   "item": "Wordmark used in place of the logo emblem, which was not available",
+   "owner": "Design owner"
+  }
+ ],
+ "constraints": [
+  {
+   "constraint": "Free first-year AMC",
+   "rule": "Every install includes Year-1 AMC from Acceptance; part of project price; plan level on quote",
+   "honoured": "Packages and tiers show Year-1 AMC included. The source text said \"eligible first-time implementations\" – corrected to every install"
+  },
+  {
+   "constraint": "No flat package prices published",
+   "rule": "Free on-site audit; itemised quote in 48 hrs",
+   "honoured": "Package figures (§14) are internal indicative services-only charges, subject to audit and feasibility; not for the public catalogue"
+  },
+  {
+   "constraint": "Services, not equipment markup",
+   "rule": "Revenue from design, install, hardening, support",
+   "honoured": "BOM bands are catalogue ranges; no hidden markup assumed"
+  },
+  {
+   "constraint": "Support plan names",
+   "rule": "Essential / Business / Enterprise / Fully Managed",
+   "honoured": "Packages map to these plans (§14); package names are marketing labels only"
+  },
+  {
+   "constraint": "AMC rates",
+   "rule": "≈ 8–10% / 10–12% / 12–18% of installed hardware value per year",
+   "honoured": "Used for TCO (§9)"
+  },
+  {
+   "constraint": "Patching, config backup, hardening review",
+   "rule": "Business and above only",
+   "honoured": "Not promised under Essential"
+  },
+  {
+   "constraint": "SLA honesty",
+   "rule": "Targets only where SRTS can meet them; response ≠ resolution",
+   "honoured": "§10 values are proposals; proprietor must confirm feasibility. Automated monitoring ≠ 24×7 human response"
+  },
+  {
+   "constraint": "No partner claims",
+   "rule": "Never state vendor partner status; source via distributors",
+   "honoured": "Cisco partner approval is pending – Cisco shown as \"available via distributor\" only"
+  },
+  {
+   "constraint": "STOP/GO gates",
+   "rule": "7 gates in MAN-07",
+   "honoured": "Retained in §13"
+  },
+  {
+   "constraint": "Hardening baseline",
+   "rule": "34 controls",
+   "honoured": "Referenced, not altered"
+  },
+  {
+   "constraint": "GST",
+   "rule": "18% on all; CGST+SGST 9+9 in Karnataka else IGST; e-way bill above ₹50,000",
+   "honoured": "All amounts excl. GST; GST shown separately"
+  },
+  {
+   "constraint": "No invented data",
+   "rule": "No made-up specs, prices or availability",
+   "honoured": "Ranges from catalogue; vendor facts flagged \"confirm\"; Annex C lists assumptions"
+  },
+  {
+   "constraint": "Insurance",
+   "rule": "None held (risk flag)",
+   "honoured": "Carried to §15 recommendations"
+  }
+ ]
+}
