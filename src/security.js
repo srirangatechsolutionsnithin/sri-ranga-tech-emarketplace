@@ -37,13 +37,13 @@ export const hashBackup = c => sha256('backup:' + normaliseBackup(c));
 export const totpOk = (secret, code) => [-1, 0, 1].some(d => safeEq(totp(secret, Date.now() + d * 30000), String(code)));
 export const PERMS = {
   super_admin: ['*'],
-  product_manager: ['product:read', 'product:write', 'vendor:read', 'vendor:write'],
-  sales_manager: ['rfq:read', 'quotation:read', 'customer:read', 'product:read', 'vendor:read', 'ticket:read', 'service:read', 'verification:read', 'verification:write'],
-  quotation_manager: ['rfq:read', 'quotation:read', 'quotation:write', 'customer:read', 'product:read'],
+  product_manager: ['product:read', 'product:write', 'vendor:read', 'vendor:write', 'solution:read', 'framework:read'],
+  sales_manager: ['solution:read', 'solution:write', 'framework:read', 'rfq:read', 'quotation:read', 'customer:read', 'product:read', 'vendor:read', 'ticket:read', 'service:read', 'verification:read', 'verification:write'],
+  quotation_manager: ['solution:read', 'solution:write', 'solution:review', 'framework:read', 'rfq:read', 'quotation:read', 'quotation:write', 'customer:read', 'product:read'],
   order_manager: ['order:read', 'order:write', 'service:read', 'report:read', 'procurement:read', 'procurement:write', 'quotation:read', 'invoice:read', 'credit_note:read'],
-  support_engineer: ['rfq:read', 'customer:read', 'product:read', 'ticket:read', 'ticket:write', 'service:read', 'service:write'],
+  support_engineer: ['solution:read', 'rfq:read', 'customer:read', 'product:read', 'ticket:read', 'ticket:write', 'service:read', 'service:write'],
   finance_manager: ['order:read', 'service:read', 'report:read', 'margin:read', 'procurement:read', 'quotation:read', 'payment:read', 'invoice:read', 'invoice:write', 'credit_note:read', 'credit_note:write', 'refund:write'],
-  auditor: ['audit:read', 'compliance:read', 'verification:read', 'agreement:read', 'invoice:read', 'credit_note:read', 'ticket:read', 'rfq:read', 'quotation:read', 'order:read', 'service:read', 'report:read', 'procurement:read', 'product:read', 'customer:read', 'vendor:read'],
+  auditor: ['solution:read', 'framework:read', 'audit:read', 'compliance:read', 'verification:read', 'agreement:read', 'invoice:read', 'credit_note:read', 'ticket:read', 'rfq:read', 'quotation:read', 'order:read', 'service:read', 'report:read', 'procurement:read', 'product:read', 'customer:read', 'vendor:read'],
   customer: [],
 };
 export const can = (role, perm) => (PERMS[role] || []).some(p => p === '*' || p === perm);
