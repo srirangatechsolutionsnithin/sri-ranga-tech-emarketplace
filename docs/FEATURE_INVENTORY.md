@@ -102,6 +102,12 @@ Added to `GET /admin/reports` and the admin Reports page; no schema change. Perm
 - **Supplier performance:** per supplier, procurement rows created in the period: items, open, received, cancelled, average days from row creation to supplier confirmation. Purchase total is returned and shown only to roles with `margin:read`. Delivery lateness is not reported because actual dispatch dates are not recorded.
 - Tests: `test/performance-reports.test.js`.
 
+## A9. Notifications to organisation contacts
+
+`fanMail()` in `src/notify.js`. The owner of a record still gets every email exactly as before (individuals: one row, unchanged). If the owner belongs to an organisation, the other **active, verified** members whose role may see that kind of record get the same email: RFQ receipt/status and quotation notices go to administrator and purchaser (quotations also to accounts); order notices to everyone; payment received to administrator and accounts; ticket notices to administrator and technical; warranty, AMC and expiry reminders to administrator and technical (quotation expiry as quotations). Removed or deactivated members are skipped. Each extra recipient has their own dedupe key, so time-based reminders are not repeated on re-runs. Tests: `test/org-notifications.test.js`.
+
+Still open: per-person email preferences, staff-side notices, and a digest option.
+
 ## B. Gaps against the master prompt (nothing below exists in the code today)
 
 - Organisations: first version done (A7). Remaining: staff view of organisations in the admin console, notifying all relevant contacts (emails still go to the record owner), moving an existing separate account into an organisation, per-contact notification choices.
