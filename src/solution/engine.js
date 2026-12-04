@@ -223,14 +223,16 @@ export const REQ_FLOW = {
 };
 export const SOLUTION_FLOW = { draft: ['in_review'], in_review: ['draft', 'approved', 'rejected'], approved: ['superseded'], rejected: ['superseded'], superseded: [] };
 
-export function designBlockers({ req, survey, classifications, lines, rca }) {
+// phase 'submit': ready to go to technical review. phase 'approve': the reviewer has also verified every BOM line.
+export function designBlockers({ req, survey, classifications, lines, phase = 'approve' }) {
   const b = [];
-  if (!['design', 'in_review'].includes(req.status)) b.push(`requirement is ${req.status}; design approval needs the approved specification (gate 1) and active design work`);
+  const want = phase === 'submit' ? 'design' : 'in_review';
+  if (req.status !== want) b.push(`requirement is ${req.status}; design ${phase === 'submit' ? 'review' : 'approval'} needs the approved specification (gate 1) and the design in ${want}`);
   const open = classifications.filter(c => ['proposed', 'needs_info'].includes(c.status)); if (open.length) b.push(`${open.length} classification(s) are not yet reviewed by a human`);
   if (!classifications.length) b.push('no classification has been recorded');
   if (survey?.mandatory && survey.status !== 'customer_confirmed') b.push(`site survey is mandatory (${survey.mandatory_reason || 'see manual 9.1'}) and the customer has not confirmed its facts`);
   if (!lines.length) b.push('the BOM has no lines');
-  const unverified = lines.filter(l => l.mapping_basis !== 'catalogue_gap' && !l.verified); if (unverified.length) b.push(`${unverified.length} BOM line(s) are not verified against a datasheet`);
+  const unverified = phase === 'approve' ? lines.filter(l => l.mapping_basis !== 'catalogue_gap' && !l.verified) : []; if (unverified.length) b.push(`${unverified.length} BOM line(s) are not verified against a datasheet`);
   const gapsNoNote = lines.filter(l => l.mapping_basis === 'catalogue_gap' && !String(l.assumptions || '').trim()); if (gapsNoNote.length) b.push(`${gapsNoNote.length} catalogue-gap line(s) need an explanation of how they will be sourced`);
   return b;
 }

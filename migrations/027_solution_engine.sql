@@ -1,4 +1,4 @@
--- Solution engineering framework (SRTS-MAN-01 chapters B-D, SRTS-FWK-01).
+-- Solution engineering framework (migration 027) (SRTS-MAN-01 chapters B-D, SRTS-FWK-01).
 -- Additive only: new tables, one widened CHECK on files.kind. No existing row is changed.
 -- Reuses: users, products (catalogue), vendors, files, rfqs/rfq_items, audit_log, counters.
 

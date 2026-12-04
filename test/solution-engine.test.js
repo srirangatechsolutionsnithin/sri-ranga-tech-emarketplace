@@ -108,12 +108,13 @@ test('brand claims: distributor-sourced is never an authorised partnership in th
 });
 
 test('design blockers: survey, unreviewed classification, unverified BOM all block approval (scenario 9)', () => {
-  const base = { req: { status: 'in_review' }, survey: { mandatory: true, status: 'done', mandatory_reason: 'Wi-Fi' }, classifications: [{ status: 'accepted' }], lines: [{ mapping_basis: 'auto_match', verified: true }], rca: [] };
+  const base = { req: { status: 'in_review' }, phase: 'approve', survey: { mandatory: true, status: 'done', mandatory_reason: 'Wi-Fi' }, classifications: [{ status: 'accepted' }], lines: [{ mapping_basis: 'auto_match', verified: true }], rca: [] };
   assert.ok(designBlockers(base).some(b => /survey/.test(b)));
   assert.ok(designBlockers({ ...base, survey: { ...base.survey, status: 'customer_confirmed' }, classifications: [{ status: 'proposed' }] }).some(b => /not yet reviewed/.test(b)));
   assert.ok(designBlockers({ ...base, survey: { mandatory: false }, lines: [{ mapping_basis: 'auto_match', verified: false }] }).some(b => /not verified/.test(b)));
   assert.ok(designBlockers({ ...base, req: { status: 'spec_pending_approval' } }).some(b => /gate 1/.test(b)));
   assert.deepEqual(designBlockers({ ...base, survey: { mandatory: false } }), []);
+  assert.deepEqual(designBlockers({ ...base, req: { status: 'design' }, phase: 'submit', survey: { mandatory: false }, lines: [{ mapping_basis: 'auto_match', verified: false }] }), [], 'verification is the reviewer step, not a submit blocker');
 });
 test('self-review needs a compensating control and a delay; a different reviewer needs neither', () => {
   const sol = { created_by: 'u1', submitted_by: 'u1', submitted_at: new Date(Date.now() - 3600e3).toISOString() };

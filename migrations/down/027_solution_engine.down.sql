@@ -1,4 +1,4 @@
--- Rolls back 026. Destroys all solution-engineering data; take a backup first.
+-- Rolls back 027. Destroys all solution-engineering data; take a backup first.
 DROP TABLE IF EXISTS approval_records, requirement_gates, recommendation_reports, solution_bom_lines, solutions, rca_records, classifications,
   survey_records, crs_versions, clarifications, requirement_files, requirement_facts, requirements,
   framework_refs, bom_templates, architecture_patterns, scenarios, product_mappings, brand_profiles,

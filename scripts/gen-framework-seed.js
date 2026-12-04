@@ -1,10 +1,10 @@
-// Generates migrations/027_framework_v1_seed.sql from db/framework/seed-v1.json (SRTS-FWK-01 v01 draft).
+// Generates migrations/028_framework_v1_seed.sql from db/framework/seed-v1.json (SRTS-FWK-01 v01 draft).
 // `--check` verifies the committed migration matches the JSON (used by tests). The seeded framework is a DRAFT:
 // nothing in it is approved business policy until the proprietor reviews and publishes it in framework administration.
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const seed = JSON.parse(fs.readFileSync(path.join(root, 'db/framework/seed-v1.json'), 'utf8'));
-const out = path.join(root, 'migrations/027_framework_v1_seed.sql');
+const out = path.join(root, 'migrations/028_framework_v1_seed.sql');
 const q = v => v === null || v === undefined ? 'NULL' : typeof v === 'number' ? String(v) : typeof v === 'boolean' ? String(v) : `'${String(v).replace(/'/g, "''")}'`;
 const arr = a => !a || !a.length ? "'{}'" : `ARRAY[${a.map(q).join(',')}]::text[]`;
 const js = v => `${q(JSON.stringify(v))}::jsonb`;
@@ -29,6 +29,6 @@ export function build() {
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const sql = build();
-  if (process.argv.includes('--check')) { if (!fs.existsSync(out) || fs.readFileSync(out, 'utf8') !== sql) { console.error('migrations/027_framework_v1_seed.sql is out of date: run node scripts/gen-framework-seed.js'); process.exit(1); } console.log('framework seed in sync'); }
+  if (process.argv.includes('--check')) { if (!fs.existsSync(out) || fs.readFileSync(out, 'utf8') !== sql) { console.error('migrations/028_framework_v1_seed.sql is out of date: run node scripts/gen-framework-seed.js'); process.exit(1); } console.log('framework seed in sync'); }
   else { fs.writeFileSync(out, sql); console.log('wrote', out, sql.length, 'bytes'); }
 }
