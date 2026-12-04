@@ -69,3 +69,7 @@ Inspect, propose, implement the smallest safe change, run the relevant tests, in
 ## Customer warranty claims
 
 **Done**: customers raise a claim from the portal (FEATURE_INVENTORY A10). Open: attachments (photos) on a claim, reopening a resolved claim, a claim timeline for the customer.
+
+## Storefront to product page links
+
+**Done** (FEATURE_INVENTORY A11). Open: the storefront still embeds its own catalogue data; serving it from the database API would keep storefront, product pages and quotes in one source of truth.
