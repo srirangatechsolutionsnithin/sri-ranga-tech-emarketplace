@@ -112,6 +112,10 @@ Still open: per-person email preferences, staff-side notices, and a digest optio
 
 Migration 026 adds `claim_description` and `claimed_at` to `warranty_records` (rollback in `migrations/down/026_warranty_customer_claim.down.sql`). `POST /warranties/:id/claim` lets the owner raise one claim (10 to 1000 characters) while the warranty is running and no claim exists; it sets `claim_status` to `claimed`, emails the customer (and their organisation's administrator and technical contacts) and the support address, and writes an audit row. Inside an organisation only the administrator and technical contact may do it (`service:write`). After that, staff continue through the existing claim workflow; the customer's text appears in the staff warranty dialog next to the internal note, which customers never see. A repeat problem after a closed claim goes through a support request. Portal: "Raise a claim" button in the Warranty & AMC tab. Tests: `test/warranty-claims.test.js`.
 
+## A11. Storefront links to product pages
+
+In `assets/store/store.js`: the product name on every card is now a real link to `/products/<sku>` (crawlable; a plain click still opens the details dialog, ctrl/cmd/shift/middle-click opens the page), and the details dialog has a "Full page" button. All 67 storefront SKUs have a live product page (tested), so the links cannot 404. Tests: `test/storefront-product-links.test.js`. Known data issue, not changed here: some embedded price-basis text is cut off ("tax inclusion NOT sta"); it comes from the source data and needs the owner to correct it.
+
 ## B. Gaps against the master prompt (nothing below exists in the code today)
 
 - Organisations: first version done (A7). Remaining: staff view of organisations in the admin console, notifying all relevant contacts (emails still go to the record owner), moving an existing separate account into an organisation, per-contact notification choices.
