@@ -610,3 +610,4 @@ dialog>.row>label{flex:1 1 12rem}
 /* table cell action rows */
 .tw td>.row{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:0}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+dialog .dlg-msg{margin:0 0 var(--sp-3);padding:.7rem 1rem;border:1px solid var(--line-strong);border-left:4px solid var(--saffron);border-radius:var(--r-sm);background:var(--bg-alt);color:var(--ink);font-weight:600}dialog .dlg-msg[hidden]{display:none}

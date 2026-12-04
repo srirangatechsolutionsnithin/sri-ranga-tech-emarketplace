@@ -116,6 +116,10 @@ Migration 026 adds `claim_description` and `claimed_at` to `warranty_records` (r
 
 In `assets/store/store.js`: the product name on every card is now a real link to `/products/<sku>` (crawlable; a plain click still opens the details dialog, ctrl/cmd/shift/middle-click opens the page), and the details dialog has a "Full page" button. All 67 storefront SKUs have a live product page (tested), so the links cannot 404. Tests: `test/storefront-product-links.test.js`. Known data issue, not changed here: some embedded price-basis text is cut off ("tax inclusion NOT sta"); it comes from the source data and needs the owner to correct it.
 
+## A12. Fix: messages inside dialogs (AMC / warranty "Create does nothing")
+
+A modal `<dialog>` is drawn in the browser's top layer, above the fixed toast. Every message raised while a dialog was open (validation, or a server refusal such as "A free first-year AMC must be linked to an order") was therefore invisible, so Create appeared to do nothing. `toast()` in `admin/admin.js` and `account/account.js` now shows the message at the top of the open dialog (role=alert, neutral style) and the toast is used otherwise. No server or policy change; the free-first-year rules are unchanged. Test: `test/service-create-ui.test.js` (fails on the old behaviour). The storefront has its own toast; its details dialog is not changed here.
+
 ## B. Gaps against the master prompt (nothing below exists in the code today)
 
 - Organisations: first version done (A7). Remaining: staff view of organisations in the admin console, notifying all relevant contacts (emails still go to the record owner), moving an existing separate account into an organisation, per-contact notification choices.
