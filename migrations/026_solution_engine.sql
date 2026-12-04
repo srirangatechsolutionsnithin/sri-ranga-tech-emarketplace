@@ -180,6 +180,8 @@ CREATE TABLE solutions(
   created_by uuid REFERENCES users, created_at timestamptz NOT NULL DEFAULT now(),
   submitted_by uuid REFERENCES users, submitted_at timestamptz,
   reviewed_by uuid REFERENCES users, reviewed_at timestamptz, review_note text, compensating_control text,
+  customer_decision text CHECK (customer_decision IN ('approved','declined')), customer_decided_at timestamptz, customer_decided_by uuid REFERENCES users,
+  customer_approver_name text, customer_approver_role text, customer_decision_note text, customer_evidence_file uuid REFERENCES files,
   rfq_id uuid REFERENCES rfqs, UNIQUE (requirement_id, version));
 
 CREATE TABLE solution_bom_lines(
