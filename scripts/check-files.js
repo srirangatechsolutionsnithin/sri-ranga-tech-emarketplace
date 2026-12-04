@@ -20,6 +20,7 @@ const required = [
   "account/subnav.js",
   "account/trust.js",
   "account/team.js",
+  "admin/orgs.js",
   "admin/admin.css",
   "admin/admin.js",
   "admin/enhancements.js",

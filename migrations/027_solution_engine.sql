@@ -259,4 +259,4 @@ CREATE TRIGGER bomt_frozen BEFORE INSERT OR UPDATE OR DELETE ON bom_templates FO
 
 -- Requirement documents use the existing secure upload pipeline.
 ALTER TABLE files DROP CONSTRAINT files_kind_check;
-ALTER TABLE files ADD CONSTRAINT files_kind_check CHECK (kind IN ('datasheet','po','ticket','requirement'));
+ALTER TABLE files ADD CONSTRAINT files_kind_check CHECK (kind IN ('datasheet','po','ticket','agreement','signed_agreement','requirement'));
