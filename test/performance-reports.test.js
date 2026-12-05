@@ -39,3 +39,21 @@ test('supplier performance: counts and confirmation time from procurement rows; 
   for (const c of [sales, cust]) assert.equal((await rep(c)).status, 403); assert.equal((await rep(A())).status, 401);
   assert.equal(JSON.stringify((await rep(om)).body).includes('purchase_total_paise'), false);
 });
+
+test('supplier on-time dispatch: dates are stamped on status change, can be corrected, and only complete rows are counted', async () => {
+  const s = await sku(), cust = A(), qm = A(), om = A(); await cust.loginCustomer('sd-c@x.in', 'Sd Co'); await qm.loginStaff('sd-q@sri.in', 'quotation_manager'); await om.loginStaff('sd-o@sri.in', 'order_manager');
+  const o = await order(cust, qm, s, 100000, 1); const v = (await pool.query(`INSERT INTO vendors(name,kind,status) VALUES('Ontime Supplier Ltd','distributor','active') RETURNING id`)).rows[0].id;
+  const add = async b => (await om.req('POST', `/api/v1/admin/orders/${o.id}/procurement`, { vendor_id: v, ...b })).body.id, up = (id, b) => om.req('PATCH', `/api/v1/admin/procurement/${id}`, b);
+  const today = (await pool.query(`SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date::text d`)).rows[0].d, get = async id => (await pool.query('SELECT actual_dispatch_date::text a, received_on::text r FROM order_procurement WHERE id=$1', [id])).rows[0];
+  const a = await add({ expected_dispatch_date: '2099-01-01' }), b = await add({ expected_dispatch_date: '2000-01-01' }), c = await add({}), d = await add({ expected_dispatch_date: '2000-01-01' });
+  assert.equal((await up(a, { status: 'shipped_to_us' })).status, 200); assert.equal((await get(a)).a, today); assert.equal((await get(a)).r, null);
+  assert.equal((await up(a, { status: 'received' })).status, 200); assert.equal((await get(a)).r, today); assert.equal((await get(a)).a, today, 'dispatch date is kept once recorded');
+  assert.equal((await up(b, { status: 'shipped_to_us' })).status, 200);          // today is after 2000-01-01: late
+  assert.equal((await up(c, { status: 'received' })).status, 200);                // no expected date: not counted
+  assert.equal((await up(d, { actual_dispatch_date: '1999-12-31', status: 'shipped_to_us' })).status, 200); assert.equal((await get(d)).a, '1999-12-31', 'a date entered by staff is not overwritten');
+  assert.equal((await up(d, { actual_dispatch_date: 'not-a-date' })).status, 400);
+  const x = (await rep(om)).body.suppliers.items.find(i => i.supplier === 'Ontime Supplier Ltd');
+  assert.equal(x.dispatch_dated, 3); assert.equal(x.dispatched_on_time, 2); assert.ok(x.avg_days_late > 0);
+  const list = (await om.req('GET', `/api/v1/admin/orders/${o.id}/procurement`)).body.items.find(i => i.id === a); assert.equal(list.actual_dispatch_date, today); assert.equal(list.received_on, today);
+  assert.equal(JSON.stringify((await cust.req('GET', `/api/v1/orders/${o.id}`)).body).includes('actual_dispatch_date'), false, 'customers never see procurement dates');
+});
