@@ -131,6 +131,8 @@ A modal `<dialog>` is drawn in the browser's top layer, above the fixed toast. E
 - Notifications centre and AMC reminders.
 - SEO assets: added on the SEO branch, injected at serve time from `PUBLIC_URL`: canonical URLs, Open Graph and Twitter card tags, Organization/WebSite structured data (name, address and phone that are already in the footer; no ratings, reviews or prices), `sitemap.xml` (storefront and six policy pages), `robots.txt` with a Sitemap line. Limit: the storefront is a single page with `#` routes, so individual products have no crawlable URL of their own; fixing that needs server-rendered product pages (a separate, larger change).
 
+- Solution engineering platform (branch `feature/solution-engine`): lead register, requirements, MECE classification, problem-resolution matrix, CRS approval, survey, BOM, technical review, customer approval, RFQ conversion, framework administration. See `docs/SOLUTION_ENGINE.md`.
+
 ## C. Content that conflicts with the master prompt
 
 1. **Resolved 2026-11-25.** The owner's policy: only customers who opt for end-to-end supply, installation, configuration, security and support qualify for the free first-year AMC. Wording updated in the storefront hero chip and homepage card, the `SV-AMC-005` catalogue record (HTML fallback and `db/catalogue.json`), the quotation PDF inclusions, and `legal/pricing.html` / `legal/terms.html`. The legal wording should still go through legal review. An existing database keeps the old record text until `npm run seed` is run by the operator (not run against production from here).
