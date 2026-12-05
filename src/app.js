@@ -379,6 +379,14 @@ export function createApp() {
       ORDER BY u.created_at DESC LIMIT $2 OFFSET $3`, [like, q.limit, q.offset])).rows;
     res.json({ items: rows.map(r => ({ ...r, gstin: maskG(r.gstin) })) });
   }));
+  // Customer organisations (read-only): who belongs to which organisation and in which role. Staff only; no credentials or tokens.
+  app.get(`${V}/admin/organisations`, need('customer:read'), ah(async (req, res) => {
+    const orgs = (await pool.query(`SELECT o.id,o.name,o.created_at,cu.email created_by_email FROM organisations o JOIN users cu ON cu.id=o.created_by ORDER BY o.created_at DESC LIMIT 200`)).rows;
+    const ids = orgs.map(o => o.id);
+    const mem = ids.length ? (await pool.query(`SELECT m.org_id,m.role,m.joined_via,m.removed_at,m.created_at,u.email FROM org_members m JOIN users u ON u.id=m.user_id WHERE m.org_id=ANY($1) ORDER BY m.created_at`, [ids])).rows : [];
+    const inv = ids.length ? (await pool.query(`SELECT org_id,email,role,expires_at FROM org_invites WHERE org_id=ANY($1) AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at>now()`, [ids])).rows : [];
+    res.json({ items: orgs.map(o => ({ ...o, members: mem.filter(m => m.org_id === o.id).map(({ org_id, ...m }) => m), pending_invites: inv.filter(i => i.org_id === o.id).map(({ org_id, ...i }) => i) })) });
+  }));
   app.get(`${V}/admin/customers/:id`, need('customer:read'), ah(async (req, res, next) => {
     if (!z.string().uuid().safeParse(req.params.id).success) return next('route');
     const u = (await pool.query(`SELECT id,email,full_name,organisation,phone,gstin,billing_address,billing_state,billing_pincode,email_verified,created_at FROM users WHERE id=$1 AND role='customer'`, [req.params.id])).rows[0]; if (!u) return fail(res, 404, 'not_found');

@@ -120,6 +120,14 @@ In `assets/store/store.js`: the product name on every card is now a real link to
 
 A modal `<dialog>` is drawn in the browser's top layer, above the fixed toast. Every message raised while a dialog was open (validation, or a server refusal such as "A free first-year AMC must be linked to an order") was therefore invisible, so Create appeared to do nothing. `toast()` in `admin/admin.js` and `account/account.js` now shows the message at the top of the open dialog (role=alert, neutral style) and the toast is used otherwise. No server or policy change; the free-first-year rules are unchanged. Test: `test/service-create-ui.test.js` (fails on the old behaviour). The storefront has its own toast; its details dialog is not changed here.
 
+## A13. Staff view of customer organisations
+
+Read-only `GET /api/v1/admin/organisations` (permission `customer:read`) and an "Organisations" tab in the admin console (`admin/orgs.js`): each organisation, its creator, members with role / how they joined / active or removed, and pending invitations. No tokens or credentials are returned. Staff cannot edit organisations here; customers manage their own team. Tests: `test/admin-organisations.test.js`, `test/admin-organisations-ui.test.js`. Not done: merging existing separate accounts into an organisation.
+
+## A14. Repair: file kinds after the solution engine (migration 029)
+
+Migration 027 replaced the `files.kind` rule with `datasheet, po, ticket, requirement`, which dropped `agreement` and `signed_agreement` (e-sign). E-sign uploads then failed, and 027 would fail on a database that already holds agreement files. additive migration 029 restores the full set on databases where the old 027 already ran. Verified: `test/esign.test.js` (12 pass), a fresh-database migrate run, and the solution-engine suite.
+
 ## B. Gaps against the master prompt (nothing below exists in the code today)
 
 - Organisations: first version done (A7). Remaining: staff view of organisations in the admin console, notifying all relevant contacts (emails still go to the record owner), moving an existing separate account into an organisation, per-contact notification choices.
