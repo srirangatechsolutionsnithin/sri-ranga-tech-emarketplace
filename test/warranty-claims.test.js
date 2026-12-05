@@ -61,3 +61,23 @@ test('the customer sees a claim timeline with status and time only; others get 4
   await assert.rejects(pool.query('UPDATE warranty_claim_events SET to_status=$2 WHERE warranty_id=$1', [id, 'resolved']), /append-only/);
   await assert.rejects(pool.query('DELETE FROM warranty_claim_events WHERE warranty_id=$1', [id]), /append-only/);
 });
+
+test('a resolved claim can be reopened by its owner while the warranty runs, at most twice; other states and users cannot', async () => {
+  const c = A(), other = A(), staff = A(); await c.loginCustomer('wr-a@x.in', 'R Co'); await other.loginCustomer('wr-b@x.in', 'R2 Co'); await staff.loginStaff('wr-s@sri.in', 'support_engineer');
+  const id = await warranty('wr-a@x.in'), reopen = (cl, w = id, d = TXT) => cl.req('POST', `/api/v1/warranties/${w}/reopen`, { description: d });
+  const setStatus = s => staff.req('PATCH', `/api/v1/admin/service/warranties/${id}`, { claim_status: s });
+  assert.equal((await reopen(c)).body.error, 'not_resolved', 'no claim yet'); assert.equal((await claim(c, id)).status, 200);
+  assert.equal((await reopen(c)).body.error, 'not_resolved', 'an open claim is not reopened');
+  assert.equal((await setStatus('resolved')).status, 200);
+  assert.equal((await reopen(A())).status, 401); assert.equal((await reopen(other)).status, 404); assert.equal((await reopen(c, U)).status, 404); assert.equal((await reopen(c, id, 'short')).status, 400);
+  assert.equal((await c.req('POST', `/api/v1/warranties/${id}/reopen`, { description: TXT, claim_status: 'approved' })).status, 400);
+  assert.equal((await pool.query('SELECT claim_status FROM warranty_records WHERE id=$1', [id])).rows[0].claim_status, 'resolved', 'failed attempts changed nothing');
+  assert.equal((await reopen(c, id, 'The same fault has come back after the repair.')).status, 200);
+  assert.equal((await c.req('GET', '/api/v1/warranties')).body.items.find(x => x.id === id).claim_status, 'claimed');
+  assert.deepEqual((await c.req('GET', `/api/v1/warranties/${id}/timeline`)).body.items.map(x => x.status), ['claimed', 'resolved', 'claimed']);
+  assert.equal((await pool.query(`SELECT count(*)::int n FROM audit_log WHERE action='warranty.claim_reopened' AND entity_id=$1`, [id])).rows[0].n, 1);
+  assert.equal((await setStatus('resolved')).status, 200); assert.equal((await reopen(c)).status, 200);
+  assert.equal((await setStatus('resolved')).status, 200); assert.equal((await reopen(c)).body.error, 'reopen_limit');
+  const ended = await warranty('wr-a@x.in', -5); await pool.query(`UPDATE warranty_records SET claim_status='resolved' WHERE id=$1`, [ended]);
+  assert.equal((await reopen(c, ended)).body.error, 'warranty_expired');
+});

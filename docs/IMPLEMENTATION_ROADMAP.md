@@ -68,7 +68,7 @@ Inspect, propose, implement the smallest safe change, run the relevant tests, in
 
 ## Customer warranty claims
 
-**Done**: customers raise a claim from the portal (FEATURE_INVENTORY A10). **Claim timeline done** (migration 031 with down script): an append-only `warranty_claim_events` table written by a trigger on every `claim_status` change (existing claims are back-filled once); `GET /api/v1/warranties/:id/timeline` returns status, label and time only (never the actor or the internal note) and is scoped like the warranty list; "Claim history" dialog on the customer Warranty & AMC tab. Test in `test/warranty-claims.test.js` (needs the real server). Open: attachments (photos) on a claim, reopening a resolved claim.
+**Done**: customers raise a claim from the portal (FEATURE_INVENTORY A10). **Claim timeline done** (migration 031 with down script): an append-only `warranty_claim_events` table written by a trigger on every `claim_status` change (existing claims are back-filled once); `GET /api/v1/warranties/:id/timeline` returns status, label and time only (never the actor or the internal note) and is scoped like the warranty list; "Claim history" dialog on the customer Warranty & AMC tab. Test in `test/warranty-claims.test.js` (needs the real server). **Reopen done**: `POST /api/v1/warranties/:id/reopen` (resolved claims only, warranty still running, new description required, at most twice, counted from the history table; rejected claims stay a staff matter); "Reopen claim" button on the customer tab; audit `warranty.claim_reopened`; support team is emailed. Open: attachments (photos) on a claim.
 
 ## Storefront to product page links
 
