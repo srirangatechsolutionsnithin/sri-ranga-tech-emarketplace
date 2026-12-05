@@ -6,4 +6,4 @@ DROP TABLE IF EXISTS approval_records, requirement_gates, recommendation_reports
 DROP FUNCTION IF EXISTS approval_records_immutable(), classification_machine_immutable(), crs_decided_immutable(), report_immutable(),
   solution_approved_frozen(), bom_line_frozen(), framework_published_frozen();
 ALTER TABLE files DROP CONSTRAINT files_kind_check;
-ALTER TABLE files ADD CONSTRAINT files_kind_check CHECK (kind IN ('datasheet','po','ticket','agreement','signed_agreement'));
+ALTER TABLE files ADD CONSTRAINT files_kind_check CHECK (kind IN ('datasheet','po','ticket'));

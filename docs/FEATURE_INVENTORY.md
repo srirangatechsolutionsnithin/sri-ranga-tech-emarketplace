@@ -126,7 +126,7 @@ Read-only `GET /api/v1/admin/organisations` (permission `customer:read`) and an 
 
 ## A14. Repair: file kinds after the solution engine (migration 029)
 
-Migration 027 replaced the `files.kind` rule with `datasheet, po, ticket, requirement`, which dropped `agreement` and `signed_agreement` (e-sign). E-sign uploads then failed, and 027 would fail on a database that already holds agreement files. 027 now lists all six kinds, and additive migration 029 restores the full set on databases where the old 027 already ran. Verified: `test/esign.test.js` (12 pass), a fresh-database migrate run, and the solution-engine suite.
+Migration 027 replaced the `files.kind` rule with `datasheet, po, ticket, requirement`, which dropped `agreement` and `signed_agreement` (e-sign). E-sign uploads then failed, and 027 would fail on a database that already holds agreement files. additive migration 029 restores the full set on databases where the old 027 already ran. Verified: `test/esign.test.js` (12 pass), a fresh-database migrate run, and the solution-engine suite.
 
 ## B. Gaps against the master prompt (nothing below exists in the code today)
 
@@ -138,6 +138,8 @@ Migration 027 replaced the `files.kind` rule with `datasheet, po, ticket, requir
 - SMB network assessment workflow beyond the existing "Book a free network audit" form.
 - Notifications centre and AMC reminders.
 - SEO assets: added on the SEO branch, injected at serve time from `PUBLIC_URL`: canonical URLs, Open Graph and Twitter card tags, Organization/WebSite structured data (name, address and phone that are already in the footer; no ratings, reviews or prices), `sitemap.xml` (storefront and six policy pages), `robots.txt` with a Sitemap line. Limit: the storefront is a single page with `#` routes, so individual products have no crawlable URL of their own; fixing that needs server-rendered product pages (a separate, larger change).
+
+- Solution engineering platform (branch `feature/solution-engine`): lead register, requirements, MECE classification, problem-resolution matrix, CRS approval, survey, BOM, technical review, customer approval, RFQ conversion, framework administration. See `docs/SOLUTION_ENGINE.md`.
 
 ## C. Content that conflicts with the master prompt
 

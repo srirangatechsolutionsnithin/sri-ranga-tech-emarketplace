@@ -25,6 +25,7 @@ import { mountStorefront } from './storefront.js';
 import { mountProductPages } from './productPages.js';
 import { mountPublicCallbacks, mountIntegrationRoutes } from './routes/integrations.js';
 import { mountOrgRoutes } from './routes/orgs.js';
+import { mountSolutionRoutes } from './routes/solution.js';
 import { orgAccess } from './orgs.js';
 import { openMfaSecret } from './mfaSecret.js';
 import { createAlerter } from './securityAlerts.js';
@@ -629,6 +630,7 @@ export function createApp() {
     let ok = f.owner_id === req.user.id;
     if (!ok && f.kind === 'po') ok = can(req.user.role, 'order:read') || (await scoped(req, 'order:read')).includes(f.owner_id); // an organisation's purchase orders are visible to members whose role may see orders
     if (!ok && f.kind === 'datasheet') ok = can(req.user.role, 'product:read');
+    if (!ok && f.kind === 'requirement') ok = can(req.user.role, 'solution:read') || !!(await pool.query(`SELECT 1 FROM requirement_files rf JOIN requirements r ON r.id=rf.requirement_id WHERE rf.file_id=$1 AND rf.added_by = ANY($2::uuid[]) AND r.user_id = ANY($2::uuid[])`, [f.id, await scoped(req, 'rfq:read')])).rowCount; // evidence a customer uploaded stays visible to their organisation; staff need solution:read
     if (!ok && f.kind === 'ticket') ok = can(req.user.role, 'ticket:read') || !!(await pool.query('SELECT 1 FROM ticket_files tf JOIN tickets t ON t.id=tf.ticket_id WHERE tf.file_id=$1 AND t.user_id = ANY($2::uuid[])', [f.id, await scoped(req, 'ticket:read')])).rowCount;
     ok ? await sendFile(res, f) : fail(res, 404, 'not_found');
   }));
@@ -1047,6 +1049,7 @@ export function createApp() {
   app.get(`${V}/invoices/:id`, auth, ah(async (req, res) => { if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const i = await invFull(req.params.id, can(req.user.role, 'invoice:read') ? null : await scoped(req, 'invoice:read', false)); i ? res.json(i) : fail(res, 404, 'not_found'); }));
   app.get(`${V}/invoices/:id/pdf`, auth, ah(async (req, res) => { if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const i = await invFull(req.params.id, can(req.user.role, 'invoice:read') ? null : await scoped(req, 'invoice:read', false)); if (!i) return fail(res, 404, 'not_found'); sendPdf(res, await invoicePdf({ inv: i, lines: i.lines }), i.number); }));
 
+  mountSolutionRoutes(app, { auth, need, fail, ah, z, V, pool, tx, audit, cy, rfqReceived, can, rawUpload, ingest });
   mountOrgRoutes(app, { auth, fail, parse, ah, z, V, pool, tx, config, sha256, randomToken, hashPassword, passwordProblem, signupLimit, audit, email });
   mountIntegrationRoutes(app, { ia, express, auth, need, fail, parse, ah, z, V, pool, config, sha256, randomToken, STAFF, SID, rateLimit, can, audit });
 
