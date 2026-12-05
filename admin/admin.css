@@ -611,3 +611,113 @@ dialog>.row>label{flex:1 1 12rem}
 .tw td>.row{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:0}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 dialog .dlg-msg{margin:0 0 var(--sp-3);padding:.7rem 1rem;border:1px solid var(--line-strong);border-left:4px solid var(--saffron);border-radius:var(--r-sm);background:var(--bg-alt);color:var(--ink);font-weight:600}dialog .dlg-msg[hidden]{display:none}
+
+/*@APP:START*/
+/* Shared "application surface" layer for the customer account and the staff console (single source; synced by scripts/sync-ui-base.js).
+   One definition of page header, panels, stat tiles, tables, forms, status badges, button groups and dialogs, so the two
+   workspaces cannot drift. It sits after the per-surface rules and only refines them. Brand colours, logo and fonts are untouched. */
+
+/* ---- page rhythm ---- */
+#view>h2:first-child,#view>.pg-hd+*{margin-top:0}
+#view h2{margin-bottom:var(--sp-2)}
+#view>h2+p.muted{max-width:62ch;margin-bottom:var(--sp-5)}
+#view>.row:first-child{margin-bottom:var(--sp-4)}
+#view h4{margin:var(--sp-5) 0 var(--sp-2);font:700 .78rem/1.3 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+
+/* ---- panels: header strip, body, optional footer actions ---- */
+.panel{margin-top:var(--sp-5);padding:var(--sp-5) var(--sp-6);border-radius:var(--r-card)}
+.panel>h3:first-child,.panel>.ph>h3{margin:0 0 var(--sp-4);padding-bottom:var(--sp-3);border-bottom:1px solid var(--line);font:700 1rem/1.3 var(--sans);letter-spacing:.005em;color:var(--ink)}
+.panel .panel{margin-top:var(--sp-3);background:var(--glass-inner);box-shadow:none;border-color:var(--line);border-radius:var(--r-md)}
+.panel .panel>h3:first-child{font-size:.95rem}
+.panel p{margin:0 0 var(--sp-2)}.panel p:last-child{margin-bottom:0}
+.panel>.row:last-child:not(:first-child),.panel>.row:last-of-type{margin-top:var(--sp-4)}
+.panel ul,.panel ol{padding-left:var(--sp-5)}.panel li{margin:.3rem 0}
+.panel>.muted:last-child{margin-top:var(--sp-3)}
+
+/* ---- stat tiles: label above, figure below, never wrapping into tall boxes ---- */
+.grid.ov,#view>.grid.ov{grid-template-columns:repeat(auto-fit,minmax(min(100%,8.75rem),1fr));gap:var(--sp-3)}
+.tile,#view>.grid.ov .tile{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:var(--sp-2);min-height:5.25rem;padding:var(--sp-4) var(--sp-5);border-left:3px solid var(--saffron)}
+.tile span,#view>.grid.ov .tile span{font-size:.72rem;line-height:1.35;letter-spacing:.07em}
+.tile b,#view>.grid.ov .tile b{font:800 1.75rem/1 var(--serif);white-space:nowrap}
+
+/* ---- tables: one header, one density, one hover, room to breathe ---- */
+.tw{border-radius:var(--r-card)}
+.panel>.tw,.panel>div>.tw{width:calc(100% + var(--sp-6) * 2);max-width:none;margin:0 calc(var(--sp-6) * -1) calc(var(--sp-5) * -1);padding:0;border:0;border-top:1px solid var(--line);border-radius:0 0 var(--r-card) var(--r-card);background:none;box-shadow:none}
+.panel>h3:first-child:has(+.tw){margin-bottom:0;border-bottom:0}
+.panel.tw{padding:0}
+.panel.tw>h3:first-child{margin:0;padding:var(--sp-4) var(--sp-5);border-bottom:1px solid var(--line)}
+.panel.tw>table{margin:0}
+.panel.tw>.row{padding:var(--sp-4) var(--sp-5)}
+table{font-size:.9rem;border-collapse:separate;border-spacing:0}
+th{padding:.85rem 1rem;font:700 .72rem/1.3 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);background:var(--glass-inner);border-bottom:1px solid var(--line-strong);white-space:nowrap;vertical-align:middle}
+td{padding:.9rem 1rem;border-top:1px solid var(--line);line-height:1.45;color:var(--ink-2);vertical-align:middle}
+tr:first-child>td{border-top:0}
+th:first-child,td:first-child{padding-left:var(--sp-5)}th:last-child,td:last-child{padding-right:var(--sp-5)}
+td:first-child{color:var(--ink)}
+tbody tr:hover>td,table>tr:hover>td{background:var(--hover)}
+th.num,td.num{text-align:right;font-variant-numeric:tabular-nums}
+td.act,th.act{text-align:right;white-space:nowrap;width:1%}
+td .row{flex-wrap:nowrap;gap:var(--sp-2)}
+td .btn.s{min-height:2.25rem;padding:.3rem .8rem}
+td .pill+.pill{margin-left:.35rem}
+td select,td .sel-trig{min-height:2.25rem;font-size:.88rem}
+.tw>table:has(tr>:nth-child(4)){min-width:36rem}
+.tw>table:has(tr>:nth-child(7)){min-width:52rem}
+td.muted[colspan]{padding:var(--sp-10) var(--sp-4)}
+
+/* ---- forms: labels stack, controls share one grid, long fields span the row ---- */
+.form{display:grid;gap:var(--sp-4) var(--sp-5);grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));align-items:start;margin-top:var(--sp-3)}
+.form>label,.fg>label{display:flex;flex-direction:column;justify-content:flex-start;gap:.4rem;min-width:0;font-size:.82rem;font-weight:700;letter-spacing:.01em;color:var(--ink-2)}
+.form>label>input,.form>label>select,.form>label>textarea,.form>label>.sel{margin-top:0;font-weight:400}
+.form>label:has(textarea),.form>label.full,.form>.col-all{grid-column:1/-1}
+.form>label:has(input[type=checkbox]),.form>label:has(input[type=radio]){flex-direction:row;align-items:center;gap:.6rem;min-height:2.75rem;font-weight:600}
+.form>label>.muted,.form>label>span.muted{font-weight:400;font-size:.78rem;line-height:1.35}
+.form+.row,.form+.btn{margin-top:var(--sp-5)}
+fieldset{margin:var(--sp-4) 0 0;padding:var(--sp-4);border:1px solid var(--line);border-radius:var(--r-md)}
+legend{padding:0 .4rem;font:700 .72rem/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+.row:has(>label){align-items:flex-end}
+
+/* ---- status badges: one shape, a state dot, one colour per meaning ---- */
+.pill{display:inline-flex;align-items:center;gap:.4rem;padding:.2rem .7rem .2rem .6rem;border-radius:var(--r-pill);font-size:.74rem;font-weight:700;line-height:1.4;letter-spacing:.01em;text-transform:capitalize;vertical-align:middle}
+.pill::before{content:'';flex:none;width:.45rem;height:.45rem;border-radius:50%;background:currentColor;opacity:.85}
+.pill:is(.approved,.spec_approved,.design_approved,.published,.qualified,.customer_confirmed,.passed,.verified,.approved_mapping,.technically_approved){background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok)}
+.pill:is(.proposed,.discovery,.needs_clarification,.needs_info,.spec_pending_approval,.in_review,.review,.qualifying,.required,.scheduled,.done,.reviewed,.changed,.new,.draft_framework,.customer_provided,.assumption,.unverified,.rfq_created,.quote_required,.auto_match){background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn)}
+.pill:is(.superseded,.deprecated,.archived,.not_required,.cancelled_note){background:var(--glass-inner);border-color:var(--line-strong);color:var(--ink-3)}
+.pill:is(.discovery_observation,.survey_observation,.verified_fact){background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok)}
+
+/* ---- buttons: calm shadows, one group spacing, clear destructive/ghost variants ---- */
+.btn{box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 1px 2px rgba(110,70,15,.25)}
+.btn:hover{transform:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 6px 14px -8px rgba(158,92,16,.85)}
+.btn.o:hover{box-shadow:none}
+.btn.o{background:var(--glass);border-color:var(--line-strong)}
+.btn.g{background:none;border-color:transparent;color:var(--accent-ink);box-shadow:none;padding-inline:.7rem}
+.btn.g:hover{background:var(--hover);box-shadow:none}
+.btn.danger{background:var(--danger-bg);border-color:var(--danger-line);color:var(--danger);box-shadow:none}
+.btn.danger:hover{background:var(--danger);border-color:var(--danger);color:#fff}
+.row{gap:var(--sp-2) var(--sp-3)}
+.row.end{justify-content:flex-end}.row.between{justify-content:space-between}
+
+/* ---- dialogs: title, body, right-aligned action bar ---- */
+dialog>h3:first-child{padding-bottom:var(--sp-3);margin-bottom:var(--sp-4);border-bottom:1px solid var(--line);font-size:1.3rem}
+dialog>.muted{margin-bottom:var(--sp-4)}
+dialog>.row:last-child:not(:first-child){justify-content:flex-end;margin-top:var(--sp-6);padding-top:var(--sp-4);border-top:1px solid var(--line)}
+dialog .form{margin-top:0}
+dialog pre{margin:0;padding:var(--sp-4);overflow:auto;max-height:60vh;border:1px solid var(--line);border-radius:var(--r-md);background:var(--glass-inner);font:.78rem/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink-2);white-space:pre-wrap}
+dialog .panel{background:var(--glass-inner);box-shadow:none}
+dl.kv>div{grid-template-columns:9rem minmax(0,1fr)}
+
+/* ---- callouts: notices that are not errors ---- */
+.callout{margin:var(--sp-3) 0 var(--sp-4);padding:var(--sp-3) var(--sp-4);border:1px solid var(--warn-line);border-left:3px solid var(--saffron);border-radius:var(--r-md);background:var(--warn-bg);color:var(--ink);font-size:.9rem;line-height:1.5}
+.callout strong{color:var(--accent-ink)}
+.callout.info{background:var(--glass-inner);border-color:var(--line-strong);border-left-color:var(--saffron)}
+
+/* ---- narrow screens ---- */
+@media(max-width:700px){
+  .panel{padding:var(--sp-4)}
+  .panel>.tw,.panel>div>.tw{width:calc(100% + var(--sp-4) * 2);margin-inline:calc(var(--sp-4) * -1);margin-bottom:calc(var(--sp-4) * -1)}
+  th,td{padding:.75rem .8rem}th:first-child,td:first-child{padding-left:var(--sp-4)}th:last-child,td:last-child{padding-right:var(--sp-4)}
+  .form{grid-template-columns:minmax(0,1fr)}
+  dialog>.row:last-child:not(:first-child){justify-content:stretch}dialog>.row:last-child>.btn{flex:1 1 auto}
+  .tile b{font-size:1.5rem}
+}
+/*@APP:END*/
