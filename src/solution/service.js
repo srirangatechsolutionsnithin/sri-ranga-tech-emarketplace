@@ -46,6 +46,8 @@ export async function moveRequirement(c, req, to, { force = false } = {}) {
   await c.query('UPDATE requirements SET status=$2,updated_at=now() WHERE id=$1', [req.id, to]); req.status = to;
 }
 
+export async function finishGate2(c, r, actor, evidence) { await setGate(c, r.id, 2, actor, evidence); await moveRequirement(c, r, 'design_approved'); }
+
 export async function getRequirement(db, id, { lock = false } = {}) {
   if (!isId(id)) return null;
   return (await db.query(`SELECT r.*, l.number lead_number FROM requirements r JOIN leads l ON l.id=r.lead_id WHERE r.id=$1${lock ? ' FOR UPDATE OF r' : ''}`, [id])).rows[0] || null;
