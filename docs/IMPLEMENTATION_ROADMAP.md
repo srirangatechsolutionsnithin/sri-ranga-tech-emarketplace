@@ -60,7 +60,7 @@ Inspect, propose, implement the smallest safe change, run the relevant tests, in
 
 ## Reporting
 
-**Done**: product and supplier performance added to the reports page (FEATURE_INVENTORY A8). All nine reports in the master prompt now exist. Open: supplier on-time delivery needs actual dispatch/receipt dates recorded; per-product margin needs per-line costs; CSV export of reports.
+**Done**: product and supplier performance added to the reports page (FEATURE_INVENTORY A8). All nine reports in the master prompt now exist. **Supplier on-time dispatch done** (migration 032 with down script): `actual_dispatch_date` and `received_on` on procurement rows, stamped automatically (IST) when a row moves to shipped or received and correctable by staff; the supplier table in Reports and its CSV show dispatches on time out of those with both an expected and an actual date, and the average lateness of the late ones. Open: per-supplier receipt lateness against a promised delivery date (none is recorded); per-product margin needs per-line costs; CSV export of reports.
 
 ## Organisation notifications
 
