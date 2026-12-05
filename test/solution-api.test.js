@@ -37,7 +37,7 @@ test('requirement to RFQ: every gate holds and every decision is recorded', asyn
   err(await sales.req('PUT', `${R}/survey`, { status: 'scheduled' }), 'authority_required', 400);
   ok(await sales.req('PUT', `${R}/survey`, { status: 'scheduled', authority_ref: 'Letter dated 2026-12-01' }));
   ok(await sales.req('PUT', `${R}/survey`, { status: 'done', report: { facts: ['Rack in server room, no UPS'] } }));
-  err(await sales.req('POST', `${R}/survey/review`, {}), 'compensating_control_required', 400);
+  err(await sales.req('POST', `${R}/survey/review`, {}), 'forbidden', 403); // the sales manager recorded the survey and has no review permission; the compensating-control rule for a reviewer who recorded it is covered in solution-engine.test.js
   ok(await qm.req('POST', `${R}/survey/review`, {}));
   ok(await cust.req('POST', `${C}/requirements/${id}/survey/confirm`, { confirmed_by_name: 'Mr Rao', confirm: true }));
   let sd = ok(await sales.req('GET', S));
