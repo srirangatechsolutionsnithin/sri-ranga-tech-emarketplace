@@ -136,6 +136,10 @@ Customers can switch off two optional categories on the Profile tab: **progress 
 
 `GET /api/v1/admin/reports?format=csv&from=&to=` (permission `report:read`) returns the same report as the screen as a UTF-8 CSV download (summary, orders by status, GST totals, product and supplier performance). It is built from the same payload as the JSON, so purchase totals and margin appear only for roles with `margin:read`. Amounts are in rupees with two decimals; cells beginning with `= + - @` are quoted with a leading apostrophe to prevent spreadsheet formula injection; each export is written to the audit log (`report.export`). A "Download CSV" button sits next to Show on the Reports tab. JSON output is unchanged. Tests: `test/report-csv.test.js`. Not done: CSV for other lists (orders, invoices, customers).
 
+## A17. CSV download of the orders register
+
+`GET /api/v1/admin/orders?format=csv` (permission `order:read`) returns the Orders & invoices register as a UTF-8 CSV (order, date, customer organisation, status, payment, total incl. GST in rupees, invoice number, PO number, carrier, tracking, expected dispatch and delivery). It carries only the fields the screen already shows (no supplier cost or margin), neutralises cells that begin with `= + - @`, is not cached, and is audited (`orders.export`). A "Download CSV" button sits beside the Orders & invoices heading. The list is the same 200 most recent orders as the screen; JSON output is unchanged. Test: `test/orders-csv.test.js`. Not done: a date-range filter or an invoice-level (line, GST) register; GST totals by period are in the Reports CSV.
+
 ## B. Gaps against the master prompt (nothing below exists in the code today)
 
 - Organisations: first version done (A7). Remaining: staff view of organisations in the admin console, notifying all relevant contacts (emails still go to the record owner), moving an existing separate account into an organisation, per-contact notification choices.

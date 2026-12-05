@@ -26,7 +26,7 @@ import { mountProductPages } from './productPages.js';
 import { mountPublicCallbacks, mountIntegrationRoutes } from './routes/integrations.js';
 import { mountOrgRoutes } from './routes/orgs.js';
 import { mountEmailPrefRoutes } from './routes/emailprefs.js';
-import { csv, reportRows } from './csv.js';
+import { csv, rupees, reportRows } from './csv.js';
 import { mountSolutionRoutes } from './routes/solution.js';
 import { orgAccess } from './orgs.js';
 import { openMfaSecret } from './mfaSecret.js';
@@ -573,7 +573,15 @@ export function createApp() {
 
   // ---------- Orders ----------
   app.get(`${V}/orders`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT o.id,o.status,o.payment_status,o.total_paise,o.created_at,o.carrier,o.tracking_number,o.expected_dispatch_date::text expected_dispatch_date,o.expected_delivery_date::text expected_delivery_date,i.id invoice_id,i.number invoice_number,po.file_id po_file_id,po.po_number FROM orders o LEFT JOIN invoices i ON i.order_id=o.id LEFT JOIN LATERAL (SELECT d.file_id,d.po_number FROM order_documents d WHERE d.order_id=o.id ORDER BY d.created_at DESC LIMIT 1) po ON true WHERE o.user_id = ANY($1::uuid[]) ORDER BY o.created_at DESC LIMIT 100', [await scoped(req, 'order:read')])).rows })));
-  app.get(`${V}/admin/orders`, need('order:read'), ah(async (_q, res) => res.json({ items: (await pool.query('SELECT o.*,u.organisation,i.id invoice_id,i.number invoice_number,po.file_id po_file_id,po.po_number FROM orders o JOIN users u ON u.id=o.user_id LEFT JOIN invoices i ON i.order_id=o.id LEFT JOIN LATERAL (SELECT d.file_id,d.po_number FROM order_documents d WHERE d.order_id=o.id ORDER BY d.created_at DESC LIMIT 1) po ON true ORDER BY o.created_at DESC LIMIT 200')).rows })));
+  app.get(`${V}/admin/orders`, need('order:read'), ah(async (req, res) => {
+    const rows = (await pool.query('SELECT o.*,u.organisation,i.id invoice_id,i.number invoice_number,po.file_id po_file_id,po.po_number FROM orders o JOIN users u ON u.id=o.user_id LEFT JOIN invoices i ON i.order_id=o.id LEFT JOIN LATERAL (SELECT d.file_id,d.po_number FROM order_documents d WHERE d.order_id=o.id ORDER BY d.created_at DESC LIMIT 1) po ON true ORDER BY o.created_at DESC LIMIT 200')).rows;
+    if (req.query.format === 'csv') { // register of orders for accounts; the same rows and fields the screen has (no supplier cost or margin)
+      await audit(pool, req.user.id, 'orders.export', 'order', null, { format: 'csv', rows: rows.length });
+      res.set({ 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="srts-orders-${new Date().toISOString().slice(0, 10)}.csv"`, 'cache-control': 'no-store' });
+      return res.send('\ufeff' + csv([['Order', 'Date', 'Customer organisation', 'Status', 'Payment', 'Total incl. GST (INR)', 'Invoice', 'PO number', 'Carrier', 'Tracking', 'Expected dispatch', 'Expected delivery'], ...rows.map(o => [o.id, String(o.created_at instanceof Date ? o.created_at.toISOString() : o.created_at).slice(0, 10), o.organisation, o.status, o.payment_status, rupees(o.total_paise), o.invoice_number, o.po_number, o.carrier, o.tracking_number, o.expected_dispatch_date && String(o.expected_dispatch_date instanceof Date ? o.expected_dispatch_date.toISOString() : o.expected_dispatch_date).slice(0, 10), o.expected_delivery_date && String(o.expected_delivery_date instanceof Date ? o.expected_delivery_date.toISOString() : o.expected_delivery_date).slice(0, 10)])]));
+    }
+    res.json({ items: rows });
+  }));
   // ---------- Online payment (Razorpay) ----------
   app.get(`${V}/payments/config`, (_q, res) => res.json({ enabled: payOn(), provider: payOn() ? 'razorpay' : null }));
   const ownOrder = async (id, ids) => (await pool.query('SELECT * FROM orders WHERE id=$1 AND user_id = ANY($2::uuid[])', [id, ids])).rows[0];
