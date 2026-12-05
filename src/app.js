@@ -25,6 +25,7 @@ import { mountStorefront } from './storefront.js';
 import { mountProductPages } from './productPages.js';
 import { mountPublicCallbacks, mountIntegrationRoutes } from './routes/integrations.js';
 import { mountOrgRoutes } from './routes/orgs.js';
+import { csv, reportRows } from './csv.js';
 import { mountSolutionRoutes } from './routes/solution.js';
 import { orgAccess } from './orgs.js';
 import { openMfaSecret } from './mfaSecret.js';
@@ -828,7 +829,7 @@ export function createApp() {
     res.json({ revenue_ex_gst_paise: revenue, cost_rows: o.cost_rows, cost_paise: have ? cost : null, gross_profit_paise: have ? revenue - cost : null, margin_bps: have && revenue > 0 ? divRound((revenue - cost) * 10000, revenue) : null });
   }));
   app.get(`${V}/admin/reports`, need('report:read'), ah(async (req, res) => {
-    const q = parse(z.object({ from: ymd.optional(), to: ymd.optional() }).strict(), req.query, res); if (!q) return;
+    const q = parse(z.object({ from: ymd.optional(), to: ymd.optional(), format: z.enum(['json', 'csv']).optional() }).strict(), req.query, res); if (!q) return;
     const today = (await pool.query(`SELECT ((now() AT TIME ZONE 'Asia/Kolkata')::date)::text d, ((now() AT TIME ZONE 'Asia/Kolkata')::date - 29)::text f`)).rows[0];
     const from = q.from ?? today.f, to = q.to ?? today.d;
     if (from > to) return fail(res, 400, 'bad_range'); if ((Date.parse(to) - Date.parse(from)) / 86400000 > 366) return fail(res, 400, 'range_too_long');
@@ -859,6 +860,11 @@ export function createApp() {
       const m = await one(`SELECT count(*)::int orders_counted, coalesce(sum(q.taxable_paise),0)::bigint revenue, coalesce(sum(c.cost),0)::bigint cost FROM orders o JOIN quotations q ON q.id=o.quotation_id JOIN LATERAL (SELECT sum(p.purchase_cost_paise) cost FROM order_procurement p WHERE p.order_id=o.id AND p.status<>'cancelled' AND p.purchase_cost_paise IS NOT NULL) c ON c.cost IS NOT NULL WHERE o.status<>'cancelled' AND ${D('o.created_at')}`);
       const rev = Number(m.revenue), cost = Number(m.cost);
       out2.margin = { orders_counted: m.orders_counted, orders_without_costs: sales.orders - m.orders_counted, revenue_ex_gst_paise: rev, cost_paise: cost, gross_profit_paise: rev - cost, margin_bps: rev > 0 ? divRound((rev - cost) * 10000, rev) : null, note: 'Only orders with a recorded purchase cost are counted; orders without one are listed separately.' };
+    }
+    if (q.format === 'csv') { // same payload as the screen, so a role never gets a column it cannot see there (purchase totals and margin need margin:read)
+      await audit(pool, req.user.id, 'report.export', 'report', null, { from, to, format: 'csv' });
+      res.set({ 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="srts-report-${from}-to-${to}.csv"`, 'cache-control': 'no-store' });
+      return res.send('\ufeff' + csv(reportRows(out2)));
     }
     res.json(out2);
   }));

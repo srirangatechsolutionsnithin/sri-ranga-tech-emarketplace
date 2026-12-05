@@ -128,6 +128,10 @@ Read-only `GET /api/v1/admin/organisations` (permission `customer:read`) and an 
 
 Migration 027 replaced the `files.kind` rule with `datasheet, po, ticket, requirement`, which dropped `agreement` and `signed_agreement` (e-sign). E-sign uploads then failed, and 027 would fail on a database that already holds agreement files. additive migration 029 restores the full set on databases where the old 027 already ran. Verified: `test/esign.test.js` (12 pass), a fresh-database migrate run, and the solution-engine suite.
 
+## A16. CSV export of reports
+
+`GET /api/v1/admin/reports?format=csv&from=&to=` (permission `report:read`) returns the same report as the screen as a UTF-8 CSV download (summary, orders by status, GST totals, product and supplier performance). It is built from the same payload as the JSON, so purchase totals and margin appear only for roles with `margin:read`. Amounts are in rupees with two decimals; cells beginning with `= + - @` are quoted with a leading apostrophe to prevent spreadsheet formula injection; each export is written to the audit log (`report.export`). A "Download CSV" button sits next to Show on the Reports tab. JSON output is unchanged. Tests: `test/report-csv.test.js`. Not done: CSV for other lists (orders, invoices, customers).
+
 ## B. Gaps against the master prompt (nothing below exists in the code today)
 
 - Organisations: first version done (A7). Remaining: staff view of organisations in the admin console, notifying all relevant contacts (emails still go to the record owner), moving an existing separate account into an organisation, per-contact notification choices.
