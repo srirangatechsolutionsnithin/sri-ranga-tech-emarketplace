@@ -77,7 +77,7 @@ const required = [
   "src/payments.js",
   "src/security.js",
   "src/server.js",
-  "sri-ranga-emarket.html", "assets/store/store.css", "assets/store/product-page.css", "src/productPages.js", "test/product-pages.test.js", "test/admin-nav-order.test.js", "assets/store/store-theme.js", "assets/store/store.js", "assets/store/store-nav.js", "account/shell.js", "design/ui-base.css", "scripts/sync-ui-base.js", "test/support/storefront.js", "test/storefront-csp.test.js", "test/ui-design-system.test.js", "test/storefront-build.test.js", "test/ui-contrast.test.js",
+  "sri-ranga-emarket.html", "assets/store/store.css", "assets/store/product-page.css", "src/productPages.js", "test/product-pages.test.js", "test/admin-nav-order.test.js", "assets/store/store-theme.js", "assets/store/store.js", "assets/store/store-nav.js", "assets/store/logo.png", "test/a11y-perf-guards.test.js", "account/shell.js", "design/ui-base.css", "scripts/sync-ui-base.js", "test/support/storefront.js", "test/storefront-csp.test.js", "test/ui-design-system.test.js", "test/storefront-build.test.js", "test/ui-contrast.test.js",
   "test/account.test.js",
   "test/admin.test.js",
   "test/api.test.js",
