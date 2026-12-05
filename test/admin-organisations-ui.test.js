@@ -12,7 +12,7 @@ test('Organisations tab lists an organisation and its member', async () => {
     w.fetch = (u, o = {}) => fetch(new URL(u, app.base), { ...o, headers: { ...(o.headers || {}), cookie: st.cookie } }); w.scrollTo = () => {}; } });
   try {
     const d = dom.window.document, wait = async fn => { for (let i = 0; i < 240; i++) { const v = fn(); if (v) return v; await new Promise(r => setTimeout(r, 25)); } throw new Error('timeout'); };
-    await wait(() => !d.querySelector('#app').hidden); d.querySelector('[data-tab=organisations]').click();
+    await wait(() => !d.querySelector('#app').hidden); await wait(() => d.querySelector('[data-tab=organisations]')); d.querySelector('[data-tab=organisations]').click();
     await wait(() => /aou-c@x\.in/.test(d.querySelector('#view').textContent)); assert.match(d.querySelector('#view').textContent, /org admin/);
   } finally { dom.window.close(); }
 });
