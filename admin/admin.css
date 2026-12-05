@@ -642,6 +642,7 @@ dialog .dlg-msg{margin:0 0 var(--sp-3);padding:.7rem 1rem;border:1px solid var(-
 .tw{border-radius:var(--r-card)}
 .panel>.tw,.panel>div>.tw{width:calc(100% + var(--sp-6) * 2);max-width:none;margin:0 calc(var(--sp-6) * -1) calc(var(--sp-5) * -1);padding:0;border:0;border-top:1px solid var(--line);border-radius:0 0 var(--r-card) var(--r-card);background:none;box-shadow:none}
 .panel>h3:first-child:has(+.tw){margin-bottom:0;border-bottom:0}
+.panel>.tw+*{margin-top:calc(var(--sp-5) + var(--sp-4))}
 .panel>.tw:first-child{margin-top:calc(var(--sp-5) * -1);border-top:0;border-radius:var(--r-card)}
 .panel.tw{padding:0}
 .panel.tw>h3:first-child{margin:0;padding:var(--sp-4) var(--sp-5);border-bottom:1px solid var(--line)}
