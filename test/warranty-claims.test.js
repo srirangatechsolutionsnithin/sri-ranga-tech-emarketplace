@@ -45,3 +45,19 @@ test('inside an organisation only the administrator and technical contact can ra
   assert.equal((await claim(outsider, w1)).status, 404); assert.equal((await claim(tech, w1)).status, 200); assert.equal((await claim(admin, w2)).status, 200);
   assert.equal((await pool.query(`SELECT count(*)::int n FROM warranty_records WHERE id IN ($1,$2) AND claim_status='claimed'`, [w1, w2])).rows[0].n, 2);
 });
+
+test('the customer sees a claim timeline with status and time only; others get 404; history cannot be edited', async () => {
+  const c = A(), other = A(), staff = A(); await c.loginCustomer('wt-a@x.in', 'T Co'); await other.loginCustomer('wt-b@x.in', 'T2 Co'); await staff.loginStaff('wt-s@sri.in', 'support_engineer');
+  const id = await warranty('wt-a@x.in');
+  assert.deepEqual((await c.req('GET', `/api/v1/warranties/${id}/timeline`)).body.items, [], 'no claim, no history');
+  assert.equal((await claim(c, id)).status, 200);
+  assert.equal((await staff.req('PATCH', `/api/v1/admin/service/warranties/${id}`, { claim_status: 'in_progress', claim_note: 'internal secret note' })).status, 200);
+  const t = await c.req('GET', `/api/v1/warranties/${id}/timeline`); assert.equal(t.status, 200);
+  assert.deepEqual(t.body.items.map(x => x.status), ['claimed', 'in_progress']); assert.deepEqual(t.body.items.map(x => x.label), ['Claim received', 'Claim in progress']);
+  assert.deepEqual(Object.keys(t.body.items[0]).sort(), ['at', 'label', 'status']);
+  assert.equal(JSON.stringify(t.body).includes('internal'), false);
+  assert.equal((await other.req('GET', `/api/v1/warranties/${id}/timeline`)).status, 404); assert.equal((await A().req('GET', `/api/v1/warranties/${id}/timeline`)).status, 401);
+  assert.equal((await c.req('GET', `/api/v1/warranties/${U}/timeline`)).status, 404); assert.equal((await c.req('GET', '/api/v1/warranties/not-a-uuid/timeline')).status, 404);
+  await assert.rejects(pool.query('UPDATE warranty_claim_events SET to_status=$2 WHERE warranty_id=$1', [id, 'resolved']), /append-only/);
+  await assert.rejects(pool.query('DELETE FROM warranty_claim_events WHERE warranty_id=$1', [id]), /append-only/);
+});

@@ -994,6 +994,14 @@ export function createApp() {
     r.code === 200 ? res.json({ claim_status: 'claimed' }) : fail(res, r.code, r.error);
   }));
   app.get(`${V}/warranties`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT id,sku,product_name,serial_number,purchase_date::text purchase_date,warranty_start::text warranty_start,warranty_end::text warranty_end,manufacturer_info,claim_status,claim_description,claimed_at FROM warranty_records WHERE user_id = ANY($1::uuid[]) ORDER BY warranty_end, id`, [await scoped(req, 'service:read', false)])).rows })));
+  // Customer-safe claim timeline: status and time only. The actor, internal note and staff identities are never selected.
+  const CLAIM_STEP = { claimed: 'Claim received', in_progress: 'Claim in progress', approved: 'Claim approved', rejected: 'Claim not accepted', resolved: 'Claim resolved' };
+  app.get(`${V}/warranties/:id/timeline`, auth, ah(async (req, res) => {
+    if (!uid.safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const own = (await pool.query('SELECT 1 FROM warranty_records WHERE id=$1 AND user_id = ANY($2::uuid[])', [req.params.id, await scoped(req, 'service:read', false)])).rows[0]; if (!own) return fail(res, 404, 'not_found');
+    const rows = (await pool.query(`SELECT to_status, created_at FROM warranty_claim_events WHERE warranty_id=$1 AND to_status <> 'none' ORDER BY id`, [req.params.id])).rows;
+    res.json({ items: rows.map(r => ({ status: r.to_status, label: CLAIM_STEP[r.to_status] || r.to_status, at: r.created_at })) });
+  }));
   app.get(`${V}/amc`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT a.id,a.number,a.plan,a.start_date::text start_date,a.end_date::text end_date,a.renewal_status,(SELECT count(*)::int FROM amc_devices d WHERE d.amc_id=a.id) devices FROM amc_contracts a WHERE a.user_id = ANY($1::uuid[]) ORDER BY a.end_date, a.number`, [await scoped(req, 'service:read', false)])).rows })));
   app.get(`${V}/amc/:id`, auth, ah(async (req, res) => {
     if (!uid.safeParse(req.params.id).success) return fail(res, 404, 'not_found');
