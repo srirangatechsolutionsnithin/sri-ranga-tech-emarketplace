@@ -57,8 +57,10 @@ test('credit note, PDF, access control, refund, webhook and full-credit totals',
 test('admin UI: open the credit note dialog from Orders and issue a credit note', async () => {
   const { fin, orderId, inv } = await invoiced(); const html = (await (await fetch(app.base + '/admin/')).text()).replace(/<link[^>]*fonts\.googleapis[^>]*>/, '');
   const dom = new JSDOM(html, { url: app.base + '/admin/', runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w) { w.fetch = async (u, o = {}) => fetch(new URL(u, app.base), { ...o, headers: { ...(o.headers || {}), cookie: fin.cookie } }); w.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); }; w.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); }; Object.defineProperty(w.HTMLDialogElement.prototype, 'open', { get() { return this.hasAttribute('open'); }, configurable: true }); } });
+  try {
   const d = dom.window.document, wait = async fn => { for (let i = 0; i < 240; i++) { const v = fn(); if (v) return v; await new Promise(r => setTimeout(r, 25)); } throw new Error('timeout'); };
-  await wait(() => !d.querySelector('#app').hidden); d.querySelector('[data-tab=orders]').click(); await wait(() => d.querySelector(`[data-cn="${inv.id}"]`)); d.querySelector(`[data-cn="${inv.id}"]`).click();
-  await wait(() => d.querySelector('[data-cnmk]')); d.querySelector('#dlg tr[data-ln="1"] [data-f=cq]').value = '1'; d.querySelector('#cnr').value = 'Customer returned one unit'; d.querySelector('[data-cnmk]').click();
-  await wait(() => /SRTS-CN-\d{6}-\d{3}/.test(d.querySelector('#dlg').textContent)); assert.equal((await pool.query('SELECT count(*) FROM credit_notes WHERE invoice_id=$1', [inv.id])).rows[0].count, 1); assert.match(d.querySelector('#dlg').textContent, /Refund ₹/); dom.window.close();
+    await wait(() => !d.querySelector('#app').hidden); d.querySelector('[data-tab=orders]').click(); await wait(() => d.querySelector(`[data-cn="${inv.id}"]`)); d.querySelector(`[data-cn="${inv.id}"]`).click();
+    await wait(() => d.querySelector('[data-cnmk]')); d.querySelector('#dlg tr[data-ln="1"] [data-f=cq]').value = '1'; d.querySelector('#cnr').value = 'Customer returned one unit'; d.querySelector('[data-cnmk]').click();
+    await wait(() => /SRTS-CN-\d{6}-\d{3}/.test(d.querySelector('#dlg').textContent)); assert.equal((await pool.query('SELECT count(*) FROM credit_notes WHERE invoice_id=$1', [inv.id])).rows[0].count, 1); await wait(() => /Refund ₹/.test(d.querySelector('#dlg').textContent)); // the refund line is drawn after the credit-note number, so wait for it
+} finally { dom.window.close(); } // a failed assertion must not leave the window open (it keeps the test process alive)
 });
