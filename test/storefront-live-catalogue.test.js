@@ -37,3 +37,18 @@ test('if the catalogue API fails the embedded catalogue stays exactly as shipped
   // and that data is what the page ships with: the same list prices the first test saw before any change
   assert.equal(JSON.parse(first).length >= 60, true);
 });
+
+test('a product staff withdrew is no longer listed, counts follow, and the public list exposes SKUs only', async () => {
+  const sku = (await pool.query(`SELECT sku FROM products WHERE sku LIKE 'SRTS-%' AND kind='product' ORDER BY sku LIMIT 1`)).rows[0].sku;
+  const base = await shop(live), n0 = base.w.eval('P.length'), allChip = () => base.w.document.querySelector('#chips button[data-c=""] span').textContent; const chip0 = allChip(); assert.equal(chip0, String(n0)); base.w.close();
+  await pool.query('UPDATE products SET active=false WHERE sku=$1', [sku]);
+  try {
+    const api = await (await fetch(app.base + '/api/v1/catalogue-withdrawn')).json(); assert.ok(api.skus.includes(sku)); assert.deepEqual(Object.keys(api), ['skus']);
+    const t = await shop(live); assert.deepEqual(t.errors, []);
+    assert.equal(t.w.eval(`P.some(x=>x.id==='${sku}')`), false, 'withdrawn product removed from the list'); assert.equal(t.w.eval('P.length'), n0 - 1);
+    assert.equal(t.w.document.querySelector('#chips button[data-c=""] span').textContent, String(n0 - 1), 'category chip count follows');
+    assert.equal(t.w.document.querySelector(`#plist [data-det="${sku}"]`), null, 'not in the rendered list'); assert.equal(t.w.eval(`!!byId['${sku}']`), true, 'saved baskets can still resolve it by id');
+    t.w.close();
+    const off = await shop(() => Promise.reject(new Error('offline'))); assert.equal(off.w.eval(`P.some(x=>x.id==='${sku}')`), true, 'API down: embedded list unchanged'); off.w.close();
+  } finally { await pool.query('UPDATE products SET active=true WHERE sku=$1', [sku]); }
+});
