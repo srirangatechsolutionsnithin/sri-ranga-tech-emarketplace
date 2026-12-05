@@ -1049,10 +1049,16 @@ export function createApp() {
 
   // ---------- Admin dashboard data ----------
   const staff = (req, res, next) => !req.user ? fail(res, 401, 'unauthenticated') : req.user.role === 'customer' ? (deny(req), fail(res, 403, 'forbidden')) : next();
-  app.get(`${V}/admin/stats`, staff, ah(async (_q, res) => res.json((await pool.query(`SELECT
+  app.get(`${V}/admin/stats`, staff, ah(async (req, res) => {
+    const out = (await pool.query(`SELECT
     (SELECT count(*) FROM rfqs WHERE status='submitted') pending_rfqs, (SELECT count(*) FROM quotations WHERE status='draft') draft_quotations, (SELECT count(*) FROM quotations WHERE status='sent') open_quotations,
     (SELECT count(*) FROM outbox WHERE sent_at IS NULL AND attempts>=5) mail_failed, (SELECT count(*) FROM orders WHERE status NOT IN ('delivered','installation_completed','completed','cancelled')) open_orders, (SELECT count(*) FROM orders WHERE payment_status='unpaid' AND status<>'cancelled') unpaid_orders, (SELECT count(*) FROM amc_contracts WHERE renewal_status NOT IN ('renewed','cancelled','lapsed') AND end_date BETWEEN (now() AT TIME ZONE 'Asia/Kolkata')::date AND (now() AT TIME ZONE 'Asia/Kolkata')::date + 30) amc_due_30d,
-    (SELECT coalesce(sum(total_paise),0)::bigint FROM invoices) invoiced_paise, (SELECT count(*) FROM users WHERE role='customer') customers`)).rows[0])));
+    (SELECT coalesce(sum(total_paise),0)::bigint FROM invoices) invoiced_paise, (SELECT count(*) FROM users WHERE role='customer') customers`)).rows[0];
+    // Supplier-side figures are internal: only roles that may read procurement receive them.
+    if (can(req.user.role, 'procurement:read')) Object.assign(out, (await pool.query(`SELECT count(*) FILTER (WHERE status NOT IN ('received','cancelled'))::int procurement_open,
+      count(*) FILTER (WHERE status IN ('pending','po_created','supplier_processing') AND expected_dispatch_date < (now() AT TIME ZONE 'Asia/Kolkata')::date)::int procurement_overdue FROM order_procurement`)).rows[0]);
+    res.json(out);
+  }));
   app.get(`${V}/admin/rfqs/:id/quotations`, need('quotation:read'), ah(async (req, res) => { if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found'); res.json({ items: (await pool.query('SELECT id,number,revision,status,total_paise,valid_until,created_at,change_note,revision_note,responded_at FROM quotations WHERE rfq_id=$1 ORDER BY revision DESC', [req.params.id])).rows }); }));
 
   // ---------- Profile ----------

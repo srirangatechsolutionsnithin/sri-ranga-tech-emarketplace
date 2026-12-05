@@ -52,3 +52,9 @@ test('procurement rows are role-gated, validated and audited', async () => {
   // the customer's quotation PDF carries no supplier or cost text either
   const pdf = await fetch(app.base + `/api/v1/quotations/${q.id}/pdf`, { headers: { cookie: cust.cookie } }); assert.equal(pdf.status, 200); const bytes = Buffer.from(await pdf.arrayBuffer()).toString('latin1'); assert.ok(!bytes.includes(MARK.sku) && !bytes.includes(MARK.vendor));
 });
+
+test('overview stats: supplier-side figures only for roles that may read procurement', async () => {
+  const om = new Client(app.base), sales = new Client(app.base); await om.loginStaff('pst-o@sri.in', 'order_manager'); await sales.loginStaff('pst-s@sri.in', 'sales_manager');
+  const s = (await om.req('GET', '/api/v1/admin/stats')).body; assert.equal(typeof s.procurement_open, 'number'); assert.equal(typeof s.procurement_overdue, 'number'); assert.ok(s.procurement_overdue <= s.procurement_open);
+  const t = (await sales.req('GET', '/api/v1/admin/stats')).body; assert.equal('procurement_open' in t, false); assert.equal('procurement_overdue' in t, false);
+});
