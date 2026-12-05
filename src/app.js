@@ -351,6 +351,8 @@ export function createApp() {
     }
     res.json({ items: rows });
   }));
+  // SKUs staff have withdrawn (inactive). Public, SKUs only: they already appear on earlier pages and in links; lets the storefront stop listing them.
+  app.get(`${V}/catalogue-withdrawn`, ah(async (_q, res) => { res.json({ skus: (await pool.query('SELECT sku FROM products WHERE NOT active ORDER BY sku LIMIT 2000')).rows.map(r => r.sku) }); }));
   app.get(`${V}/catalogue/:sku`, ah(async (req, res) => {
     const { rows } = await pool.query(`SELECT ${pub}, list_price_paise IS NULL AS quote_only FROM products WHERE sku=$1 AND active`, [req.params.sku.slice(0, 40)]);
     rows[0] ? res.json(rows[0]) : fail(res, 404, 'not_found');
