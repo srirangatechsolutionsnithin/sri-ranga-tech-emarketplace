@@ -25,6 +25,7 @@ import { mountStorefront } from './storefront.js';
 import { mountProductPages } from './productPages.js';
 import { mountPublicCallbacks, mountIntegrationRoutes } from './routes/integrations.js';
 import { mountOrgRoutes } from './routes/orgs.js';
+import { mountEmailPrefRoutes } from './routes/emailprefs.js';
 import { mountSolutionRoutes } from './routes/solution.js';
 import { orgAccess } from './orgs.js';
 import { openMfaSecret } from './mfaSecret.js';
@@ -1051,6 +1052,7 @@ export function createApp() {
 
   mountSolutionRoutes(app, { auth, need, fail, ah, z, V, pool, tx, audit, cy, rfqReceived, can, rawUpload, ingest });
   mountOrgRoutes(app, { auth, fail, parse, ah, z, V, pool, tx, config, sha256, randomToken, hashPassword, passwordProblem, signupLimit, audit, email });
+  mountEmailPrefRoutes(app, { auth, fail, parse, ah, z, V, pool, audit });
   mountIntegrationRoutes(app, { ia, express, auth, need, fail, parse, ah, z, V, pool, config, sha256, randomToken, STAFF, SID, rateLimit, can, audit });
 
   app.use((_q, res) => fail(res, 404, 'not_found'));

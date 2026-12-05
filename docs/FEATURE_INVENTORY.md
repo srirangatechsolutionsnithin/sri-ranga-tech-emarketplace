@@ -128,6 +128,10 @@ Read-only `GET /api/v1/admin/organisations` (permission `customer:read`) and an 
 
 Migration 027 replaced the `files.kind` rule with `datasheet, po, ticket, requirement`, which dropped `agreement` and `signed_agreement` (e-sign). E-sign uploads then failed, and 027 would fail on a database that already holds agreement files. additive migration 029 restores the full set on databases where the old 027 already ran. Verified: `test/esign.test.js` (12 pass), a fresh-database migrate run, and the solution-engine suite.
 
+## A15. Customer email preferences (migration 030)
+
+Customers can switch off two optional categories on the Profile tab: **progress updates** (RFQ status, dispatch/delivery, support and warranty updates) and **reminders** (quotation, AMC and warranty expiry). Always sent regardless: request receipts, quotations, order confirmation, payment receipts, account security, verification, password reset and organisation invitations. Default is everything on (no row), so existing behaviour is unchanged. The choice is per person, so organisation members who receive a copy keep their own setting. `GET/PUT /api/v1/me/email-preferences` (customers only), table `email_preferences`, `queueMail(..., cat)` in `src/notify.js`. Tests: `test/email-preferences.test.js`, `test/email-preferences-ui.test.js`. Not done: one-click unsubscribe links inside emails (the outbox sender has no signed-link support), and no marketing email exists to unsubscribe from.
+
 ## B. Gaps against the master prompt (nothing below exists in the code today)
 
 - Organisations: first version done (A7). Remaining: staff view of organisations in the admin console, notifying all relevant contacts (emails still go to the record owner), moving an existing separate account into an organisation, per-contact notification choices.
