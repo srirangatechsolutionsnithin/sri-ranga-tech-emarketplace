@@ -10,8 +10,16 @@
   VIEWS.service = async () => {
     const [a, w] = await Promise.all([api('GET', '/amc'), api('GET', '/warranties')]);
     $('#view').innerHTML = '<h2>Warranty &amp; AMC</h2>' + table(['AMC number', 'Plan', 'Period', 'Devices', 'Renewal', ''], a.items.map(x => `<tr><td>${esc(x.number)}</td><td>${esc(plan(x.plan))}</td><td>${esc(x.start_date)} to ${esc(x.end_date)}</td><td>${x.devices}</td><td>${pill(x.renewal_status)}</td><td><button class="btn s o" data-amc="${esc(x.id)}">Details</button></td></tr>`), 'No AMC contract is recorded for your account yet.')
-      + table(['Product', 'Serial number', 'Warranty period', 'Claim'], w.items.map(x => `<tr><td>${esc(x.product_name)}${x.manufacturer_info ? `<div class="muted">${esc(x.manufacturer_info)}</div>` : ''}</td><td>${esc(x.serial_number || '')}</td><td>${esc(x.warranty_start)} to ${esc(x.warranty_end)}</td><td>${x.claim_status === 'none' ? (x.warranty_end >= today() ? `<button class="btn s o" data-claim="${esc(x.id)}" data-pn="${esc(x.product_name)}">Raise a claim</button>` : '<span class="muted">Warranty ended</span>') : pill(x.claim_status) + (x.claim_description ? `<div class="muted">${esc(x.claim_description)}</div>` : '')}</td></tr>`), 'No warranty records are recorded for your account yet.');
+      + table(['Product', 'Serial number', 'Warranty period', 'Claim'], w.items.map(x => `<tr><td>${esc(x.product_name)}${x.manufacturer_info ? `<div class="muted">${esc(x.manufacturer_info)}</div>` : ''}</td><td>${esc(x.serial_number || '')}</td><td>${esc(x.warranty_start)} to ${esc(x.warranty_end)}</td><td>${x.claim_status === 'none' ? (x.warranty_end >= today() ? `<button class="btn s o" data-claim="${esc(x.id)}" data-pn="${esc(x.product_name)}">Raise a claim</button>` : '<span class="muted">Warranty ended</span>') : pill(x.claim_status) + (x.claim_description ? `<div class="muted">${esc(x.claim_description)}</div>` : '') + `<div><button class="btn s g" data-timeline="${esc(x.id)}" data-pn="${esc(x.product_name)}">Claim history</button></div>`}</td></tr>`), 'No warranty records are recorded for your account yet.');
   };
+  document.addEventListener('click', async e => {
+    const t = e.target.closest('button[data-timeline]'); if (!t) return; const d = $('#dlg');
+    try {
+      const r = await api('GET', '/warranties/' + encodeURIComponent(t.dataset.timeline) + '/timeline');
+      d.innerHTML = `<h3>Claim history</h3><p class="muted">${esc(t.dataset.pn)}</p>` + (r.items.length ? `<table>${r.items.map(i => `<tr><td>${pill(i.status)}</td><td>${esc(when(i.at))}</td></tr>`).join('')}</table>` : '<p class="muted">No updates yet.</p>') + '<div class="row mt-16"><button class="btn o" data-close>Close</button></div>';
+      openDlg(d);
+    } catch (err) { toast(err.message || 'Could not load the history', true); }
+  });
   document.addEventListener('click', e => {
     const b = e.target.closest('button[data-claim]'); if (!b) return; const d = $('#dlg');
     d.innerHTML = `<h3>Raise a warranty claim</h3><p class="muted">${esc(b.dataset.pn)}</p><form id="wc-f"><label>What is wrong? (10 to 1000 characters)<textarea name="description" rows="5" maxlength="1000" minlength="10" required></textarea></label><div class="row mt-12"><button class="btn">Send claim</button><button class="btn o" type="button" data-close>Cancel</button></div></form><p class="muted mt-12">Our team will review it and update the status here. For a repeat problem on a closed claim, raise a support request.</p>`;
