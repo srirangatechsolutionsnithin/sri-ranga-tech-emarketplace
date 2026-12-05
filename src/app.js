@@ -993,6 +993,23 @@ export function createApp() {
     });
     r.code === 200 ? res.json({ claim_status: 'claimed' }) : fail(res, r.code, r.error);
   }));
+  // A customer may reopen a resolved claim while the warranty is still running, with a new description, at most twice. Rejected claims are not reopened here: that is a dispute for staff.
+  app.post(`${V}/warranties/:id/reopen`, auth, ah(async (req, res) => {
+    if (!uid.safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const b = parse(z.object({ description: z.string().trim().min(10).max(1000) }).strict(), req.body, res); if (!b) return;
+    if (!(await mayDo(req, 'service:write'))) return fail(res, 403, 'forbidden'); const owners = await scoped(req, 'service:read', false);
+    const r = await tx(async c => {
+      const w = (await c.query(`SELECT id,product_name,serial_number,claim_status,(warranty_end >= (now() AT TIME ZONE 'Asia/Kolkata')::date) running FROM warranty_records WHERE id=$1 AND user_id = ANY($2::uuid[]) FOR UPDATE`, [req.params.id, owners])).rows[0];
+      if (!w) return { code: 404, error: 'not_found' }; if (w.claim_status !== 'resolved') return { code: 409, error: 'not_resolved' }; if (!w.running) return { code: 409, error: 'warranty_expired' };
+      const n = (await c.query(`SELECT count(*)::int n FROM warranty_claim_events WHERE warranty_id=$1 AND from_status='resolved' AND to_status='claimed'`, [w.id])).rows[0].n; if (n >= 2) return { code: 409, error: 'reopen_limit' };
+      await c.query(`UPDATE warranty_records SET claim_status='claimed', claim_description=$2, claimed_at=now(), updated_at=now() WHERE id=$1`, [w.id, b.description]);
+      await audit(c, req.user.id, 'warranty.claim_reopened', 'warranty', w.id, {});
+      await warrantyClaim(c, w.id, 'claimed', Date.now());
+      await email(c, config.supportEmail, `Warranty claim reopened: ${w.product_name}`, `${req.user.email} reopened a resolved warranty claim.\nProduct: ${w.product_name}${w.serial_number ? `\nSerial: ${w.serial_number}` : ''}`, `${config.publicUrl}/admin/`);
+      return { code: 200 };
+    });
+    r.code === 200 ? res.json({ claim_status: 'claimed' }) : fail(res, r.code, r.error);
+  }));
   app.get(`${V}/warranties`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT id,sku,product_name,serial_number,purchase_date::text purchase_date,warranty_start::text warranty_start,warranty_end::text warranty_end,manufacturer_info,claim_status,claim_description,claimed_at FROM warranty_records WHERE user_id = ANY($1::uuid[]) ORDER BY warranty_end, id`, [await scoped(req, 'service:read', false)])).rows })));
   // Customer-safe claim timeline: status and time only. The actor, internal note and staff identities are never selected.
   const CLAIM_STEP = { claimed: 'Claim received', in_progress: 'Claim in progress', approved: 'Claim approved', rejected: 'Claim not accepted', resolved: 'Claim resolved' };
