@@ -652,16 +652,15 @@ dialog .dlg-msg{margin:0 0 var(--sp-3);padding:.7rem 1rem;border:1px solid var(-
 .panel ul,.panel ol{padding-left:var(--sp-5)}.panel li{margin:.3rem 0}
 .panel>.muted:last-child{margin-top:var(--sp-3)}
 
-/* ---- stat tiles: label above, figure below, never wrapping into tall boxes ---- */
-.grid.ov,#view>.grid.ov{grid-template-columns:repeat(auto-fit,minmax(min(100%,8.75rem),1fr));gap:var(--sp-3)}
-.tile,#view>.grid.ov .tile{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:var(--sp-2);min-height:5.25rem;padding:var(--sp-4) var(--sp-5);border-left:3px solid var(--saffron)}
-.tile span,#view>.grid.ov .tile span{font-size:.72rem;line-height:1.35;letter-spacing:.07em}
-.tile b,#view>.grid.ov .tile b{font:800 1.75rem/1 var(--serif);white-space:nowrap}
+/* ---- stat tiles: label above, figure below ---- */
+.tile span,#view>.grid.ov .tile span{line-height:1.35;letter-spacing:.06em}
+.tile,#view>.grid.ov .tile{min-height:5rem;justify-content:flex-end}
 
 /* ---- tables: one header, one density, one hover, room to breathe ---- */
 .tw{border-radius:var(--r-card)}
 .panel>.tw,.panel>div>.tw{width:calc(100% + var(--sp-6) * 2);max-width:none;margin:0 calc(var(--sp-6) * -1) calc(var(--sp-5) * -1);padding:0;border:0;border-top:1px solid var(--line);border-radius:0 0 var(--r-card) var(--r-card);background:none;box-shadow:none}
 .panel>h3:first-child:has(+.tw){margin-bottom:0;border-bottom:0}
+.panel>.tw:first-child{margin-top:calc(var(--sp-5) * -1);border-top:0;border-radius:var(--r-card)}
 .panel.tw{padding:0}
 .panel.tw>h3:first-child{margin:0;padding:var(--sp-4) var(--sp-5);border-bottom:1px solid var(--line)}
 .panel.tw>table{margin:0}

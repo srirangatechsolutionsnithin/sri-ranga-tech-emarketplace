@@ -127,7 +127,7 @@
   // ---- Framework: browse taxonomy, resolutions, mappings; draft/review/publish for super administrators ----
   let fid = null;
   VIEWS.framework = async () => {
-    const vs = (await api('GET', F + '/versions')).versions; fid = fid && vs.find(v => v.id === fid) ? fid : (vs.find(v => v.status === 'published') || vs[0])?.id;
+    const vs = (await api('GET', F + '/versions')).versions || []; if (!vs.length) { $('#view').innerHTML = '<h2>Framework</h2><div class="callout">No framework version exists yet.</div>'; return; } fid = fid && vs.find(v => v.id === fid) ? fid : (vs.find(v => v.status === 'published') || vs[0])?.id;
     const f = await api('GET', `${F}/versions/${fid}`), v = await api('GET', `${F}/versions/${fid}/validate`), sa = me.role === 'super_admin';
     const l1 = f.classes.filter(c => c.level === 1), by = p => f.classes.filter(c => c.parent_id === p);
     $('#view').innerHTML = `<h2>Framework</h2><p class="muted">Versioned and governed. Published versions are frozen; changes go into a new draft that is reviewed and published by a super administrator.</p>
