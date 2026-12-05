@@ -132,6 +132,10 @@ Migration 027 replaced the `files.kind` rule with `datasheet, po, ticket, requir
 
 Customers can switch off two optional categories on the Profile tab: **progress updates** (RFQ status, dispatch/delivery, support and warranty updates) and **reminders** (quotation, AMC and warranty expiry). Always sent regardless: request receipts, quotations, order confirmation, payment receipts, account security, verification, password reset and organisation invitations. Default is everything on (no row), so existing behaviour is unchanged. The choice is per person, so organisation members who receive a copy keep their own setting. `GET/PUT /api/v1/me/email-preferences` (customers only), table `email_preferences`, `queueMail(..., cat)` in `src/notify.js`. Tests: `test/email-preferences.test.js`, `test/email-preferences-ui.test.js`. Not done: one-click unsubscribe links inside emails (the outbox sender has no signed-link support), and no marketing email exists to unsubscribe from.
 
+## A16. CSV export of reports
+
+`GET /api/v1/admin/reports?format=csv&from=&to=` (permission `report:read`) returns the same report as the screen as a UTF-8 CSV download (summary, orders by status, GST totals, product and supplier performance). It is built from the same payload as the JSON, so purchase totals and margin appear only for roles with `margin:read`. Amounts are in rupees with two decimals; cells beginning with `= + - @` are quoted with a leading apostrophe to prevent spreadsheet formula injection; each export is written to the audit log (`report.export`). A "Download CSV" button sits next to Show on the Reports tab. JSON output is unchanged. Tests: `test/report-csv.test.js`. Not done: CSV for other lists (orders, invoices, customers).
+
 ## B. Gaps against the master prompt (nothing below exists in the code today)
 
 - Organisations: first version done (A7). Remaining: staff view of organisations in the admin console, notifying all relevant contacts (emails still go to the record owner), moving an existing separate account into an organisation, per-contact notification choices.
