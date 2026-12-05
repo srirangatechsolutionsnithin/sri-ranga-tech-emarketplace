@@ -73,3 +73,7 @@ Inspect, propose, implement the smallest safe change, run the relevant tests, in
 ## Storefront to product page links
 
 **Done** (FEATURE_INVENTORY A11). Open: the storefront still embeds its own catalogue data; serving it from the database API would keep storefront, product pages and quotes in one source of truth.
+
+## Accessibility and performance guards (Phase 2 item 5, Phase 7)
+
+**Done (first version)**: `test/a11y-perf-guards.test.js` (static, no browser): lang/viewport/title/single h1, img alt, labelled controls and named icon-only buttons, focus-visible and reduced-motion in all three stylesheets, storefront size budgets, no third-party scripts, no large inline data URIs. The test found a 265 KB base64 logo inlined in the storefront HTML; it is now `/assets/store/logo.png` (57 KB, cacheable, allow-listed in `STORE_ASSETS`). Open: contrast audit in a real browser, keyboard walk-through of menus and dialogs, `width`/`height` on the header logo to avoid layout shift, Lighthouse budgets in CI.

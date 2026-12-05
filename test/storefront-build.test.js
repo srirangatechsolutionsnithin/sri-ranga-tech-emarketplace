@@ -7,12 +7,12 @@ test('the source page has an empty build meta and unversioned asset links', () =
   assert.match(raw, /<meta name="emarket-build" content="">/);
   assert.equal(/\/assets\/store\/[\w.-]+\?v=/.test(raw), false);
 });
-test('stampBuild sets the id once and versions exactly the four asset links', () => {
+test('stampBuild sets the id once and versions exactly the known asset links', () => {
   const out = stampBuild(raw, 'abc1234567');
   assert.match(out, /<meta name="emarket-build" content="abc1234567">/);
   const links = [...out.matchAll(/\/assets\/store\/([\w.-]+)\?v=abc1234567"/g)].map(m => m[1]);
   assert.deepEqual(links.sort(), Object.keys(STORE_ASSETS).sort());
-  assert.equal((out.match(/\?v=abc1234567/g) || []).length, 4);
+  assert.equal((out.match(/\?v=abc1234567/g) || []).length, Object.keys(STORE_ASSETS).length);
 });
 test('the served page carries a 10-hex build id that matches buildId()', () => {
   const html = storefrontHtml(); const id = buildId(raw);

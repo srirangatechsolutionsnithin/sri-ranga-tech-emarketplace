@@ -11,7 +11,7 @@ test('the page has no inline <script>, no <style> block, no inline event attribu
   assert.equal(/\sstyle\s*=\s*["']/i.test(html), false);
   assert.equal(/javascript:/i.test(html), false);
 });
-test('every referenced store asset exists and only the four known names are referenced', () => {
+test('every referenced store asset exists and only the known names are referenced', () => {
   const refs = [...html.matchAll(/(?:src|href)="\/assets\/store\/([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(refs.sort(), Object.keys(STORE_ASSETS).sort());
   for (const n of refs) assert.ok(read('assets/store/' + n).length > 50, n);
