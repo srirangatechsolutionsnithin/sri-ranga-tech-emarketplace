@@ -25,6 +25,7 @@ import { mountStorefront } from './storefront.js';
 import { mountProductPages } from './productPages.js';
 import { mountPublicCallbacks, mountIntegrationRoutes } from './routes/integrations.js';
 import { mountOrgRoutes } from './routes/orgs.js';
+import { mountEmailPrefRoutes } from './routes/emailprefs.js';
 import { mountSolutionRoutes } from './routes/solution.js';
 import { orgAccess } from './orgs.js';
 import { openMfaSecret } from './mfaSecret.js';
@@ -378,6 +379,14 @@ export function createApp() {
       FROM users u WHERE u.role='customer' AND ($1::text IS NULL OR u.email ILIKE $1 OR u.organisation ILIKE $1 OR u.full_name ILIKE $1 OR u.phone ILIKE $1)
       ORDER BY u.created_at DESC LIMIT $2 OFFSET $3`, [like, q.limit, q.offset])).rows;
     res.json({ items: rows.map(r => ({ ...r, gstin: maskG(r.gstin) })) });
+  }));
+  // Customer organisations (read-only): who belongs to which organisation and in which role. Staff only; no credentials or tokens.
+  app.get(`${V}/admin/organisations`, need('customer:read'), ah(async (req, res) => {
+    const orgs = (await pool.query(`SELECT o.id,o.name,o.created_at,cu.email created_by_email FROM organisations o JOIN users cu ON cu.id=o.created_by ORDER BY o.created_at DESC LIMIT 200`)).rows;
+    const ids = orgs.map(o => o.id);
+    const mem = ids.length ? (await pool.query(`SELECT m.org_id,m.role,m.joined_via,m.removed_at,m.created_at,u.email FROM org_members m JOIN users u ON u.id=m.user_id WHERE m.org_id=ANY($1) ORDER BY m.created_at`, [ids])).rows : [];
+    const inv = ids.length ? (await pool.query(`SELECT org_id,email,role,expires_at FROM org_invites WHERE org_id=ANY($1) AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at>now()`, [ids])).rows : [];
+    res.json({ items: orgs.map(o => ({ ...o, members: mem.filter(m => m.org_id === o.id).map(({ org_id, ...m }) => m), pending_invites: inv.filter(i => i.org_id === o.id).map(({ org_id, ...i }) => i) })) });
   }));
   app.get(`${V}/admin/customers/:id`, need('customer:read'), ah(async (req, res, next) => {
     if (!z.string().uuid().safeParse(req.params.id).success) return next('route');
@@ -1043,6 +1052,7 @@ export function createApp() {
 
   mountSolutionRoutes(app, { auth, need, fail, ah, z, V, pool, tx, audit, cy, rfqReceived, can, rawUpload, ingest });
   mountOrgRoutes(app, { auth, fail, parse, ah, z, V, pool, tx, config, sha256, randomToken, hashPassword, passwordProblem, signupLimit, audit, email });
+  mountEmailPrefRoutes(app, { auth, fail, parse, ah, z, V, pool, audit });
   mountIntegrationRoutes(app, { ia, express, auth, need, fail, parse, ah, z, V, pool, config, sha256, randomToken, STAFF, SID, rateLimit, can, audit });
 
   app.use((_q, res) => fail(res, 404, 'not_found'));
