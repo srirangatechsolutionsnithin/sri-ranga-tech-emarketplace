@@ -29,6 +29,10 @@
   const decorate = () => {
     if (busy) return; busy = true;
     nav.querySelectorAll('.ng').forEach(n => n.remove());
+    // Tabs added by later scripts (requirements, preferences) are placed in their group, as the staff console does.
+    const rank = b => { const i = GROUPS.findIndex(g => g[1].includes(b.dataset.tab)); return i < 0 ? 99 : i; };
+    const btns = [...nav.querySelectorAll('button[data-tab]')], sorted = btns.map((b, i) => [b, i]).sort((a, c) => rank(a[0]) - rank(c[0]) || a[1] - c[1]).map(x => x[0]);
+    if (sorted.some((b, i) => b !== btns[i])) sorted.forEach(b => nav.appendChild(b));
     let last = null;
     nav.querySelectorAll('button[data-tab]').forEach(b => {
       const k = b.dataset.tab;
