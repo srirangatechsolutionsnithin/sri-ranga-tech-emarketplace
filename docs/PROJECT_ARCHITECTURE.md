@@ -58,7 +58,7 @@ Document numbering uses the `counters` table: `rfq-<fy>`, `qtn-<YYYYMM>` (revisi
 
 ## 7. Delivery and operations
 
-- CI (`.github/workflows/ci.yml`): Postgres 16 service, `npm test`, `npm audit --audit-level=high`, semgrep, gitleaks. A separate ZAP baseline workflow exists.
+- CI: none. Releases are pushed manually; there are no GitHub Actions workflows. Run `npm test` and `npm run check` locally before pushing. `.github/dependabot.yml` still opens dependency-update PRs.
 - Docker: `node:22-slim`, non-root; the container runs `migrate` then `server` at start-up. `docker-compose.yml` for development, `deploy/docker-compose.prod.yml`, `deploy/nginx-marketplace.conf`, `deploy/backup.sh`, `deploy/restore-verify.sh`.
 - Health: `GET /healthz` (runs `SELECT 1`).
 - Tests: 27 `*.test.js` files under `test/` using `node:test`; integration tests boot the real app against real Postgres and use jsdom to drive the real pages.

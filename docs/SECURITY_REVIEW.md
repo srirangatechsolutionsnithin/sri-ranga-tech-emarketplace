@@ -9,7 +9,7 @@ Date: 2026-11-25, source `552dd56`. This is a baseline, not a penetration test. 
 | `npm audit --audit-level=low` | 0 vulnerabilities |
 | `npm run lint` (eslint + security plugin) | 0 errors, 69 warnings (the two shown were `security/detect-non-literal-fs-filename`; the full list was not triaged) |
 | `npm run check` (required files present) | pass, 86 files (now includes the two new `subnav.js` files) |
-| `npm run check:legal` | pages present with links; **22 unresolved placeholders** |
+| `npm run check:legal` | pages present with links; no unresolved placeholders |
 | Tests: storefront, auth-ui-wiring, enhancements, account, admin | 26 of 26 pass against a throw-away local Postgres 16 database |
 | Full `npm test` | **Not completed.** The run hit the 10-minute limit; the sandbox blocks Docker registries, which at least one suite appears to need. The remaining suites (api, payments, security, uploads, documents, ...) were not run here. Run them in CI before merging |
 

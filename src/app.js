@@ -17,6 +17,7 @@ import { sniff, MIME, safeName, putFile, getFile, scan } from './files.js';
 import { creditNotePdf } from './documents/creditnote.js';
 import { quotationPdf } from './documents/quotation.js';
 import { invoicePdf } from './documents/invoice.js';
+import { purchaseOrderPdf } from './documents/purchaseorder.js';
 import { QUOTE_ISSUER } from './documents/issuer.js';
 import { requestContext, setActor } from './logging/context.js';
 import { createIntegrations } from './integrations/index.js';
@@ -818,6 +819,17 @@ export function createApp() {
       await audit(c, req.user.id, 'procurement.create', 'order', req.params.id, { procurement: id }); return { code: 201, id };
     });
     r.code === 201 ? res.status(201).json({ id: r.id }) : fail(res, r.code, r.error);
+  }));
+  // Supplier purchase order PDF: every open line of this order placed with the same supplier. Staff only; carries purchase cost, never customer prices.
+  app.get(`${V}/admin/procurement/:id/po.pdf`, need('procurement:read'), ah(async (req, res) => {
+    if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const p = (await pool.query(`SELECT p.order_id,p.vendor_id,p.po_reference,qt.number order_ref,u.full_name prep FROM order_procurement p JOIN orders o ON o.id=p.order_id JOIN quotations qt ON qt.id=o.quotation_id LEFT JOIN users u ON u.id=$2 WHERE p.id=$1`, [req.params.id, req.user.id])).rows[0];
+    if (!p) return fail(res, 404, 'not_found'); if (!p.vendor_id) return fail(res, 409, 'no_supplier');
+    const vendor = (await pool.query('SELECT name,contact_name,email,phone,gstin,city,state FROM vendors WHERE id=$1', [p.vendor_id])).rows[0]; if (!vendor) return fail(res, 409, 'no_supplier');
+    const items = (await pool.query(`SELECT supplier_sku,note,expected_dispatch_date::text expected_dispatch_date,purchase_cost_paise FROM order_procurement WHERE order_id=$1 AND vendor_id=$2 AND status<>'cancelled' ORDER BY created_at,id`, [p.order_id, p.vendor_id])).rows;
+    const dates = items.map(i => i.expected_dispatch_date).filter(Boolean).sort();
+    const issued_on = (await pool.query(`SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date::text d`)).rows[0].d;
+    sendPdf(res, await purchaseOrderPdf({ po: { reference: p.po_reference, order_ref: p.order_ref, issued_on, expected: dates.at(-1) }, vendor, items, preparedBy: p.prep || QUOTE_ISSUER.preparedBy }), `Purchase-Order-${p.po_reference || p.order_ref}`);
   }));
   app.patch(`${V}/admin/procurement/:id`, need('procurement:write'), ah(async (req, res) => {
     const b = parse(z.object({ ...procF, supplier_confirmed: z.boolean().optional() }).strict().refine(v => Object.keys(v).length > 0, { message: 'empty' }), req.body, res); if (!b) return;

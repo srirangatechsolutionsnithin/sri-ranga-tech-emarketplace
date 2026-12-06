@@ -6,7 +6,6 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const required = [
   "legal/terms.html", "legal/privacy.html", "legal/refund-cancellation.html", "legal/shipping.html", "legal/pricing.html", "legal/contact.html",
   ".env.example",
-  ".github/workflows/supply-chain.yml",
   ".github/dependabot.yml",
   ".gitignore",
   "Dockerfile",
