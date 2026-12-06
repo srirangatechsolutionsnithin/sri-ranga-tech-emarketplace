@@ -620,10 +620,10 @@ dialog>.row>label{flex:1 1 12rem}
 /* profile picture is the editor: click it to add or change the company logo */
 .pro-edit{position:relative;flex:none;display:block;border-radius:50%;cursor:pointer}
 .pro-edit .pro-av{width:4.5rem;height:4.5rem;font-size:1.3rem;transition:filter var(--tr),box-shadow var(--tr)}
-.pro-pen{position:absolute;right:-.2rem;bottom:-.2rem;display:grid;place-items:center;width:1.9rem;height:1.9rem;border:2px solid #fff;border-radius:50%;background:var(--saffron-light);color:#1a1208;box-shadow:0 2px 6px rgba(0,0,0,.25);transition:transform var(--tr)}
-.pro-pen svg{width:1rem;height:1rem;stroke:currentColor;fill:none}
+.pro-hd span.pro-pen{position:absolute;right:-.15rem;bottom:-.15rem;display:grid;place-items:center;box-sizing:border-box;width:1.75rem;height:1.75rem;margin:0;padding:0;border:2px solid #fff;border-radius:50%;background:var(--brown-900);color:var(--saffron-light);box-shadow:0 2px 6px rgba(0,0,0,.35);line-height:0;transition:transform var(--tr)}
+.pro-hd span.pro-pen svg{display:block;width:.95rem;height:.95rem;margin:0;stroke:currentColor;fill:none}
 .pro-edit:hover .pro-av{filter:brightness(.93);box-shadow:0 0 0 4px rgba(232,160,64,.35)}
-.pro-edit:hover .pro-pen{transform:scale(1.1)}
+.pro-edit:hover .pro-pen{transform:scale(1.08)}
 .logo-in:focus-visible+.pro-edit{outline:3px solid var(--focus);outline-offset:3px}
 .pro-hint{display:block;margin-top:.35rem;font-size:.75rem;font-weight:500;color:var(--ink-3)}
 .pro-hint.bad{color:var(--danger)}
@@ -737,5 +737,45 @@ dl.kv>div{grid-template-columns:9rem minmax(0,1fr)}
   .form{grid-template-columns:minmax(0,1fr)}
   dialog>.row:last-child:not(:first-child){justify-content:stretch}dialog>.row:last-child>.btn{flex:1 1 auto}
   .tile b{font-size:1.5rem}
+}
+
+/* ---- equal controls and fitting stacked tables (all screen sizes) ----
+   Status pills and cell buttons share one height and a minimum width, so a row of "status + action" lines up.
+   A table that does not fit its panel becomes labelled cards; the cards never scroll sideways. */
+.panel.tw td .btn,.tw td .btn,.hit .btn,.panel.tw td .pill,.tw td .pill,.hit .pill{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-height:2.25rem;min-width:6.5rem;padding:.3rem .9rem;font-size:.82rem;line-height:1.2;text-align:center}
+.tw td .pill,.hit .pill{font-weight:700;white-space:nowrap}
+.tw table[data-stack] tr{grid-template-columns:repeat(auto-fill,minmax(min(10rem,100%),1fr))}
+.tw:has(table[data-stack]){overflow-x:hidden}
+.tw>table[data-stack][data-stack]{min-width:0;width:100%}
+.tw table[data-stack] td{overflow-wrap:anywhere}
+.tw table[data-stack] td .btn,.tw table[data-stack] td .pill{max-width:100%;white-space:normal}
+
+@media(max-width:700px){
+  /* label on the left, value on the right; actions on their own full-width line */
+  .tw table[data-stack] tr{grid-template-columns:minmax(0,1fr);gap:0;padding:var(--sp-2) var(--sp-4)}
+  .tw table[data-stack] td{display:grid;grid-template-columns:minmax(5.5rem,36%) minmax(0,1fr);gap:var(--sp-3);align-items:center;grid-column:auto!important;padding:.6rem 0!important;border-top:1px solid var(--line)}
+  .tw table[data-stack] td:first-child{border-top:0}
+  .tw table[data-stack] td::before{margin:0}
+  .tw table[data-stack] td[data-label=""]{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+  .tw table[data-stack] td[data-label=""]::before{display:none!important}
+  .tw table[data-stack] td[data-label=""] .btn,.tw table[data-stack] td[data-label=""] .row{flex:1 1 7rem}
+  .tw table[data-stack] td .row{display:flex;flex-wrap:wrap;gap:var(--sp-2);min-width:0}
+  .tw table[data-stack] td .row>.btn,.tw table[data-stack] td .row>a.btn{flex:1 1 7rem}
+  .tw table[data-stack] td .btn+.btn{margin-left:0}
+  .tw table[data-stack] td:not([data-label=""])>.btn,.tw table[data-stack] td:not([data-label=""])>.pill,.tw table[data-stack] td:not([data-label=""])>a.btn{width:100%}
+  /* dashboard lists: text on top, status and button on one even line */
+  .hit{flex-direction:column;align-items:stretch;gap:var(--sp-2)}
+  .hit>.row,.dash .hit .row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-2)}
+  .hit>.row .btn{margin-left:auto}
+}
+
+/* ---- top bar on phones: one tidy grid under the navigation ---- */
+@media(max-width:40rem){
+  .top{align-items:stretch;gap:var(--sp-3)}
+  .who{display:grid;grid-template-columns:minmax(0,1fr) auto auto minmax(0,1fr);align-items:center;gap:var(--sp-2);width:100%;margin-left:0}
+  .who>*{min-width:0}
+  .who .btn.cta{grid-column:1/-1;margin-right:0}
+  .who .btn,.who .btn.cta{width:100%;min-height:2.75rem;justify-content:center}
+  .who .theme-toggle{width:2.75rem;height:2.75rem}
 }
 /*@APP:END*/
