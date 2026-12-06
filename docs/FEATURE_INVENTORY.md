@@ -150,13 +150,13 @@ A "Notifications" tab (group Overview) lists the latest 50 business notification
 
 ## B. Gaps against the master prompt (nothing below exists in the code today)
 
-- Organisations: first version done (A7). Remaining: staff view of organisations in the admin console, notifying all relevant contacts (emails still go to the record owner), moving an existing separate account into an organisation, per-contact notification choices.
-- Warranty/AMC gaps: AMC and warranty reminders: see A5. Customers can now raise a claim themselves (A10); still no claim photos or reopening. Records are created by staff only. (The warranty/AMC records themselves now exist: see the Warranty & AMC section below.)
-- Procurement: tracking per order exists since migration 020 (staff only). Still missing: supplier purchase-order documents, receipt against stock, and a supplier price history.
-- Reports: sales, gross margin, RFQ conversion, outstanding payments, fulfilment and a GST totals summary exist since this branch. Product performance and supplier performance were added later (see A8). Still missing: AMC renewals, saved or exported reports.
+- Organisations: first version done (A7), staff view (A13), notifications to all relevant contacts (A9) and per-person email choices (A15). Remaining: moving an existing separate account into an organisation.
+- Warranty/AMC: records, reminders (A5), customer-raised claims (A10), claim timeline and reopening a resolved claim (merged after A10; see the roadmap). Remaining: claim photos. Warranty and AMC records are still created by staff only.
+- Procurement: per-order tracking (migration 020), supplier on-time dispatch from recorded actual dates and Overview tiles for procurement readers (merged after A8; see the roadmap). Remaining: supplier purchase-order documents, receipt against stock, a supplier price history.
+- Reports: sales, gross margin, RFQ conversion, outstanding payments, fulfilment, GST totals, product and supplier performance (A8), AMC due in 60 days, CSV download of reports (A16) and of the orders register (A17). Remaining: saved report definitions and scheduled delivery; an invoice-level (line and GST) register.
 - Margin calculator exists (internal, finance only). Costs are entered excluding GST; input tax credit is not modelled.
 - SMB network assessment workflow beyond the existing "Book a free network audit" form.
-- Notifications centre and AMC reminders.
+- Notifications centre (an in-portal inbox). AMC reminders by email exist (A5); email choices exist (A15).
 - SEO assets: added on the SEO branch, injected at serve time from `PUBLIC_URL`: canonical URLs, Open Graph and Twitter card tags, Organization/WebSite structured data (name, address and phone that are already in the footer; no ratings, reviews or prices), `sitemap.xml` (storefront and six policy pages), `robots.txt` with a Sitemap line. Limit: the storefront is a single page with `#` routes, so individual products have no crawlable URL of their own; fixing that needs server-rendered product pages (a separate, larger change).
 
 - Solution engineering platform (branch `feature/solution-engine`): lead register, requirements, MECE classification, problem-resolution matrix, CRS approval, survey, BOM, technical review, customer approval, RFQ conversion, framework administration. See `docs/SOLUTION_ENGINE.md`.
