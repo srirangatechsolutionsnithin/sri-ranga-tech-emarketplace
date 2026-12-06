@@ -6,7 +6,7 @@ import { config } from './config.js';
 // `cat` marks optional mail: 'progress' (status updates) or 'reminders' (expiry / renewal). A person who switched that category off in their
 // email preferences is skipped; mail without a category (receipts, quotations, security, invitations) is always queued.
 export const queueMail = (c, { to, subject, body, link = null, key = null, cat = null }) =>
-  c.query(`INSERT INTO outbox(to_email,subject,body,link,dedupe_key) SELECT $1,$2,$3,$4,$5
+  c.query(`INSERT INTO outbox(to_email,subject,body,link,dedupe_key,inbox) SELECT $1,$2,$3,$4,$5,true
     WHERE NOT EXISTS (SELECT 1 FROM email_preferences p JOIN users u ON u.id=p.user_id WHERE lower(u.email)=lower($1) AND CASE $6::text WHEN 'progress' THEN NOT p.progress WHEN 'reminders' THEN NOT p.reminders ELSE false END)
     ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING`, [to, subject, body, link, key, cat]);
 
