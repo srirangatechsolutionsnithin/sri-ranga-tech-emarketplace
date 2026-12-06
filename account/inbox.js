@@ -4,10 +4,16 @@
   if (typeof VIEWS === 'undefined' || typeof TABS === 'undefined') return;
   TABS.inbox = 'Notifications';
   // Unread count on the nav button: a data attribute drawn by CSS, plus an accessible name (pseudo-element text is not announced).
-  const badge = n => { const b = document.querySelector('#nav [data-tab=inbox]'); if (!b) return; if (n > 0) { b.dataset.unread = n > 99 ? '99+' : String(n); b.setAttribute('aria-label', `Notifications, ${n} unread`); } else { delete b.dataset.unread; b.removeAttribute('aria-label'); } };
+  // Other scripts (trust.js, shell.js) rebuild or reorder the tab bar after start-up, which would drop the badge, so it is re-applied on every change of the bar.
+  let last = null;
+  const badge = n => { last = n; const b = document.querySelector('#nav [data-tab=inbox]'); if (!b) return; if (n > 0) { b.dataset.unread = n > 99 ? '99+' : String(n); b.setAttribute('aria-label', `Notifications, ${n} unread`); } else { delete b.dataset.unread; b.removeAttribute('aria-label'); } };
   const refresh = () => api('GET', '/me/notifications').then(d => badge(d.unread)).catch(() => {});
   const nav = document.querySelector('#nav');
-  if (nav) { const w = () => { if (nav.querySelector('[data-tab=inbox]')) { refresh(); mo.disconnect(); } }, mo = new MutationObserver(w); mo.observe(nav, { childList: true }); w(); nav.addEventListener('click', e => { if (e.target.closest('[data-tab]') && !e.target.closest('[data-tab=inbox]')) setTimeout(refresh, 300); }); }
+  if (nav) {
+    const w = () => { if (!nav.querySelector('[data-tab=inbox]')) return; if (last === null) refresh(); else badge(last); };
+    new MutationObserver(w).observe(nav, { childList: true }); w();
+    nav.addEventListener('click', e => { if (e.target.closest('[data-tab]') && !e.target.closest('[data-tab=inbox]')) setTimeout(refresh, 300); });
+  }
   const rel = l => { try { const u = new URL(l, location.href); return u.origin === location.origin && u.hash ? u.hash : ''; } catch { return ''; } };
   VIEWS.inbox = async () => {
     const d = await api('GET', '/me/notifications'), v = $('#view');
