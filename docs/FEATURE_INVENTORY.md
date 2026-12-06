@@ -156,7 +156,7 @@ A "Notifications" tab (group Overview) lists the latest 50 business notification
 - Reports: sales, gross margin, RFQ conversion, outstanding payments, fulfilment, GST totals, product and supplier performance (A8), AMC due in 60 days, CSV download of reports (A16) and of the orders register (A17). Remaining: saved report definitions and scheduled delivery; an invoice-level (line and GST) register.
 - Margin calculator exists (internal, finance only). Costs are entered excluding GST; input tax credit is not modelled.
 - SMB network assessment workflow beyond the existing "Book a free network audit" form.
-- Notifications centre (an in-portal inbox). AMC reminders by email exist (A5); email choices exist (A15).
+- Notifications: an in-portal inbox exists (A19; an unread badge on the tab is still missing). AMC reminders by email exist (A5); email choices exist (A15).
 - SEO assets: added on the SEO branch, injected at serve time from `PUBLIC_URL`: canonical URLs, Open Graph and Twitter card tags, Organization/WebSite structured data (name, address and phone that are already in the footer; no ratings, reviews or prices), `sitemap.xml` (storefront and six policy pages), `robots.txt` with a Sitemap line. Limit: the storefront is a single page with `#` routes, so individual products have no crawlable URL of their own; fixing that needs server-rendered product pages (a separate, larger change).
 
 - Solution engineering platform (branch `feature/solution-engine`): lead register, requirements, MECE classification, problem-resolution matrix, CRS approval, survey, BOM, technical review, customer approval, RFQ conversion, framework administration. See `docs/SOLUTION_ENGINE.md`.
