@@ -12,10 +12,13 @@ test('Notifications tab lists, links and marks as read', async () => {
     w.fetch = (u, o = {}) => fetch(new URL(u, app.base), { ...o, headers: { ...(o.headers || {}), cookie: c.cookie } }); w.scrollTo = () => {}; w.Element.prototype.scrollIntoView = () => {}; } });
   try {
     const d = dom.window.document, wait = async fn => { for (let i = 0; i < 240; i++) { const v = fn(); if (v) return v; await new Promise(r => setTimeout(r, 25)); } throw new Error('timeout'); };
-    await wait(() => d.querySelector('#nav [data-tab=inbox]')); d.querySelector('#nav [data-tab=inbox]').click();
+    const tab = await wait(() => d.querySelector('#nav [data-tab=inbox]'));
+    await wait(() => tab.dataset.unread === '1'); assert.equal(tab.getAttribute('aria-label'), 'Notifications, 1 unread', 'badge on load, with an accessible name');
+    tab.click();
     await wait(() => /Order update UI-1/.test(d.querySelector('#view').textContent)); assert.match(d.querySelector('#view').textContent, /New/); assert.match(d.querySelector('#view').textContent, /Line two/);
     assert.equal(d.querySelector('#view a[href="#orders"]')?.textContent, 'Open');
     for (let i = 0; i < 80 && (await c.req('GET', '/api/v1/me/notifications')).body.unread; i++) await new Promise(r => setTimeout(r, 50));
     assert.equal((await c.req('GET', '/api/v1/me/notifications')).body.unread, 0, 'opening the tab marked it read');
+    await wait(() => !tab.dataset.unread); assert.equal(tab.getAttribute('aria-label'), null, 'badge cleared once read');
   } finally { dom.window.close(); }
 });
