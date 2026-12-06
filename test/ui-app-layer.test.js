@@ -13,3 +13,26 @@ test('every tab sits in a nav group (no orphan buttons)', () => {
 test('solution and requirements screens use the shared components, not ad-hoc markup', () => {
   for (const f of ['admin/solution.js', 'account/requirements.js']) { const s = read(f); assert.ok(!/panel tw mt-16/.test(s), f + ' still uses the old table panel'); assert.ok(!/onclick=|<script/.test(s), f + ' must be CSP-safe'); }
 });
+
+// Regression guards for the phone layout bugs (stacked tables clipped, ragged top bar, off-centre logo pencil).
+test('stacked tables never keep the 36rem table minimum and never scroll sideways', () => {
+  for (const f of ['account/account.css', 'admin/admin.css']) {
+    const c = read(f);
+    assert.match(c, /\.tw>table\[data-stack\]\[data-stack\]\{min-width:0;width:100%\}/, `${f}: stacked table must override the 36rem minimum`);
+    assert.match(c, /\.tw:has\(table\[data-stack\]\)\{overflow-x:hidden\}/, `${f}: stacked cards must not scroll sideways`);
+    assert.match(c, /grid-template-columns:repeat\(auto-fill,minmax\(min\(10rem,100%\),1fr\)\)/, `${f}: card columns must be able to shrink`);
+    assert.match(c, /@media\(max-width:700px\)\{[^]*?grid-template-columns:minmax\(5\.5rem,36%\) minmax\(0,1fr\)/, `${f}: phone cards are label/value rows`);
+  }
+});
+test('status pills and cell buttons share one height; phone top bar is a grid', () => {
+  for (const f of ['account/account.css', 'admin/admin.css']) {
+    const c = read(f);
+    assert.match(c, /\.hit \.pill\{box-sizing:border-box;[^}]*min-height:2\.25rem;min-width:6\.5rem/);
+    assert.match(c, /@media\(max-width:40rem\)\{[^]*?\.who\{display:grid;grid-template-columns:minmax\(0,1fr\) auto auto minmax\(0,1fr\)/, `${f}: phone top bar grid`);
+  }
+});
+test('the logo pencil is a centred grid badge that beats the generic span rule', () => {
+  const c = read('account/account.css');
+  assert.match(c, /\.pro-hd span\.pro-pen\{[^}]*display:grid;place-items:center[^}]*margin:0/);
+  assert.match(c, /\.pro-hd span\.pro-pen svg\{display:block;/);
+});
