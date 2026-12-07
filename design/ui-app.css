@@ -188,3 +188,16 @@ fieldset.chk .muted{margin-top:var(--sp-1)}
 .cls-alt .btn{min-height:2rem;padding-block:.15rem}
 .cls-actions{padding-top:var(--sp-4);border-top:1px solid var(--line)}
 @media (max-width:700px){.panel.cls{padding:var(--sp-4)}.cls-actions .btn{flex:1 1 9rem}}
+
+/* ---- spacing safety net: blocks and control groups that follow each other never touch (all consoles). An explicit .mt-* utility on the element still wins. ---- */
+:where(#view,.panel,dialog,.callout,details,.cls-box,.glass)>:is(.row,.form,.grid,.tw,.callout,.panel,.glass,table,pre,ul,ol,dl,p,details,fieldset,blockquote,hr,h3,h4,.btn,button)+:is(.row,.form,.grid,.tw,.callout,.panel,.glass,table,pre,details,fieldset,blockquote):not([class*="mt-"]){margin-top:var(--sp-4)}
+:where(#view,.panel,dialog,.callout,details,.cls-box,.glass)>:is(.row,.form,.grid,.tw,.callout,.panel,.glass,table,pre,details,fieldset,blockquote,.btn,button)+p:not([class*="mt-"]),
+:where(#view,.panel,dialog,.callout,details,.cls-box,.glass)>:is(.row,.form,.grid,.tw,.callout,.panel,.glass,table,pre,details,fieldset,blockquote,.btn,button)+:is(ul,ol,dl):not([class*="mt-"]){margin-top:var(--sp-3)}
+:where(#view,.panel,dialog,.callout,details,.cls-box,.glass)>p+:is(ul,ol,dl):not([class*="mt-"]){margin-top:var(--sp-2)}
+:where(#view,.panel,dialog)>.row+.row:not([class*="mt-"]){margin-top:var(--sp-3)}
+:where(#view,.panel,dialog)>:is(.btn,button)+:is(.btn,button){margin-inline-start:var(--sp-2)}
+/* controls that sit in running text or a cell rather than in a .row */
+:is(p,li,td,dd,label)>:is(.btn,button,.pill,select,input:not([type=checkbox]):not([type=radio]))+:is(.btn,button,.pill,select){margin-inline-start:var(--sp-2)}
+:is(p,li,td,dd)>:is(.pill,.chip)+:is(a,strong,em):not(.btn){margin-inline-start:var(--sp-2)}
+:is(h2,h3)>:is(.pill,.chip){margin-inline-start:var(--sp-3);vertical-align:middle}
+:where(#view,.panel,dialog,.callout,details,.cls-box,.glass)>:is(.row,.form,.grid,.tw,.callout,table,pre,ul,ol,dl,p,details,fieldset,blockquote)+:is(.btn,button):not([class*="mt-"]){margin-top:var(--sp-3)}
