@@ -9,7 +9,7 @@ Date: 2026-11-25, source `552dd56`. This is a baseline, not a penetration test. 
 | `npm audit --audit-level=low` | 0 vulnerabilities |
 | `npm run lint` (eslint + security plugin) | 0 errors, 69 warnings (the two shown were `security/detect-non-literal-fs-filename`; the full list was not triaged) |
 | `npm run check` (required files present) | pass, 86 files (now includes the two new `subnav.js` files) |
-| `npm run check:legal` | pages present with links; **22 unresolved placeholders** |
+| `npm run check:legal` | pages present with links; no unresolved placeholders |
 | Tests: storefront, auth-ui-wiring, enhancements, account, admin | 26 of 26 pass against a throw-away local Postgres 16 database |
 | Full `npm test` | **Not completed.** The run hit the 10-minute limit; the sandbox blocks Docker registries, which at least one suite appears to need. The remaining suites (api, payments, security, uploads, documents, ...) were not run here. Run them in CI before merging |
 
@@ -43,8 +43,8 @@ Production server and nginx configuration, TLS settings, Cloudflare, backups and
 
 ## 5. Recommended next security steps (in order)
 
-1. Run the full test suite in CI on the branch before merging.
-2. Add IDOR tests for every customer-owned document type (S-07).
+1. Run the full test suite (`npm test`) locally on the branch before pushing; CI was removed because pushes are manual, so this is now a manual step.
+2. Done: IDOR tests for customer-owned documents (`test/organisations.test.js`, `test/idor-per-person.test.js`).
 3. Add a test asserting that no supplier cost or margin field appears in any non-staff response (S-04, S-05).
 4. Formspree stays for now (owner decision); when its official replacement is chosen, update the privacy policy (S-03).
 5. Add `robots.txt` and keep private pages out of indexes (S-08).

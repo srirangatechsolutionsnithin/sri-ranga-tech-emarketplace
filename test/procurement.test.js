@@ -1,5 +1,5 @@
 // Internal procurement: staff-only, role-gated, validated, audited; nothing about suppliers or purchase cost reaches customers.
-import test, { before, after } from 'node:test'; import assert from 'node:assert/strict';
+import test, { before, after } from 'node:test'; import assert from 'node:assert/strict'; import { execFileSync } from 'node:child_process';
 process.env.PAYMENT_WEBHOOK_SECRET = 'test-webhook-secret-0123456789abcdef'; process.env.AUTH_RATE_MAX = '1000';
 const { boot, Client } = await import('./helpers.js'); const { pool } = await import('../src/db.js');
 let app; before(async () => { app = await boot(); }); after(async () => { await app.close(); });
@@ -41,6 +41,14 @@ test('procurement rows are role-gated, validated and audited', async () => {
   // a cancelled order accepts no new procurement
   await pool.query(`UPDATE orders SET status='cancelled' WHERE id=$1`, [oid]); assert.equal((await om.req('POST', base, { note: 'late' })).status, 409);
   await pool.query(`UPDATE orders SET status='confirmed' WHERE id=$1`, [oid]);
+  // supplier purchase order PDF: staff only, needs a supplier, carries purchase cost and no customer data
+  const po = `/api/v1/admin/procurement/${id}/po.pdf`, getPo = async c => { const r = await fetch(app.base + po, { headers: c.cookie ? { cookie: c.cookie } : {} }); return { r, buf: Buffer.from(await r.arrayBuffer()) }; };
+  for (const c of [cust, qm, sales, eng, pm]) assert.equal((await getPo(c)).r.status, 403); assert.equal((await getPo(A())).r.status, 401);
+    const pp = await getPo(fin); assert.equal(pp.r.status, 200); assert.equal(pp.r.headers.get('content-type'), 'application/pdf'); assert.equal(pp.buf.subarray(0, 4).toString(), '%PDF');
+  assert.equal((await getPo(om)).r.headers.get('cache-control'), 'private, no-store');
+  assert.equal((await om.req('GET', '/api/v1/admin/procurement/00000000-0000-0000-0000-000000000000/po.pdf')).status, 404); assert.equal((await om.req('GET', '/api/v1/admin/procurement/not-a-uuid/po.pdf')).status, 404);
+  try { const t = execFileSync('pdftotext', ['-layout', '-', '-'], { input: pp.buf }).toString(); for (const x of ['Purchase Order', MARK.vendor, MARK.po, 'GRAND TOTAL', 'Acknowledgement', '29AVWPN4693B1ZW']) assert.ok(t.includes(x), x); assert.ok(!t.includes('PR Co') && !t.includes('pr-c@x.in'), 'no customer data'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  const noV = (await om.req('POST', base, { note: 'no supplier yet' })).body.id; assert.equal((await om.req('GET', `/api/v1/admin/procurement/${noV}/po.pdf`)).status, 409);
 
   // ---- no supplier or cost data in anything a customer, the public or an uncleared staff role can fetch ----
   const sweep = async (c, paths, label) => { for (const p of paths) { const r = await c.req('GET', p); assert.equal(r.status, 200, `${label} ${p} -> ${r.status}`); const raw = JSON.stringify(r.body ?? ''); for (const m of [MARK.vendor, MARK.sku, MARK.po, MARK.note, String(MARK.cost), 'SUP-TRK-1']) assert.ok(!raw.includes(m), `${label} ${p} leaked ${m}`); assert.ok(!keysOf(r.body).some(k => KEYS.test(k)), `${label} ${p} exposes a supplier/cost key: ${keysOf(r.body).filter(k => KEYS.test(k))}`); } };
