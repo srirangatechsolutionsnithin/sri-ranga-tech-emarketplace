@@ -43,7 +43,9 @@
   };
   const warDetail = async id => {
     const x = (await api('GET', '/admin/service/warranties')).items.find(i => i.id === id); if (!x) throw new Error('not_found'); const d = $('#dlg'), wr = canWrite();
+    let ph = []; if (x.claim_status !== 'none') { try { ph = (await api('GET', '/admin/service/warranties/' + id + '/claim-photos')).items; } catch { ph = []; } }
     d.innerHTML = `<h3>${esc(x.product_name)}</h3><p>${esc(x.customer)} · serial ${esc(x.serial_number || '–')} · ${esc(x.warranty_start)} to ${esc(x.warranty_end)}</p><p class="muted">${esc(x.manufacturer_info || '')}</p>
+      ${ph.length ? `<p><strong>Customer photos:</strong> ${ph.map(f => `<a target="_blank" rel="noopener" href="/api/v1/files/${esc(f.id)}">${esc(f.name)}</a>`).join(' · ')}</p>` : ''}
       ${x.claim_description ? `<p><strong>Customer's claim${x.claimed_at ? ' (' + esc(new Date(x.claimed_at).toLocaleDateString('en-IN')) + ')' : ''}:</strong> ${esc(x.claim_description)}</p>` : ''}
       ${wr ? `<div class="form"><label>Claim status<select id="sw-cs">${opts(WS, x.claim_status)}</select></label><label>Internal claim note (staff only)<input id="sw-cn" maxlength="2000" value="${esc(x.claim_note || '')}"></label></div><div class="row mt-12"><button class="btn s" data-sv="wsave" data-id="${esc(x.id)}">Save</button></div>` : `<p>Claim: ${pill(x.claim_status)} ${esc(x.claim_note || '')}</p>`}<div class="row mt-16"><button class="btn o" data-close>Close</button></div>`;
     if (!d.open) openDlg(d);

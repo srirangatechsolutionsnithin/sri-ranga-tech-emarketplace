@@ -644,6 +644,7 @@ export function createApp() {
     if (!ok && f.kind === 'po') ok = can(req.user.role, 'order:read') || (await scoped(req, 'order:read')).includes(f.owner_id); // an organisation's purchase orders are visible to members whose role may see orders
     if (!ok && f.kind === 'datasheet') ok = can(req.user.role, 'product:read');
     if (!ok && f.kind === 'requirement') ok = can(req.user.role, 'solution:read') || !!(await pool.query(`SELECT 1 FROM requirement_files rf JOIN requirements r ON r.id=rf.requirement_id WHERE rf.file_id=$1 AND rf.added_by = ANY($2::uuid[]) AND r.user_id = ANY($2::uuid[])`, [f.id, await scoped(req, 'rfq:read')])).rowCount; // evidence a customer uploaded stays visible to their organisation; staff need solution:read
+    if (!ok && f.kind === 'warranty_claim') ok = can(req.user.role, 'service:read') || !!(await pool.query('SELECT 1 FROM warranty_claim_files wf JOIN warranty_records w ON w.id=wf.warranty_id WHERE wf.file_id=$1 AND w.user_id = ANY($2::uuid[])', [f.id, await scoped(req, 'service:read', false)])).rowCount;
     if (!ok && f.kind === 'ticket') ok = can(req.user.role, 'ticket:read') || !!(await pool.query('SELECT 1 FROM ticket_files tf JOIN tickets t ON t.id=tf.ticket_id WHERE tf.file_id=$1 AND t.user_id = ANY($2::uuid[])', [f.id, await scoped(req, 'ticket:read')])).rowCount;
     ok ? await sendFile(res, f) : fail(res, 404, 'not_found');
   }));
@@ -1000,6 +1001,27 @@ export function createApp() {
       return { code: 200 };
     });
     r.code === 200 ? res.json({ claim_status: 'claimed' }) : fail(res, r.code, r.error);
+  }));
+  // Photos on a warranty claim: the owner (or a member whose role may manage service records) adds PNG/JPEG evidence once a claim exists; staff read it.
+  const claimPhotos = async wid => (await pool.query('SELECT f.id,f.name,f.size_bytes,wf.created_at FROM warranty_claim_files wf JOIN files f ON f.id=wf.file_id WHERE wf.warranty_id=$1 ORDER BY wf.created_at,f.id', [wid])).rows;
+  app.get(`${V}/warranties/:id/claim-photos`, auth, ah(async (req, res) => {
+    if (!uid.safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    if (!(await pool.query('SELECT 1 FROM warranty_records WHERE id=$1 AND user_id = ANY($2::uuid[])', [req.params.id, await scoped(req, 'service:read', false)])).rowCount) return fail(res, 404, 'not_found');
+    res.json({ items: await claimPhotos(req.params.id) });
+  }));
+  app.post(`${V}/warranties/:id/claim-photos`, auth, rawUpload, ah(async (req, res) => {
+    if (!uid.safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    if (!(await mayDo(req, 'service:write'))) return fail(res, 403, 'forbidden');
+    const w = (await pool.query('SELECT id,claim_status FROM warranty_records WHERE id=$1 AND user_id = ANY($2::uuid[])', [req.params.id, await scoped(req, 'service:read', false)])).rows[0]; if (!w) return fail(res, 404, 'not_found');
+    if (w.claim_status === 'none') return fail(res, 409, 'no_claim');
+    if (Number((await pool.query('SELECT count(*) c FROM warranty_claim_files WHERE warranty_id=$1', [w.id])).rows[0].c) >= 5) return fail(res, 409, 'too_many_photos');
+    const f = await ingest(req, res, { kind: 'warranty_claim', allowed: ['png', 'jpeg'], ownerId: req.user.id, bind: async (c, id) => { await c.query('INSERT INTO warranty_claim_files(file_id,warranty_id) VALUES($1,$2)', [id, w.id]); await audit(c, req.user.id, 'warranty.claim_photo', 'warranty', w.id, { file: id }); } });
+    if (f) res.status(201).json({ id: f.id, name: f.name });
+  }));
+  app.get(`${V}/admin/service/warranties/:id/claim-photos`, need('service:read'), ah(async (req, res) => {
+    if (!uid.safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    if (!(await pool.query('SELECT 1 FROM warranty_records WHERE id=$1', [req.params.id])).rowCount) return fail(res, 404, 'not_found');
+    res.json({ items: await claimPhotos(req.params.id) });
   }));
   // A customer may reopen a resolved claim while the warranty is still running, with a new description, at most twice. Rejected claims are not reopened here: that is a dispute for staff.
   app.post(`${V}/warranties/:id/reopen`, auth, ah(async (req, res) => {

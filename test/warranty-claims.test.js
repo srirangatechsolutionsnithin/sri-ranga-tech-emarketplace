@@ -81,3 +81,20 @@ test('a resolved claim can be reopened by its owner while the warranty runs, at 
   const ended = await warranty('wr-a@x.in', -5); await pool.query(`UPDATE warranty_records SET claim_status='resolved' WHERE id=$1`, [ended]);
   assert.equal((await reopen(c, ended)).body.error, 'warranty_expired');
 });
+
+test('claim photos: owner only, needs a claim, PNG/JPEG only, at most five, staff can read, others get 404', async () => {
+  const c = A(), other = A(), staff = A(), sales = A(); await c.loginCustomer('wp-a@x.in', 'Wp Co'); await other.loginCustomer('wp-b@x.in', 'Wq Co'); await staff.loginStaff('wp-s@sri.in', 'support_engineer'); await sales.loginStaff('wp-x@sri.in', 'sales_manager');
+  const id = await warranty('wp-a@x.in'), base = `/api/v1/warranties/${id}/claim-photos`;
+  const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64, 1)]), PDF = Buffer.from('%PDF-1.4\n%test\n'), JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, 2)]);
+  const up = (cl, body, p = base) => fetch(app.base + p, { method: 'POST', body, headers: { 'content-type': 'application/octet-stream', cookie: cl.cookie, 'x-csrf-token': cl.csrf, 'x-filename': 'damage.png' } });
+  assert.equal((await up(c, PNG)).status, 409, 'no photos before a claim exists'); assert.equal((await claim(c, id)).status, 200);
+  assert.equal((await up(other, PNG)).status, 404, 'another customer cannot attach'); assert.equal((await up(c, PNG, `/api/v1/warranties/${U}/claim-photos`)).status, 404); assert.equal((await up(c, PNG, '/api/v1/warranties/not-a-uuid/claim-photos')).status, 404);
+  assert.equal((await up(c, PDF)).status, 415, 'only pictures'); assert.equal((await up(c, Buffer.alloc(0))).status, 400);
+  const ok = await up(c, PNG); assert.equal(ok.status, 201); const fid = (await ok.json()).id; assert.equal((await up(c, JPG)).status, 201);
+  const mine = (await c.req('GET', base)).body.items; assert.equal(mine.length, 2); assert.equal((await other.req('GET', base)).status, 404);
+  const dl = async cl => fetch(app.base + `/api/v1/files/${fid}`, { headers: { cookie: cl.cookie } });
+  assert.equal((await dl(c)).status, 200); assert.equal((await dl(other)).status, 404, 'another customer cannot download'); assert.equal((await dl(staff)).status, 200, 'service staff can');
+  assert.equal((await staff.req('GET', `/api/v1/admin/service/warranties/${id}/claim-photos`)).body.items.length, 2); assert.equal((await c.req('GET', `/api/v1/admin/service/warranties/${id}/claim-photos`)).status, 403);
+  for (let i = 0; i < 3; i++) assert.equal((await up(c, PNG)).status, 201); assert.equal((await up(c, PNG)).status, 409, 'at most five');
+  assert.equal((await pool.query(`SELECT count(*)::int n FROM audit_log WHERE action='warranty.claim_photo'`)).rows[0].n >= 5, true);
+});
