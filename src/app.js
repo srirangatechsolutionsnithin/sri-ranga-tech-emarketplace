@@ -953,7 +953,7 @@ export function createApp() {
     ]);
     const R = rupees, row = (type, x) => [type, x.number, x.d, x.against, x.buyer_name, x.buyer_gstin || 'Unregistered', x.pos, x.gst_bps / 100, R(x.taxable), R(x.cgst), R(x.sgst), R(x.igst), R(Number(x.taxable) + Number(x.cgst) + Number(x.sgst) + Number(x.igst))];
     const sum = (rows, k) => rows.reduce((t, x) => t + Number(x[k]), 0);
-    const lines = [['Sri Ranga eMarket GST sales register'], ['Period', from, to], ['Issued documents only. Credit notes are shown as their own rows and are not netted. This is not a GST return.'], [],
+    const lines = [['Sri Ranga Tech Emarket GST sales register'], ['Period', from, to], ['Issued documents only. Credit notes are shown as their own rows and are not netted. This is not a GST return.'], [],
       ['Type', 'Document no.', 'Date', 'Against invoice', 'Customer', 'Customer GSTIN', 'Place of supply (state code)', 'GST rate %', 'Taxable (INR)', 'CGST (INR)', 'SGST (INR)', 'IGST (INR)', 'Total (INR)'],
       ...inv.rows.map(x => row('Invoice', x)), ...cn.rows.map(x => row('Credit note', x)), [],
       ['Invoices total', '', '', '', '', '', '', '', R(sum(inv.rows, 'taxable')), R(sum(inv.rows, 'cgst')), R(sum(inv.rows, 'sgst')), R(sum(inv.rows, 'igst'))],
