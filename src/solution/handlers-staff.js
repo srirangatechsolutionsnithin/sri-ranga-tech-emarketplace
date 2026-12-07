@@ -60,7 +60,10 @@ export function staffHandlers({ pool, tx, audit, z, cy, rfqReceived, hasPerm }) 
       const rows = (await pool.query(`SELECT r.id,r.number,r.title,r.status,r.channel,r.created_at,r.updated_at,l.number lead_number,l.org_name,l.status lead_status FROM requirements r JOIN leads l ON l.id=r.lead_id ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY r.updated_at DESC LIMIT 200`, p)).rows;
       return { body: { requirements: rows } };
     },
-    async get({ params }) { const b = await bundle(pool, ensureId(params.id)); if (!b) throw notFound(); const fw = b.requirement.framework_id ? await pool.query('SELECT version,label,status FROM framework_versions WHERE id=$1', [b.requirement.framework_id]).then(r => r.rows[0]) : null; return { body: { ...b, framework: fw } }; },
+    async get({ params }) { const b = await bundle(pool, ensureId(params.id)); if (!b) throw notFound(); const fw = b.requirement.framework_id ? await pool.query('SELECT version,label,status FROM framework_versions WHERE id=$1', [b.requirement.framework_id]).then(r => r.rows[0]) : null; const fid = b.requirement.framework_id || b.classifications[0]?.framework_id || null;
+      // Classes a reviewer may pick from when changing a classification (code, name, layer only).
+      const classes = fid ? (await pool.query(`SELECT code,name,layer FROM problem_classes WHERE framework_id=$1 AND level=2 AND status<>'deprecated' ORDER BY code`, [fid])).rows : [];
+      return { body: { ...b, framework: fw, classes } }; },
     async createInternal({ user, body }) {
       const b = P(S.internal, body);
       return tx(async c => {
@@ -160,7 +163,7 @@ export function staffHandlers({ pool, tx, audit, z, cy, rfqReceived, hasPerm }) 
         const cl = (await c.query('SELECT * FROM classifications WHERE id=$1 AND requirement_id=$2 FOR UPDATE', [ensureId(params.cid), r.id])).rows[0]; if (!cl) throw notFound();
         const classes = (await c.query(`SELECT code,level FROM problem_classes WHERE framework_id=$1`, [cl.framework_id])).rows; const valid = new Set(classes.map(x => x.code));
         let status, final = null, sec = b.secondary_codes;
-        if (b.decision === 'accept') { final = cl.machine.primary?.code; if (!final) throw bad('nothing_to_accept', 'The engine proposed no class; choose "change" and name one.'); status = 'accepted'; }
+        if (b.decision === 'accept') { final = cl.machine.primary?.code || (cl.final_code && valid.has(cl.final_code) ? cl.final_code : null); if (!final) throw bad('nothing_to_accept', 'The engine proposed no class and none has been chosen yet; use "Change class" and pick one.'); status = 'accepted'; }
         else if (b.decision === 'change') { final = b.final_code; if (!final || !valid.has(final)) throw bad('unknown_class', 'final_code must be a class code in the framework version used.'); status = 'changed'; }
         else status = b.decision === 'reject' ? 'rejected' : 'needs_info';
         for (const s of sec) if (!valid.has(s)) throw bad('unknown_class', s);
