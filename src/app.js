@@ -804,7 +804,7 @@ export function createApp() {
     if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
     if (!(await pool.query('SELECT 1 FROM orders WHERE id=$1', [req.params.id])).rowCount) return fail(res, 404, 'not_found');
     const items = (await pool.query(`${PROC_SELECT} WHERE p.order_id=$1 ORDER BY p.created_at, p.id`, [req.params.id])).rows;
-    const out = { items, statuses: PROC_STATUSES }; if (can(req.user.role, 'procurement:write')) out.vendors = (await pool.query(`SELECT id,name FROM vendors WHERE status<>'inactive' ORDER BY name LIMIT 500`)).rows;
+    const out = { items, statuses: PROC_STATUSES, invoices: (await pool.query(`${SI_SELECT} WHERE p.order_id=$1 ORDER BY i.invoice_date, i.created_at`, [req.params.id])).rows }; if (can(req.user.role, 'procurement:write')) out.vendors = (await pool.query(`SELECT id,name FROM vendors WHERE status<>'inactive' ORDER BY name LIMIT 500`)).rows;
     res.json(out);
   }));
   app.post(`${V}/admin/orders/:id/procurement`, need('procurement:write'), ah(async (req, res) => {
@@ -820,6 +820,48 @@ export function createApp() {
       await audit(c, req.user.id, 'procurement.create', 'order', req.params.id, { procurement: id }); return { code: 201, id };
     });
     r.code === 201 ? res.status(201).json({ id: r.id }) : fail(res, r.code, r.error);
+  }));
+  // ---------- Supplier invoices and payables (staff only; same gating as procurement) ----------
+  const SI_SELECT = `SELECT i.id,i.procurement_id,p.order_id,i.vendor_id,v.name vendor_name,i.invoice_number,i.invoice_date::text invoice_date,i.due_date::text due_date,i.amount_paise,i.gst_paise,i.paid_on::text paid_on,i.payment_reference,i.note,i.created_at,
+    (i.paid_on IS NULL AND i.due_date IS NOT NULL AND i.due_date < (now() AT TIME ZONE 'Asia/Kolkata')::date) overdue FROM supplier_invoices i JOIN order_procurement p ON p.id=i.procurement_id LEFT JOIN vendors v ON v.id=i.vendor_id`;
+  const siF = { invoice_number: z.string().trim().min(1).max(120), invoice_date: ymd, due_date: ymd.optional(), amount_paise: z.number().int().min(0).max(100_000_000_000), gst_paise: z.number().int().min(0).max(100_000_000_000).optional(), note: z.string().trim().min(1).max(1000).optional() };
+  const siDup = e => e.code === '23505';
+  app.get(`${V}/admin/procurement/:id/invoices`, need('procurement:read'), ah(async (req, res) => {
+    if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    if (!(await pool.query('SELECT 1 FROM order_procurement WHERE id=$1', [req.params.id])).rowCount) return fail(res, 404, 'not_found');
+    res.json({ items: (await pool.query(`${SI_SELECT} WHERE i.procurement_id=$1 ORDER BY i.invoice_date, i.created_at`, [req.params.id])).rows });
+  }));
+  app.post(`${V}/admin/procurement/:id/invoices`, need('procurement:write'), ah(async (req, res) => {
+    const b = parse(z.object(siF).strict().refine(x => (x.gst_paise ?? 0) <= x.amount_paise, { message: 'gst_paise: cannot exceed amount_paise', path: ['gst_paise'] }).refine(x => !x.due_date || x.due_date >= x.invoice_date, { message: 'due_date: cannot be before invoice_date', path: ['due_date'] }), req.body, res); if (!b) return;
+    if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    try {
+      const r = await tx(async c => {
+        const p = (await c.query('SELECT vendor_id,status FROM order_procurement WHERE id=$1 FOR UPDATE', [req.params.id])).rows[0]; if (!p) return { code: 404, error: 'not_found' };
+        if (!p.vendor_id) return { code: 409, error: 'no_supplier' }; if (p.status === 'cancelled') return { code: 409, error: 'procurement_cancelled' };
+        const id = (await c.query('INSERT INTO supplier_invoices(procurement_id,vendor_id,invoice_number,invoice_date,due_date,amount_paise,gst_paise,note,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id', [req.params.id, p.vendor_id, b.invoice_number, b.invoice_date, b.due_date ?? null, b.amount_paise, b.gst_paise ?? 0, b.note ?? null, req.user.id])).rows[0].id;
+        await audit(c, req.user.id, 'supplier_invoice.create', 'procurement', req.params.id, { supplier_invoice: id }); return { code: 201, id };
+      });
+      r.code === 201 ? res.status(201).json({ id: r.id }) : fail(res, r.code, r.error);
+    } catch (e) { if (siDup(e)) return fail(res, 409, 'duplicate_invoice_number'); throw e; }
+  }));
+  const siPatch = z.object({ paid_on: ymd.nullable().optional(), payment_reference: z.string().trim().min(1).max(120).nullable().optional(), due_date: ymd.nullable().optional(), note: z.string().trim().min(1).max(1000).nullable().optional() }).strict();
+  app.patch(`${V}/admin/supplier-invoices/:id`, need('procurement:write'), ah(async (req, res) => {
+    const b = parse(siPatch, req.body, res); if (!b) return; const keys = Object.keys(b); if (!keys.length) return fail(res, 400, 'invalid_request', ['no fields to change']);
+    if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const r = await tx(async c => {
+      const cur = (await c.query('SELECT invoice_date::text invoice_date,due_date::text due_date,paid_on::text paid_on FROM supplier_invoices WHERE id=$1 FOR UPDATE', [req.params.id])).rows[0]; if (!cur) return { code: 404, error: 'not_found' };
+      const due = b.due_date !== undefined ? b.due_date : cur.due_date, paid = b.paid_on !== undefined ? b.paid_on : cur.paid_on;
+      if (due && due < cur.invoice_date) return { code: 400, error: 'due_before_invoice' }; if (paid && paid < cur.invoice_date) return { code: 400, error: 'paid_before_invoice' };
+      await c.query(`UPDATE supplier_invoices SET ${keys.map((k, n) => `${k}=$${n + 2}`).join(',')}, updated_at=now() WHERE id=$1`, [req.params.id, ...keys.map(k => b[k])]);
+      await audit(c, req.user.id, 'supplier_invoice.update', 'supplier_invoice', req.params.id, { fields: keys }); return { code: 200 };
+    });
+    r.code === 200 ? res.json({ ok: true }) : fail(res, r.code, r.error);
+  }));
+  // Payables: supplier invoices not yet paid, oldest due date first, with the totals.
+  app.get(`${V}/admin/payables`, need('procurement:read'), ah(async (req, res) => {
+    const items = (await pool.query(`${SI_SELECT} WHERE i.paid_on IS NULL ORDER BY i.due_date NULLS LAST, i.invoice_date LIMIT 500`)).rows;
+    const sum = a => a.reduce((t, x) => t + Number(x.amount_paise), 0);
+    res.json({ items, total_paise: sum(items), overdue_count: items.filter(x => x.overdue).length, overdue_paise: sum(items.filter(x => x.overdue)) });
   }));
   // Supplier purchase order PDF: every open line of this order placed with the same supplier. Staff only; carries purchase cost, never customer prices.
   app.get(`${V}/admin/procurement/:id/po.pdf`, need('procurement:read'), ah(async (req, res) => {
@@ -1070,6 +1112,7 @@ export function createApp() {
     // Supplier-side figures are internal: only roles that may read procurement receive them.
     if (can(req.user.role, 'procurement:read')) Object.assign(out, (await pool.query(`SELECT count(*) FILTER (WHERE status NOT IN ('received','cancelled'))::int procurement_open,
       count(*) FILTER (WHERE status IN ('pending','po_created','supplier_processing') AND expected_dispatch_date < (now() AT TIME ZONE 'Asia/Kolkata')::date)::int procurement_overdue FROM order_procurement`)).rows[0]);
+    if (can(req.user.role, 'procurement:read')) Object.assign(out, (await pool.query(`SELECT coalesce(sum(amount_paise) FILTER (WHERE paid_on IS NULL),0)::bigint payables_paise, count(*) FILTER (WHERE paid_on IS NULL AND due_date < (now() AT TIME ZONE 'Asia/Kolkata')::date)::int payables_overdue FROM supplier_invoices`)).rows[0]);
     res.json(out);
   }));
   app.get(`${V}/admin/rfqs/:id/quotations`, need('quotation:read'), ah(async (req, res) => { if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found'); res.json({ items: (await pool.query('SELECT id,number,revision,status,total_paise,valid_until,created_at,change_note,revision_note,responded_at FROM quotations WHERE rfq_id=$1 ORDER BY revision DESC', [req.params.id])).rows }); }));
