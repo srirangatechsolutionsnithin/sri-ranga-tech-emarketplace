@@ -38,6 +38,21 @@ test('procurement rows are role-gated, validated and audited', async () => {
   assert.equal((await om.req('PATCH', '/api/v1/admin/procurement/00000000-0000-0000-0000-000000000000', { note: 'x' })).status, 404);
   // audit trail exists and never carries the cost or supplier text
   const au = (await pool.query(`SELECT action, detail::text d FROM audit_log WHERE action LIKE 'procurement.%' ORDER BY id`)).rows; assert.ok(au.length >= 4); for (const a of au) assert.ok(!a.d.includes(String(MARK.cost)) && !a.d.includes(MARK.sku) && !a.d.includes(MARK.note));
+  // supplier invoices and payables: staff only, validated, audited, never in customer data
+  const sib = `/api/v1/admin/procurement/${id}/invoices`, inv = { invoice_number: 'SUP-INV-9001', invoice_date: '2026-12-01', due_date: '2026-12-05', amount_paise: 11800, gst_paise: 1800 };
+  for (const c of [cust, qm, sales, eng, pm]) { assert.equal((await c.req('GET', sib)).status, 403); assert.equal((await c.req('POST', sib, inv)).status, 403); assert.equal((await c.req('GET', '/api/v1/admin/payables')).status, 403); }
+  assert.equal((await A().req('GET', '/api/v1/admin/payables')).status, 401); assert.equal((await fin.req('GET', sib)).status, 200); assert.equal((await fin.req('POST', sib, inv)).status, 403); assert.equal((await aud.req('POST', sib, inv)).status, 403);
+  for (const b of [{}, { ...inv, amount_paise: -1 }, { ...inv, amount_paise: 1.5 }, { ...inv, gst_paise: 99999 }, { ...inv, due_date: '2026-11-01' }, { ...inv, invoice_date: 'x' }, { ...inv, surprise: 1 }]) assert.equal((await om.req('POST', sib, b)).status, 400, JSON.stringify(b));
+  assert.equal((await om.req('POST', '/api/v1/admin/procurement/00000000-0000-0000-0000-000000000000/invoices', inv)).status, 404);
+  const si = await om.req('POST', sib, inv); assert.equal(si.status, 201); assert.equal((await om.req('POST', sib, { ...inv, invoice_number: ' sup-inv-9001 ' })).status, 409); // same supplier, same number
+  const lst = (await fin.req('GET', sib)).body.items; assert.equal(lst.length, 1); assert.equal(lst[0].overdue, true); assert.equal(lst[0].vendor_name, MARK.vendor);
+  assert.equal((await om.req('GET', base)).body.invoices.length, 1);
+  const pay = (await fin.req('GET', '/api/v1/admin/payables')).body; assert.ok(pay.items.some(x => x.id === si.body.id)); assert.ok(pay.total_paise >= 11800); assert.ok(pay.overdue_count >= 1);
+  const st = (await fin.req('GET', '/api/v1/admin/stats')).body; assert.ok(Number(st.payables_paise) >= 11800); assert.ok(st.payables_overdue >= 1); assert.equal('payables_paise' in (await sales.req('GET', '/api/v1/admin/stats')).body, false);
+  const pi = `/api/v1/admin/supplier-invoices/${si.body.id}`; assert.equal((await fin.req('PATCH', pi, { paid_on: '2026-12-02' })).status, 403); assert.equal((await om.req('PATCH', pi, {})).status, 400); assert.equal((await om.req('PATCH', pi, { paid_on: '2026-11-01' })).status, 400);
+  assert.equal((await om.req('PATCH', pi, { paid_on: '2026-12-02', payment_reference: 'UTR123' })).status, 200); assert.equal((await fin.req('GET', sib)).body.items[0].overdue, false);
+  assert.ok(!(await fin.req('GET', '/api/v1/admin/payables')).body.items.some(x => x.id === si.body.id)); assert.equal((await om.req('PATCH', '/api/v1/admin/supplier-invoices/00000000-0000-0000-0000-000000000000', { note: 'x' })).status, 404);
+  const sau = (await pool.query(`SELECT detail::text d FROM audit_log WHERE action LIKE 'supplier_invoice.%'`)).rows; assert.equal(sau.length, 2); for (const a of sau) assert.ok(!a.d.includes('11800') && !a.d.includes('UTR123') && !a.d.includes('SUP-INV'));
   // a cancelled order accepts no new procurement
   await pool.query(`UPDATE orders SET status='cancelled' WHERE id=$1`, [oid]); assert.equal((await om.req('POST', base, { note: 'late' })).status, 409);
   await pool.query(`UPDATE orders SET status='confirmed' WHERE id=$1`, [oid]);
