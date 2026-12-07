@@ -7,6 +7,17 @@ const kwRe = k => new RegExp(`(?<![a-z0-9])${esc(k).replace(/\\-/g, '[- ]?').rep
 const num = v => { if (v === null || v === undefined || String(v).trim() === '') return null; const n = Number(String(v).replace(/,/g, '')); return Number.isFinite(n) ? n : null; };
 const quote = (text, m, w = 40) => text.slice(Math.max(0, m.index - w), Math.min(text.length, m.index + m[0].length + w)).replace(/\s+/g, ' ').trim();
 
+// ---------- Flexible wording (deterministic; no learning, no guessing). Exact phrases still score first; these only add weaker, labelled matches. ----------
+const FUNC = new Set('a an and are as at be been being but by for from had has have how i if in into is it its me my no not of on or our so than that the their them there these they this to too up us very was we were what when which while who will with would you your also just really quite lot lots many much some any all more most other such then here out over about around again still even only same own can could should need needs want wants please'.split(' '));
+// Words that say little about WHICH class a statement belongs to; ignored only by the weak last-resort suggestion.
+const GENERIC = new Set('issue issues problem problems system systems network networks office offices company business work works working using used keeps keep getting getting every time'.split(' '));
+// Plain-language variants of common words, so “laggy”, “crawling” or “sluggish” read as “slow”. Extended by framework parameters.synonyms.
+const BASE_ALIASES = { slow: ['slower', 'slowness', 'sluggish', 'laggy', 'lagging', 'lag', 'crawling', 'crawl'], drop: ['dropping', 'dropped', 'drops', 'disconnect', 'disconnects', 'disconnecting', 'disconnected', 'dropout', 'dropouts'], down: ['outage', 'outages', 'offline', 'unreachable'], latency: ['buffering', 'buffer', 'buffers', 'stuttering', 'stutter', 'stalling', 'stalls'], freeze: ['freezing', 'freezes', 'frozen', 'hanging', 'hangs', 'hung'], wifi: ['wlan'], camera: ['cameras', 'cctv'], threat: ['hack', 'hacked', 'hacking', 'breach', 'breached', 'compromised', 'attack', 'attacked', 'malware', 'virus', 'viruses'], backup: ['backups', 'restore', 'recovery'] };
+const stemW = w => w.length > 5 && /(?:ing|ed)$/.test(w) ? w.replace(/(?:ing|ed)$/, '') : w.length > 3 && /(?:es|s)$/.test(w) && !/ss$/.test(w) ? w.replace(/es$|s$/, '') : w;
+const aliasMap = syn => { const m = new Map(); for (const [canon, list] of Object.entries({ ...BASE_ALIASES, ...(syn || {}) })) for (const w of [canon, ...list]) m.set(stemW(String(w).toLowerCase()), stemW(String(canon).toLowerCase())); return m; };
+const toks = (text, al) => String(text || '').toLowerCase().replace(/wi[\s-]?fi/g, 'wifi').replace(/e-?mail/g, 'email').split(/[^a-z0-9]+/).filter(Boolean).map(w => { const st = stemW(w); return { raw: w, c: al.get(st) || al.get(w) || st }; });
+const sigToks = (text, al) => toks(text, al).filter(t => !FUNC.has(t.raw) && t.raw.length > 1);
+
 export const SOURCES = ['customer_provided', 'discovery_observation', 'survey_observation', 'verified_fact', 'assumption', 'unverified'];
 export const CONFIDENCE_NOTE = 'Confidence describes how well the evidence supports the classification. It is not proof of technical correctness and every classification needs human review.';
 
@@ -37,17 +48,41 @@ export function discoveryQuestions(refs, codes = []) {
 const answered = (a, k) => a && a[k] !== undefined && a[k] !== null && String(a[k]).trim() !== '';
 export const missingFor = (code, answers, refs) => (refs?.discovery_questions?.by_class?.[code] || []).filter(q => q.required && !answered(answers, q.key));
 
+// Words of the keyword found close together in the statement, in any order and with filler words between (“internet is very slow” ~ “slow internet”).
+function nearHit(kt, st, maxExtra = 3) {
+  if (!kt.length) return null; const pos = kt.map(t => st.flatMap((x, i) => x.c === t.c ? [i] : [])); if (pos.some(p => !p.length)) return null;
+  let best = null;
+  for (const a of pos[0]) { const used = new Set([a]); let ok = true; const chosen = [a];
+    for (const p of pos.slice(1)) { const c = p.filter(i => !used.has(i)).sort((x, y) => Math.abs(x - a) - Math.abs(y - a))[0]; if (c === undefined) { ok = false; break; } used.add(c); chosen.push(c); }
+    if (!ok) continue; const lo = Math.min(...chosen), hi = Math.max(...chosen), span = hi - lo; if (span > kt.length - 1 + maxExtra) continue;
+    if (!best || span < best.span) best = { lo, hi, span, key: [...chosen].sort((x, y) => x - y).join(',') }; }
+  return best;
+}
+
 // classes: level-2 problem_classes rows (code,name,layer,keywords,...). params: framework_versions.parameters.classification.
 export function classify({ text, answers = {}, classes, refs, params }) {
-  const cfg = { high_min_score: 4, low_max_score: 2, dominance_ratio: 1.5, secondary_min_score: 1, phrase_weight: 2, word_weight: 1, rules: [], ...(params || {}) };
+  const cfg = { high_min_score: 4, low_max_score: 2, dominance_ratio: 1.5, secondary_min_score: 1, phrase_weight: 2, word_weight: 1, near_factor: 0.75, weak_max_classes: 3, synonyms: {}, rules: [], ...(params || {}) };
   const l2 = classes.filter(c => c.level === 2 && c.status !== 'deprecated');
+  const al = aliasMap(cfg.synonyms);
+  const df = new Map(); for (const c of l2) for (const w of new Set([...(c.keywords || []), c.name].flatMap(k => sigToks(k, al).map(t => t.c)))) df.set(w, (df.get(w) || 0) + 1);
   const compiled = l2.map(c => ({ c, kws: (c.keywords || []).map(k => ({ k, re: kwRe(k), w: /[\s-]/.test(k) ? cfg.phrase_weight : cfg.word_weight })) }));
   const items = splitStatements(text).map((statement, i) => {
+    const stAll = toks(statement, al);
     const scores = compiled.map(({ c, kws }) => {
-      const hits = []; let score = 0;
-      for (const { k, re, w } of kws) { const m = re.exec(statement); if (m) { hits.push({ keyword: k, quote: quote(statement, m) }); score += w; } }
+      const hits = [], seenKeys = new Set(); let score = 0;
+      for (const { k, re, w } of kws) {
+        const m = re.exec(statement); if (m) { hits.push({ keyword: k, quote: quote(statement, m), match: 'exact' }); score += w; continue; }
+        const kt = sigToks(k, al); const nh = nearHit(kt, stAll); if (!nh || seenKeys.has(nh.key)) continue; seenKeys.add(nh.key);
+        const near = kt.length > 1; hits.push({ keyword: k, quote: stAll.slice(nh.lo, nh.hi + 1).map(x => x.raw).join(' '), match: near ? 'near' : 'variant' }); score += near ? w * cfg.near_factor : w;
+      }
       return { code: c.code, name: c.name, layer: c.layer, score, hits };
     }).filter(s => s.score > 0).sort((a, b) => b.score - a.score || a.code.localeCompare(b.code));
+    // Last resort: no keyword matched at all, but the statement shares at least two distinctive words with a class. Proposed as LOW confidence only.
+    if (!scores.length) {
+      const st = new Set(sigToks(statement, al).filter(t => !GENERIC.has(t.raw)).map(t => t.c).filter(w => w.length >= 4));
+      const weak = l2.map(c => { const words = new Set([...(c.keywords || []), c.name].flatMap(k => sigToks(k, al).filter(t => !GENERIC.has(t.raw)).map(t => t.c))); const common = [...st].filter(w => words.has(w) && (df.get(w) || 0) <= cfg.weak_max_classes); return { c, common }; }).filter(x => x.common.length >= 2).sort((a, b) => b.common.length - a.common.length || a.c.code.localeCompare(b.c.code));
+      for (const x of weak.slice(0, 3)) scores.push({ code: x.c.code, name: x.c.name, layer: x.c.layer, score: x.common.length * 0.5, hits: x.common.map(w => ({ keyword: w, quote: w, match: 'weak' })) });
+    }
     const fired = cfg.rules.filter(r => r.if_all.every(p => new RegExp(p, 'i').test(statement)));
     const asks = []; let primary = scores[0] || null; const extraSecondary = [];
     for (const r of fired) {
@@ -57,14 +92,22 @@ export function classify({ text, answers = {}, classes, refs, params }) {
       }
       if (r.alt) extraSecondary.push(r.alt); for (const a of r.also || []) extraSecondary.push(a); if (r.ask) asks.push(r.ask);
     }
-    if (!primary) return { item_no: i + 1, statement, primary: null, secondary: [], confidence: 'unclassified', explanation: { why: 'No taxonomy keyword matched this statement. A human must classify it or ask for clarification.', matched: [], alternatives: [], missing_facts: [], assumptions: ['No classification is assumed.'], rules_applied: [], note: CONFIDENCE_NOTE }, clarification_questions: ['Please describe what is not working, where it happens and since when.'] };
+    if (!primary) {
+      // Not classified, but give the reviewer a starting point: classes sharing at least one distinctive word with the statement (never auto-selected).
+      const sw = new Set(sigToks(statement, al).filter(t => !GENERIC.has(t.raw) && t.raw.length >= 3).map(t => t.c));
+      const near = l2.map(c => ({ c, common: [...new Set([...(c.keywords || []), c.name].flatMap(k => sigToks(k, al).filter(t => !GENERIC.has(t.raw)).map(t => t.c)))].filter(w => sw.has(w)) })).filter(x => x.common.length).sort((a, b) => b.common.length - a.common.length || a.c.code.localeCompare(b.c.code)).slice(0, 3);
+      return { item_no: i + 1, statement, primary: null, secondary: [], confidence: 'unclassified', explanation: { why: 'No taxonomy keyword matched this statement. A human must classify it or ask for clarification.' + (near.length ? ' Closest classes by shared wording are listed as starting points only.' : ''), matched: [], alternatives: near.map(x => ({ code: x.c.code, name: x.c.name, score: x.common.length * 0.5, matched: x.common })), missing_facts: [], assumptions: ['No classification is assumed.'], rules_applied: [], note: CONFIDENCE_NOTE }, clarification_questions: ['Please describe what is not working, where it happens and since when.'] };
+    }
     const second = scores.find(s => s.code !== primary.code);
     const secondary = [...new Map([...scores.filter(s => s.code !== primary.code && s.score >= cfg.secondary_min_score).slice(0, 3).map(s => [s.code, { code: s.code, name: s.name, score: s.score }]),
       ...extraSecondary.filter(c => c !== primary.code).map(c => [c, { code: c, name: l2.find(x => x.code === c)?.name || c, score: 0, via_rule: true }])]).values()];
     const missing = missingFor(primary.code, answers, refs);
     const dominant = !second || primary.score >= second.score * cfg.dominance_ratio;
-    let confidence = primary.score < cfg.low_max_score ? 'low' : (primary.score >= cfg.high_min_score && dominant && !missing.length && !asks.length ? 'high' : 'medium');
-    const why = [`"${primary.code} ${primary.name}" matched ${primary.hits.length} indicator${primary.hits.length === 1 ? '' : 's'} (${primary.hits.map(h => `"${h.keyword}"`).join(', ') || 'by framework rule'}).`];
+    const weakOnly = primary.hits.length && primary.hits.every(h => h.match === 'weak'), loose = primary.hits.some(h => h.match === 'near' || h.match === 'variant');
+    let confidence = weakOnly || primary.score < cfg.low_max_score ? 'low' : (primary.score >= cfg.high_min_score && dominant && !missing.length && !asks.length ? 'high' : 'medium');
+    const why = [weakOnly ? `No taxonomy phrase matched, but the statement shares the words ${primary.hits.map(h => `"${h.keyword}"`).join(', ')} with "${primary.code} ${primary.name}". This is a weak suggestion only.`
+      : `"${primary.code} ${primary.name}" matched ${primary.hits.length} indicator${primary.hits.length === 1 ? '' : 's'} (${primary.hits.map(h => `"${h.keyword}"`).join(', ') || 'by framework rule'}).`];
+    if (loose && !weakOnly) why.push('Some indicators were matched by close-together or similar wording rather than the exact phrase.');
     if (second) why.push(second.score === primary.score ? `Tie with ${second.code}; a reviewer must decide.` : `Preferred over ${second.code} (score ${primary.score} vs ${second.score}).`);
     if (fired.length) why.push(`Framework rule applied: ${fired.map(r => r.id).join(', ')}.`);
     return { item_no: i + 1, statement, primary: { code: primary.code, name: primary.name, layer: primary.layer }, secondary, confidence,

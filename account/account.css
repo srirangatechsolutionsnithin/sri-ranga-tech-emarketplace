@@ -778,6 +778,49 @@ dl.kv>div{grid-template-columns:9rem minmax(0,1fr)}
   .who .btn,.who .btn.cta{width:100%;min-height:2.75rem;justify-content:center}
   .who .theme-toggle{width:2.75rem;height:2.75rem}
 }
+
+/* ---- vertical rhythm: a group of controls never touches the block above it (all consoles) ---- */
+:where(.panel,dialog,.callout)>:where(p,ul,ol,dl,pre,table,h4,.tw,.form,.grid,.row,.callout,label,fieldset,blockquote,details)+:where(.row,.form,.tw,.grid,pre,.callout,fieldset,details){margin-top:var(--sp-4)}
+:where(.panel,dialog)>:where(label)+:where(label){margin-top:var(--sp-4)}
+:where(.panel,dialog)>label{display:flex;flex-direction:column;gap:.4rem;font-size:.82rem;font-weight:700;color:var(--ink-2)}
+:where(.panel,dialog)>label>:where(input:not([type=checkbox]):not([type=radio]),select,textarea){font-weight:400}
+:where(.form)+:where(.row){margin-top:var(--sp-5)}
+:where(.row)>:where(input,select,textarea){min-width:0}
+fieldset.chk{display:grid;gap:var(--sp-2);margin:0;padding:var(--sp-3) var(--sp-4);max-height:12rem;overflow:auto;grid-column:1/-1}
+fieldset.chk legend{padding:0 var(--sp-2);font-size:.82rem;font-weight:700;color:var(--ink-2)}
+fieldset.chk .opt{display:flex;align-items:center;gap:.6rem;min-height:2.25rem;font-size:.85rem;font-weight:500;color:var(--ink)}
+fieldset.chk .muted{margin-top:var(--sp-1)}
+
+/* ---- solution engineering: classification review cards ---- */
+.cls-prog{display:grid;gap:var(--sp-2);margin:var(--sp-4) 0 var(--sp-2);font-size:.85rem;color:var(--ink-2)}
+.cls-prog .bar{height:.5rem;border-radius:var(--r-pill);background:var(--line);overflow:hidden}
+.cls-prog .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--saffron),var(--saffron-light));border-radius:inherit}
+.panel.cls{display:grid;gap:var(--sp-4);padding:var(--sp-4) var(--sp-5)}
+.cls>*{margin:0}
+.cls-hd{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-2) var(--sp-3)}
+.cls-id{font:700 .8rem/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.04em;color:var(--ink-3)}
+.cls-q{padding:var(--sp-3) var(--sp-4);border-left:3px solid var(--saffron);background:var(--glass);border-radius:0 var(--r-md) var(--r-md) 0;font-size:1rem;line-height:1.5;color:var(--ink)}
+.cls-cols{display:grid;gap:var(--sp-3);grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))}
+.cls-box{padding:var(--sp-3) var(--sp-4);border:1px solid var(--line);border-radius:var(--r-md);background:var(--glass)}
+.cls-box h5{margin:0 0 var(--sp-2);font:700 .72rem/1.3 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+.cls-box p{margin:0 0 var(--sp-2)}.cls-box p:last-child{margin-bottom:0}
+.cls-main{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2) var(--sp-3);line-height:1.4}
+.cls-also{display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);font-size:.82rem;color:var(--ink-2)}
+.chip{display:inline-flex;align-items:center;min-height:1.5rem;padding:.1rem .6rem;border:1px solid var(--line-strong);border-radius:var(--r-pill);background:var(--glass);font:700 .74rem/1.3 var(--sans);color:var(--ink-2);white-space:nowrap}
+.chip.main{border-color:var(--saffron);background:var(--warn-bg);color:var(--accent-ink)}
+.chip.none{border-style:dashed;color:var(--ink-3)}
+.chip.soft{font-weight:600;font-size:.7rem;color:var(--ink-3)}
+.cls-why{border:1px solid var(--line);border-radius:var(--r-md);padding:var(--sp-3) var(--sp-4)}
+.cls-why>summary{cursor:pointer;min-height:2rem;display:flex;align-items:center;font-weight:700;font-size:.88rem;color:var(--accent-ink)}
+.cls-why[open]>summary{margin-bottom:var(--sp-3)}
+.cls-why>p{margin:0 0 var(--sp-3);color:var(--ink-2)}
+.cls-lbl{margin:var(--sp-4) 0 var(--sp-2);font:700 .72rem/1.3 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+.cls-ev{margin:0;padding-left:1.1rem;display:grid;gap:var(--sp-2);font-size:.88rem}
+.cls-alt{display:flex;flex-wrap:wrap;gap:var(--sp-2) var(--sp-3)}
+.cls-alt .alt{display:inline-flex;align-items:center;flex-wrap:wrap;gap:var(--sp-2);padding:var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-3);border:1px solid var(--line);border-radius:var(--r-pill);font-size:.84rem}
+.cls-alt .btn{min-height:2rem;padding-block:.15rem}
+.cls-actions{padding-top:var(--sp-4);border-top:1px solid var(--line)}
+@media (max-width:700px){.panel.cls{padding:var(--sp-4)}.cls-actions .btn{flex:1 1 9rem}}
 /*@APP:END*/
 
 /* unread count on the Notifications tab */

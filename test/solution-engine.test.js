@@ -49,6 +49,29 @@ test('backup + ransomware is D1 with F1/C2 contributing; lapsed firewall licence
   const a = cls('We have no backup and fear ransomware').items[0]; assert.equal(a.primary.code, 'D1'); assert.ok(['F1', 'C2'].every(c => a.secondary.some(s => s.code === c)));
   const b = cls('Our firewall subscription has expired and needs renewal').items[0]; assert.equal(b.primary.code, 'A2'); assert.ok(b.secondary.some(s => s.code === 'E4'));
 });
+test('flexible wording: "internet is very slow and the webpages are buffering a lot" is A1 (not unclassified), with labelled evidence', () => {
+  const i = cls('The internet is very slow and the webpages are buffering a lot').items[0];
+  assert.equal(i.primary.code, 'A1'); assert.notEqual(i.confidence, 'unclassified'); assert.notEqual(i.confidence, 'high');
+  assert.ok(i.explanation.matched.length >= 1 && i.explanation.matched.every(m => ['exact', 'near', 'variant', 'weak'].includes(m.match)));
+  assert.match(i.explanation.why, /close-together or similar wording/);
+  for (const t of ['Internet is really slow for everyone', 'our internet connection keeps slowing down', 'Slow internet all afternoon']) assert.equal(cls(t).items[0].primary?.code, 'A1', t);
+});
+test('flexible wording: plain-language variants map to the right class; unrelated words never do', () => {
+  assert.equal(cls('Users complain about sluggish wifi in the conference room').items[0].primary.code, 'C1');
+  assert.equal(cls('We got hacked last month and lost files').items[0].primary.code, 'A2');
+  assert.equal(cls('Our network keeps dropping every afternoon').items[0].primary, null, 'one shared word is not enough to propose a class');
+  assert.equal(cls('Staff cannot print from the second floor').items[0].primary, null, 'a shared generic word is not evidence');
+  assert.equal(cls('xyzzy plugh quux frobnicate').items[0].primary, null);
+});
+test('unclassified statements still give the reviewer closest-class starting points, never an automatic choice', () => {
+  const i = cls('Our network keeps dropping every afternoon').items[0];
+  assert.equal(i.confidence, 'unclassified'); assert.equal(i.primary, null); assert.ok(i.explanation.alternatives.some(a => a.code === 'A1' && a.matched.length)); assert.match(i.explanation.why, /starting points only/);
+});
+test('exact phrases keep their original weight; fuzzy matches never outrank them', () => {
+  const exact = cls('The internet slow problem again').items[0], fuzzy = cls('The internet is very slow again').items[0];
+  assert.equal(exact.primary.code, 'A1'); assert.ok(exact.explanation.matched.some(m => m.match === 'exact'));
+  assert.equal(fuzzy.primary.code, 'A1'); assert.ok(fuzzy.explanation.matched.every(m => m.match !== 'exact'));
+});
 test('statement splitting keeps meaningful clauses only', () => { assert.deepEqual(splitStatements('ok. Wi-Fi drops often.\n\nShort'), ['Wi-Fi drops often.']); });
 
 test('sizing reproduces the framework section 7 reference table (except the document\'s unexplained "APs recommended")', () => {
