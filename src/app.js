@@ -900,6 +900,44 @@ export function createApp() {
     }
     res.json(out2);
   }));
+  // ---------- Stock levels (staff only; informational: it never blocks a quotation or an order) ----------
+  const skuP = z.string().min(1).max(40);
+  app.get(`${V}/admin/stock`, need('procurement:read'), ah(async (req, res) => {
+    const q = parse(z.object({ low: z.enum(['1']).optional() }).strict(), req.query, res); if (!q) return;
+    const items = (await pool.query(`SELECT p.sku,p.name,p.brand,p.model,coalesce(s.on_hand,0)::int on_hand,coalesce(s.reorder_level,0)::int reorder_level,(coalesce(s.reorder_level,0) > 0 AND coalesce(s.on_hand,0) <= s.reorder_level) low,s.updated_at FROM products p LEFT JOIN product_stock s ON s.sku=p.sku WHERE p.kind='product' AND p.active ${q.low ? 'AND coalesce(s.reorder_level,0) > 0 AND coalesce(s.on_hand,0) <= s.reorder_level' : ''} ORDER BY low DESC, p.brand NULLS LAST, p.name LIMIT 1000`)).rows;
+    res.json({ items, low_count: items.filter(i => i.low).length });
+  }));
+  const stockMoveZ = z.object({ reason: z.enum(['receipt', 'issue', 'adjustment']), qty: z.number().int().min(1).max(1_000_000).optional(), delta: z.number().int().min(-1_000_000).max(1_000_000).optional(), order_id: z.string().uuid().optional(), note: z.string().trim().min(1).max(500).optional() }).strict()
+    .refine(x => x.reason === 'adjustment' ? x.delta !== undefined && x.delta !== 0 && x.qty === undefined && !!x.note : x.qty !== undefined && x.delta === undefined, { message: 'receipt/issue need qty; adjustment needs a non-zero delta and a note' });
+  app.post(`${V}/admin/stock/:sku/movements`, need('procurement:write'), ah(async (req, res) => {
+    const b = parse(stockMoveZ, req.body, res); if (!b) return; if (!skuP.safeParse(req.params.sku).success) return fail(res, 404, 'not_found');
+    const delta = b.reason === 'adjustment' ? b.delta : b.reason === 'receipt' ? b.qty : -b.qty;
+    const r = await tx(async c => {
+      if (!(await c.query(`SELECT 1 FROM products WHERE sku=$1 AND kind='product'`, [req.params.sku])).rowCount) return { code: 404, error: 'not_found' };
+      if (b.order_id && !(await c.query('SELECT 1 FROM orders WHERE id=$1', [b.order_id])).rowCount) return { code: 400, error: 'unknown_order' };
+      await c.query('INSERT INTO product_stock(sku) VALUES($1) ON CONFLICT DO NOTHING', [req.params.sku]);
+      const cur = (await c.query('SELECT on_hand FROM product_stock WHERE sku=$1 FOR UPDATE', [req.params.sku])).rows[0].on_hand, next = cur + delta;
+      if (next < 0) return { code: 409, error: 'insufficient_stock' };
+      await c.query('UPDATE product_stock SET on_hand=$2, updated_at=now(), updated_by=$3 WHERE sku=$1', [req.params.sku, next, req.user.id]);
+      const id = (await c.query('INSERT INTO stock_movements(sku,delta,balance_after,reason,order_id,note,created_by) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id', [req.params.sku, delta, next, b.reason, b.order_id ?? null, b.note ?? null, req.user.id])).rows[0].id;
+      await audit(c, req.user.id, 'stock.movement', 'product', req.params.sku, { movement: id }); return { code: 201, body: { id: Number(id), on_hand: next } };
+    });
+    r.code === 201 ? res.status(201).json(r.body) : fail(res, r.code, r.error);
+  }));
+  app.patch(`${V}/admin/stock/:sku`, need('procurement:write'), ah(async (req, res) => {
+    const b = parse(z.object({ reorder_level: z.number().int().min(0).max(1_000_000) }).strict(), req.body, res); if (!b) return; if (!skuP.safeParse(req.params.sku).success) return fail(res, 404, 'not_found');
+    const r = await tx(async c => {
+      if (!(await c.query(`SELECT 1 FROM products WHERE sku=$1 AND kind='product'`, [req.params.sku])).rowCount) return 404;
+      await c.query('INSERT INTO product_stock(sku,reorder_level,updated_by) VALUES($1,$2,$3) ON CONFLICT (sku) DO UPDATE SET reorder_level=$2, updated_at=now(), updated_by=$3', [req.params.sku, b.reorder_level, req.user.id]);
+      await audit(c, req.user.id, 'stock.reorder_level', 'product', req.params.sku, {}); return 200;
+    });
+    r === 200 ? res.json({ ok: true }) : fail(res, r, 'not_found');
+  }));
+  app.get(`${V}/admin/stock/:sku/movements`, need('procurement:read'), ah(async (req, res) => {
+    if (!skuP.safeParse(req.params.sku).success) return fail(res, 404, 'not_found');
+    if (!(await pool.query(`SELECT 1 FROM products WHERE sku=$1 AND kind='product'`, [req.params.sku])).rowCount) return fail(res, 404, 'not_found');
+    res.json({ items: (await pool.query('SELECT m.id::int id,m.delta,m.balance_after,m.reason,m.order_id,m.note,m.created_at,u.full_name AS by FROM stock_movements m LEFT JOIN users u ON u.id=m.created_by WHERE m.sku=$1 ORDER BY m.id DESC LIMIT 50', [req.params.sku])).rows });
+  }));
   // ---------- Warranty and AMC (staff manage; customers read their own) ----------
   const AMC_SERVICES = ['supply', 'installation', 'configuration', 'security', 'support'], AMC_STATUSES = ['active', 'renewal_due', 'renewed', 'lapsed', 'cancelled'];
   const uid = z.string().uuid(), txt = n => z.string().trim().min(1).max(n);
@@ -1092,6 +1130,7 @@ export function createApp() {
     // Supplier-side figures are internal: only roles that may read procurement receive them.
     if (can(req.user.role, 'procurement:read')) Object.assign(out, (await pool.query(`SELECT count(*) FILTER (WHERE status NOT IN ('received','cancelled'))::int procurement_open,
       count(*) FILTER (WHERE status IN ('pending','po_created','supplier_processing') AND expected_dispatch_date < (now() AT TIME ZONE 'Asia/Kolkata')::date)::int procurement_overdue FROM order_procurement`)).rows[0]);
+    if (can(req.user.role, 'procurement:read')) Object.assign(out, (await pool.query(`SELECT count(*)::int stock_low FROM product_stock WHERE reorder_level > 0 AND on_hand <= reorder_level`)).rows[0]);
     res.json(out);
   }));
   app.get(`${V}/admin/rfqs/:id/quotations`, need('quotation:read'), ah(async (req, res) => { if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found'); res.json({ items: (await pool.query('SELECT id,number,revision,status,total_paise,valid_until,created_at,change_note,revision_note,responded_at FROM quotations WHERE rfq_id=$1 ORDER BY revision DESC', [req.params.id])).rows }); }));
