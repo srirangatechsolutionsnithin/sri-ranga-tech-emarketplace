@@ -36,3 +36,13 @@ test('the logo pencil is a centred grid badge that beats the generic span rule',
   assert.match(c, /\.pro-hd span\.pro-pen\{[^}]*display:grid;place-items:center[^}]*margin:0/);
   assert.match(c, /\.pro-hd span\.pro-pen svg\{display:block;/);
 });
+test('spacing safety net: a control group or block never touches the block above it (account and admin consoles)', () => {
+  for (const f of ['account/account.css', 'admin/admin.css']) {
+    const c = read(f);
+    assert.match(c, /spacing safety net/, f);
+    assert.match(c, /\.row,\.form,\.grid,\.tw,\.callout,\.panel,\.glass,table,pre,ul,ol,dl,p,details,fieldset,blockquote,hr,h3,h4,\.btn,button\)\+:is\([^)]*\):not\(\[class\*="mt-"\]\)\{margin-top:var\(--sp-4\)\}/, `${f}: row/paragraph/callout spacing`);
+    assert.match(c, /\+p:not\(\[class\*="mt-"\]\)/, `${f}: row followed by a paragraph`);
+    assert.match(c, /:is\(p,li,td,dd,label\)>:is\(\.btn,button,\.pill,select/, `${f}: inline controls`);
+    assert.match(c, /:is\(h2,h3\)>:is\(\.pill,\.chip\)/, `${f}: heading badges`);
+  }
+});
