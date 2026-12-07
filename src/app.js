@@ -941,6 +941,27 @@ export function createApp() {
     }
     res.json(out2);
   }));
+  // GST sales register: issued invoices and credit notes, one row per document and GST rate, as a CSV for the accountant. Not a filed return.
+  app.get(`${V}/admin/reports/gst-register`, need('report:read'), ah(async (req, res) => {
+    const q = parse(z.object({ from: ymd.optional(), to: ymd.optional() }).strict(), req.query, res); if (!q) return;
+    const today = (await pool.query(`SELECT ((now() AT TIME ZONE 'Asia/Kolkata')::date)::text d, ((now() AT TIME ZONE 'Asia/Kolkata')::date - 29)::text f`)).rows[0];
+    const from = q.from ?? today.f, to = q.to ?? today.d;
+    if (from > to) return fail(res, 400, 'bad_range'); if ((Date.parse(to) - Date.parse(from)) / 86400000 > 366) return fail(res, 400, 'range_too_long');
+    const [inv, cn] = await Promise.all([
+      pool.query(`SELECT i.number, i.issued_on::text d, '' against, i.buyer_name, i.buyer_gstin, i.place_of_supply pos, l.gst_bps, sum(l.taxable_paise)::bigint taxable, sum(l.cgst_paise)::bigint cgst, sum(l.sgst_paise)::bigint sgst, sum(l.igst_paise)::bigint igst FROM invoices i JOIN invoice_lines l ON l.invoice_id=i.id WHERE i.issued_on BETWEEN $1::date AND $2::date GROUP BY i.id, l.gst_bps ORDER BY i.issued_on, i.number, l.gst_bps`, [from, to]),
+      pool.query(`SELECT n.number, n.issued_on::text d, i.number against, i.buyer_name, i.buyer_gstin, i.place_of_supply pos, l.gst_bps, sum(l.taxable_paise)::bigint taxable, sum(l.cgst_paise)::bigint cgst, sum(l.sgst_paise)::bigint sgst, sum(l.igst_paise)::bigint igst FROM credit_notes n JOIN invoices i ON i.id=n.invoice_id JOIN credit_note_lines l ON l.credit_note_id=n.id WHERE n.issued_on BETWEEN $1::date AND $2::date GROUP BY n.id, i.id, l.gst_bps ORDER BY n.issued_on, n.number, l.gst_bps`, [from, to]),
+    ]);
+    const R = rupees, row = (type, x) => [type, x.number, x.d, x.against, x.buyer_name, x.buyer_gstin || 'Unregistered', x.pos, x.gst_bps / 100, R(x.taxable), R(x.cgst), R(x.sgst), R(x.igst), R(Number(x.taxable) + Number(x.cgst) + Number(x.sgst) + Number(x.igst))];
+    const sum = (rows, k) => rows.reduce((t, x) => t + Number(x[k]), 0);
+    const lines = [['Sri Ranga Tech Emarket GST sales register'], ['Period', from, to], ['Issued documents only. Credit notes are shown as their own rows and are not netted. This is not a GST return.'], [],
+      ['Type', 'Document no.', 'Date', 'Against invoice', 'Customer', 'Customer GSTIN', 'Place of supply (state code)', 'GST rate %', 'Taxable (INR)', 'CGST (INR)', 'SGST (INR)', 'IGST (INR)', 'Total (INR)'],
+      ...inv.rows.map(x => row('Invoice', x)), ...cn.rows.map(x => row('Credit note', x)), [],
+      ['Invoices total', '', '', '', '', '', '', '', R(sum(inv.rows, 'taxable')), R(sum(inv.rows, 'cgst')), R(sum(inv.rows, 'sgst')), R(sum(inv.rows, 'igst'))],
+      ['Credit notes total', '', '', '', '', '', '', '', R(sum(cn.rows, 'taxable')), R(sum(cn.rows, 'cgst')), R(sum(cn.rows, 'sgst')), R(sum(cn.rows, 'igst'))]];
+    await audit(pool, req.user.id, 'report.export', 'report', null, { from, to, format: 'gst-register' });
+    res.set({ 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="srts-gst-register-${from}-to-${to}.csv"`, 'cache-control': 'no-store' });
+    res.send('\ufeff' + csv(lines));
+  }));
   // ---------- Warranty and AMC (staff manage; customers read their own) ----------
   const AMC_SERVICES = ['supply', 'installation', 'configuration', 'security', 'support'], AMC_STATUSES = ['active', 'renewal_due', 'renewed', 'lapsed', 'cancelled'];
   const uid = z.string().uuid(), txt = n => z.string().trim().min(1).max(n);
