@@ -9,8 +9,17 @@ docker compose up -d db         # or use any PostgreSQL 16
 npm ci && npm run migrate && npm run seed
 npm run staff -- you@sri-ranga.com super_admin   # prints one-time password and TOTP secret
 npm start                       # http://localhost:4000/healthz
-DATABASE_URL=postgres://.../emarket_test npm test   # WARNING: resets the public schema of that database
 ```
+
+## Running the tests
+Run `npm test` from a **source checkout** (this folder on the server or your laptop), never inside the production `api` container: that image holds only the files the app runs (no tests, docs or deploy files, no dev tooling) and `npm test` stops there with an explanation. The tests also **drop and recreate the public schema of the database they connect to**, so point them at a throwaway database, never the live one (the reset is refused when `NODE_ENV=production`).
+```
+docker run -d --name emarket-test-db -e POSTGRES_PASSWORD=test -e POSTGRES_DB=emarket_test -p 127.0.0.1:55432:5432 postgres:16
+npm ci
+DATABASE_URL=postgres://postgres:test@127.0.0.1:55432/emarket_test PAYMENT_WEBHOOK_SECRET=test-webhook-secret-0123456789abcdef npm test
+docker rm -f emarket-test-db      # when finished
+```
+On the production server, if Node 22 is not installed, run the same steps inside a disposable container: `docker run --rm --network host -v "$PWD":/app -w /app -e DATABASE_URL=... node:22 sh -c 'npm ci && npm test'`.
 
 ## Implemented (all covered by `npm test`, 17 passing)
 | Area | What exists |
