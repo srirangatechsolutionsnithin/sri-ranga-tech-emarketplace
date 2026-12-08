@@ -163,7 +163,7 @@ export function staffHandlers({ pool, tx, audit, z, cy, rfqReceived, hasPerm }) 
         const cl = (await c.query('SELECT * FROM classifications WHERE id=$1 AND requirement_id=$2 FOR UPDATE', [ensureId(params.cid), r.id])).rows[0]; if (!cl) throw notFound();
         const classes = (await c.query(`SELECT code,level FROM problem_classes WHERE framework_id=$1`, [cl.framework_id])).rows; const valid = new Set(classes.map(x => x.code));
         let status, final = null, sec = b.secondary_codes;
-        if (b.decision === 'accept') { final = cl.machine.primary?.code || (cl.final_code && valid.has(cl.final_code) ? cl.final_code : null); if (!final) throw bad('nothing_to_accept', 'The engine proposed no class and none has been chosen yet; use "Change class" and pick one.'); status = 'accepted'; }
+        if (b.decision === 'accept') { final = cl.machine.primary?.code || (cl.final_code && valid.has(cl.final_code) ? cl.final_code : null); if (!final) throw bad('nothing_to_accept', 'The engine proposed no class and none has been chosen yet; use "Change class" and pick one.'); status = 'accepted'; if (!body?.secondary_codes) sec = cl.secondary_codes || []; } // accepting without a list keeps the secondary classes already chosen (the schema default of [] must not erase them)
         else if (b.decision === 'change') { final = b.final_code; if (!final || !valid.has(final)) throw bad('unknown_class', 'final_code must be a class code in the framework version used.'); status = 'changed'; }
         else status = b.decision === 'reject' ? 'rejected' : 'needs_info';
         for (const s of sec) if (!valid.has(s)) throw bad('unknown_class', s);
