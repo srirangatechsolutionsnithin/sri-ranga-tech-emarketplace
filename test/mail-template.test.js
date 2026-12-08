@@ -4,7 +4,7 @@ import { renderEmail, mailKind, safeLink } from '../src/mailTemplate.js';
 test('every email carries the logo inline (cid) and the issuer details used on invoices and quotations', () => {
   const r = renderEmail({ subject: 'Verify your Sri Ranga Tech Emarket account', body: 'Your verification code: abc123', link: 'https://emarket.example.test/account/#verify=abc123' });
   assert.equal(r.attachments.length, 2, 'logo and the products banner'); for (const a of r.attachments) { assert.equal(a.contentDisposition, 'inline'); assert.equal(a.contentType, 'image/png'); assert.ok(a.content.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47])), 'a real PNG'); assert.ok(r.html.includes(`src="cid:${a.cid}"`), a.cid); assert.ok(a.content.length < 100_000, 'small enough for every message'); }
-  for (const t of ['Your Network, Always ON. Always Secure.', 'PRODUCTS &amp; SOLUTIONS', 'tel:+918147719129', 'mailto:nithin@sri-ranga.com', 'www.sri-ranga.com']) assert.ok(r.html.includes(t), t);
+  for (const t of ['Your Network, Always ON. Always Secure.', 'PRODUCTS &amp; SOLUTIONS', 'tel:+918147719129', 'Nithin P', 'Innovative &middot; Secure &middot; Reliable', 'Book a free network audit', 'sri-ranga.com/#free-audit', 'mailto:nithin@sri-ranga.com', 'www.sri-ranga.com']) assert.ok(r.html.includes(t), t);
   for (const t of ['SRI RANGA TECH SOLUTIONS', 'NETWORKING &amp; SECURITY SOLUTIONS', 'GSTIN:', 'Sahakaranagar', 'ACCOUNT VERIFICATION']) assert.ok(r.html.includes(t), t);
   assert.ok(r.text.includes('GSTIN:') && r.text.includes('abc123'));
 });
