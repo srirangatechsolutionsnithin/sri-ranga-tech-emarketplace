@@ -14,8 +14,8 @@ Derived from the master engineering prompt (7 phases) and the discovery in `PROJ
 
 ## Phase 2 - remaining work (no backend change)
 
-0. The tech layer is currently a copy-pasted block in the storefront, `account.css` and `admin.css`; it moves into the shared stylesheet with item 1.
-1. **Consolidate tokens**: move the duplicated `:root` token block into one shared stylesheet served from `'self'`, used by `account.css`, `admin.css` and (later) the storefront. Pure refactor; compare screenshots before and after.
+0. **Done**: the tech layer and the token blocks live in one source, `design/ui-base.css` (and the account/admin layer in `design/ui-app.css`), copied into the store, account and admin stylesheets by `node scripts/sync-ui-base.js`; `--check` fails on drift.
+1. **Done**: the one remaining copy, the light-only tokens in `assets/store/product-page.css` (server-rendered product pages), is aligned with the shared values (its `--bg-alt` and `--line` had drifted) and guarded by `test/design-tokens-sync.test.js`. It stays a separate small file on purpose: those pages are light-only and size-budgeted.
 2. Extend the existing tokens with the master prompt's "holographic" language only through additive variables (fine grid, thin technical borders, restrained glow) built from the existing saffron/cream/green palette. No new palette, no font change. Respect `prefers-reduced-motion`; no continuous background animation.
 3. Apply to: homepage (four clear paths: browse products, request quotation, plan a network, request support), catalogue cards, product detail, quote basket, account screens, admin screens, planning tools, legal pages.
 4. Use only real data on the homepage: no invented statistics, testimonials or partner badges.
