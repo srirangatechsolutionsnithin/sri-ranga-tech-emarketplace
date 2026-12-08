@@ -13,7 +13,8 @@ import { pool, tx } from './db.js';
 import { computeQuotation, GSTIN_RE, stateFromGstin } from './gst.js';
 import { enabled as payOn, createOrder, refundPayment, verifyCheckout, verifyWebhook as rzVerify } from './payments.js';
 import { computeCredit } from './credit.js';
-import { sniff, MIME, safeName, putFile, getFile, scan } from './files.js';
+import { sniff, MIME, safeName, putFile, getFile, deleteFile, scan } from './files.js';
+import { stripMetadata } from './imgclean.js';
 import { creditNotePdf } from './documents/creditnote.js';
 import { quotationPdf } from './documents/quotation.js';
 import { invoicePdf } from './documents/invoice.js';
@@ -614,9 +615,10 @@ export function createApp() {
   // ---------- Uploads (datasheets, purchase orders, ticket attachments) ----------
   const rawUpload = express.raw({ type: 'application/octet-stream', limit: config.maxUploadBytes });
   // Validates size and the real file type, optionally virus-scans, stores outside the web root, and records it. Sends the error itself and returns null on failure.
-  const ingest = async (req, res, { kind, allowed, ownerId, bind }) => {
-    const buf = req.body; if (!Buffer.isBuffer(buf) || !buf.length) { fail(res, 400, 'file_required'); return null; }
+  const ingest = async (req, res, { kind, allowed, ownerId, bind, strip = false }) => {
+    let buf = req.body; if (!Buffer.isBuffer(buf) || !buf.length) { fail(res, 400, 'file_required'); return null; }
     const type = sniff(buf); if (!type || !allowed.includes(type)) { fail(res, 415, 'unsupported_file_type', `allowed: ${allowed.join(', ')}`); return null; }
+    if (strip) buf = stripMetadata(buf, type); // photos: remove GPS, camera and owner details before anything is stored or scanned
     let scanned; try { scanned = await scan(buf); } catch (e) { e.code === 'infected' ? fail(res, 422, 'file_rejected') : fail(res, 503, 'scanner_unavailable'); return null; }
     let name = 'file'; try { name = decodeURIComponent(req.get('x-filename') || 'file'); } catch { /* keep default */ }
     const key = await putFile(buf);
@@ -1056,8 +1058,8 @@ export function createApp() {
   const claimPhotos = async wid => (await pool.query('SELECT f.id,f.name,f.size_bytes,wf.created_at FROM warranty_claim_files wf JOIN files f ON f.id=wf.file_id WHERE wf.warranty_id=$1 ORDER BY wf.created_at,f.id', [wid])).rows;
   app.get(`${V}/warranties/:id/claim-photos`, auth, ah(async (req, res) => {
     if (!uid.safeParse(req.params.id).success) return fail(res, 404, 'not_found');
-    if (!(await pool.query('SELECT 1 FROM warranty_records WHERE id=$1 AND user_id = ANY($2::uuid[])', [req.params.id, await scoped(req, 'service:read', false)])).rowCount) return fail(res, 404, 'not_found');
-    res.json({ items: await claimPhotos(req.params.id) });
+    const w = (await pool.query('SELECT claim_status FROM warranty_records WHERE id=$1 AND user_id = ANY($2::uuid[])', [req.params.id, await scoped(req, 'service:read', false)])).rows[0]; if (!w) return fail(res, 404, 'not_found');
+    res.json({ items: await claimPhotos(req.params.id), can_delete: ['claimed', 'in_progress'].includes(w.claim_status) && await mayDo(req, 'service:write') });
   }));
   app.post(`${V}/warranties/:id/claim-photos`, auth, rawUpload, ah(async (req, res) => {
     if (!uid.safeParse(req.params.id).success) return fail(res, 404, 'not_found');
@@ -1065,8 +1067,20 @@ export function createApp() {
     const w = (await pool.query('SELECT id,claim_status FROM warranty_records WHERE id=$1 AND user_id = ANY($2::uuid[])', [req.params.id, await scoped(req, 'service:read', false)])).rows[0]; if (!w) return fail(res, 404, 'not_found');
     if (w.claim_status === 'none') return fail(res, 409, 'no_claim');
     if (Number((await pool.query('SELECT count(*) c FROM warranty_claim_files WHERE warranty_id=$1', [w.id])).rows[0].c) >= 5) return fail(res, 409, 'too_many_photos');
-    const f = await ingest(req, res, { kind: 'warranty_claim', allowed: ['png', 'jpeg'], ownerId: req.user.id, bind: async (c, id) => { await c.query('INSERT INTO warranty_claim_files(file_id,warranty_id) VALUES($1,$2)', [id, w.id]); await audit(c, req.user.id, 'warranty.claim_photo', 'warranty', w.id, { file: id }); } });
+    const f = await ingest(req, res, { kind: 'warranty_claim', allowed: ['png', 'jpeg'], strip: true, ownerId: req.user.id, bind: async (c, id) => { await c.query('INSERT INTO warranty_claim_files(file_id,warranty_id) VALUES($1,$2)', [id, w.id]); await audit(c, req.user.id, 'warranty.claim_photo', 'warranty', w.id, { file: id }); } });
     if (f) res.status(201).json({ id: f.id, name: f.name });
+  }));
+  app.delete(`${V}/warranties/:id/claim-photos/:fileId`, auth, ah(async (req, res) => {
+    if (!uid.safeParse(req.params.id).success || !uid.safeParse(req.params.fileId).success) return fail(res, 404, 'not_found');
+    if (!(await mayDo(req, 'service:write'))) return fail(res, 403, 'forbidden');
+    const r = await tx(async c => {
+      const w = (await c.query('SELECT id,claim_status FROM warranty_records WHERE id=$1 AND user_id = ANY($2::uuid[]) FOR UPDATE', [req.params.id, await scoped(req, 'service:read', false)])).rows[0]; if (!w) return 404;
+      if (!['claimed', 'in_progress'].includes(w.claim_status)) return 409; // photos are evidence: they stay once the claim is decided
+      if (!(await c.query('SELECT 1 FROM warranty_claim_files WHERE file_id=$1 AND warranty_id=$2', [req.params.fileId, w.id])).rowCount) return 404;
+      await c.query('DELETE FROM files WHERE id=$1', [req.params.fileId]); await audit(c, req.user.id, 'warranty.claim_photo_delete', 'warranty', w.id, { file: req.params.fileId }); return 200;
+    });
+    if (r === 200) await deleteFile(req.params.fileId).catch(() => {});
+    r === 200 ? res.json({ ok: true }) : fail(res, r, r === 409 ? 'claim_decided' : 'not_found');
   }));
   app.get(`${V}/admin/service/warranties/:id/claim-photos`, need('service:read'), ah(async (req, res) => {
     if (!uid.safeParse(req.params.id).success) return fail(res, 404, 'not_found');

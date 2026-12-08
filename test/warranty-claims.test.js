@@ -98,3 +98,23 @@ test('claim photos: owner only, needs a claim, PNG/JPEG only, at most five, staf
   for (let i = 0; i < 3; i++) assert.equal((await up(c, PNG)).status, 201); assert.equal((await up(c, PNG)).status, 409, 'at most five');
   assert.equal((await pool.query(`SELECT count(*)::int n FROM audit_log WHERE action='warranty.claim_photo'`)).rows[0].n >= 5, true);
 });
+
+test('claim photos: private metadata is stripped on upload; the owner can remove a photo until the claim is decided', async () => {
+  const c = A(), other = A(), staff = A(); await c.loginCustomer('wd-a@x.in', 'Wd Co'); await other.loginCustomer('wd-b@x.in', 'We Co'); await staff.loginStaff('wd-s@sri.in', 'support_engineer');
+  const id = await warranty('wd-a@x.in'), base = `/api/v1/warranties/${id}/claim-photos`; assert.equal((await claim(c, id)).status, 200);
+  const seg = (m, p) => Buffer.concat([Buffer.from([0xff, m, (p.length + 2) >> 8, (p.length + 2) & 255]), p]);
+  const JPG = Buffer.concat([Buffer.from([0xff, 0xd8]), seg(0xe0, Buffer.from('JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00', 'latin1')), seg(0xe1, Buffer.from('Exif\x00\x00GPSLATITUDE-SECRET', 'latin1')), seg(0xfe, Buffer.from('owner-comment')), seg(0xdb, Buffer.alloc(65)), Buffer.from([0xff, 0xda, 0, 2, 1, 2, 3, 0xff, 0xd9])]);
+  const up = body => fetch(app.base + base, { method: 'POST', body, headers: { 'content-type': 'application/octet-stream', cookie: c.cookie, 'x-csrf-token': c.csrf, 'x-filename': 'p.jpg' } });
+  const r = await up(JPG); assert.equal(r.status, 201); const fid = (await r.json()).id;
+  const stored = Buffer.from(await (await fetch(app.base + `/api/v1/files/${fid}`, { headers: { cookie: c.cookie } })).arrayBuffer());
+  assert.ok(!/GPSLATITUDE|owner-comment/.test(stored.toString('latin1')), 'metadata is gone'); assert.equal(stored[0], 0xff); assert.ok(stored.includes(Buffer.from('JFIF')), 'the picture itself is kept');
+  const del = (cl, f = fid, i = id) => cl.req('DELETE', `/api/v1/warranties/${i}/claim-photos/${f}`);
+  assert.equal((await c.req('GET', base)).body.can_delete, true);
+  assert.equal((await del(other)).status, 404, 'another customer cannot remove it'); assert.equal((await del(staff)).status, 403, 'staff keep evidence'); assert.equal((await del(A())).status, 401);
+  assert.equal((await del(c, U)).status, 404); assert.equal((await del(c, 'not-a-uuid')).status, 404);
+  assert.equal((await del(c)).status, 200); assert.equal((await del(c)).status, 404); assert.equal((await c.req('GET', base)).body.items.length, 0);
+  assert.equal((await fetch(app.base + `/api/v1/files/${fid}`, { headers: { cookie: c.cookie } })).status, 404);
+  assert.equal((await pool.query(`SELECT count(*)::int n FROM audit_log WHERE action='warranty.claim_photo_delete' AND entity_id=$1`, [id])).rows[0].n, 1);
+  const r2 = await up(JPG); const f2 = (await r2.json()).id; await pool.query(`UPDATE warranty_records SET claim_status='approved' WHERE id=$1`, [id]);
+  assert.equal((await c.req('GET', base)).body.can_delete, false); assert.equal((await del(c, f2)).body.error, 'claim_decided');
+});

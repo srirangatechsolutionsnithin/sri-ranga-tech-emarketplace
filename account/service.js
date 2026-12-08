@@ -24,14 +24,18 @@
   const PMSG = { no_claim: 'Raise a claim first.', too_many_photos: 'You can attach up to five photos.', unsupported_file_type: 'Only PNG or JPG pictures can be attached.', file_too_large: 'The picture is larger than 5 MB.', forbidden: 'Your role cannot change warranty records.', file_rejected: 'That file was rejected.' };
   const photosDlg = async (id, pn) => {
     const d = $('#dlg'), r = await api('GET', '/warranties/' + encodeURIComponent(id) + '/claim-photos');
-    d.innerHTML = `<h3>Photos for your claim</h3><p class="muted">${esc(pn)}</p>` + (r.items.length ? `<ul>${r.items.map(f => `<li><a target="_blank" rel="noopener" href="/api/v1/files/${esc(f.id)}">${esc(f.name)}</a></li>`).join('')}</ul>` : '<p class="muted">No photos attached yet.</p>')
+    d.innerHTML = `<h3>Photos for your claim</h3><p class="muted">${esc(pn)}</p>` + (r.items.length ? `<ul>${r.items.map(f => `<li class="row"><a target="_blank" rel="noopener" href="/api/v1/files/${esc(f.id)}">${esc(f.name)}</a>${r.can_delete ? `<button class="btn s o" type="button" data-wpdel="${esc(f.id)}">Remove</button>` : ''}</li>`).join('')}</ul>` : '<p class="muted">No photos attached yet.</p>')
       + (r.items.length < 5 ? '<label>Add a photo (PNG or JPG, up to 5 MB)<input id="wp-f" type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg"></label><div class="row mt-12"><button class="btn" data-wpup>Attach</button><button class="btn o" type="button" data-close>Close</button></div>' : '<p class="muted">The limit of five photos is reached.</p><div class="row mt-12"><button class="btn o" type="button" data-close>Close</button></div>');
-    if (!d.open) openDlg(d);
+    d.dataset.wid = id; d.dataset.wpn = pn; if (!d.open) openDlg(d);
     const up = d.querySelector('[data-wpup]'); if (up) up.onclick = async () => {
       const f = d.querySelector('#wp-f').files[0]; if (!f) return toast('Choose a picture first.'); up.disabled = true;
       try { await upload('/warranties/' + encodeURIComponent(id) + '/claim-photos', f); toast('Photo attached'); await photosDlg(id, pn); } catch (er) { toast(PMSG[er.message] || ('Error: ' + er.message)); up.disabled = false; }
     };
   };
+  document.addEventListener('click', async e => {
+    const x = e.target.closest('button[data-wpdel]'); if (!x) return; const d = $('#dlg'), id = d.dataset.wid, pn = d.dataset.wpn; x.disabled = true;
+    try { await api('DELETE', '/warranties/' + encodeURIComponent(id) + '/claim-photos/' + encodeURIComponent(x.dataset.wpdel)); toast('Photo removed'); await photosDlg(id, pn); } catch (er) { toast(er.message === 'claim_decided' ? 'Photos stay on file once a claim is decided.' : 'Error: ' + er.message); x.disabled = false; }
+  });
   document.addEventListener('click', async e => { const b = e.target.closest('button[data-wphotos]'); if (!b) return; try { await photosDlg(b.dataset.wphotos, b.dataset.pn); } catch (er) { toast(er.message || 'Could not load the photos', true); } });
   document.addEventListener('click', e => {
     const b = e.target.closest('button[data-claim]'); if (!b) return; const d = $('#dlg');
