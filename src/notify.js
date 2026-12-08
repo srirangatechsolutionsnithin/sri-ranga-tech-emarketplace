@@ -40,6 +40,19 @@ export const RFQ_NOTICE = {
 export async function rfqReceived(c, rfqId) {
   const r = (await c.query('SELECT r.number,u.email,u.id uid FROM rfqs r JOIN users u ON u.id=r.user_id WHERE r.id=$1', [rfqId])).rows[0]; if (!r) return;
   await fanMail(c, r.uid, 'rfq:read', { to: r.email, subject: `We received your request ${r.number}`, body: `Thank you. We have received your request and our team will review it.\nReference: ${r.number}\nWe will email you when there is an update.`, link: acct('rfqs'), key: `rfq-received:${rfqId}` });
+  await rfqStaffNotice(c, rfqId); // the team's own mailbox hears about it too
+}
+// Staff-side notice for a new request, to the business mailbox (SUPPORT_EMAIL; the same one that gets new-ticket and warranty-claim notices).
+// Queued with a dedupe key so it exists once per request, and NOT as a customer inbox item. Customer-supplied text is plain data in the body.
+async function rfqStaffNotice(c, rfqId) {
+  if (!config.supportEmail) return;
+  const q = (await c.query(`SELECT r.number,r.delivery_location,r.gstin,r.place_of_supply,r.installation,r.notes,u.email,u.organisation,u.phone FROM rfqs r JOIN users u ON u.id=r.user_id WHERE r.id=$1`, [rfqId])).rows[0]; if (!q) return;
+  const items = (await c.query(`SELECT i.sku,i.qty,p.name FROM rfq_items i LEFT JOIN products p ON p.sku=i.sku WHERE i.rfq_id=$1 ORDER BY i.sku LIMIT 40`, [rfqId])).rows;
+  const one = v => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 500);
+  const lines = [['Reference', q.number], ['Customer', q.email], ['Organisation', q.organisation], ['Phone', q.phone], ['GSTIN', q.gstin], ['Place of supply', q.place_of_supply], ['Delivery', q.delivery_location], ['Installation requested', q.installation ? 'Yes' : 'No'], ['Notes', q.notes],
+    ...items.map((i, n) => [`Item ${n + 1}`, `${i.qty} x ${i.name || i.sku} (${i.sku})`])].filter(([, v]) => v).map(([k, v]) => `${k}: ${one(v)}`);
+  await c.query(`INSERT INTO outbox(to_email,subject,body,link,dedupe_key) VALUES($1,$2,$3,$4,$5) ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING`,
+    [config.supportEmail, `New quote request ${q.number} from ${one(q.email).slice(0, 80)}`, `A customer has submitted a new request. Open the admin console to review it.\n${lines.join('\n')}`, `${config.publicUrl}/admin/`, `rfq-staff:${rfqId}`]);
 }
 export async function rfqStatus(c, rfqId, status, historyId) {
   const n = RFQ_NOTICE[status]; if (!n) return;
