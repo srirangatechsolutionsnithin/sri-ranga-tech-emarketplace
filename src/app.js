@@ -29,6 +29,7 @@ import { mountPublicCallbacks, mountIntegrationRoutes } from './routes/integrati
 import { mountOrgRoutes } from './routes/orgs.js';
 import { mountEmailPrefRoutes } from './routes/emailprefs.js';
 import { mountInboxRoutes } from './routes/inbox.js';
+import { mountEnquiryRoutes } from './routes/enquiry.js';
 import { csv, rupees, reportRows } from './csv.js';
 import { mountSolutionRoutes } from './routes/solution.js';
 import { orgAccess } from './orgs.js';
@@ -1213,6 +1214,7 @@ export function createApp() {
   mountOrgRoutes(app, { auth, fail, parse, ah, z, V, pool, tx, config, sha256, randomToken, hashPassword, passwordProblem, signupLimit, audit, email });
   mountEmailPrefRoutes(app, { auth, fail, parse, ah, z, V, pool, audit });
   mountInboxRoutes(app, { auth, fail, parse, ah, z, V, pool });
+  mountEnquiryRoutes(app, { fail, parse, ah, z, V, pool, config, rateLimit });
   mountIntegrationRoutes(app, { ia, express, auth, need, fail, parse, ah, z, V, pool, config, sha256, randomToken, STAFF, SID, rateLimit, can, audit });
 
   app.use((_q, res) => fail(res, 404, 'not_found'));
