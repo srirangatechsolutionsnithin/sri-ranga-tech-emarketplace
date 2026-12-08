@@ -904,8 +904,13 @@ export function createApp() {
   const skuP = z.string().min(1).max(40);
   app.get(`${V}/admin/stock`, need('procurement:read'), ah(async (req, res) => {
     const q = parse(z.object({ low: z.enum(['1']).optional() }).strict(), req.query, res); if (!q) return;
-    const items = (await pool.query(`SELECT p.sku,p.name,p.brand,p.model,coalesce(s.on_hand,0)::int on_hand,coalesce(s.reorder_level,0)::int reorder_level,(coalesce(s.reorder_level,0) > 0 AND coalesce(s.on_hand,0) <= s.reorder_level) low,s.updated_at FROM products p LEFT JOIN product_stock s ON s.sku=p.sku WHERE p.kind='product' AND p.active ${q.low ? 'AND coalesce(s.reorder_level,0) > 0 AND coalesce(s.on_hand,0) <= s.reorder_level' : ''} ORDER BY low DESC, p.brand NULLS LAST, p.name LIMIT 1000`)).rows;
-    res.json({ items, low_count: items.filter(i => i.low).length });
+    // "Committed" is derived, never stored, so it cannot drift: units on open orders (not cancelled, not yet dispatched) that have no stock issue recorded against that order and product.
+    const items = (await pool.query(`SELECT p.sku,p.name,p.brand,p.model,coalesce(s.on_hand,0)::int on_hand,coalesce(s.reorder_level,0)::int reorder_level,(coalesce(s.reorder_level,0) > 0 AND coalesce(s.on_hand,0) <= s.reorder_level) low,s.updated_at,
+      coalesce(cm.committed,0)::int committed,(coalesce(s.on_hand,0) - coalesce(cm.committed,0))::int available,(coalesce(cm.committed,0) > coalesce(s.on_hand,0)) short
+      FROM products p LEFT JOIN product_stock s ON s.sku=p.sku
+      LEFT JOIN LATERAL (SELECT sum(l.qty) committed FROM orders o JOIN quotation_lines l ON l.quotation_id=o.quotation_id WHERE l.sku=p.sku AND o.status IN ('pending_payment','confirmed','processing','ready_for_dispatch')
+        AND NOT EXISTS (SELECT 1 FROM stock_movements m WHERE m.order_id=o.id AND m.sku=p.sku AND m.reason='issue')) cm ON true WHERE p.kind='product' AND p.active ${q.low ? 'AND coalesce(s.reorder_level,0) > 0 AND coalesce(s.on_hand,0) <= s.reorder_level' : ''} ORDER BY low DESC, p.brand NULLS LAST, p.name LIMIT 1000`)).rows;
+    res.json({ items, low_count: items.filter(i => i.low).length, short_count: items.filter(i => i.short).length });
   }));
   const stockMoveZ = z.object({ reason: z.enum(['receipt', 'issue', 'adjustment']), qty: z.number().int().min(1).max(1_000_000).optional(), delta: z.number().int().min(-1_000_000).max(1_000_000).optional(), order_id: z.string().uuid().optional(), note: z.string().trim().min(1).max(500).optional() }).strict()
     .refine(x => x.reason === 'adjustment' ? x.delta !== undefined && x.delta !== 0 && x.qty === undefined && !!x.note : x.qty !== undefined && x.delta === undefined, { message: 'receipt/issue need qty; adjustment needs a non-zero delta and a note' });
@@ -932,6 +937,12 @@ export function createApp() {
       await audit(c, req.user.id, 'stock.reorder_level', 'product', req.params.sku, {}); return 200;
     });
     r === 200 ? res.json({ ok: true }) : fail(res, r, 'not_found');
+  }));
+  app.get(`${V}/admin/stock/:sku/orders`, need('procurement:read'), ah(async (req, res) => {
+    if (!skuP.safeParse(req.params.sku).success) return fail(res, 404, 'not_found');
+    res.json({ items: (await pool.query(`SELECT o.id,q.number quotation_number,o.status,u.organisation,sum(l.qty)::int qty FROM orders o JOIN quotations q ON q.id=o.quotation_id JOIN quotation_lines l ON l.quotation_id=q.id JOIN users u ON u.id=o.user_id
+      WHERE l.sku=$1 AND o.status IN ('pending_payment','confirmed','processing','ready_for_dispatch') AND NOT EXISTS (SELECT 1 FROM stock_movements m WHERE m.order_id=o.id AND m.sku=$1 AND m.reason='issue')
+      GROUP BY o.id,q.number,u.organisation ORDER BY o.created_at LIMIT 100`, [req.params.sku])).rows });
   }));
   app.get(`${V}/admin/stock/:sku/movements`, need('procurement:read'), ah(async (req, res) => {
     if (!skuP.safeParse(req.params.sku).success) return fail(res, 404, 'not_found');

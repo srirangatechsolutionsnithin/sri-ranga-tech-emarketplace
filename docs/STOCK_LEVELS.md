@@ -16,3 +16,12 @@ Migration 036 (down script included): `product_stock`, `stock_movements`.
 
 Not covered: reserving stock when an order is placed, linking receipts to supplier orders automatically, serial numbers or batches, multiple locations, stock valuation.
 Tests: `test/stock-levels.test.js`.
+
+## Stock on open orders and available (added 2026-12-08)
+
+The staff Stock screen now shows, per product, **On open orders** and **Available** (on hand minus on open orders), and flags "Short for orders" when open orders need more than is on hand.
+
+- **Derived, not stored.** Units on orders whose status is pending payment, confirmed, processing or ready for dispatch, taken from the accepted quotation's lines, minus any order that already has a stock *issue* recorded for that product. Nothing can drift, there is no migration, and the payment code is untouched.
+- **Release.** Issuing stock with the order selected (new "For order" list in the Issue dialog, backed by `GET /api/v1/admin/stock/:sku/orders`, `procurement:read`) releases that order's commitment. Cancelling an order, or moving it to dispatched or later, releases it too.
+- **Still informational.** It never blocks a quotation or an order. Staff only; customers and the public catalogue never see it. Test: `test/stock-committed.test.js`.
+- Not done: automatic stock issue on dispatch, reservation against partial deliveries.
