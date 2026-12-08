@@ -41,7 +41,7 @@ Legend for the last column: **R** = regression risk if changed (L low, M medium,
 - Statuses: open, assigned, in progress, waiting for customer (stored as `pending_customer`, unchanged), waiting for supplier, resolved, closed. Migration 022 (down script provided) widens the CHECK and adds `ticket_assignments` (kept apart from `tickets` so customer queries never carry a staff id).
 - `PATCH /admin/tickets/:id` accepts `status`, `priority`, `assigned_to` (active staff who can work tickets, or null). Assigning a fresh ticket moves it to Assigned. A closed ticket cannot be re-opened by a status patch (409). `GET /admin/tickets?status=&assigned=me|none`, `GET /admin/ticket-assignees`.
 - A customer reply no longer drags an in-progress ticket back to Open; it only re-opens tickets that were waiting for the customer or resolved. A staff reply still sets waiting for customer.
-- Customers see the status; assignment is staff-only. Resolved/closed emails: see A5. Not done: SLA timers, ticket history table (changes are in the audit log).
+- Customers see the status; assignment is staff-only. Resolved/closed emails: see A5. First-reply targets (8 h high, 48 h normal, derived; see `docs/TICKET_SLA.md`). Not done: ticket history table (changes are in the audit log).
 
 ## A4. Price classification (added after the ticket workflow)
 

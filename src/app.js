@@ -677,10 +677,15 @@ export function createApp() {
   }));
   app.get(`${V}/tickets`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT id,number,subject,category,status,priority,created_at,updated_at FROM tickets WHERE user_id = ANY($1::uuid[]) ORDER BY updated_at DESC LIMIT 100', [await scoped(req, 'ticket:read')])).rows })));
   const TK_STATUS = ['open', 'assigned', 'in_progress', 'pending_customer', 'waiting_supplier', 'resolved', 'closed'];
+  // First-reply target, counted in calendar hours from when the ticket was raised: 8 h for high priority, 48 h for normal. Derived from the ticket and its messages, so it needs no stored timer.
+  const SLA_HOURS = { high: 8, normal: 48 };
+  const SLA_SQL = `(t.created_at + CASE t.priority WHEN 'high' THEN interval '${SLA_HOURS.high} hours' ELSE interval '${SLA_HOURS.normal} hours' END) due_at,
+    (SELECT min(m.created_at) FROM ticket_messages m WHERE m.ticket_id=t.id AND m.staff) first_reply_at`;
+  const slaOf = r => { const due = new Date(r.due_at), fr = r.first_reply_at ? new Date(r.first_reply_at) : null; return fr ? (fr <= due ? 'met' : 'late') : ['resolved', 'closed'].includes(r.status) ? 'na' : (Date.now() > due ? 'overdue' : 'due'); };
   app.get(`${V}/admin/tickets`, need('ticket:read'), ah(async (req, res) => {
     const q = parse(z.object({ status: z.enum(TK_STATUS).optional(), assigned: z.enum(['me', 'none']).optional() }).strict(), req.query, res); if (!q) return;
     const w = [], p = []; if (q.status) { p.push(q.status); w.push(`t.status=$${p.length}`); } if (q.assigned === 'me') { p.push(req.user.id); w.push(`a.staff_id=$${p.length}`); } if (q.assigned === 'none') w.push('a.staff_id IS NULL');
-    res.json({ items: (await pool.query(`SELECT t.id,t.number,t.subject,t.category,t.status,t.priority,t.created_at,t.updated_at,u.organisation,u.email,a.staff_id assigned_to,s.email assigned_email FROM tickets t JOIN users u ON u.id=t.user_id LEFT JOIN ticket_assignments a ON a.ticket_id=t.id LEFT JOIN users s ON s.id=a.staff_id ${w.length ? 'WHERE ' + w.join(' AND ') : ''} ORDER BY (t.status IN ('open','assigned','in_progress')) DESC, t.updated_at DESC LIMIT 200`, p)).rows });
+    res.json({ items: (await pool.query(`SELECT t.id,t.number,t.subject,t.category,t.status,t.priority,t.created_at,t.updated_at,${SLA_SQL},u.organisation,u.email,a.staff_id assigned_to,s.email assigned_email FROM tickets t JOIN users u ON u.id=t.user_id LEFT JOIN ticket_assignments a ON a.ticket_id=t.id LEFT JOIN users s ON s.id=a.staff_id ${w.length ? 'WHERE ' + w.join(' AND ') : ''} ORDER BY (t.status IN ('open','assigned','in_progress')) DESC, t.updated_at DESC LIMIT 200`, p)).rows.map(r => ({ ...r, sla: slaOf(r) })) });
   }));
   app.get(`${V}/admin/ticket-assignees`, need('ticket:read'), ah(async (_q, res) => res.json({ items: (await pool.query(`SELECT id,email FROM users WHERE role = ANY($1) AND is_active ORDER BY email`, [Object.keys(PERMS).filter(r => can(r, 'ticket:write'))])).rows })));
   app.get(`${V}/tickets/:id`, auth, ah(async (req, res) => {
@@ -1156,6 +1161,7 @@ export function createApp() {
     if (can(req.user.role, 'procurement:read')) Object.assign(out, (await pool.query(`SELECT count(*) FILTER (WHERE status NOT IN ('received','cancelled'))::int procurement_open,
       count(*) FILTER (WHERE status IN ('pending','po_created','supplier_processing') AND expected_dispatch_date < (now() AT TIME ZONE 'Asia/Kolkata')::date)::int procurement_overdue FROM order_procurement`)).rows[0]);
     if (can(req.user.role, 'procurement:read')) Object.assign(out, (await pool.query(`SELECT count(*)::int stock_low FROM product_stock WHERE reorder_level > 0 AND on_hand <= reorder_level`)).rows[0]);
+    if (can(req.user.role, 'ticket:read')) out.tickets_overdue = (await pool.query(`SELECT t.status,t.priority,${SLA_SQL} FROM tickets t WHERE t.status NOT IN ('resolved','closed') AND NOT EXISTS (SELECT 1 FROM ticket_messages m WHERE m.ticket_id=t.id AND m.staff)`)).rows.filter(r => slaOf(r) === 'overdue').length;
     res.json(out);
   }));
   app.get(`${V}/admin/rfqs/:id/quotations`, need('quotation:read'), ah(async (req, res) => { if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found'); res.json({ items: (await pool.query('SELECT id,number,revision,status,total_paise,valid_until,created_at,change_note,revision_note,responded_at FROM quotations WHERE rfq_id=$1 ORDER BY revision DESC', [req.params.id])).rows }); }));
