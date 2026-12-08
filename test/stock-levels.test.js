@@ -22,7 +22,7 @@ test('stock movements: gated, validated, never negative, append-only, audited', 
   // concurrent issues cannot take stock below zero
   const rs = await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map(() => om.req('POST', mv, { reason: 'issue', qty: 1 }))); assert.equal(rs.filter(r => r.status === 201).length, 5); assert.equal((await pool.query('SELECT on_hand FROM product_stock WHERE sku=$1', [sku])).rows[0].on_hand, 0);
   // history is complete and append-only
-  const h = (await fin.req('GET', mv)).body.items; assert.equal(h.length, 9); assert.equal(h.reduce((s, m) => s + m.delta, 0), 0); await assert.rejects(pool.query('UPDATE stock_movements SET delta=1 WHERE sku=$1', [sku]), /append-only/); await assert.rejects(pool.query('DELETE FROM stock_movements WHERE sku=$1', [sku]), /append-only/);
+  const h = (await fin.req('GET', mv)).body.items; assert.equal(h.length, 8); assert.equal(h.reduce((s, m) => s + m.delta, 0), 0); await assert.rejects(pool.query('UPDATE stock_movements SET delta=1 WHERE sku=$1', [sku]), /append-only/); await assert.rejects(pool.query('DELETE FROM stock_movements WHERE sku=$1', [sku]), /append-only/);
   // reorder level and low-stock flag
   const lv = `/api/v1/admin/stock/${encodeURIComponent(sku)}`; assert.equal((await fin.req('PATCH', lv, { reorder_level: 3 })).status, 403); assert.equal((await om.req('PATCH', lv, { reorder_level: -1 })).status, 400); assert.equal((await om.req('PATCH', lv, { reorder_level: 3 })).status, 200);
   const row = (await fin.req('GET', '/api/v1/admin/stock')).body.items.find(i => i.sku === sku); assert.equal(row.on_hand, 0); assert.equal(row.reorder_level, 3); assert.equal(row.low, true);

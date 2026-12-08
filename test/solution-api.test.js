@@ -90,12 +90,12 @@ test('classification review: the screenshot case (no machine class, human change
   const slow = b.classifications.find(c => /internet/i.test(c.statement)), junk = b.classifications.find(c => /xyzzy/.test(c.statement));
   assert.equal(slow.machine.primary.code, 'A1', 'flexible wording now classifies the customer\'s sentence'); assert.ok(junk && junk.machine.primary === null);
   const D = c => `${R}/classifications/${c.id}/decision`;
-  err(await sales.req('POST', D(junk), { decision: 'accept' }), 'nothing_to_accept', 400);
-  err(await sales.req('POST', D(junk), { decision: 'change', final_code: 'ZZ9' }), 'unknown_class', 400);
-  assert.equal((await eng.req('POST', D(junk), { decision: 'change', final_code: 'A1' })).status, 403, 'read-only role');
+  err(await sales.req('POST', D(junk), { decision: 'accept', reason: 'Reviewed' }), 'nothing_to_accept', 400);
+  err(await sales.req('POST', D(junk), { decision: 'change', final_code: 'ZZ9', reason: 'Wrong code' }), 'unknown_class', 400);
+  assert.equal((await eng.req('POST', D(junk), { decision: 'change', final_code: 'A1', reason: 'Read-only role' })).status, 403, 'read-only role');
   assert.equal(ok(await sales.req('POST', D(junk), { decision: 'change', final_code: 'A1', secondary_codes: ['C1'], reason: 'Slow internet classification' })).status, 'changed');
-  const acc = ok(await sales.req('POST', D(junk), { decision: 'accept' })); assert.equal(acc.status, 'accepted'); assert.equal(acc.final_code, 'A1', 'accepting confirms the class the human chose; it is not an error');
-  ok(await sales.req('POST', D(slow), { decision: 'accept' }));
+  const acc = ok(await sales.req('POST', D(junk), { decision: 'accept', reason: 'Confirmed' })); assert.equal(acc.status, 'accepted'); assert.equal(acc.final_code, 'A1', 'accepting confirms the class the human chose; it is not an error');
+  ok(await sales.req('POST', D(slow), { decision: 'accept', reason: 'Confirmed' }));
   b = ok(await sales.req('GET', R)); const j = b.classifications.find(c => c.id === junk.id); assert.equal(j.status, 'accepted'); assert.equal(j.final_code, 'A1'); assert.deepEqual(j.secondary_codes, ['C1']);
   const cv = ok(await cust.req('GET', `${C}/requirements/${id}`)); assert.ok(!('classes' in cv) && !('classifications' in cv), 'customers never see classes or classifications');
 });

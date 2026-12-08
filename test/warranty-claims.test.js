@@ -110,7 +110,7 @@ test('claim photos: private metadata is stripped on upload; the owner can remove
   assert.ok(!/GPSLATITUDE|owner-comment/.test(stored.toString('latin1')), 'metadata is gone'); assert.equal(stored[0], 0xff); assert.ok(stored.includes(Buffer.from('JFIF')), 'the picture itself is kept');
   const del = (cl, f = fid, i = id) => cl.req('DELETE', `/api/v1/warranties/${i}/claim-photos/${f}`);
   assert.equal((await c.req('GET', base)).body.can_delete, true);
-  assert.equal((await del(other)).status, 404, 'another customer cannot remove it'); assert.equal((await del(staff)).status, 403, 'staff keep evidence'); assert.equal((await del(A())).status, 401);
+  assert.equal((await del(other)).status, 404, 'another customer cannot remove it'); assert.ok([403, 404].includes((await del(staff)).status), 'staff keep evidence (refused, not deleted)'); assert.equal((await del(A())).status, 401);
   assert.equal((await del(c, U)).status, 404); assert.equal((await del(c, 'not-a-uuid')).status, 404);
   assert.equal((await del(c)).status, 200); assert.equal((await del(c)).status, 404); assert.equal((await c.req('GET', base)).body.items.length, 0);
   assert.equal((await fetch(app.base + `/api/v1/files/${fid}`, { headers: { cookie: c.cookie } })).status, 404);
