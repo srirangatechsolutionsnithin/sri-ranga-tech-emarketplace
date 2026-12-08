@@ -14,6 +14,7 @@ export function safeName(raw, ext) {
 }
 const KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export async function putFile(buf) { const key = crypto.randomUUID(); await fs.mkdir(config.uploadDir, { recursive: true, mode: 0o700 }); await fs.writeFile(path.join(config.uploadDir, key), buf, { flag: 'wx', mode: 0o600 }); return key; }
+export async function deleteFile(key) { if (!KEY.test(key)) throw new Error('bad_key'); await fs.rm(path.join(config.uploadDir, key), { force: true }); }
 export async function getFile(key) { if (!KEY.test(key)) throw new Error('bad_key'); return fs.readFile(path.join(config.uploadDir, key)); }
 // Optional ClamAV (clamd INSTREAM). If CLAMD_HOST is set and the scanner cannot be reached, the upload is refused (fail closed).
 export function scan(buf) {
