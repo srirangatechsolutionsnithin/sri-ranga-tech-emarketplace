@@ -773,16 +773,33 @@ export function createApp() {
   const trackingF = { carrier: z.string().trim().min(1).max(80).optional(), tracking_number: z.string().trim().min(1).max(80).regex(/^[A-Za-z0-9][A-Za-z0-9 \-\/]*$/).optional(), expected_dispatch_date: ymd.optional(), expected_delivery_date: ymd.optional() };
   const TRACK_COLS = ['carrier', 'tracking_number', 'expected_dispatch_date', 'expected_delivery_date'];
   const setTracking = async (c, id, b) => { const sets = TRACK_COLS.filter(k => b[k] !== undefined); if (sets.length) await c.query(`UPDATE orders SET ${sets.map((k, n) => `${k}=$${n + 2}`).join(',')} WHERE id=$1`, [id, ...sets.map(k => b[k])]); return sets; };
+  // Dispatch takes the goods out of tracked stock. Only products that already have a stock record are touched; a product with fewer units on hand than the order needs is
+  // left alone (never below zero, never blocks the dispatch) and its SKU is returned so staff can correct the count. Skips any product that already has an issue for this order.
+  async function issueStockForOrder(c, orderId, actor) {
+    const short = [];
+    const lines = (await c.query(`SELECT l.sku,sum(l.qty)::int qty FROM orders o JOIN quotation_lines l ON l.quotation_id=o.quotation_id WHERE o.id=$1 AND l.sku IS NOT NULL GROUP BY l.sku ORDER BY l.sku`, [orderId])).rows;
+    for (const l of lines) {
+      const st = (await c.query('SELECT on_hand FROM product_stock WHERE sku=$1 FOR UPDATE', [l.sku])).rows[0]; if (!st) continue;
+      if ((await c.query(`SELECT 1 FROM stock_movements WHERE order_id=$1 AND sku=$2 AND reason='issue'`, [orderId, l.sku])).rowCount) continue;
+      if (st.on_hand < l.qty) { short.push(l.sku); continue; }
+      const next = st.on_hand - l.qty;
+      await c.query('UPDATE product_stock SET on_hand=$2, updated_at=now(), updated_by=$3 WHERE sku=$1', [l.sku, next, actor]);
+      const id = (await c.query(`INSERT INTO stock_movements(sku,delta,balance_after,reason,order_id,note,created_by) VALUES($1,$2,$3,'issue',$4,'Issued automatically on dispatch',$5) RETURNING id`, [l.sku, -l.qty, next, orderId, actor])).rows[0].id;
+      await audit(c, actor, 'stock.movement', 'product', l.sku, { movement: id, auto: true });
+    }
+    return short;
+  }
   app.patch(`${V}/admin/orders/:id/status`, need('order:write'), ah(async (req, res) => {
     const b = parse(z.object({ status: z.enum(ORDER_STATUSES), note: z.string().trim().max(500).optional(), ...trackingF }).strict(), req.body, res); if (!b) return;
     if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
     const r = await tx(async c => {
-      const o = (await c.query('SELECT status FROM orders WHERE id=$1 FOR UPDATE', [req.params.id])).rows[0]; if (!o) return 404;
-      if (!(NEXT[o.status] || []).includes(b.status)) return 409;
+      const o = (await c.query('SELECT status FROM orders WHERE id=$1 FOR UPDATE', [req.params.id])).rows[0]; if (!o) return { code: 404 };
+      if (!(NEXT[o.status] || []).includes(b.status)) return { code: 409 };
       await c.query(`SELECT set_config('srts.actor',$1,true), set_config('srts.note',$2,true)`, [req.user.id, b.note ?? '']); // read by the order-status history trigger
-      await c.query('UPDATE orders SET status=$1 WHERE id=$2', [b.status, req.params.id]); await setTracking(c, req.params.id, b); await audit(c, req.user.id, 'order.status', 'order', req.params.id, { from: o.status, to: b.status }); await orderStatus(c, req.params.id, b.status); return 200;
+      await c.query('UPDATE orders SET status=$1 WHERE id=$2', [b.status, req.params.id]); await setTracking(c, req.params.id, b); await audit(c, req.user.id, 'order.status', 'order', req.params.id, { from: o.status, to: b.status }); await orderStatus(c, req.params.id, b.status);
+      return { code: 200, short: b.status === 'dispatched' ? await issueStockForOrder(c, req.params.id, req.user.id) : [] };
     });
-    r === 200 ? res.json({ ok: true }) : fail(res, r, r === 404 ? 'not_found' : 'invalid_transition');
+    r.code === 200 ? res.json({ ok: true, stock_not_issued: r.short }) : fail(res, r.code, r.code === 404 ? 'not_found' : 'invalid_transition');
   }));
   app.patch(`${V}/admin/orders/:id/tracking`, need('order:write'), ah(async (req, res) => {
     const b = parse(z.object(trackingF).strict().refine(v => Object.keys(v).length > 0, { message: 'empty' }), req.body, res); if (!b) return;
