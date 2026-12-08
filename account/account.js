@@ -177,14 +177,16 @@ window.srtsLogo = {
   set(v) { try { localStorage.setItem(this.key(), v); } catch { return false; } window.dispatchEvent(new Event('srts-logo')); return true; },
   clear() { try { localStorage.removeItem(this.key()); } catch { /* storage unavailable */ } window.dispatchEvent(new Event('srts-logo')); }
 };
-const logoFromFile = file => new Promise((ok, no) => {
-  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return no(new Error('Choose a PNG, JPG or WebP image.'));
-  if (file.size > 5 * 1024 * 1024) return no(new Error('That image is over 5 MB. Choose a smaller one.'));
-  const url = URL.createObjectURL(file), im = new Image();
-  im.onload = () => { const r = Math.min(1, 256 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * r)); c.height = Math.max(1, Math.round(im.height * r)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url); let d = c.toDataURL('image/png'); if (d.length > 300000) d = c.toDataURL('image/jpeg', 0.85); ok(d); };
-  im.onerror = () => { URL.revokeObjectURL(url); no(new Error('That file could not be read as an image.')); };
-  im.src = url;
-});
+// The page's Content-Security-Policy allows data: images but not blob: ones, so the file is read as a data URL (never an object URL) before it is drawn.
+const readDataUrl = file => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(new Error('That file could not be read.')); r.readAsDataURL(file); });
+const loadImage = src => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => no(new Error('That file could not be read as an image. Try a PNG or JPG.')); im.src = src; });
+const logoFromFile = async file => {
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error('Choose a PNG, JPG or WebP image.');
+  if (file.size > 5 * 1024 * 1024) throw new Error('That image is over 5 MB. Choose a smaller one.');
+  const im = await loadImage(await readDataUrl(file)), r = Math.min(1, 256 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(im.width * r)); c.height = Math.max(1, Math.round(im.height * r)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+  let d = c.toDataURL('image/png'); if (d.length > 300000) d = c.toDataURL('image/jpeg', 0.85); return d;
+};
 const STATES = { '29': 'Karnataka', '27': 'Maharashtra', '33': 'Tamil Nadu', '36': 'Telangana', '32': 'Kerala', '37': 'Andhra Pradesh', '07': 'Delhi', '24': 'Gujarat', '09': 'Uttar Pradesh', '19': 'West Bengal', '08': 'Rajasthan', '03': 'Punjab', '06': 'Haryana', '23': 'Madhya Pradesh', '21': 'Odisha', '10': 'Bihar', '30': 'Goa' };
 const stateOpts = sel => Object.entries(STATES).map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${v}</option>`).join('');
 const CAT = { general: 'General', installation: 'Installation', amc: 'AMC', warranty: 'Warranty' };
