@@ -816,4 +816,16 @@ fieldset.chk .muted{margin-top:var(--sp-1)}
 :is(p,li,td,dd)>:is(.pill,.chip)+:is(a,strong,em):not(.btn){margin-inline-start:var(--sp-2)}
 :is(h2,h3)>:is(.pill,.chip){margin-inline-start:var(--sp-3);vertical-align:middle}
 :where(#view,.panel,dialog,.callout,details,.cls-box,.glass)>:is(.row,.form,.grid,.tw,.callout,table,pre,ul,ol,dl,p,details,fieldset,blockquote)+:is(.btn,button):not([class*="mt-"]){margin-top:var(--sp-3)}
+
+/* ---- warranty claim cell: status, note, then one wrapped row of actions, aligned to the left; tall rows align to the top ---- */
+td .row.cl-act{flex-wrap:wrap;justify-content:flex-start;margin-top:var(--sp-3)}
+.tw td .cl-act .btn{min-width:0;flex:0 0 auto}
+.tw tr:has(.cl-act)>td{vertical-align:top}
+.tw td>.pill+.muted{margin-top:var(--sp-2)}
+@media (max-width:700px){.tw table[data-stack] td .cl-act .btn{flex:1 1 7rem}}
+
+/* Account/admin spacing: anything directly above a full-bleed table gets a clear gap; headings after a panel get air */
+.panel>*:not(.tw)+.tw{margin-top:calc(var(--sp-6) + var(--sp-2))}
+.panel>div>*:not(.tw)+.tw{margin-top:calc(var(--sp-6) + var(--sp-2))}
+:is(.panel,.glass)+:is(h2,h3){margin-top:var(--sp-6)}
 /*@APP:END*/
