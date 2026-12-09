@@ -32,7 +32,7 @@ drawList();upd()}
 function upd(){$('#cn').textContent=Object.values(cart).reduce((a,b)=>a+b,0);$('#cmpn').textContent=cmp.length;$('#cmpbar').classList.toggle('on',cmp.length>1);saveAll()}
 function go(sec,br){st.c=sec||'';st.b=br||'';$('#fc').value=st.c;$('#fb').value=st.b;drawList();location.hash='#products'}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-add],[data-det],[data-cmp],[data-wish],[data-cat],[data-brand],[data-rm],[data-close]');if(!t)return;const d=t.dataset;if(t.tagName==='A'&&(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button))return;if(t.tagName==='A')e.preventDefault();
-if(d.add){cart[d.add]=(cart[d.add]||0)+1;upd();toast(byId[d.add].n+' added to your quote')}
+if(d.add){const mq=byId[d.add].mq||1;cart[d.add]=cart[d.add]?cart[d.add]+1:mq;upd();toast(byId[d.add].n+' added to your quote'+(mq>1&&cart[d.add]===mq?' (minimum order '+mq+')':''))}
 else if(d.det)detail(d.det);else if(d.cmp){if(cmp.includes(d.cmp))cmp=cmp.filter(i=>i!==d.cmp);else if(cmp.length<4)cmp.push(d.cmp);else toast('You can compare up to four products. Remove one first.');upd();drawList()}
 else if(d.wish){wish=wish.includes(d.wish)?wish.filter(i=>i!==d.wish):[...wish,d.wish];upd();drawList()}
 else if(d.cat)go(d.cat);else if(d.brand)go('',d.brand);else if(d.rm){delete cart[d.rm];upd();drawCart()}
@@ -48,7 +48,7 @@ const c=calc(),half=c.tax/2;$('#cart').innerHTML=`<div class="card"><div class="
 <div class="field-sm mt-12"><label for="ps">Place of supply</label><select id="ps">${Object.entries(STATES).map(([k,v])=>`<option value="${k}"${k==='29'?' selected':''}>${v}</option>`).join('')}</select></div>
 <div class="tw"><table class="tbl-sm mt-12"><tr><td>Priced items subtotal</td><td>${inr(c.sub)}</td></tr>${c.intra?`<tr><td>CGST 9%</td><td>${inr(half)}</td></tr><tr><td>SGST 9%</td><td>${inr(half)}</td></tr>`:`<tr><td>IGST 18%</td><td>${inr(c.tax)}</td></tr>`}<tr class="tot"><td>Indicative total</td><td>${inr(c.sub+c.tax)}</td></tr></table></div>
 <p class="note">Indicative. Vendor list prices may not state tax inclusion, so we add GST on top for this estimate. Quote-only items and services are excluded. The final server-reviewed quotation, with HSN or SAC per line, replaces this.</p></div>`;if(keep)$('#ps').value=keep;waLink()}
-document.addEventListener('change',e=>{if(e.target.dataset.q){cart[e.target.dataset.q]=Math.max(1,Math.min(10000,+e.target.value||1));upd();drawCart()}if(e.target.id==='ps')drawCart()});
+document.addEventListener('change',e=>{if(e.target.dataset.q){cart[e.target.dataset.q]=Math.max((byId[e.target.dataset.q]||{}).mq||1,Math.min(10000,+e.target.value||1));upd();drawCart()}if(e.target.id==='ps')drawCart()});
 const summary=()=>Object.entries(cart).map(([id,q])=>q+' x '+byId[id].n+' ('+id+')').join('\n');
 function waLink(){$('#wa').href='https://wa.me/918147719129?text='+encodeURIComponent('Hello, I would like a quotation for:\n'+(summary()||'(please advise)'))}
 addEventListener('storage',e=>{if(e.key==='sr_cart'){let raw={};try{raw=JSON.parse(e.newValue)||{}}catch{}const r=readCart(raw);cart=r.known;cartExtra=r.other;$('#cn').textContent=Object.values(cart).reduce((a,b)=>a+b,0);if(location.hash==='#quote')drawCart()}});

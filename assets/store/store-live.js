@@ -41,6 +41,7 @@
         if (Number.isFinite(p) && (x.p || 0) !== p) { x.p = p; x.pb = p ? NOTE : ''; changed = true; }
         if (l.availability && x.av !== l.availability) { x.av = l.availability; changed = true; }
         if (l.warranty && x.w !== l.warranty) { x.w = l.warranty; changed = true; }
+        const mq = Math.max(1, Math.floor(Number(l.min_order_qty) || 1)); if ((x.mq || 1) !== mq) { x.mq = mq; changed = true; } // minimum order quantity: used when adding to the list
       }
     } catch { /* keep the embedded values */ }
     if (changed) redraw();
