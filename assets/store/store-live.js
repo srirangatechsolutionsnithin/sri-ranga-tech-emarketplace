@@ -1,7 +1,8 @@
 // Live catalogue overlay. The page ships with an embedded copy of the catalogue so it works instantly and offline from the API;
 // this script then reads the same products from the server (GET /api/v1/catalogue) and applies what staff maintain there:
 // the indicative list price (or "quote only"), availability and warranty text. If the request fails, or a product is not in the
-// response, the embedded values stay exactly as they were. Nothing else (names, sections, specifications) is replaced.
+// response, the embedded values stay exactly as they were. Nothing else (names, sections, specifications) of an embedded product is replaced.
+// Products staff add in the admin console that the embedded copy does not know are added to the list from the server's own fields only (nothing is invented).
 (() => {
   if (typeof P === 'undefined' || typeof drawList !== 'function') return;
   const NOTE = 'Indicative list price maintained by Sri Ranga Tech Solutions; the confirmed price is stated on your quotation.';
@@ -24,6 +25,12 @@
         const items = (await r.json()).items || [];
         for (const it of items) live.set(it.sku, it);
         if (items.length < 50) break;
+      }
+      if (typeof ALL === 'object' && typeof byId === 'object') for (const l of live.values()) { // new products staff added: shown as ordinary cards
+        if (l.kind !== 'product' || byId[l.sku] || !l.name || !l.section) continue;
+        const gst = Number(l.gst_bps) / 10000, p = l.list_price_paise == null ? 0 : Math.round(Number(l.list_price_paise)) / 100;
+        const x = { id: String(l.sku), sec: String(l.section), br: l.brand || 'Other', m: l.model || '', n: String(l.name), d: l.description || '', hsn: l.hsn_sac || '', gst: Number.isFinite(gst) ? gst : 0.18, p: Number.isFinite(p) ? p : 0, pb: p ? NOTE : '', av: l.availability || '', w: l.warranty || '' };
+        P.push(x); ALL.push(x); byId[x.id] = x; changed = true;
       }
       for (const x of P) {
         const l = live.get(x.id); if (!l) continue;
