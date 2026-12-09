@@ -57,7 +57,7 @@ const required = [
   "scripts/create-staff.js",
   "scripts/migrate.js",
   "scripts/seed.js",
-  "scripts/send-mail.js",
+  "scripts/send-mail.js", "scripts/test-in-docker.sh",
   "scripts/staff-codes.js",
   "src/app.js",
   "src/config.js",
@@ -89,6 +89,17 @@ const required = [
   "test/security.test.js",
   "test/uploads.test.js"
 ];
-const missing = required.filter(f => { try { return fs.statSync(path.join(root, f)).size === 0 && !f.endsWith('.gitkeep'); } catch { return true; } });
+const has = f => { try { return fs.statSync(path.join(root, f)).size > 0; } catch { return false; } };
+const missingOf = list => list.filter(f => { try { return fs.statSync(path.join(root, f)).size === 0 && !f.endsWith('.gitkeep'); } catch { return true; } });
+// The production Docker image holds only what the app runs (see the Dockerfile): no tests, docs, deploy scripts or design sources. Inside it, check just those files,
+// and say plainly that the test suite belongs in a source checkout (it also resets the database it points at).
+const RUNTIME_ROOTS = new Set(['src', 'scripts', 'migrations', 'db', 'assets', 'admin', 'account', 'legal', 'package.json', 'sri-ranga-emarket.html']);
+const runtimeImage = !has('Dockerfile') && !has('test/helpers.js');
+const list = runtimeImage ? required.filter(f => RUNTIME_ROOTS.has(f.split('/')[0]) && !/^scripts\/(check-files|sync-ui-base)\.js$/.test(f)) : required;
+const missing = missingOf(list);
 if (missing.length) { console.error('Missing or empty files:\n  ' + missing.join('\n  ') + '\nRestore them from the latest delivery zip, then run again.'); process.exit(1); }
-console.log('All ' + required.length + ' required files are present.');
+console.log('All ' + list.length + ' required files are present' + (runtimeImage ? ' (runtime image: tests, docs and deploy files are not part of it).' : '.'));
+if (runtimeImage && process.env.npm_lifecycle_event === 'pretest') {
+  console.error('\nThe tests cannot run inside the production container: it has no test files, and they reset the database they connect to.\nRun them from the source checkout against a throwaway database, see "Running the tests" in README.md.');
+  process.exit(1);
+}
