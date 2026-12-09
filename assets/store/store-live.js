@@ -1,8 +1,9 @@
 // Live catalogue overlay. The page ships with an embedded copy of the catalogue so it works instantly and offline from the API;
 // this script then reads the same products from the server (GET /api/v1/catalogue) and applies what staff maintain there:
-// the indicative list price (or "quote only"), availability, warranty text and minimum order quantity. If the request fails, or a product is not in the
-// response, the embedded values stay exactly as they were. Nothing else (names, sections, specifications) of an embedded product is replaced.
-// Products staff add in the admin console that the embedded copy does not know are added to the list from the server's own fields only (nothing is invented).
+// the indicative list price (or "quote only"), availability, warranty, minimum quantity, and the descriptive fields (name, brand, model,
+// section, description, HSN, GST rate), and it lists products staff added after the page was built. If the request fails, or a product
+// is not in the response, the embedded values stay exactly as they were. Services keep their embedded text (billing units are not stored).
+// Products staff add in the admin console that the embedded copy does not know are added from the server's own fields only (nothing is invented).
 (() => {
   if (typeof P === 'undefined' || typeof drawList !== 'function') return;
   const NOTE = 'Indicative list price maintained by Sri Ranga Tech Solutions; the confirmed price is stated on your quotation.';
@@ -10,7 +11,7 @@
     for (const b of document.querySelectorAll('#chips button[data-c]')) { const n = b.querySelector('span'); if (n) n.textContent = b.dataset.c ? P.filter(x => x.sec === b.dataset.c).length : P.length; }
     const st = document.querySelector('#stats .stat b'); if (st && /^\d+$/.test(st.textContent)) st.textContent = P.length;
   };
-  const redraw = () => { try { init(); } catch { drawList(); } counts(); if (typeof drawCart === 'function' && typeof cart === 'object' && Object.keys(cart).length) drawCart(); };
+  const redraw = () => { if (typeof drawNav === 'function') try { drawNav(); } catch { /* keep the chips already drawn */ } try { init(); } catch { drawList(); } counts(); if (typeof drawCart === 'function' && typeof cart === 'object' && Object.keys(cart).length) drawCart(); };
   (async () => {
     let changed = false;
     try { // products staff withdrew are no longer listed (they stay known to saved baskets, which only read them by id)
@@ -26,14 +27,17 @@
         for (const it of items) live.set(it.sku, it);
         if (items.length < 50) break;
       }
-      if (typeof ALL === 'object' && typeof byId === 'object') for (const l of live.values()) { // new products staff added: shown as ordinary cards
-        if (l.kind !== 'product' || byId[l.sku] || !l.name || !l.section) continue;
+      const txt = v => (typeof v === 'string' ? v.trim() : '');
+      if (typeof ALL === 'object' && typeof byId === 'object') for (const l of live.values()) { // products staff added in the admin console that the embedded copy does not know: shown as ordinary cards, from the server's own fields only
+        if (l.kind !== 'product' || byId[l.sku] || !txt(l.name) || !txt(l.section)) continue;
         const gst = Number(l.gst_bps) / 10000, p = l.list_price_paise == null ? 0 : Math.round(Number(l.list_price_paise)) / 100;
-        const x = { id: String(l.sku), sec: String(l.section), br: l.brand || 'Other', m: l.model || '', n: String(l.name), d: l.description || '', hsn: l.hsn_sac || '', gst: Number.isFinite(gst) ? gst : 0.18, p: Number.isFinite(p) ? p : 0, pb: p ? NOTE : '', av: l.availability || '', w: l.warranty || '', mq: Math.max(1, Math.floor(Number(l.min_order_qty) || 1)) };
-        P.push(x); ALL.push(x); byId[x.id] = x; changed = true;
+        const x = { id: String(l.sku), sec: txt(l.section), br: txt(l.brand) || 'Other', m: txt(l.model), n: txt(l.name), d: txt(l.description), hsn: txt(l.hsn_sac), gst: Number.isFinite(gst) ? gst : 0.18, p: Number.isFinite(p) ? p : 0, pb: p ? NOTE : '', av: txt(l.availability), w: txt(l.warranty), mq: Math.max(1, Math.floor(Number(l.min_order_qty) || 1)) };
+        P.push(x); ALL.push(x); byId[x.id] = x; changed = true; // registered with the basket, compare and wish lists too
       }
       for (const x of P) {
         const l = live.get(x.id); if (!l) continue;
+        for (const [k, v] of [['sec', txt(l.section)], ['br', txt(l.brand)], ['m', txt(l.model)], ['n', txt(l.name)], ['d', txt(l.description)], ['hsn', txt(l.hsn_sac)]]) if (v && x[k] !== v) { x[k] = v; changed = true; } // staff edits to the descriptive fields
+        const g = (Number(l.gst_bps) || 0) / 10000; if (l.gst_bps != null && x.gst !== g) { x.gst = g; changed = true; }
         const p = l.list_price_paise == null ? 0 : Math.round(Number(l.list_price_paise)) / 100;
         if (Number.isFinite(p) && (x.p || 0) !== p) { x.p = p; x.pb = p ? NOTE : ''; changed = true; }
         if (l.availability && x.av !== l.availability) { x.av = l.availability; changed = true; }
