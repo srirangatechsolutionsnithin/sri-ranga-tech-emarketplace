@@ -58,7 +58,7 @@ test('a product staff add in the admin console appears on the storefront with th
   await pool.query(`INSERT INTO products(sku,kind,section,brand,model,name,description,hsn_sac,gst_bps,list_price_paise,price_type,availability,warranty,active) VALUES($1,'product','Networking – Switches','Acme','AC-24','Acme 24-port test switch','Added by staff','8517',1800,4500000,'indicative','In stock','2 years',true) ON CONFLICT (sku) DO UPDATE SET active=true`, [sku]);
   try {
     const t = await shop(live); assert.deepEqual(t.errors, []); const x = JSON.parse(t.w.eval(`JSON.stringify(P.find(x=>x.id==='${sku}')||null)`));
-    assert.ok(x, 'listed'); assert.equal(x.n, 'Acme 24-port test switch'); assert.equal(x.br, 'Acme'); assert.equal(x.p, 45000); assert.equal(x.gst, 0.18); assert.equal(x.av, 'In stock'); assert.equal(x.w, '2 years');
+    assert.ok(x, 'listed'); assert.equal(x.n, 'Acme 24-port test switch'); assert.equal(x.br, 'Acme'); assert.equal(x.p, 45000); assert.equal(x.gst, 0.18); assert.equal(x.av, 'In stock'); assert.equal(x.w, '2 years'); assert.equal(x.mq, 1);
     assert.ok(t.w.eval(`byId['${sku}'] === P.find(x=>x.id==='${sku}')`) && t.w.eval(`ALL.includes(byId['${sku}'])`), 'known to basket and compare');
     t.w.document.querySelector('#q').value = 'Acme 24-port'; t.w.document.querySelector('#q').dispatchEvent(new t.w.Event('input', { bubbles: true })); await wait(400);
     assert.ok(/Acme 24-port test switch/.test(t.w.document.querySelector('#plist').textContent), 'a card is drawn'); t.w.close();
