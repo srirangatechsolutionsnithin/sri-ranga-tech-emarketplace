@@ -57,7 +57,7 @@ const required = [
   "scripts/create-staff.js",
   "scripts/migrate.js",
   "scripts/seed.js",
-  "scripts/send-mail.js",
+  "scripts/send-mail.js", "scripts/test-in-docker.sh",
   "scripts/staff-codes.js",
   "src/app.js",
   "src/config.js",

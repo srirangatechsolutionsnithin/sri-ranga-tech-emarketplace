@@ -14,12 +14,9 @@ npm start                       # http://localhost:4000/healthz
 ## Running the tests
 Run `npm test` from a **source checkout** (this folder on the server or your laptop), never inside the production `api` container: that image holds only the files the app runs (no tests, docs or deploy files, no dev tooling) and `npm test` stops there with an explanation. The tests also **drop and recreate the public schema of the database they connect to**, so point them at a throwaway database, never the live one (the reset is refused when `NODE_ENV=production`).
 ```
-docker run -d --name emarket-test-db -e POSTGRES_PASSWORD=test -e POSTGRES_DB=emarket_test -p 127.0.0.1:55432:5432 postgres:16
-npm ci
-DATABASE_URL=postgres://postgres:test@127.0.0.1:55432/emarket_test PAYMENT_WEBHOOK_SECRET=test-webhook-secret-0123456789abcdef npm test
-docker rm -f emarket-test-db      # when finished
+bash scripts/test-in-docker.sh
 ```
-On the production server, if Node 22 is not installed, run the same steps inside a disposable container: `docker run --rm --network host -v "$PWD":/app -w /app -e DATABASE_URL=... node:22 sh -c 'npm ci && npm test'`.
+This starts a throwaway PostgreSQL 16 and a disposable Node 22 container with the `psql` client, runs `npm ci && npm test`, then removes everything it created. It needs only Docker. The `psql` client matters: without it the PostgreSQL-backed suites (DigiLocker, e-sign, GST verification, log export, audit chain, migrations; 39 tests) are reported as *skipped*, not run. A healthy run shows `# skipped 0`.
 
 ## Implemented (all covered by `npm test`, 17 passing)
 | Area | What exists |
