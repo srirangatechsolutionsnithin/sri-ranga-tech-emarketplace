@@ -160,6 +160,10 @@ Two small robustness fixes in the customer portal. (1) `go()` in `account/accoun
 
 A request submitted from a signed-in account (`POST /rfqs`, and a request created from a solution) only queued the customer's receipt; nobody on the team was told. `rfqReceived` (`src/notify.js`) now also queues one notice (deduped per request, not a customer inbox item) to `SUPPORT_EMAIL`, the same mailbox that already gets new-ticket and warranty-claim notices, with the reference, customer, phone, organisation, GSTIN, delivery place, installation choice, notes and items, and a link to the admin console. Staff-only; the customer's wording is unchanged. Also, the closing block of every site email is now the owner's Gmail signature (Nithin P, logo, contact lines, services, address, free-audit link); the green footer keeps the products banner and the legal name and tax identifiers. Note: the Formspree route is only used by the storefront's own "Email this as an enquiry" and audit forms, not by requests made from an account.
 
+## A23. Products added in the admin console appear on the storefront
+
+`assets/store/store-live.js` now also adds active products (kind product) that the embedded catalogue does not contain, using only the fields the server returns (name, section, brand, model, description, HSN/SAC, GST, indicative price or "quote only", availability, warranty). They are registered with the basket and compare lists, so Add to quote, Details and search work like any other card; a missing brand shows "Other". Withdrawn products are not returned by the API, so they are not listed. If the API is unavailable the embedded catalogue is unchanged. Not done: services added in the console (the storefront's services list stays static), and product pages for new SKUs are served by the existing `/products/<sku>` route.
+
 ## B. Gaps against the master prompt (nothing below exists in the code today)
 
 - Organisations: first version done (A7), staff view (A13), notifications to all relevant contacts (A9) and per-person email choices (A15). Remaining: moving an existing separate account into an organisation.

@@ -3,6 +3,7 @@
 // the indicative list price (or "quote only"), availability, warranty, minimum quantity, and the descriptive fields (name, brand, model,
 // section, description, HSN, GST rate), and it lists products staff added after the page was built. If the request fails, or a product
 // is not in the response, the embedded values stay exactly as they were. Services keep their embedded text (billing units are not stored).
+// Products staff add in the admin console that the embedded copy does not know are added from the server's own fields only (nothing is invented).
 (() => {
   if (typeof P === 'undefined' || typeof drawList !== 'function') return;
   const NOTE = 'Indicative list price maintained by Sri Ranga Tech Solutions; the confirmed price is stated on your quotation.';
@@ -26,12 +27,12 @@
         for (const it of items) live.set(it.sku, it);
         if (items.length < 50) break;
       }
-      const txt = v => (typeof v === 'string' ? v.trim() : ''), shown = new Set(P.map(x => x.id));
-      for (const l of live.values()) { // products staff added in the admin console that the embedded copy does not know yet
-        if (l.kind !== 'product' || shown.has(l.sku) || !txt(l.name)) continue;
-        const p = l.list_price_paise == null ? 0 : Math.round(Number(l.list_price_paise)) / 100;
-        P.push({ id: l.sku, sec: txt(l.section) || 'Other', br: txt(l.brand) || 'Other', m: txt(l.model), n: txt(l.name), d: txt(l.description), hsn: txt(l.hsn_sac), gst: (Number(l.gst_bps) || 0) / 10000, p: Number.isFinite(p) ? p : 0, pb: p ? NOTE : '', av: txt(l.availability) || 'Availability on request', w: txt(l.warranty) || 'Warranty on request', mq: Math.max(1, Math.floor(Number(l.min_order_qty) || 1)) });
-        changed = true;
+      const txt = v => (typeof v === 'string' ? v.trim() : '');
+      if (typeof ALL === 'object' && typeof byId === 'object') for (const l of live.values()) { // products staff added in the admin console that the embedded copy does not know: shown as ordinary cards, from the server's own fields only
+        if (l.kind !== 'product' || byId[l.sku] || !txt(l.name) || !txt(l.section)) continue;
+        const gst = Number(l.gst_bps) / 10000, p = l.list_price_paise == null ? 0 : Math.round(Number(l.list_price_paise)) / 100;
+        const x = { id: String(l.sku), sec: txt(l.section), br: txt(l.brand) || 'Other', m: txt(l.model), n: txt(l.name), d: txt(l.description), hsn: txt(l.hsn_sac), gst: Number.isFinite(gst) ? gst : 0.18, p: Number.isFinite(p) ? p : 0, pb: p ? NOTE : '', av: txt(l.availability), w: txt(l.warranty), mq: Math.max(1, Math.floor(Number(l.min_order_qty) || 1)) };
+        P.push(x); ALL.push(x); byId[x.id] = x; changed = true; // registered with the basket, compare and wish lists too
       }
       for (const x of P) {
         const l = live.get(x.id); if (!l) continue;
