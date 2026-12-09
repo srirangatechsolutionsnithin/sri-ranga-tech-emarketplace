@@ -1,6 +1,6 @@
 // Customer network assessments: save the answers and the preliminary summary built from them (src/assessment.js). Owner-only; other customers' records answer 404.
 import { buildSummary, planText } from '../assessment.js';
-export function mountAssessmentRoutes(app, { auth, fail, parse, ah, z, V, pool, tx, audit, nextNo, cy }) {
+export function mountAssessmentRoutes(app, { auth, fail, parse, ah, z, V, pool, tx, audit, nextNo, cy, config }) {
   const customer = (req, res, next) => req.user.role === 'customer' ? next() : fail(res, 403, 'forbidden');
   const t = (max, min = 0) => z.string().trim().min(min).max(max).optional();
   const body = z.object({
@@ -16,7 +16,13 @@ export function mountAssessmentRoutes(app, { auth, fail, parse, ah, z, V, pool, 
       const number = `SRTS-NA-${cy()}-${await nextNo(c, 'na-cy-' + cy(), 5)}`;
       const row = (await c.query(`INSERT INTO network_assessments(number,user_id,org_name,users_count,locations,floors,${COLS},cctv_cameras,budget_range,preferred_date,summary) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING id`,
         [number, req.user.id, b.org_name, b.users_count, b.locations, b.floors, ...COLS.split(',').map(k => b[k] || null), b.cctv_cameras, b.budget_range, b.preferred_date ?? null, summary])).rows[0].id;
-      await audit(c, req.user.id, 'assessment.create', 'network_assessment', row, { number }); return { id: row, number };
+      await audit(c, req.user.id, 'assessment.create', 'network_assessment', row, { number });
+      if (config.supportEmail) { // tell the business mailbox (SUPPORT_EMAIL), once per assessment; Reply-To is the customer
+        const one = v => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 400), lines = [`Reference: ${number}`, `Customer: ${req.user.email}`, ...summary.provided.map(p => `${p.label}: ${one(p.value)}`), ...summary.equipment.map((e, i) => `Estimate ${i + 1}: ${one(e.item)}: ${one(e.quantity)}`)];
+        await c.query('INSERT INTO outbox(to_email,subject,body,link,reply_to,dedupe_key) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING',
+          [config.supportEmail, `New network assessment ${number} from ${one(req.user.email).slice(0, 80)}`, `A customer has completed a network assessment. The estimates below are planning figures, not survey results.\n${lines.join('\n')}`, `${config.publicUrl}/admin/`, req.user.email, `assessment-staff:${row}`]);
+      }
+      return { id: row, number };
     });
     res.status(201).json({ ...r, summary, plan_text: planText(r.number, summary) });
   }));

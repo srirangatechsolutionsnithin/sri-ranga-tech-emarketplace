@@ -1,7 +1,7 @@
 // Network assessment (master prompt section 16): the summary separates what the customer said, assumptions, recommendations, a planning estimate and survey items; it never prices or invents survey results.
 import test, { before, after } from 'node:test'; import assert from 'node:assert/strict';
 process.env.PAYMENT_WEBHOOK_SECRET = 'test-webhook-secret-0123456789abcdef'; process.env.AUTH_RATE_MAX = '100000'; process.env.API_RATE_MAX = '100000';
-const { boot, Client } = await import('./helpers.js'); const { buildSummary, planText } = await import('../src/assessment.js');
+const { boot, Client } = await import('./helpers.js'); const { buildSummary, planText } = await import('../src/assessment.js'); const { pool } = await import('../src/db.js'); const { config } = await import('../src/config.js');
 const A = { org_name: 'Rao Textiles', users_count: 60, locations: 2, floors: 3, internet: '100 Mbps fibre', router_firewall: 'Old consumer router', wifi_problems: 'Dead spots on floor 2', outages: 'Drops twice a week', security_concerns: 'No guest Wi-Fi separation', cctv_cameras: 12, server_needs: 'Tally and file server', budget_range: '5l_15l', preferred_date: '2027-02-01' };
 
 test('summary: user-provided facts are kept verbatim and separate from assumptions, recommendations, estimates and survey items', () => {
@@ -32,4 +32,12 @@ test('API: create, list and read; numbering; validation; owner-only; staff and a
   assert.equal((await c.req('GET', '/api/v1/me/assessments/not-an-id')).status, 404);
   for (const bad of [{ ...A, users_count: 0 }, { ...A, org_name: '' }, { ...A, budget_range: 'cheap' }, { ...A, floors: 'x' }, { ...A, extra: 1 }, { ...A, preferred_date: '2027-13-45' }, { ...A, outages: 'x'.repeat(1001) }]) assert.equal((await c.req('POST', '/api/v1/me/assessments', bad)).status, 400, JSON.stringify(bad).slice(0, 50));
   assert.equal((await staff.req('POST', '/api/v1/me/assessments', A)).status, 403); assert.equal((await staff.req('GET', '/api/v1/me/assessments')).status, 403); assert.equal((await anon.req('GET', '/api/v1/me/assessments')).status, 401);
+});
+
+test('the business mailbox is told once per assessment, with details and Reply-To = the customer', async () => {
+  const c = new Client(app.base); await c.loginCustomer('assess-n@x.in', 'N Co');
+  const r = await c.req('POST', '/api/v1/me/assessments', A); assert.equal(r.status, 201);
+  const rows = (await pool.query(`SELECT * FROM outbox WHERE subject LIKE $1`, [`%${r.body.number}%`])).rows; assert.equal(rows.length, 1); const m = rows[0];
+  assert.equal(m.to_email, config.supportEmail); assert.equal(m.reply_to, 'assess-n@x.in'); assert.equal(m.inbox, false); assert.ok(m.link.endsWith('/admin/'));
+  for (const t of [`Reference: ${r.body.number}`, 'Customer: assess-n@x.in', 'Organisation: Rao Textiles', 'Users: 60', 'Wi-Fi problems: Dead spots on floor 2', 'Estimate 1: Wi-Fi access points: 3', 'not survey results']) assert.ok(m.body.includes(t), t);
 });
