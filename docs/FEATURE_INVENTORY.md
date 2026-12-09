@@ -160,6 +160,10 @@ Two small robustness fixes in the customer portal. (1) `go()` in `account/accoun
 
 A request submitted from a signed-in account (`POST /rfqs`, and a request created from a solution) only queued the customer's receipt; nobody on the team was told. `rfqReceived` (`src/notify.js`) now also queues one notice (deduped per request, not a customer inbox item) to `SUPPORT_EMAIL`, the same mailbox that already gets new-ticket and warranty-claim notices, with the reference, customer, phone, organisation, GSTIN, delivery place, installation choice, notes and items, and a link to the admin console. Staff-only; the customer's wording is unchanged. Also, the closing block of every site email is now the owner's Gmail signature (Nithin P, logo, contact lines, services, address, free-audit link); the green footer keeps the products banner and the legal name and tax identifiers. Note: the Formspree route is only used by the storefront's own "Email this as an enquiry" and audit forms, not by requests made from an account.
 
+## A23. Products added in the admin console appear on the storefront
+
+`assets/store/store-live.js` now also adds active products (kind product) that the embedded catalogue does not contain, using only the fields the server returns (name, section, brand, model, description, HSN/SAC, GST, indicative price or "quote only", availability, warranty). They are registered with the basket and compare lists, so Add to quote, Details and search work like any other card; a missing brand shows "Other". Withdrawn products are not returned by the API, so they are not listed. If the API is unavailable the embedded catalogue is unchanged. Not done: services added in the console (the storefront's services list stays static), and product pages for new SKUs are served by the existing `/products/<sku>` route.
+
 ## B. Gaps against the master prompt (nothing below exists in the code today)
 
 - Organisations: first version done (A7), staff view (A13), notifications to all relevant contacts (A9) and per-person email choices (A15). Remaining: moving an existing separate account into an organisation.
@@ -178,6 +182,13 @@ A request submitted from a signed-in account (`POST /rfqs`, and a request create
 1. **Resolved 2026-11-25.** The owner's policy: only customers who opt for end-to-end supply, installation, configuration, security and support qualify for the free first-year AMC. Wording updated in the storefront hero chip and homepage card, the `SV-AMC-005` catalogue record (HTML fallback and `db/catalogue.json`), the quotation PDF inclusions, and `legal/pricing.html` / `legal/terms.html`. The legal wording should still go through legal review. An existing database keeps the old record text until `npm run seed` is run by the operator (not run against production from here).
 2. Prices are vendor-store list prices with tax inclusion unstated; they should be labelled *indicative* until confirmed.
 3. **Resolved.** The 22 legal placeholders were filled by the owner (terms, privacy, refund-cancellation, shipping and pricing pages). `npm run check:legal -- --strict` reports none. Settled 2026-12-08: the site-visit cancellation charge in `legal/refund-cancellation.html` is ₹500 for paid or chargeable visits cancelled less than 24 hours before the appointment; the free network audit has no fee. The Drive drafts (SRTS-DOC-023 warranty and support, SRTS-DOC-025 cancellation and refund) still carry blank business decisions and were not copied into the site.
+
+## Storefront catalogue from the database (December 2026)
+
+The storefront page still ships an embedded copy of the catalogue so it paints instantly and keeps working if the API is down. `assets/store/store-live.js` now treats the database (`GET /api/v1/catalogue`) as the source of truth once it answers: it refreshes each product's name, brand, model, section, description, HSN and GST rate as well as price, availability and warranty; it **adds products staff created in the admin console** after the page was built (with their own section chip and footer link, via `drawNav()` in `store.js`); and it hides withdrawn products as before. If the request fails nothing changes, and a field the database leaves empty keeps its embedded value. Services keep their embedded text because their billing unit is not stored in the database. Product pages (`/products/:sku`) were already database-driven.
+
+- Not done: services from the database (needs a billing-unit column), specification tables for staff-added products (the embedded copy has none either).
+- Checked in a real browser with stubbed API responses: offline fallback identical (67 products, 6 chips, no errors); with live data a rename is shown, a new product raises the count to 68, its new section gets a chip and filters to it. Tests: `test/storefront-live-catalogue.test.js`.
 
 ## GSTR-1 working papers (December 2026)
 
