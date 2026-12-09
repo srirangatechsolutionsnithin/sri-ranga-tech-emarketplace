@@ -24,4 +24,8 @@ The staff Stock screen now shows, per product, **On open orders** and **Availabl
 - **Derived, not stored.** Units on orders whose status is pending payment, confirmed, processing or ready for dispatch, taken from the accepted quotation's lines, minus any order that already has a stock *issue* recorded for that product. Nothing can drift, there is no migration, and the payment code is untouched.
 - **Release.** Issuing stock with the order selected (new "For order" list in the Issue dialog, backed by `GET /api/v1/admin/stock/:sku/orders`, `procurement:read`) releases that order's commitment. Cancelling an order, or moving it to dispatched or later, releases it too.
 - **Still informational.** It never blocks a quotation or an order. Staff only; customers and the public catalogue never see it. Test: `test/stock-committed.test.js`.
-- Not done: automatic stock issue on dispatch, reservation against partial deliveries.
+- Not done: reservation against partial deliveries (automatic issue on dispatch is below).
+
+## Automatic issue on dispatch (added 2026-12-08)
+
+When an order is moved to **dispatched** (`PATCH /api/v1/admin/orders/:id/status`), each product on it that already has a stock record is issued automatically, in the same transaction, with the note "Issued automatically on dispatch" and an audit entry marked `auto`. A product with fewer units on hand than the order needs is left alone: the dispatch is never blocked and stock never goes below zero; the response lists those SKUs in `stock_not_issued` and the admin screen says so. Products without a stock record are ignored, and a product already issued against that order (by hand) is not issued twice. Test: `test/stock-committed.test.js`.
