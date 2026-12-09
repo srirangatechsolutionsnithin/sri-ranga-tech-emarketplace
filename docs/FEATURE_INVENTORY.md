@@ -179,6 +179,14 @@ A request submitted from a signed-in account (`POST /rfqs`, and a request create
 2. Prices are vendor-store list prices with tax inclusion unstated; they should be labelled *indicative* until confirmed.
 3. **Resolved.** The 22 legal placeholders were filled by the owner (terms, privacy, refund-cancellation, shipping and pricing pages). `npm run check:legal -- --strict` reports none. Settled 2026-12-08: the site-visit cancellation charge in `legal/refund-cancellation.html` is ₹500 for paid or chargeable visits cancelled less than 24 hours before the appointment; the free network audit has no fee. The Drive drafts (SRTS-DOC-023 warranty and support, SRTS-DOC-025 cancellation and refund) still carry blank business decisions and were not copied into the site.
 
+## GSTR-1 working papers (December 2026)
+
+`GET /api/v1/admin/reports/gstr1?month=YYYY-MM&format=csv|pdf` (permission `report:read`; audited as `report.export`). For one calendar month (India dates) it builds, from **issued tax invoices and credit notes only**, the figures an accountant keys or uploads for GSTR-1, in the return's own table order: 4A/4B B2B, 5 B2C large (inter-state, unregistered, invoice value above ₹2,50,000), 7 B2C small by place of supply and rate (credit notes against these sales deducted), 9B credit notes to registered and (large) unregistered buyers, 12 HSN/SAC summary (credit notes deducted; services get UQC NA), 13 documents issued. The CSV carries every table with a summary on top; the PDF is a branded summary in the invoice style. Code: `src/gstr1.js` (pure builder, unit-tested) and the route in `src/app.js`; Reports screen has a month picker and two buttons.
+
+- It is a **working paper, not a filed return and not the portal's JSON upload file**. The seller state (29, Karnataka) and the ₹2,50,000 limit are constants at the top of `src/gstr1.js`; the accountant should confirm them against the current rules.
+- Not done: portal JSON upload format, GSTR-3B totals, cancelled-document counts (invoices are immutable here, so cancelled is reported as 0), debit notes (none are issued), exports and nil-rated/exempt supply tables (table 8), which this business does not currently issue.
+- Tests: `test/gstr1.test.js` (offline), `test/gstr1-export.test.js` (server).
+
 ## GST sales register (December 2026)
 
 `GET /api/v1/admin/reports/gst-register?from=&to=` (permission `report:read`, same date rules as the report: India time, at most 366 days) downloads a UTF-8 CSV for the accountant: one row per issued invoice or credit note and GST rate, with customer, customer GSTIN (or Unregistered), place of supply, taxable value, CGST, SGST, IGST and total, then totals for invoices and for credit notes. Credit notes are separate rows and are not netted. It is not a GST return and is not in a government upload format. Each download is audited (`report.export`). Button: Reports tab, "GST register (CSV)".
