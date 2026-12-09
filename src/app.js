@@ -322,7 +322,7 @@ export function createApp() {
   const editDistance = (a, b) => { const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
     for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) { d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1); } return d[a.length][b.length]; };
   // ---------- Catalogue ----------
-  const pub = 'sku,kind,section,brand,model,name,description,hsn_sac,gst_bps,list_price_paise,price_type,price_verified_on::text AS price_verified_on,availability,warranty,(datasheet_file_id IS NOT NULL) AS has_datasheet';
+  const pub = 'sku,kind,section,brand,model,name,description,hsn_sac,gst_bps,list_price_paise,price_type,price_verified_on::text AS price_verified_on,availability,warranty,min_order_qty,(datasheet_file_id IS NOT NULL) AS has_datasheet';
   app.get(`${V}/catalogue`, ah(async (req, res) => {
     const q = parse(z.object({ q: z.string().max(100).optional(), section: z.string().max(80).optional(), brand: z.string().max(80).optional(), kind: z.enum(['product', 'service']).optional(), price_type: z.enum(['indicative', 'quote_required', 'contact_availability']).optional(), price_min: z.coerce.number().int().min(0).optional(), price_max: z.coerce.number().int().min(0).optional(), sort: z.enum(['relevance', 'name', 'price_asc', 'price_desc']).default('relevance'), limit: z.coerce.number().int().min(1).max(50).default(24), offset: z.coerce.number().int().min(0).max(10000).default(0) }), req.query, res); if (!q) return;
     const p = [], w = ['active']; const add = v => (p.push(v), '$' + p.length);
@@ -364,13 +364,13 @@ export function createApp() {
     rows[0] ? res.json(rows[0]) : fail(res, 404, 'not_found');
   }));
   app.put(`${V}/admin/products/:sku`, need('product:write'), ah(async (req, res) => {
-    const b = parse(z.object({ list_price_paise: z.number().int().min(0).nullable().optional(), availability: z.string().max(200).optional(), active: z.boolean().optional(), price_type: z.enum(['indicative', 'quote_required', 'contact_availability']).optional(), price_verified_on: ymd.nullable().optional() }).strict(), req.body, res); if (!b) return;
+    const b = parse(z.object({ list_price_paise: z.number().int().min(0).nullable().optional(), availability: z.string().max(200).optional(), min_order_qty: z.number().int().min(1).max(10000).optional(), active: z.boolean().optional(), price_type: z.enum(['indicative', 'quote_required', 'contact_availability']).optional(), price_verified_on: ymd.nullable().optional() }).strict(), req.body, res); if (!b) return;
     const r = await tx(async c => {
       const old = (await c.query('SELECT list_price_paise,price_type FROM products WHERE sku=$1 FOR UPDATE', [req.params.sku])).rows[0]; if (!old) return null;
       const price = 'list_price_paise' in b ? b.list_price_paise ?? null : old.list_price_paise; // the price after this change
       if (b.price_type === 'indicative' && price === null) return 'price_required'; // an indicative price needs a number
       if (b.price_type && b.price_type !== 'indicative' && price !== null) return 'price_not_allowed'; // clear the price in the same request to change its type
-      await c.query(`UPDATE products SET list_price_paise=CASE WHEN $1 THEN $2 ELSE list_price_paise END, price_type=COALESCE($6,price_type), price_verified_on=CASE WHEN $7 THEN $8::date ELSE price_verified_on END, availability=COALESCE($3,availability), active=COALESCE($4,active) WHERE sku=$5`, ['list_price_paise' in b, b.list_price_paise ?? null, b.availability ?? null, b.active ?? null, req.params.sku, b.price_type ?? null, 'price_verified_on' in b, b.price_verified_on ?? null]);
+      await c.query(`UPDATE products SET list_price_paise=CASE WHEN $1 THEN $2 ELSE list_price_paise END, price_type=COALESCE($6,price_type), price_verified_on=CASE WHEN $7 THEN $8::date ELSE price_verified_on END, availability=COALESCE($3,availability), active=COALESCE($4,active), min_order_qty=COALESCE($9,min_order_qty) WHERE sku=$5`, ['list_price_paise' in b, b.list_price_paise ?? null, b.availability ?? null, b.active ?? null, req.params.sku, b.price_type ?? null, 'price_verified_on' in b, b.price_verified_on ?? null, b.min_order_qty ?? null]);
       await audit(c, req.user.id, 'product.update', 'product', req.params.sku, { before: old.list_price_paise, change: b }); return true;
     });
     if (r === 'price_required' || r === 'price_not_allowed') return fail(res, 400, r);
@@ -466,14 +466,16 @@ export function createApp() {
     const merged = new Map(); for (const i of b.items) merged.set(i.sku, (merged.get(i.sku) || 0) + i.qty);
     const r = await tx(async c => {
       const skus = [...merged.keys()];
-      const found = (await c.query('SELECT sku FROM products WHERE sku=ANY($1) AND active', [skus])).rows.length;
-      if (found !== skus.length) return null;
+      const found = (await c.query('SELECT sku,min_order_qty FROM products WHERE sku=ANY($1) AND active', [skus])).rows;
+      if (found.length !== skus.length) return null;
+      const below = found.filter(p => merged.get(p.sku) < p.min_order_qty).map(p => ({ sku: p.sku, min_order_qty: p.min_order_qty })); // the customer's request, not staff quotes: staff can still quote any quantity
+      if (below.length) return { below };
       const number = `SRTS-RFQ-${cy()}-${await nextNo(c, 'rfq-cy-' + cy(), 5)}`; // earlier RFQs keep their SRTS/RFQ/<fy>/<n> numbers
       const id = (await c.query('INSERT INTO rfqs(number,user_id,delivery_location,gstin,place_of_supply,installation,notes) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id', [number, req.user.id, b.delivery_location, b.gstin ?? null, pos, b.installation, b.notes ?? null])).rows[0].id;
       for (const [sku, qty] of merged) await c.query('INSERT INTO rfq_items(rfq_id,sku,qty) VALUES($1,$2,$3)', [id, sku, qty]);
       await audit(c, req.user.id, 'rfq.create', 'rfq', id, { number }); await rfqReceived(c, id); return { id, number };
     });
-    r ? res.status(201).json(r) : fail(res, 400, 'unknown_sku');
+    r?.below ? fail(res, 400, 'below_min_qty', r.below) : r ? res.status(201).json(r) : fail(res, 400, 'unknown_sku');
   }));
   // ---------- Quote basket (signed-in customers) ----------
   // One canonical list of {sku, qty}. The browser keeps the same shape in localStorage `sr_cart`; this is the server copy that follows the account.

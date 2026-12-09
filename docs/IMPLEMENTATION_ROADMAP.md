@@ -34,7 +34,7 @@ Derived from the master engineering prompt (7 phases) and the discovery in `PROJ
 - Quotation change notes and customer-response timestamps; verify the PDF against the required field list.
 - Server-rendered product pages: **done (first version)**, see FEATURE_INVENTORY A6; needs the owner's nginx rule before they are public.
 - Notifications: **done (first version)**: see FEATURE_INVENTORY A5 (migration 024, `src/notify.js`, `test/notifications.test.js`). Not done: customer preferences/unsubscribe, staff status emails, retry control.
-- Price classification and last-verified date on products: **done** (migration 023; see FEATURE_INVENTORY A4). Not done: stock status and minimum order quantity fields, storefront served from the API.
+- Price classification and last-verified date on products: **done** (migration 023; see FEATURE_INVENTORY A4). Minimum order quantity: **done** (A12). Not done: storefront served from the API.
 
 ## Phase 5 - preconditions
 
