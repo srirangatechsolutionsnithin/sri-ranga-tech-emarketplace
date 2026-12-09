@@ -187,5 +187,9 @@ A request submitted from a signed-in account (`POST /rfqs`, and a request create
 - Not done: portal JSON upload format, GSTR-3B totals, cancelled-document counts (invoices are immutable here, so cancelled is reported as 0), debit notes (none are issued), exports and nil-rated/exempt supply tables (table 8), which this business does not currently issue.
 - Tests: `test/gstr1.test.js` (offline), `test/gstr1-export.test.js` (server).
 
+## GST sales register (December 2026)
+
+`GET /api/v1/admin/reports/gst-register?from=&to=` (permission `report:read`, same date rules as the report: India time, at most 366 days) downloads a UTF-8 CSV for the accountant: one row per issued invoice or credit note and GST rate, with customer, customer GSTIN (or Unregistered), place of supply, taxable value, CGST, SGST, IGST and total, then totals for invoices and for credit notes. Credit notes are separate rows and are not netted. It is not a GST return and is not in a government upload format. Each download is audited (`report.export`). Button: Reports tab, "GST register (CSV)".
+
 ### A12. Minimum order quantity (December 2026)
 Migration 038 (with down script) adds `products.min_order_qty` (1 to 10000, default 1 = no minimum; nothing changes until staff set a value). Catalogue editors (`product:write`) set it in the admin Products table ("Min qty"). A customer request (`POST /api/v1/rfqs`) is refused with `400 below_min_qty` and `detail: [{sku, min_order_qty}]` when the quantity for a product (repeated lines added together) is below its minimum; staff quotes are not restricted. The public catalogue returns `min_order_qty` and product pages say "Minimum order: N units" when it is above 1. Not done: the single-page storefront does not yet show the minimum or stop the basket (its catalogue is embedded). Test: `test/min-order-qty.test.js`.
