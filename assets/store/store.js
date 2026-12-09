@@ -78,10 +78,10 @@ document.addEventListener('click',e=>{if(!e.target.closest('.srch'))sug.hidden=t
 init();route();{const am=document.querySelector('meta[name=emarket-account]')?.content;if(am){const a=$('#acct');a.href=am+'#new';a.hidden=false}}document.addEventListener('click',e=>{if(e.target.closest('#more')){drawList.n+=24;drawList()}});
 function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2200)}
 (()=>{const src=$('.brand img').src;$('#flogo').src=src;$('#hlimg').setAttribute('href',src);
-const secs=[...new Set(P.map(x=>x.sec))];
+const nav=()=>{const secs=[...new Set(P.map(x=>x.sec))];
 $('#stats').innerHTML=[[P.length,'Products in catalogue'],[S.length,'Services we deliver'],['18%','GST on every line, itemised'],['48 h','Typical quotation turnaround']].map(([a,b])=>`<div class="stat"><b>${a}</b><span>${b}</span></div>`).join('');
 $('#chips').innerHTML=`<button type="button" data-c="" class="on">All<span>${P.length}</span></button>`+secs.map(s=>`<button type="button" data-c="${esc(s)}">${esc(s)}<span>${P.filter(x=>x.sec===s).length}</span></button>`).join('');
-$('#fshop').innerHTML=secs.map(s=>`<li><a href="#products" data-cat="${esc(s)}">${esc(s)}</a></li>`).join('')+'<li><a href="#quote">Your quote</a></li>';
+$('#fshop').innerHTML=secs.map(s=>`<li><a href="#products" data-cat="${esc(s)}">${esc(s)}</a></li>`).join('')+'<li><a href="#quote">Your quote</a></li>';};nav();window.drawNav=nav;
 $('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.c=b.dataset.c;$('#fc').value=st.c;drawList()});
 document.addEventListener('click',e=>{const a=e.target.closest('a[data-cat]');if(a){st.c=a.dataset.cat;$('#fc').value=st.c;drawList()}});})();
 // ===== Sri Ranga UI: light/dark theme + glass dropdowns (shared by storefront, account and admin) =====
