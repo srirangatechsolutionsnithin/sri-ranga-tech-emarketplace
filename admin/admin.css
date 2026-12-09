@@ -402,7 +402,7 @@ td label>.sel,td .sel{margin-top:0}
 .pill{display:inline-block;padding:.12rem .65rem;border-radius:var(--r-sm);background:var(--glass-inner);border:1px solid var(--line-strong);color:var(--ink-2);font-size:.74rem;font-weight:700;line-height:1.5;text-transform:capitalize;white-space:nowrap}
 .pill:is(.paid,.accepted,.delivered,.resolved,.confirmed,.succeeded,.issued,.refunded,.captured,.completed,.installation_completed,.verified,.granted,.signed){background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok)}
 .pill:is(.unpaid,.draft,.sent,.open,.pending,.pending_payment,.pending_customer,.assigned,.in_progress,.waiting_supplier,.processing,.dispatched,.submitted,.created,.high,.ready_for_dispatch,.in_transit,.installation_scheduled,.revision_requested,.quotation_preparation,.requires_manual_review,.signing,.not_asked,.not\ asked){background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn)}
-.pill:is(.cancelled,.rejected,.failed,.closed,.expired,.declined,.withdrawn){background:var(--danger-bg);border-color:var(--danger-line);color:var(--danger)}
+.pill:is(.overdue,.cancelled,.rejected,.failed,.closed,.expired,.declined,.withdrawn){background:var(--danger-bg);border-color:var(--danger-line);color:var(--danger)}
 .panel .row .btn[disabled]{opacity:.55;cursor:not-allowed}
 .hit{display:flex;justify-content:space-between;align-items:center;gap:var(--sp-3);padding:var(--sp-3) 0;border-top:1px solid var(--line)}
 .hit:first-child{border-top:0}

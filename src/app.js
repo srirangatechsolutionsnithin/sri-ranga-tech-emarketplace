@@ -31,6 +31,8 @@ import { mountEmailPrefRoutes } from './routes/emailprefs.js';
 import { mountInboxRoutes } from './routes/inbox.js';
 import { mountEnquiryRoutes } from './routes/enquiry.js';
 import { csv, rupees, reportRows } from './csv.js';
+import { buildGstr1, gstr1Csv, gstr1Pdf } from './gstr1.js';
+import { INVOICE_ISSUER } from './documents/issuer.js';
 import { mountSolutionRoutes } from './routes/solution.js';
 import { orgAccess } from './orgs.js';
 import { openMfaSecret } from './mfaSecret.js';
@@ -320,7 +322,7 @@ export function createApp() {
   const editDistance = (a, b) => { const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
     for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) { d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1); } return d[a.length][b.length]; };
   // ---------- Catalogue ----------
-  const pub = 'sku,kind,section,brand,model,name,description,hsn_sac,gst_bps,list_price_paise,price_type,price_verified_on::text AS price_verified_on,availability,warranty,(datasheet_file_id IS NOT NULL) AS has_datasheet';
+  const pub = 'sku,kind,section,brand,model,name,description,hsn_sac,gst_bps,list_price_paise,price_type,price_verified_on::text AS price_verified_on,availability,warranty,min_order_qty,(datasheet_file_id IS NOT NULL) AS has_datasheet';
   app.get(`${V}/catalogue`, ah(async (req, res) => {
     const q = parse(z.object({ q: z.string().max(100).optional(), section: z.string().max(80).optional(), brand: z.string().max(80).optional(), kind: z.enum(['product', 'service']).optional(), price_type: z.enum(['indicative', 'quote_required', 'contact_availability']).optional(), price_min: z.coerce.number().int().min(0).optional(), price_max: z.coerce.number().int().min(0).optional(), sort: z.enum(['relevance', 'name', 'price_asc', 'price_desc']).default('relevance'), limit: z.coerce.number().int().min(1).max(50).default(24), offset: z.coerce.number().int().min(0).max(10000).default(0) }), req.query, res); if (!q) return;
     const p = [], w = ['active']; const add = v => (p.push(v), '$' + p.length);
@@ -362,13 +364,13 @@ export function createApp() {
     rows[0] ? res.json(rows[0]) : fail(res, 404, 'not_found');
   }));
   app.put(`${V}/admin/products/:sku`, need('product:write'), ah(async (req, res) => {
-    const b = parse(z.object({ list_price_paise: z.number().int().min(0).nullable().optional(), availability: z.string().max(200).optional(), active: z.boolean().optional(), price_type: z.enum(['indicative', 'quote_required', 'contact_availability']).optional(), price_verified_on: ymd.nullable().optional() }).strict(), req.body, res); if (!b) return;
+    const b = parse(z.object({ list_price_paise: z.number().int().min(0).nullable().optional(), availability: z.string().max(200).optional(), min_order_qty: z.number().int().min(1).max(10000).optional(), active: z.boolean().optional(), price_type: z.enum(['indicative', 'quote_required', 'contact_availability']).optional(), price_verified_on: ymd.nullable().optional() }).strict(), req.body, res); if (!b) return;
     const r = await tx(async c => {
       const old = (await c.query('SELECT list_price_paise,price_type FROM products WHERE sku=$1 FOR UPDATE', [req.params.sku])).rows[0]; if (!old) return null;
       const price = 'list_price_paise' in b ? b.list_price_paise ?? null : old.list_price_paise; // the price after this change
       if (b.price_type === 'indicative' && price === null) return 'price_required'; // an indicative price needs a number
       if (b.price_type && b.price_type !== 'indicative' && price !== null) return 'price_not_allowed'; // clear the price in the same request to change its type
-      await c.query(`UPDATE products SET list_price_paise=CASE WHEN $1 THEN $2 ELSE list_price_paise END, price_type=COALESCE($6,price_type), price_verified_on=CASE WHEN $7 THEN $8::date ELSE price_verified_on END, availability=COALESCE($3,availability), active=COALESCE($4,active) WHERE sku=$5`, ['list_price_paise' in b, b.list_price_paise ?? null, b.availability ?? null, b.active ?? null, req.params.sku, b.price_type ?? null, 'price_verified_on' in b, b.price_verified_on ?? null]);
+      await c.query(`UPDATE products SET list_price_paise=CASE WHEN $1 THEN $2 ELSE list_price_paise END, price_type=COALESCE($6,price_type), price_verified_on=CASE WHEN $7 THEN $8::date ELSE price_verified_on END, availability=COALESCE($3,availability), active=COALESCE($4,active), min_order_qty=COALESCE($9,min_order_qty) WHERE sku=$5`, ['list_price_paise' in b, b.list_price_paise ?? null, b.availability ?? null, b.active ?? null, req.params.sku, b.price_type ?? null, 'price_verified_on' in b, b.price_verified_on ?? null, b.min_order_qty ?? null]);
       await audit(c, req.user.id, 'product.update', 'product', req.params.sku, { before: old.list_price_paise, change: b }); return true;
     });
     if (r === 'price_required' || r === 'price_not_allowed') return fail(res, 400, r);
@@ -464,14 +466,16 @@ export function createApp() {
     const merged = new Map(); for (const i of b.items) merged.set(i.sku, (merged.get(i.sku) || 0) + i.qty);
     const r = await tx(async c => {
       const skus = [...merged.keys()];
-      const found = (await c.query('SELECT sku FROM products WHERE sku=ANY($1) AND active', [skus])).rows.length;
-      if (found !== skus.length) return null;
+      const found = (await c.query('SELECT sku,min_order_qty FROM products WHERE sku=ANY($1) AND active', [skus])).rows;
+      if (found.length !== skus.length) return null;
+      const below = found.filter(p => merged.get(p.sku) < p.min_order_qty).map(p => ({ sku: p.sku, min_order_qty: p.min_order_qty })); // the customer's request, not staff quotes: staff can still quote any quantity
+      if (below.length) return { below };
       const number = `SRTS-RFQ-${cy()}-${await nextNo(c, 'rfq-cy-' + cy(), 5)}`; // earlier RFQs keep their SRTS/RFQ/<fy>/<n> numbers
       const id = (await c.query('INSERT INTO rfqs(number,user_id,delivery_location,gstin,place_of_supply,installation,notes) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id', [number, req.user.id, b.delivery_location, b.gstin ?? null, pos, b.installation, b.notes ?? null])).rows[0].id;
       for (const [sku, qty] of merged) await c.query('INSERT INTO rfq_items(rfq_id,sku,qty) VALUES($1,$2,$3)', [id, sku, qty]);
       await audit(c, req.user.id, 'rfq.create', 'rfq', id, { number }); await rfqReceived(c, id); return { id, number };
     });
-    r ? res.status(201).json(r) : fail(res, 400, 'unknown_sku');
+    r?.below ? fail(res, 400, 'below_min_qty', r.below) : r ? res.status(201).json(r) : fail(res, 400, 'unknown_sku');
   }));
   // ---------- Quote basket (signed-in customers) ----------
   // One canonical list of {sku, qty}. The browser keeps the same shape in localStorage `sr_cart`; this is the server copy that follows the account.
@@ -830,7 +834,7 @@ export function createApp() {
     if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
     if (!(await pool.query('SELECT 1 FROM orders WHERE id=$1', [req.params.id])).rowCount) return fail(res, 404, 'not_found');
     const items = (await pool.query(`${PROC_SELECT} WHERE p.order_id=$1 ORDER BY p.created_at, p.id`, [req.params.id])).rows;
-    const out = { items, statuses: PROC_STATUSES }; if (can(req.user.role, 'procurement:write')) out.vendors = (await pool.query(`SELECT id,name FROM vendors WHERE status<>'inactive' ORDER BY name LIMIT 500`)).rows;
+    const out = { items, statuses: PROC_STATUSES, invoices: (await pool.query(`${SI_SELECT} WHERE p.order_id=$1 ORDER BY i.invoice_date, i.created_at`, [req.params.id])).rows }; if (can(req.user.role, 'procurement:write')) out.vendors = (await pool.query(`SELECT id,name FROM vendors WHERE status<>'inactive' ORDER BY name LIMIT 500`)).rows;
     res.json(out);
   }));
   app.post(`${V}/admin/orders/:id/procurement`, need('procurement:write'), ah(async (req, res) => {
@@ -846,6 +850,48 @@ export function createApp() {
       await audit(c, req.user.id, 'procurement.create', 'order', req.params.id, { procurement: id }); return { code: 201, id };
     });
     r.code === 201 ? res.status(201).json({ id: r.id }) : fail(res, r.code, r.error);
+  }));
+  // ---------- Supplier invoices and payables (staff only; same gating as procurement) ----------
+  const SI_SELECT = `SELECT i.id,i.procurement_id,p.order_id,i.vendor_id,v.name vendor_name,i.invoice_number,i.invoice_date::text invoice_date,i.due_date::text due_date,i.amount_paise,i.gst_paise,i.paid_on::text paid_on,i.payment_reference,i.note,i.created_at,
+    (i.paid_on IS NULL AND i.due_date IS NOT NULL AND i.due_date < (now() AT TIME ZONE 'Asia/Kolkata')::date) overdue FROM supplier_invoices i JOIN order_procurement p ON p.id=i.procurement_id LEFT JOIN vendors v ON v.id=i.vendor_id`;
+  const siF = { invoice_number: z.string().trim().min(1).max(120), invoice_date: ymd, due_date: ymd.optional(), amount_paise: z.number().int().min(0).max(100_000_000_000), gst_paise: z.number().int().min(0).max(100_000_000_000).optional(), note: z.string().trim().min(1).max(1000).optional() };
+  const siDup = e => e.code === '23505';
+  app.get(`${V}/admin/procurement/:id/invoices`, need('procurement:read'), ah(async (req, res) => {
+    if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    if (!(await pool.query('SELECT 1 FROM order_procurement WHERE id=$1', [req.params.id])).rowCount) return fail(res, 404, 'not_found');
+    res.json({ items: (await pool.query(`${SI_SELECT} WHERE i.procurement_id=$1 ORDER BY i.invoice_date, i.created_at`, [req.params.id])).rows });
+  }));
+  app.post(`${V}/admin/procurement/:id/invoices`, need('procurement:write'), ah(async (req, res) => {
+    const b = parse(z.object(siF).strict().refine(x => (x.gst_paise ?? 0) <= x.amount_paise, { message: 'gst_paise: cannot exceed amount_paise', path: ['gst_paise'] }).refine(x => !x.due_date || x.due_date >= x.invoice_date, { message: 'due_date: cannot be before invoice_date', path: ['due_date'] }), req.body, res); if (!b) return;
+    if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    try {
+      const r = await tx(async c => {
+        const p = (await c.query('SELECT vendor_id,status FROM order_procurement WHERE id=$1 FOR UPDATE', [req.params.id])).rows[0]; if (!p) return { code: 404, error: 'not_found' };
+        if (!p.vendor_id) return { code: 409, error: 'no_supplier' }; if (p.status === 'cancelled') return { code: 409, error: 'procurement_cancelled' };
+        const id = (await c.query('INSERT INTO supplier_invoices(procurement_id,vendor_id,invoice_number,invoice_date,due_date,amount_paise,gst_paise,note,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id', [req.params.id, p.vendor_id, b.invoice_number, b.invoice_date, b.due_date ?? null, b.amount_paise, b.gst_paise ?? 0, b.note ?? null, req.user.id])).rows[0].id;
+        await audit(c, req.user.id, 'supplier_invoice.create', 'procurement', req.params.id, { supplier_invoice: id }); return { code: 201, id };
+      });
+      r.code === 201 ? res.status(201).json({ id: r.id }) : fail(res, r.code, r.error);
+    } catch (e) { if (siDup(e)) return fail(res, 409, 'duplicate_invoice_number'); throw e; }
+  }));
+  const siPatch = z.object({ paid_on: ymd.nullable().optional(), payment_reference: z.string().trim().min(1).max(120).nullable().optional(), due_date: ymd.nullable().optional(), note: z.string().trim().min(1).max(1000).nullable().optional() }).strict();
+  app.patch(`${V}/admin/supplier-invoices/:id`, need('procurement:write'), ah(async (req, res) => {
+    const b = parse(siPatch, req.body, res); if (!b) return; const keys = Object.keys(b); if (!keys.length) return fail(res, 400, 'invalid_request', ['no fields to change']);
+    if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
+    const r = await tx(async c => {
+      const cur = (await c.query('SELECT invoice_date::text invoice_date,due_date::text due_date,paid_on::text paid_on FROM supplier_invoices WHERE id=$1 FOR UPDATE', [req.params.id])).rows[0]; if (!cur) return { code: 404, error: 'not_found' };
+      const due = b.due_date !== undefined ? b.due_date : cur.due_date, paid = b.paid_on !== undefined ? b.paid_on : cur.paid_on;
+      if (due && due < cur.invoice_date) return { code: 400, error: 'due_before_invoice' }; if (paid && paid < cur.invoice_date) return { code: 400, error: 'paid_before_invoice' };
+      await c.query(`UPDATE supplier_invoices SET ${keys.map((k, n) => `${k}=$${n + 2}`).join(',')}, updated_at=now() WHERE id=$1`, [req.params.id, ...keys.map(k => b[k])]);
+      await audit(c, req.user.id, 'supplier_invoice.update', 'supplier_invoice', req.params.id, { fields: keys }); return { code: 200 };
+    });
+    r.code === 200 ? res.json({ ok: true }) : fail(res, r.code, r.error);
+  }));
+  // Payables: supplier invoices not yet paid, oldest due date first, with the totals.
+  app.get(`${V}/admin/payables`, need('procurement:read'), ah(async (req, res) => {
+    const items = (await pool.query(`${SI_SELECT} WHERE i.paid_on IS NULL ORDER BY i.due_date NULLS LAST, i.invoice_date LIMIT 500`)).rows;
+    const sum = a => a.reduce((t, x) => t + Number(x.amount_paise), 0);
+    res.json({ items, total_paise: sum(items), overdue_count: items.filter(x => x.overdue).length, overdue_paise: sum(items.filter(x => x.overdue)) });
   }));
   // Supplier purchase order PDF: every open line of this order placed with the same supplier. Staff only; carries purchase cost, never customer prices.
   app.get(`${V}/admin/procurement/:id/po.pdf`, need('procurement:read'), ah(async (req, res) => {
@@ -973,6 +1019,44 @@ export function createApp() {
     if (!skuP.safeParse(req.params.sku).success) return fail(res, 404, 'not_found');
     if (!(await pool.query(`SELECT 1 FROM products WHERE sku=$1 AND kind='product'`, [req.params.sku])).rowCount) return fail(res, 404, 'not_found');
     res.json({ items: (await pool.query('SELECT m.id::int id,m.delta,m.balance_after,m.reason,m.order_id,m.note,m.created_at,u.full_name AS by FROM stock_movements m LEFT JOIN users u ON u.id=m.created_by WHERE m.sku=$1 ORDER BY m.id DESC LIMIT 50', [req.params.sku])).rows });
+  }));
+  // GSTR-1 working papers for one calendar month (India dates), from issued invoices and credit notes only: CSV in the GSTR-1 table layout or a branded PDF summary. Not a filed return.
+  app.get(`${V}/admin/reports/gstr1`, need('report:read'), ah(async (req, res) => {
+    const q = parse(z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), format: z.enum(['csv', 'pdf']).default('csv') }).strict(), req.query, res); if (!q) return;
+    const [y, m] = q.month.split('-').map(Number), from = `${q.month}-01`, to = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+    const [inv, cn, hsnI, hsnC, di, dc] = await Promise.all([
+      pool.query(`SELECT i.number, i.issued_on::text d, i.buyer_name, i.buyer_gstin, i.place_of_supply pos, i.total_paise, l.gst_bps, sum(l.taxable_paise)::bigint taxable, sum(l.cgst_paise)::bigint cgst, sum(l.sgst_paise)::bigint sgst, sum(l.igst_paise)::bigint igst FROM invoices i JOIN invoice_lines l ON l.invoice_id=i.id WHERE i.issued_on BETWEEN $1::date AND $2::date GROUP BY i.id, l.gst_bps ORDER BY i.issued_on, i.number, l.gst_bps`, [from, to]),
+      pool.query(`SELECT n.number, n.issued_on::text d, n.total_paise, i.number against, i.issued_on::text against_d, i.total_paise against_total_paise, i.buyer_gstin against_gstin, i.buyer_name, i.place_of_supply pos, l.gst_bps, sum(l.taxable_paise)::bigint taxable, sum(l.cgst_paise)::bigint cgst, sum(l.sgst_paise)::bigint sgst, sum(l.igst_paise)::bigint igst FROM credit_notes n JOIN invoices i ON i.id=n.invoice_id JOIN credit_note_lines l ON l.credit_note_id=n.id WHERE n.issued_on BETWEEN $1::date AND $2::date GROUP BY n.id, i.id, l.gst_bps ORDER BY n.issued_on, n.number, l.gst_bps`, [from, to]),
+      pool.query(`SELECT 1 sign, l.hsn_sac, l.gst_bps, sum(l.qty)::bigint qty, sum(l.taxable_paise)::bigint taxable, sum(l.cgst_paise)::bigint cgst, sum(l.sgst_paise)::bigint sgst, sum(l.igst_paise)::bigint igst FROM invoices i JOIN invoice_lines l ON l.invoice_id=i.id WHERE i.issued_on BETWEEN $1::date AND $2::date GROUP BY l.hsn_sac, l.gst_bps`, [from, to]),
+      pool.query(`SELECT -1 sign, l.hsn_sac, l.gst_bps, sum(l.qty)::bigint qty, sum(l.taxable_paise)::bigint taxable, sum(l.cgst_paise)::bigint cgst, sum(l.sgst_paise)::bigint sgst, sum(l.igst_paise)::bigint igst FROM credit_notes n JOIN credit_note_lines l ON l.credit_note_id=n.id WHERE n.issued_on BETWEEN $1::date AND $2::date GROUP BY l.hsn_sac, l.gst_bps`, [from, to]),
+      pool.query(`SELECT count(*)::int count, (array_agg(number ORDER BY issued_on, created_at))[1] first, (array_agg(number ORDER BY issued_on DESC, created_at DESC))[1] last FROM invoices WHERE issued_on BETWEEN $1::date AND $2::date`, [from, to]),
+      pool.query(`SELECT count(*)::int count, (array_agg(number ORDER BY issued_on, created_at))[1] first, (array_agg(number ORDER BY issued_on DESC, created_at DESC))[1] last FROM credit_notes WHERE issued_on BETWEEN $1::date AND $2::date`, [from, to]),
+    ]);
+    const g = buildGstr1({ inv: inv.rows, cn: cn.rows, hsn: [...hsnI.rows, ...hsnC.rows], docs: { invoices: di.rows[0].count ? di.rows[0] : null, credit_notes: dc.rows[0].count ? dc.rows[0] : null } }), o = { from, to, gstin: INVOICE_ISSUER.ids.match(/GSTIN: (\w+)/)[1] };
+    await audit(pool, req.user.id, 'report.export', 'report', null, { month: q.month, format: `gstr1-${q.format}` });
+    if (q.format === 'pdf') { res.set({ 'content-type': 'application/pdf', 'content-disposition': `attachment; filename="srts-gstr1-${q.month}.pdf"`, 'cache-control': 'no-store' }); return res.send(await gstr1Pdf(g, o)); }
+    res.set({ 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="srts-gstr1-${q.month}.csv"`, 'cache-control': 'no-store' }); res.send(gstr1Csv(g, o));
+  }));
+  // GST sales register: issued invoices and credit notes, one row per document and GST rate, as a CSV for the accountant. Not a filed return.
+  app.get(`${V}/admin/reports/gst-register`, need('report:read'), ah(async (req, res) => {
+    const q = parse(z.object({ from: ymd.optional(), to: ymd.optional() }).strict(), req.query, res); if (!q) return;
+    const today = (await pool.query(`SELECT ((now() AT TIME ZONE 'Asia/Kolkata')::date)::text d, ((now() AT TIME ZONE 'Asia/Kolkata')::date - 29)::text f`)).rows[0];
+    const from = q.from ?? today.f, to = q.to ?? today.d;
+    if (from > to) return fail(res, 400, 'bad_range'); if ((Date.parse(to) - Date.parse(from)) / 86400000 > 366) return fail(res, 400, 'range_too_long');
+    const [inv, cn] = await Promise.all([
+      pool.query(`SELECT i.number, i.issued_on::text d, '' against, i.buyer_name, i.buyer_gstin, i.place_of_supply pos, l.gst_bps, sum(l.taxable_paise)::bigint taxable, sum(l.cgst_paise)::bigint cgst, sum(l.sgst_paise)::bigint sgst, sum(l.igst_paise)::bigint igst FROM invoices i JOIN invoice_lines l ON l.invoice_id=i.id WHERE i.issued_on BETWEEN $1::date AND $2::date GROUP BY i.id, l.gst_bps ORDER BY i.issued_on, i.number, l.gst_bps`, [from, to]),
+      pool.query(`SELECT n.number, n.issued_on::text d, i.number against, i.buyer_name, i.buyer_gstin, i.place_of_supply pos, l.gst_bps, sum(l.taxable_paise)::bigint taxable, sum(l.cgst_paise)::bigint cgst, sum(l.sgst_paise)::bigint sgst, sum(l.igst_paise)::bigint igst FROM credit_notes n JOIN invoices i ON i.id=n.invoice_id JOIN credit_note_lines l ON l.credit_note_id=n.id WHERE n.issued_on BETWEEN $1::date AND $2::date GROUP BY n.id, i.id, l.gst_bps ORDER BY n.issued_on, n.number, l.gst_bps`, [from, to]),
+    ]);
+    const R = rupees, row = (type, x) => [type, x.number, x.d, x.against, x.buyer_name, x.buyer_gstin || 'Unregistered', x.pos, x.gst_bps / 100, R(x.taxable), R(x.cgst), R(x.sgst), R(x.igst), R(Number(x.taxable) + Number(x.cgst) + Number(x.sgst) + Number(x.igst))];
+    const sum = (rows, k) => rows.reduce((t, x) => t + Number(x[k]), 0);
+    const lines = [['Sri Ranga Tech Emarket GST sales register'], ['Period', from, to], ['Issued documents only. Credit notes are shown as their own rows and are not netted. This is not a GST return.'], [],
+      ['Type', 'Document no.', 'Date', 'Against invoice', 'Customer', 'Customer GSTIN', 'Place of supply (state code)', 'GST rate %', 'Taxable (INR)', 'CGST (INR)', 'SGST (INR)', 'IGST (INR)', 'Total (INR)'],
+      ...inv.rows.map(x => row('Invoice', x)), ...cn.rows.map(x => row('Credit note', x)), [],
+      ['Invoices total', '', '', '', '', '', '', '', R(sum(inv.rows, 'taxable')), R(sum(inv.rows, 'cgst')), R(sum(inv.rows, 'sgst')), R(sum(inv.rows, 'igst'))],
+      ['Credit notes total', '', '', '', '', '', '', '', R(sum(cn.rows, 'taxable')), R(sum(cn.rows, 'cgst')), R(sum(cn.rows, 'sgst')), R(sum(cn.rows, 'igst'))]];
+    await audit(pool, req.user.id, 'report.export', 'report', null, { from, to, format: 'gst-register' });
+    res.set({ 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="srts-gst-register-${from}-to-${to}.csv"`, 'cache-control': 'no-store' });
+    res.send('\ufeff' + csv(lines));
   }));
   // ---------- Warranty and AMC (staff manage; customers read their own) ----------
   const AMC_SERVICES = ['supply', 'installation', 'configuration', 'security', 'support'], AMC_STATUSES = ['active', 'renewal_due', 'renewed', 'lapsed', 'cancelled'];
@@ -1180,6 +1264,7 @@ export function createApp() {
       count(*) FILTER (WHERE status IN ('pending','po_created','supplier_processing') AND expected_dispatch_date < (now() AT TIME ZONE 'Asia/Kolkata')::date)::int procurement_overdue FROM order_procurement`)).rows[0]);
     if (can(req.user.role, 'procurement:read')) Object.assign(out, (await pool.query(`SELECT count(*)::int stock_low FROM product_stock WHERE reorder_level > 0 AND on_hand <= reorder_level`)).rows[0]);
     if (can(req.user.role, 'ticket:read')) out.tickets_overdue = (await pool.query(`SELECT t.status,t.priority,${SLA_SQL} FROM tickets t WHERE t.status NOT IN ('resolved','closed') AND NOT EXISTS (SELECT 1 FROM ticket_messages m WHERE m.ticket_id=t.id AND m.staff)`)).rows.filter(r => slaOf(r) === 'overdue').length;
+    if (can(req.user.role, 'procurement:read')) Object.assign(out, (await pool.query(`SELECT coalesce(sum(amount_paise) FILTER (WHERE paid_on IS NULL),0)::bigint payables_paise, count(*) FILTER (WHERE paid_on IS NULL AND due_date < (now() AT TIME ZONE 'Asia/Kolkata')::date)::int payables_overdue FROM supplier_invoices`)).rows[0]);
     res.json(out);
   }));
   app.get(`${V}/admin/rfqs/:id/quotations`, need('quotation:read'), ah(async (req, res) => { if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found'); res.json({ items: (await pool.query('SELECT id,number,revision,status,total_paise,valid_until,created_at,change_note,revision_note,responded_at FROM quotations WHERE rfq_id=$1 ORDER BY revision DESC', [req.params.id])).rows }); }));

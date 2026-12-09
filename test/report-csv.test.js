@@ -31,3 +31,14 @@ test('reportRows lists supplier spend only when present in the payload', () => {
   const a = csv(reportRows({ ...base, suppliers: { items: [{ supplier: 'S', items: 1, open: 0, received: 1, cancelled: 0, avg_days_to_confirm: 2 }] } })); assert.ok(!a.includes('Purchase total')); assert.ok(a.includes("'=cmd"));
   const b = csv(reportRows({ ...base, suppliers: { items: [{ supplier: 'S', items: 1, open: 0, received: 1, cancelled: 0, avg_days_to_confirm: 2, purchase_total_paise: 12345 }] } })); assert.ok(b.includes('Purchase total (INR)') && b.includes('123.45'));
 });
+
+test('GST sales register CSV: header, totals rows, audit, validation and access', async () => {
+  const fin = A(), om = A(), cust = A(), anon = A(); await fin.loginStaff('gr-f@sri.in', 'finance_manager'); await om.loginStaff('gr-o@sri.in', 'order_manager'); await cust.loginCustomer('gr-c@x.in', 'Gr Co');
+  const gr = (c, q = '') => fetch(app.base + '/api/v1/admin/reports/gst-register' + q, { headers: c.cookie ? { cookie: c.cookie } : {} });
+  const r = await gr(fin, '?from=2026-01-01&to=2026-12-31'); assert.equal(r.status, 200); assert.match(r.headers.get('content-type'), /text\/csv/); assert.match(r.headers.get('content-disposition'), /attachment; filename="srts-gst-register-2026-01-01-to-2026-12-31\.csv"/); assert.equal(r.headers.get('cache-control'), 'no-store');
+  const buf = Buffer.from(await r.arrayBuffer()); assert.deepEqual([...buf.subarray(0, 3)], [0xef, 0xbb, 0xbf]); const t = buf.toString('utf8');
+  for (const h of ['GST sales register', 'not a GST return', 'Document no.', 'Customer GSTIN', 'GST rate %', 'Invoices total', 'Credit notes total']) assert.ok(t.includes(h), h);
+  assert.equal((await gr(om)).status, 200); assert.equal((await gr(cust)).status, 403); assert.equal((await gr(anon)).status, 401);
+  assert.equal((await gr(fin, '?from=2026-12-05&to=2026-01-01')).status, 400); assert.equal((await gr(fin, '?from=2026-01-01&to=2026-12-31&x=1')).status, 400); assert.equal((await gr(fin, '?from=2020-01-01&to=2030-12-31')).status, 400);
+  assert.ok(Number((await pool.query(`SELECT count(*) n FROM audit_log WHERE action='report.export' AND detail->>'format'='gst-register'`)).rows[0].n) >= 1);
+});

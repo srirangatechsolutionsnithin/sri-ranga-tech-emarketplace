@@ -42,7 +42,7 @@ export function renderProduct(p, related, base) {
   const crumbs = [['Home', '/'], ['Products', '/products'], [p.section || 'Other', '/products#' + slug(p.section)], [name, `/products/${encodeURIComponent(p.sku)}`]];
   const body = `<nav class="crumbs" aria-label="Breadcrumb">${crumbs.slice(0, 3).map(([t, h]) => `<a href="${e(h)}">${e(t)}</a>`).join(' / ')} / <span aria-current="page">${e(name)}</span></nav>
 <article class="product"><h1>${e(name)}</h1>${p.brand ? `<p class="by">${e(p.brand)}${p.model ? ' · ' + e(p.model) : ''}</p>` : ''}<p class="desc">${e(desc)}</p>
-${priceBlock(p)}<p class="fine">Availability and delivery time are confirmed on your quotation.</p>
+${priceBlock(p)}${p.min_order_qty > 1 ? `<p class="fine">Minimum order: ${e(p.min_order_qty)} units.</p>` : ''}<p class="fine">Availability and delivery time are confirmed on your quotation.</p>
 <p class="cta"><a class="btn" href="/account/#new">Request a quotation</a> <a class="btn alt" href="/#products">Compare other products</a></p>
 <h2>Details</h2><dl class="facts">${facts.map(([k, v]) => `<dt>${e(k)}</dt><dd>${e(v)}</dd>`).join('')}</dl></article>
 ${related.length ? `<section aria-labelledby="rel"><h2 id="rel">More in ${e(p.section || 'this catalogue')}</h2><ul class="list">${related.map(r => `<li><a href="/products/${encodeURIComponent(r.sku)}">${e(r.name)}</a></li>`).join('')}</ul></section>` : ''}`;
@@ -67,7 +67,7 @@ ${[...by].map(([k, list]) => `<section aria-labelledby="s-${e(slug(k))}"><h2 id=
 export function mountProductPages(app, { pool, base = '' }) {
   const send = (res, code, html) => { res.status(code).set({ 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': PRODUCT_CSP, 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' }).send(html); };
   const gone = res => send(res.set('X-Robots-Tag', 'noindex'), 404, shell({ title: 'Product not found | Sri Ranga Tech Emarketplace', robots: 'noindex', description: 'This product is not in the catalogue.', body: '<h1>Product not found</h1><p class="desc">This product is not in our catalogue.</p><p class="cta"><a class="btn" href="/products">See all products</a></p>' }));
-  const COLS = 'sku,kind,section,brand,model,name,description,hsn_sac,gst_bps,list_price_paise,price_type,price_verified_on::text AS price_verified_on,warranty';
+  const COLS = 'sku,kind,section,brand,model,name,description,hsn_sac,gst_bps,list_price_paise,price_type,price_verified_on::text AS price_verified_on,warranty,min_order_qty';
   app.use('/products', (req, res, next) => { try { decodeURIComponent(req.path); } catch { return gone(res); } next(); }); // a malformed %-sequence is a missing page, not a server error
   app.get('/products/static/page.css', (_q, res, next) => { let css; try { css = fs.readFileSync(CSS); } catch { return next(); } res.set({ 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' }).send(css); });
   app.get('/products', async (_q, res, next) => { try { send(res, 200, renderIndex((await pool.query(`SELECT ${COLS} FROM products WHERE active ORDER BY section NULLS LAST, name, sku LIMIT 1000`)).rows, base)); } catch (err) { next(err); } });
