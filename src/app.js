@@ -31,6 +31,8 @@ import { mountEmailPrefRoutes } from './routes/emailprefs.js';
 import { mountInboxRoutes } from './routes/inbox.js';
 import { mountEnquiryRoutes } from './routes/enquiry.js';
 import { csv, rupees, reportRows } from './csv.js';
+import { buildGstr1, gstr1Csv, gstr1Pdf } from './gstr1.js';
+import { INVOICE_ISSUER } from './documents/issuer.js';
 import { mountSolutionRoutes } from './routes/solution.js';
 import { orgAccess } from './orgs.js';
 import { openMfaSecret } from './mfaSecret.js';
@@ -1017,6 +1019,23 @@ export function createApp() {
     if (!skuP.safeParse(req.params.sku).success) return fail(res, 404, 'not_found');
     if (!(await pool.query(`SELECT 1 FROM products WHERE sku=$1 AND kind='product'`, [req.params.sku])).rowCount) return fail(res, 404, 'not_found');
     res.json({ items: (await pool.query('SELECT m.id::int id,m.delta,m.balance_after,m.reason,m.order_id,m.note,m.created_at,u.full_name AS by FROM stock_movements m LEFT JOIN users u ON u.id=m.created_by WHERE m.sku=$1 ORDER BY m.id DESC LIMIT 50', [req.params.sku])).rows });
+  }));
+  // GSTR-1 working papers for one calendar month (India dates), from issued invoices and credit notes only: CSV in the GSTR-1 table layout or a branded PDF summary. Not a filed return.
+  app.get(`${V}/admin/reports/gstr1`, need('report:read'), ah(async (req, res) => {
+    const q = parse(z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), format: z.enum(['csv', 'pdf']).default('csv') }).strict(), req.query, res); if (!q) return;
+    const [y, m] = q.month.split('-').map(Number), from = `${q.month}-01`, to = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+    const [inv, cn, hsnI, hsnC, di, dc] = await Promise.all([
+      pool.query(`SELECT i.number, i.issued_on::text d, i.buyer_name, i.buyer_gstin, i.place_of_supply pos, i.total_paise, l.gst_bps, sum(l.taxable_paise)::bigint taxable, sum(l.cgst_paise)::bigint cgst, sum(l.sgst_paise)::bigint sgst, sum(l.igst_paise)::bigint igst FROM invoices i JOIN invoice_lines l ON l.invoice_id=i.id WHERE i.issued_on BETWEEN $1::date AND $2::date GROUP BY i.id, l.gst_bps ORDER BY i.issued_on, i.number, l.gst_bps`, [from, to]),
+      pool.query(`SELECT n.number, n.issued_on::text d, n.total_paise, i.number against, i.issued_on::text against_d, i.total_paise against_total_paise, i.buyer_gstin against_gstin, i.buyer_name, i.place_of_supply pos, l.gst_bps, sum(l.taxable_paise)::bigint taxable, sum(l.cgst_paise)::bigint cgst, sum(l.sgst_paise)::bigint sgst, sum(l.igst_paise)::bigint igst FROM credit_notes n JOIN invoices i ON i.id=n.invoice_id JOIN credit_note_lines l ON l.credit_note_id=n.id WHERE n.issued_on BETWEEN $1::date AND $2::date GROUP BY n.id, i.id, l.gst_bps ORDER BY n.issued_on, n.number, l.gst_bps`, [from, to]),
+      pool.query(`SELECT 1 sign, l.hsn_sac, l.gst_bps, sum(l.qty)::bigint qty, sum(l.taxable_paise)::bigint taxable, sum(l.cgst_paise)::bigint cgst, sum(l.sgst_paise)::bigint sgst, sum(l.igst_paise)::bigint igst FROM invoices i JOIN invoice_lines l ON l.invoice_id=i.id WHERE i.issued_on BETWEEN $1::date AND $2::date GROUP BY l.hsn_sac, l.gst_bps`, [from, to]),
+      pool.query(`SELECT -1 sign, l.hsn_sac, l.gst_bps, sum(l.qty)::bigint qty, sum(l.taxable_paise)::bigint taxable, sum(l.cgst_paise)::bigint cgst, sum(l.sgst_paise)::bigint sgst, sum(l.igst_paise)::bigint igst FROM credit_notes n JOIN credit_note_lines l ON l.credit_note_id=n.id WHERE n.issued_on BETWEEN $1::date AND $2::date GROUP BY l.hsn_sac, l.gst_bps`, [from, to]),
+      pool.query(`SELECT count(*)::int count, (array_agg(number ORDER BY issued_on, created_at))[1] first, (array_agg(number ORDER BY issued_on DESC, created_at DESC))[1] last FROM invoices WHERE issued_on BETWEEN $1::date AND $2::date`, [from, to]),
+      pool.query(`SELECT count(*)::int count, (array_agg(number ORDER BY issued_on, created_at))[1] first, (array_agg(number ORDER BY issued_on DESC, created_at DESC))[1] last FROM credit_notes WHERE issued_on BETWEEN $1::date AND $2::date`, [from, to]),
+    ]);
+    const g = buildGstr1({ inv: inv.rows, cn: cn.rows, hsn: [...hsnI.rows, ...hsnC.rows], docs: { invoices: di.rows[0].count ? di.rows[0] : null, credit_notes: dc.rows[0].count ? dc.rows[0] : null } }), o = { from, to, gstin: INVOICE_ISSUER.ids.match(/GSTIN: (\w+)/)[1] };
+    await audit(pool, req.user.id, 'report.export', 'report', null, { month: q.month, format: `gstr1-${q.format}` });
+    if (q.format === 'pdf') { res.set({ 'content-type': 'application/pdf', 'content-disposition': `attachment; filename="srts-gstr1-${q.month}.pdf"`, 'cache-control': 'no-store' }); return res.send(await gstr1Pdf(g, o)); }
+    res.set({ 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="srts-gstr1-${q.month}.csv"`, 'cache-control': 'no-store' }); res.send(gstr1Csv(g, o));
   }));
   // GST sales register: issued invoices and credit notes, one row per document and GST rate, as a CSV for the accountant. Not a filed return.
   app.get(`${V}/admin/reports/gst-register`, need('report:read'), ah(async (req, res) => {
