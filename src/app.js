@@ -1317,7 +1317,7 @@ export function createApp() {
   mountOrgRoutes(app, { auth, fail, parse, ah, z, V, pool, tx, config, sha256, randomToken, hashPassword, passwordProblem, signupLimit, audit, email });
   mountEmailPrefRoutes(app, { auth, fail, parse, ah, z, V, pool, audit });
   mountInboxRoutes(app, { auth, fail, parse, ah, z, V, pool });
-  mountAssessmentRoutes(app, { auth, fail, parse, ah, z, V, pool, tx, audit, nextNo, cy, config });
+  mountAssessmentRoutes(app, { auth, fail, parse, ah, z, V, pool, tx, audit, nextNo, cy, config, need });
   mountEnquiryRoutes(app, { fail, parse, ah, z, V, pool, config, rateLimit });
   mountIntegrationRoutes(app, { ia, express, auth, need, fail, parse, ah, z, V, pool, config, sha256, randomToken, STAFF, SID, rateLimit, can, audit });
 

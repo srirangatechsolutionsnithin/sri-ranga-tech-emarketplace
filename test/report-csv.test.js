@@ -39,6 +39,6 @@ test('GST sales register CSV: header, totals rows, audit, validation and access'
   const buf = Buffer.from(await r.arrayBuffer()); assert.deepEqual([...buf.subarray(0, 3)], [0xef, 0xbb, 0xbf]); const t = buf.toString('utf8');
   for (const h of ['GST sales register', 'not a GST return', 'Document no.', 'Customer GSTIN', 'GST rate %', 'Invoices total', 'Credit notes total']) assert.ok(t.includes(h), h);
   assert.equal((await gr(om)).status, 200); assert.equal((await gr(cust)).status, 403); assert.equal((await gr(anon)).status, 401);
-  assert.equal((await gr(fin, '?from=2026-12-05&to=2026-01-01')).status, 400); assert.equal((await gr(fin, '?from=2026-01-01&to=2026-12-31&x=1')).status, 400); assert.equal((await gr(fin, '?from=2000-01-01&to=2030-12-31')).status, 400);
+  assert.equal((await gr(fin, '?from=2026-12-05&to=2026-01-01')).status, 400); assert.equal((await gr(fin, '?from=2026-01-01&to=2026-12-31&x=1')).status, 400); assert.equal((await gr(fin, '?from=2020-01-01&to=2030-12-31')).status, 400);
   assert.ok(Number((await pool.query(`SELECT count(*) n FROM audit_log WHERE action='report.export' AND detail->>'format'='gst-register'`)).rows[0].n) >= 1);
 });
