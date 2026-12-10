@@ -301,20 +301,20 @@ dialog li{margin:.25rem 0}dialog ul{padding-left:var(--sp-5)}
 :root{--lum-blur-1:8px;--lum-blur-2:16px;--lum-blur-3:22px;--lum-ambient:14s}
 @media(max-width:47.99rem){:root{--lum-blur-1:5px;--lum-blur-2:10px;--lum-blur-3:14px}}
 :root,:root[data-theme=light]{
-  --lum-glass-1:rgba(255,252,244,.70);--lum-glass-2:rgba(255,252,244,.84);--lum-glass-3:rgba(255,254,250,.92);
+  --lum-glass-1:rgba(255,252,244,.52);--lum-glass-2:rgba(255,252,244,.60);--lum-glass-3:rgba(255,254,250,.92);
   --lum-hdr:rgba(255,252,244,.80);--lum-nav:rgba(250,240,218,.60);
-  --lum-top:rgba(255,255,255,.62);--lum-tint:rgba(232,160,64,.10);
-  --lum-edge:rgba(158,92,16,.34);--lum-edge-hi:rgba(212,129,26,.80);--lum-glow:rgba(232,160,64,.34);
+  --lum-top:rgba(255,255,255,.62);--lum-tint:rgba(232,160,64,.20);
+  --lum-edge:rgba(158,92,16,.42);--lum-edge-hi:rgba(212,129,26,.80);--lum-glow:rgba(232,160,64,.48);
   --lum-cta-glow:rgba(255,255,255,.38);--lum-pill-hi:rgba(255,255,255,.55);
   --glass-border:rgba(158,92,16,.28);
   --sh-1:0 1px 0 rgba(255,255,255,.8) inset,0 1px 2px rgba(110,70,15,.08),0 12px 26px -16px rgba(158,92,16,.34);
   --sh-2:0 1px 0 rgba(255,255,255,.8) inset,0 0 0 1px rgba(212,129,26,.22),0 2px 4px rgba(110,70,15,.08),0 24px 44px -18px rgba(158,92,16,.50),0 0 30px -12px rgba(232,160,64,.45);
 }
 :root[data-theme=dark]{
-  --lum-glass-1:rgba(36,26,14,.68);--lum-glass-2:rgba(36,26,14,.80);--lum-glass-3:rgba(43,31,17,.92);
+  --lum-glass-1:rgba(36,26,14,.50);--lum-glass-2:rgba(36,26,14,.58);--lum-glass-3:rgba(43,31,17,.92);
   --lum-hdr:rgba(27,18,8,.78);--lum-nav:rgba(21,14,6,.50);
-  --lum-top:rgba(255,240,210,.07);--lum-tint:rgba(232,160,64,.07);
-  --lum-edge:rgba(232,160,64,.34);--lum-edge-hi:rgba(232,160,64,.78);--lum-glow:rgba(232,160,64,.30);
+  --lum-top:rgba(255,240,210,.07);--lum-tint:rgba(232,160,64,.13);
+  --lum-edge:rgba(232,160,64,.34);--lum-edge-hi:rgba(232,160,64,.78);--lum-glow:rgba(232,160,64,.42);
   --lum-cta-glow:rgba(232,160,64,.30);--lum-pill-hi:rgba(255,240,210,.10);
   --glass-border:rgba(232,160,64,.30);
   --sh-1:0 1px 0 rgba(255,240,210,.07) inset,0 1px 2px rgba(0,0,0,.35),0 12px 28px -14px rgba(0,0,0,.7);
@@ -322,10 +322,10 @@ dialog li{margin:.25rem 0}dialog ul{padding-left:var(--sp-5)}
 }
 @media(prefers-color-scheme:dark){
 :root:not([data-theme]){
-  --lum-glass-1:rgba(36,26,14,.68);--lum-glass-2:rgba(36,26,14,.80);--lum-glass-3:rgba(43,31,17,.92);
+  --lum-glass-1:rgba(36,26,14,.50);--lum-glass-2:rgba(36,26,14,.58);--lum-glass-3:rgba(43,31,17,.92);
   --lum-hdr:rgba(27,18,8,.78);--lum-nav:rgba(21,14,6,.50);
-  --lum-top:rgba(255,240,210,.07);--lum-tint:rgba(232,160,64,.07);
-  --lum-edge:rgba(232,160,64,.34);--lum-edge-hi:rgba(232,160,64,.78);--lum-glow:rgba(232,160,64,.30);
+  --lum-top:rgba(255,240,210,.07);--lum-tint:rgba(232,160,64,.13);
+  --lum-edge:rgba(232,160,64,.34);--lum-edge-hi:rgba(232,160,64,.78);--lum-glow:rgba(232,160,64,.42);
   --lum-cta-glow:rgba(232,160,64,.30);--lum-pill-hi:rgba(255,240,210,.10);
   --glass-border:rgba(232,160,64,.30);
   --sh-1:0 1px 0 rgba(255,240,210,.07) inset,0 1px 2px rgba(0,0,0,.35),0 12px 28px -14px rgba(0,0,0,.7);
@@ -409,6 +409,106 @@ dialog{background:linear-gradient(180deg,var(--lum-top),transparent 5rem),var(--
 }
 @media(max-width:63.99rem){:root .mega{background:var(--glass-inner);-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media(prefers-reduced-motion:reduce){.card.pc:hover{transform:none}}
+
+/* =====================================================================
+   LUMINOUS ENTERPRISE LAYER II  (vivid pass: visible glass, living backdrop, edge light)
+   Same palette: only rgba() of saffron 212,129,26 / gold 232,160,64 / bronze 158,92,16 / cream / green 106,171,94.
+   Plates above are now translucent, so the backdrop below is what makes them read as glass.
+   ===================================================================== */
+:root{--lx-a:212,129,26;--lx-g:232,160,64;--lx-b:158,92,16;--lx-gr:106,171,94;--lx-t:.28s}
+:root,:root[data-theme=light]{--tech-grid:rgba(158,92,16,.13);--lx-aur-a:.30;--lx-aur-g:.22;--lx-pool-1:.46;--lx-pool-2:.24;--lx-pool-3:.18}
+:root[data-theme=dark]{--tech-grid:rgba(232,160,64,.11);--lx-aur-a:.16;--lx-aur-g:.12;--lx-pool-1:.30;--lx-pool-2:.16;--lx-pool-3:.12}
+@media(prefers-color-scheme:dark){:root:not([data-theme]){--tech-grid:rgba(232,160,64,.11);--lx-aur-a:.16;--lx-aur-g:.12;--lx-pool-1:.30;--lx-pool-2:.16;--lx-pool-3:.12}}
+
+/* The page colour is already on <html>; a second opaque fill on <body> painted over the fixed .orbs layer, which is why the
+   lattice and light pools never showed. Making body transparent lets the backdrop through with no other change. */
+body{background:transparent}
+
+/* ---------- living backdrop: three light pools, a technical grid that fades, one slow light band ---------- */
+.orbs{background-image:
+  radial-gradient(ellipse 62% 48% at 88% -6%,rgba(var(--lx-g),var(--lx-pool-1)),transparent 72%),
+  radial-gradient(ellipse 52% 42% at -4% 62%,rgba(var(--lx-a),var(--lx-pool-2)),transparent 72%),
+  radial-gradient(ellipse 56% 44% at 70% 108%,rgba(var(--lx-gr),var(--lx-pool-3)),transparent 72%),
+  linear-gradient(var(--tech-grid) 1px,transparent 1px),linear-gradient(90deg,var(--tech-grid) 1px,transparent 1px);
+  background-size:auto,auto,auto,2.5rem 2.5rem,2.5rem 2.5rem;
+  -webkit-mask-image:linear-gradient(180deg,#000 0,#000 62%,rgba(0,0,0,.55));mask-image:linear-gradient(180deg,#000 0,#000 62%,rgba(0,0,0,.55))}
+.orbs::before{content:'';position:absolute;inset:-25% -10%;pointer-events:none;
+  background:linear-gradient(112deg,transparent 34%,rgba(var(--lx-g),var(--lx-aur-g)) 46%,rgba(var(--lx-a),var(--lx-aur-a)) 52%,rgba(var(--lx-g),var(--lx-aur-g)) 58%,transparent 70%);opacity:.9}
+@keyframes lx-band{from{transform:translate3d(-7%,0,0);opacity:.55}to{transform:translate3d(7%,0,0);opacity:1}}
+@media(prefers-reduced-motion:no-preference){.orbs::before{animation:lx-band 16s ease-in-out infinite alternate}}
+
+/* ---------- glass plates: top edge light, corner glow, gold hairline, layered depth ---------- */
+.card,.stat,.filters,.glass,.tile,.panel{
+  background:
+    linear-gradient(90deg,transparent,rgba(var(--lx-g),.85) 50%,transparent) top/100% 1px no-repeat,
+    radial-gradient(ellipse 70% 90% at 100% 0,rgba(var(--lx-g),.20),transparent 65%),
+    linear-gradient(180deg,var(--lum-top),transparent 5rem),
+    linear-gradient(135deg,var(--lum-tint),transparent 58%),
+    var(--lum-glass-2);
+  border-color:var(--lum-edge);
+  box-shadow:inset 0 1px 0 var(--lum-top),0 0 0 1px rgba(var(--lx-g),.10),0 20px 40px -24px rgba(var(--lx-b),.60),0 0 36px -20px rgba(var(--lx-g),.55);
+  transition:transform var(--lx-t) cubic-bezier(.2,.8,.2,1),box-shadow var(--lx-t),border-color var(--lx-t)}
+@media(hover:hover){
+  .card:hover,.stat:hover,.tile:hover{border-color:var(--lum-edge-hi);box-shadow:inset 0 1px 0 var(--lum-top),0 0 0 1px rgba(var(--lx-g),.38),0 26px 48px -22px rgba(var(--lx-b),.75),0 0 44px -10px rgba(var(--lx-g),.65)}
+}
+/* tables nested in plates stay readable: slightly firmer inner plate */
+.card .tw,.panel .tw,dialog .tw,.filters .tw{background:linear-gradient(180deg,rgba(var(--lx-g),.10),transparent 3rem),var(--glass-inner)}
+
+/* ---------- product cards: gold light sweeps the image band on hover, border ignites ---------- */
+:root .pc-media{
+  background:
+    linear-gradient(115deg,transparent 38%,rgba(255,255,255,.55) 50%,transparent 62%) -160% 0/260% 100% no-repeat,
+    radial-gradient(ellipse 80% 120% at 100% 0,rgba(var(--lx-g),.32),transparent 62%),
+    linear-gradient(180deg,var(--lum-top),transparent 70%),var(--pimg-bg),
+    repeating-linear-gradient(0deg,transparent 0 .7rem,var(--line) .7rem calc(.7rem + 1px));
+  transition:background-position .9s ease}
+@media(hover:hover){:root .card.pc:hover .pc-media{background-position:160% 0,0 0,0 0,0 0,0 0}}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.card.pc:hover{transform:translateY(-4px)}}
+
+/* ---------- primary buttons: moving metallic highlight, lit on hover ---------- */
+.btn{background-image:linear-gradient(115deg,transparent 36%,rgba(255,255,255,.42) 50%,transparent 64%),linear-gradient(180deg,rgba(255,255,255,.30),rgba(255,255,255,0) 52%),linear-gradient(180deg,var(--saffron-light),var(--saffron));background-size:260% 100%,100% 100%,100% 100%;background-position:-130% 0,0 0,0 0;background-repeat:no-repeat;transition:background-position .7s ease,box-shadow var(--lx-t),transform var(--lx-t),border-color var(--lx-t),background-color var(--lx-t)}
+.btn:not(:disabled):not([aria-disabled=true]):hover{background-image:linear-gradient(115deg,transparent 36%,rgba(255,255,255,.5) 50%,transparent 64%),linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,0) 52%),linear-gradient(180deg,#F3B965,#DC8A21);background-position:130% 0,0 0,0 0}
+.btn.o,.btn.o:hover{background-image:none}
+.btn.o{background-color:rgba(var(--lx-g),.08)}
+.btn.o:not(:disabled):hover{background-color:rgba(var(--lx-g),.20)}
+
+/* ---------- storefront header / nav: brighter glass, lit active tab ---------- */
+:root .mnav{background:linear-gradient(180deg,rgba(var(--lx-g),.16),transparent),var(--lum-nav)}
+:root #mainnav>a.on,:root .mt.on{box-shadow:inset 0 -1rem 1rem -1rem rgba(var(--lx-g),.65)}
+:root #mainnav>a:hover,:root .mt:hover{background:rgba(var(--lx-g),.14)}
+
+/* ---------- hero: travelling light band + corner brackets on the telemetry panel ---------- */
+:root .deck::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(108deg,transparent 32%,rgba(var(--lx-g),.20) 46%,rgba(var(--lx-a),.12) 52%,transparent 66%)}
+@keyframes lx-hero{from{transform:translate3d(-14%,0,0);opacity:.5}to{transform:translate3d(14%,0,0);opacity:1}}
+@media(prefers-reduced-motion:no-preference){:root .deck::before{animation:lx-hero 15s ease-in-out infinite alternate}}
+:root .telemetry{border-color:rgba(var(--lx-g),.55);
+  background-image:
+    linear-gradient(rgba(var(--lx-g),.95),rgba(var(--lx-g),.95)),linear-gradient(rgba(var(--lx-g),.95),rgba(var(--lx-g),.95)),
+    linear-gradient(rgba(var(--lx-g),.95),rgba(var(--lx-g),.95)),linear-gradient(rgba(var(--lx-g),.95),rgba(var(--lx-g),.95)),
+    linear-gradient(rgba(var(--lx-g),.95),rgba(var(--lx-g),.95)),linear-gradient(rgba(var(--lx-g),.95),rgba(var(--lx-g),.95)),
+    linear-gradient(rgba(var(--lx-g),.95),rgba(var(--lx-g),.95)),linear-gradient(rgba(var(--lx-g),.95),rgba(var(--lx-g),.95));
+  background-size:16px 2px,2px 16px,16px 2px,2px 16px,16px 2px,2px 16px,16px 2px,2px 16px;
+  background-position:left top,left top,right top,right top,left bottom,left bottom,right bottom,right bottom;
+  background-repeat:no-repeat;
+  box-shadow:inset 0 1px 0 rgba(245,230,192,.16),0 0 40px -12px rgba(var(--lx-g),.55)}
+
+/* ---------- feature band and section headings ---------- */
+:root .sec-feature{position:relative;isolation:isolate;background:radial-gradient(ellipse 60% 90% at 100% 0,rgba(var(--lx-g),.34),transparent 65%),var(--feature-bg);border-color:var(--lum-edge-hi)}
+:root .sec-feature::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;background:radial-gradient(ellipse 50% 80% at 0 100%,rgba(var(--lx-gr),.22),transparent 65%);opacity:.9}
+@keyframes lx-breathe{from{opacity:.35}to{opacity:1}}
+@media(prefers-reduced-motion:no-preference){:root .sec-feature::before{animation:lx-breathe 12s ease-in-out infinite alternate}}
+:root .sec-hd{position:relative}
+:root .sec-hd::after{content:'';position:absolute;left:0;right:0;bottom:calc(var(--sp-6) / -2);height:1px;pointer-events:none;background:linear-gradient(90deg,rgba(var(--lx-g),.8),rgba(var(--lx-g),.18) 45%,transparent)}
+
+/* ---------- footer call-to-action band: edge light ---------- */
+:root .fcta{border-color:var(--lum-edge-hi);box-shadow:0 0 40px -16px rgba(var(--lx-g),.6)}
+
+/* ---------- touch / small screens: keep the colour, drop the heavier shadows ---------- */
+@media(max-width:47.99rem){
+  .card,.stat,.filters,.glass,.tile,.panel{box-shadow:inset 0 1px 0 var(--lum-top),0 12px 26px -18px rgba(var(--lx-b),.55)}
+  .orbs::before{opacity:.6}
+}
+@media(prefers-reduced-motion:reduce){.card.pc:hover{transform:none}.btn{transition:none}:root .pc-media{transition:none}}
 /*@BASE:END*/
 /* =====================================================================
    CUSTOMER WORKSPACE  (/account): dark sidebar, content column, split sign-in
@@ -993,6 +1093,15 @@ td .btn.s{min-height:2rem;padding:.25rem .75rem}
   /* stacked phone cards: the badge hugs its text next to its label instead of stretching across the card */
   .tw table[data-stack] td:not([data-label=""])>.pill{width:auto;justify-self:start}
 }
+
+/* ---- Luminous Enterprise II: consoles (sidebar, top bar, tables, dialogs) ---- */
+.side{background:radial-gradient(ellipse 130% 36% at 0 0,rgba(232,160,64,.30),transparent 70%),radial-gradient(ellipse 110% 38% at 100% 100%,rgba(106,171,94,.16),transparent 72%),linear-gradient(180deg,var(--deck),var(--deck-2) 160%);box-shadow:1px 0 0 rgba(232,160,64,.35),14px 0 44px -20px rgba(232,160,64,.55)}
+.top{background:linear-gradient(180deg,rgba(232,160,64,.14),transparent),var(--lum-hdr);border-bottom-color:var(--lum-edge);box-shadow:0 10px 30px -22px rgba(158,92,16,.6)}
+@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){.top{-webkit-backdrop-filter:blur(var(--lum-blur-2)) saturate(1.25);backdrop-filter:blur(var(--lum-blur-2)) saturate(1.25)}}
+tbody tr:hover>td,table>tr:hover>td{background:linear-gradient(90deg,rgba(232,160,64,.20),rgba(232,160,64,.07))}
+tbody tr:hover>td:first-child{box-shadow:inset 3px 0 0 rgba(212,129,26,.9)}
+.pill{box-shadow:inset 0 1px 0 var(--lum-pill-hi),0 0 12px -6px currentColor}
+dialog{box-shadow:var(--sh-3),0 0 64px -18px rgba(232,160,64,.55)}
 /*@APP:END*/
 
 /* unread count on the Notifications tab */
