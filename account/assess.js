@@ -16,32 +16,40 @@
       <section class="glass panel mt-12" aria-label="Equipment, planning estimate"><h3>Equipment (planning estimate)</h3><div class="tw"><table><thead><tr><th scope="col">Item</th><th scope="col">Estimate</th><th scope="col">Based on</th></tr></thead><tbody>${s.equipment.map(e => `<tr><td>${esc(e.item)}</td><td>${esc(e.quantity)}</td><td>${esc(e.basis)}</td></tr>`).join('')}</tbody></table></div></section>
       <section class="glass panel mt-12" aria-label="Approximate budget"><h3>Approximate budget</h3><p><b>${esc(s.budget.stated)}</b></p><p class="muted">${esc(s.budget.note)}</p></section>
       <section class="glass panel mt-12" aria-label="Needs a site survey"><h3>To be confirmed at a site survey</h3>${li(s.survey)}</section>
-      <div class="row mt-12"><button class="btn" id="as-quote" type="button">Start a quote from this assessment</button><span class="muted">You choose the products; nothing is ordered for you.</span></div>`;
+      <div class="row mt-12"><button class="btn" id="as-quote" type="button">Start a quote from this assessment</button><button class="btn s o" id="as-edit" type="button">Edit answers</button><button class="btn s o" id="as-del" type="button">Delete</button><span class="muted">You choose the products; nothing is ordered for you.</span></div>`;
     $('#as-back').addEventListener('click', () => VIEWS.assessment());
+    $('#as-edit').addEventListener('click', async () => { try { editForm(await api('GET', '/me/assessments/' + encodeURIComponent(a.id))); } catch (e) { toast('Could not open it: ' + (e.message || 'error')); } });
+    $('#as-del').addEventListener('click', async () => { if (!confirm('Delete this assessment? This cannot be undone.')) return; try { await api('DELETE', '/me/assessments/' + encodeURIComponent(a.id)); toast('Assessment deleted.'); VIEWS.assessment(); } catch (e) { toast('Could not delete it: ' + (e.message || 'error')); } });
     $('#as-quote').addEventListener('click', () => { try { localStorage.setItem(SRBasket.PLAN_KEY, JSON.stringify({ text: a.plan_text })); } catch { /* storage blocked: the notes are simply not pre-filled */ } if (typeof go === 'function') go('new'); });
   };
   const open = async id => { try { show(await api('GET', '/me/assessments/' + encodeURIComponent(id))); } catch (e) { toast('Could not open it: ' + (e.message || 'error')); } };
-  const field = (id, label, extra = '') => `<label>${label}<input id="${id}" ${extra}></label>`, area = (id, label, max) => `<label>${label}<textarea id="${id}" rows="2" maxlength="${max}"></textarea></label>`;
-  VIEWS.assessment = async () => {
-    const d = await api('GET', '/me/assessments'), v = $('#view');
-    v.innerHTML = `<h2>Network assessment</h2><p class="muted">Tell us about your network and we will prepare a preliminary summary: what you told us, our assumptions, recommendations, a planning estimate of equipment and what needs a site survey. You can then start a quote from it.</p>
-      <section class="glass panel" aria-label="New assessment"><h3>New assessment</h3><form id="as-form" class="form" novalidate>
-        ${field('as-org', 'Organisation name', 'maxlength="200" required')}
-        ${field('as-users', 'Number of users', 'type="number" min="1" max="100000" required')}${field('as-loc', 'Number of locations', 'type="number" min="1" max="1000" value="1" required')}${field('as-floors', 'Number of floors (in total)', 'type="number" min="1" max="200" value="1" required')}
-        ${field('as-net', 'Current internet connection', 'maxlength="500" placeholder="Provider and speed, if you know"')}${field('as-rtr', 'Current router / firewall', 'maxlength="300"')}${field('as-sw', 'Current switches', 'maxlength="300"')}
-        ${area('as-wifi', 'Wi-Fi problems', 1000)}${area('as-out', 'Network outages', 1000)}${area('as-sec', 'Security concerns', 1000)}
-        ${field('as-cam', 'CCTV cameras wanted', 'type="number" min="0" max="5000" value="0"')}${field('as-camn', 'CCTV notes', 'maxlength="500"')}
-        ${area('as-srv', 'Server requirements', 1000)}
-        <label>Budget range<select id="as-bud">${BUDGETS.map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select></label>${field('as-date', 'Preferred implementation date', 'type="date"')}
-        <div class="row"><button class="btn" type="submit">Prepare summary</button></div></form></section>
-      <section class="glass panel mt-12" aria-label="Your assessments"><h3>Your assessments</h3>${d.items.length ? `<ul>${d.items.map(a => `<li><button class="btn s o" type="button" data-as="${esc(a.id)}">${esc(a.number)}</button> ${esc(a.org_name)} <span class="muted">${esc(when(a.created_at))}</span></li>`).join('')}</ul>` : '<p class="muted">None yet.</p>'}</section>`;
-    v.querySelectorAll('[data-as]').forEach(b => b.addEventListener('click', () => open(b.dataset.as)));
+  const val = v => v === null || v === undefined ? '' : esc(String(v));
+  const field = (id, label, extra = '', v) => `<label>${label}<input id="${id}" ${extra} value="${val(v)}"></label>`, area = (id, label, max, v) => `<label>${label}<textarea id="${id}" rows="2" maxlength="${max}">${val(v)}</textarea></label>`;
+  const formHtml = (v = {}, edit = false) => `<form id="as-form" class="form" novalidate>
+        ${field('as-org', 'Organisation name', 'maxlength="200" required', v.org_name)}
+        ${field('as-users', 'Number of users', 'type="number" min="1" max="100000" required', v.users_count)}${field('as-loc', 'Number of locations', 'type="number" min="1" max="1000" required', v.locations ?? 1)}${field('as-floors', 'Number of floors (in total)', 'type="number" min="1" max="200" required', v.floors ?? 1)}
+        ${field('as-net', 'Current internet connection', 'maxlength="500" placeholder="Provider and speed, if you know"', v.internet)}${field('as-rtr', 'Current router / firewall', 'maxlength="300"', v.router_firewall)}${field('as-sw', 'Current switches', 'maxlength="300"', v.switches)}
+        ${area('as-wifi', 'Wi-Fi problems', 1000, v.wifi_problems)}${area('as-out', 'Network outages', 1000, v.outages)}${area('as-sec', 'Security concerns', 1000, v.security_concerns)}
+        ${field('as-cam', 'CCTV cameras wanted', 'type="number" min="0" max="5000"', v.cctv_cameras ?? 0)}${field('as-camn', 'CCTV notes', 'maxlength="500"', v.cctv_notes)}
+        ${area('as-srv', 'Server requirements', 1000, v.server_needs)}
+        <label>Budget range<select id="as-bud">${BUDGETS.map(([k, t]) => `<option value="${k}" ${k === (v.budget_range || 'not_sure') ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>${field('as-date', 'Preferred implementation date', 'type="date"', v.preferred_date)}
+        <div class="row"><button class="btn" type="submit">${edit ? 'Save and rebuild summary' : 'Prepare summary'}</button>${edit ? '<button class="btn s o" id="as-cancel" type="button">Cancel</button>' : ''}</div></form>`;
+  const wire = editId => {
     $('#as-form').addEventListener('submit', async e => {
       e.preventDefault(); const n = id => $('#' + id).value.trim(), num = id => Number(n(id));
       const body = { org_name: n('as-org'), users_count: num('as-users'), locations: num('as-loc'), floors: num('as-floors'), cctv_cameras: n('as-cam') === '' ? 0 : num('as-cam'), budget_range: $('#as-bud').value };
       for (const [k, id] of [['internet', 'as-net'], ['router_firewall', 'as-rtr'], ['switches', 'as-sw'], ['wifi_problems', 'as-wifi'], ['outages', 'as-out'], ['security_concerns', 'as-sec'], ['cctv_notes', 'as-camn'], ['server_needs', 'as-srv'], ['preferred_date', 'as-date']]) if (n(id)) body[k] = n(id);
       if (!body.org_name || !(body.users_count >= 1) || !(body.locations >= 1) || !(body.floors >= 1)) return toast('Please enter the organisation name and the number of users, locations and floors.');
-      try { show(await api('POST', '/me/assessments', body)); } catch (er) { toast('Could not prepare the summary: ' + (er.message || 'error')); }
+      try { show(await (editId ? api('PUT', '/me/assessments/' + encodeURIComponent(editId), body) : api('POST', '/me/assessments', body))); } catch (er) { toast('Could not prepare the summary: ' + (er.message || 'error')); }
     });
+  };
+  const editForm = a => { $('#view').innerHTML = `<h2>Edit assessment ${esc(a.number)}</h2><section class="glass panel" aria-label="Edit assessment">${formHtml(a, true)}</section>`; wire(a.id); $('#as-cancel').addEventListener('click', () => open(a.id)); };
+  VIEWS.assessment = async () => {
+    const d = await api('GET', '/me/assessments'), v = $('#view');
+    v.innerHTML = `<h2>Network assessment</h2><p class="muted">Tell us about your network and we will prepare a preliminary summary: what you told us, our assumptions, recommendations, a planning estimate of equipment and what needs a site survey. You can then start a quote from it.</p>
+      <section class="glass panel" aria-label="New assessment"><h3>New assessment</h3>${formHtml()}</section>
+      <section class="glass panel mt-12" aria-label="Your assessments"><h3>Your assessments</h3>${d.items.length ? `<ul>${d.items.map(a => `<li><button class="btn s o" type="button" data-as="${esc(a.id)}">${esc(a.number)}</button> ${esc(a.org_name)} <span class="muted">${esc(when(a.created_at))}</span></li>`).join('')}</ul>` : '<p class="muted">None yet.</p>'}</section>`;
+    v.querySelectorAll('[data-as]').forEach(b => b.addEventListener('click', () => open(b.dataset.as)));
+    wire(null);
   };
 })();

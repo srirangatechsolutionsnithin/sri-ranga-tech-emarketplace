@@ -41,3 +41,18 @@ test('the business mailbox is told once per assessment, with details and Reply-T
   assert.equal(m.to_email, config.supportEmail); assert.equal(m.reply_to, 'assess-n@x.in'); assert.equal(m.inbox, false); assert.ok(m.link.endsWith('/admin/'));
   for (const t of [`Reference: ${r.body.number}`, 'Customer: assess-n@x.in', 'Organisation: Rao Textiles', 'Users: 60', 'Wi-Fi problems: Dead spots on floor 2', 'Estimate 1: Wi-Fi access points: 3', 'not survey results']) assert.ok(m.body.includes(t), t);
 });
+
+test('edit rebuilds the summary and keeps the number; delete removes it; only the owner can do either; both are audited', async () => {
+  const c = new Client(app.base), d = new Client(app.base), staff = new Client(app.base); await c.loginCustomer('assess-e@x.in', 'E Co'); await d.loginCustomer('assess-f@x.in', 'F Co'); await staff.loginStaff('assess-es@sri.in', 'order_manager');
+  const r = await c.req('POST', '/api/v1/me/assessments', A), id = r.body.id, url = `/api/v1/me/assessments/${id}`;
+  const before = (await pool.query(`SELECT count(*)::int n FROM outbox WHERE subject LIKE $1`, [`%${r.body.number}%`])).rows[0].n;
+  const e = await c.req('PUT', url, { ...A, users_count: 200, cctv_cameras: 0, org_name: 'Rao Textiles Ltd' }); assert.equal(e.status, 200); assert.equal(e.body.number, r.body.number);
+  assert.equal(e.body.summary.equipment.find(x => x.item === 'Wi-Fi access points').quantity, '7 to 10'); assert.ok(!e.body.summary.equipment.some(x => /camera/i.test(x.item)));
+  const g = (await c.req('GET', url)).body; assert.equal(g.org_name, 'Rao Textiles Ltd'); assert.equal(g.users_count, 200); assert.equal(g.wifi_problems, 'Dead spots on floor 2', 'raw answers are returned for the edit form'); assert.equal(g.summary.provided.find(p => p.label === 'Users').value, '200');
+  assert.equal((await pool.query(`SELECT count(*)::int n FROM outbox WHERE subject LIKE $1`, [`%${r.body.number}%`])).rows[0].n, before, 'no second email to the business');
+  assert.equal((await c.req('PUT', url, { ...A, users_count: 0 })).status, 400); assert.equal((await c.req('PUT', url, { ...A, extra: 1 })).status, 400);
+  assert.equal((await d.req('PUT', url, A)).status, 404); assert.equal((await d.req('DELETE', url)).status, 404); assert.equal((await staff.req('PUT', url, A)).status, 403); assert.equal((await staff.req('DELETE', url)).status, 403); assert.equal((await c.req('PUT', '/api/v1/me/assessments/not-an-id', A)).status, 404);
+  assert.equal((await c.req('GET', url)).status, 200, 'still there after the refused attempts');
+  assert.equal((await c.req('DELETE', url)).status, 204); assert.equal((await c.req('GET', url)).status, 404); assert.equal((await c.req('DELETE', url)).status, 404);
+  const acts = (await pool.query(`SELECT action FROM audit_log WHERE entity_id=$1 ORDER BY id`, [id])).rows.map(x => x.action); assert.deepEqual(acts.filter(a => a.startsWith('assessment.')), ['assessment.create', 'assessment.update', 'assessment.delete']);
+});
