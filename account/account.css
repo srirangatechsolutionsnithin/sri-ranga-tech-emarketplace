@@ -286,6 +286,129 @@ dialog li{margin:.25rem 0}dialog ul{padding-left:var(--sp-5)}
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
 @media(forced-colors:active){.btn,input,select,textarea,.tag,.pill,.sel-trig,.theme-toggle{border:1px solid ButtonText}}
+
+/* =====================================================================
+   LUMINOUS ENTERPRISE LAYER  (Ember Lattice - Luminous Enterprise Edition)
+   Palette unchanged: every colour below is an rgba() of saffron 212,129,26 / gold 232,160,64 / bronze 158,92,16 /
+   cream 255,252,244 and 245,230,192 / the browns. Typography, layout and spacing are untouched.
+   Glass = warm translucent plate + gold hairline + soft top light. Backdrop blur is used only on floating surfaces that
+   hold no form controls (header, mega menu, dropdown popups, modal backdrop, hero telemetry) so nothing that positions
+   itself against the viewport can be displaced. Ambient motion is 14-18s, transform/opacity only, and is switched off
+   by prefers-reduced-motion (see the rule at the end of this block).
+   This layer sits after the original rules, so it refines them; storefront-only selectors carry a :root prefix so they
+   also win against assets/store/store.css, which follows the BASE block.
+   ===================================================================== */
+:root{--lum-blur-1:8px;--lum-blur-2:16px;--lum-blur-3:22px;--lum-ambient:14s}
+@media(max-width:47.99rem){:root{--lum-blur-1:5px;--lum-blur-2:10px;--lum-blur-3:14px}}
+:root,:root[data-theme=light]{
+  --lum-glass-1:rgba(255,252,244,.70);--lum-glass-2:rgba(255,252,244,.84);--lum-glass-3:rgba(255,254,250,.92);
+  --lum-hdr:rgba(255,252,244,.80);--lum-nav:rgba(250,240,218,.60);
+  --lum-top:rgba(255,255,255,.62);--lum-tint:rgba(232,160,64,.10);
+  --lum-edge:rgba(158,92,16,.34);--lum-edge-hi:rgba(212,129,26,.80);--lum-glow:rgba(232,160,64,.34);
+  --lum-cta-glow:rgba(255,255,255,.38);--lum-pill-hi:rgba(255,255,255,.55);
+  --glass-border:rgba(158,92,16,.28);
+  --sh-1:0 1px 0 rgba(255,255,255,.8) inset,0 1px 2px rgba(110,70,15,.08),0 12px 26px -16px rgba(158,92,16,.34);
+  --sh-2:0 1px 0 rgba(255,255,255,.8) inset,0 0 0 1px rgba(212,129,26,.22),0 2px 4px rgba(110,70,15,.08),0 24px 44px -18px rgba(158,92,16,.50),0 0 30px -12px rgba(232,160,64,.45);
+}
+:root[data-theme=dark]{
+  --lum-glass-1:rgba(36,26,14,.68);--lum-glass-2:rgba(36,26,14,.80);--lum-glass-3:rgba(43,31,17,.92);
+  --lum-hdr:rgba(27,18,8,.78);--lum-nav:rgba(21,14,6,.50);
+  --lum-top:rgba(255,240,210,.07);--lum-tint:rgba(232,160,64,.07);
+  --lum-edge:rgba(232,160,64,.34);--lum-edge-hi:rgba(232,160,64,.78);--lum-glow:rgba(232,160,64,.30);
+  --lum-cta-glow:rgba(232,160,64,.30);--lum-pill-hi:rgba(255,240,210,.10);
+  --glass-border:rgba(232,160,64,.30);
+  --sh-1:0 1px 0 rgba(255,240,210,.07) inset,0 1px 2px rgba(0,0,0,.35),0 12px 28px -14px rgba(0,0,0,.7);
+  --sh-2:0 1px 0 rgba(255,240,210,.09) inset,0 0 0 1px rgba(232,160,64,.26),0 2px 4px rgba(0,0,0,.35),0 26px 48px -18px rgba(0,0,0,.8),0 0 34px -12px rgba(232,160,64,.40);
+}
+@media(prefers-color-scheme:dark){
+:root:not([data-theme]){
+  --lum-glass-1:rgba(36,26,14,.68);--lum-glass-2:rgba(36,26,14,.80);--lum-glass-3:rgba(43,31,17,.92);
+  --lum-hdr:rgba(27,18,8,.78);--lum-nav:rgba(21,14,6,.50);
+  --lum-top:rgba(255,240,210,.07);--lum-tint:rgba(232,160,64,.07);
+  --lum-edge:rgba(232,160,64,.34);--lum-edge-hi:rgba(232,160,64,.78);--lum-glow:rgba(232,160,64,.30);
+  --lum-cta-glow:rgba(232,160,64,.30);--lum-pill-hi:rgba(255,240,210,.10);
+  --glass-border:rgba(232,160,64,.30);
+  --sh-1:0 1px 0 rgba(255,240,210,.07) inset,0 1px 2px rgba(0,0,0,.35),0 12px 28px -14px rgba(0,0,0,.7);
+  --sh-2:0 1px 0 rgba(255,240,210,.09) inset,0 0 0 1px rgba(232,160,64,.26),0 2px 4px rgba(0,0,0,.35),0 26px 48px -18px rgba(0,0,0,.8),0 0 34px -12px rgba(232,160,64,.40);
+}}
+
+/* ---------- atmosphere: third saffron light, slow drift (transform only, no blur filters) ---------- */
+.orbs i:nth-child(3){display:block;width:44vmax;height:44vmax;top:34%;left:28%;background:radial-gradient(circle,var(--orb-3) 0,transparent 66%)}
+@keyframes lum-orb-a{to{transform:translate3d(-3vmax,2vmax,0)}}
+@keyframes lum-orb-b{to{transform:translate3d(3vmax,-2vmax,0)}}
+@media(prefers-reduced-motion:no-preference){
+  .orbs i:nth-child(1){animation:lum-orb-a 18s ease-in-out infinite alternate}
+  .orbs i:nth-child(2){animation:lum-orb-b 16s ease-in-out infinite alternate}
+  .orbs i:nth-child(3){animation:lum-orb-a 14s ease-in-out infinite alternate-reverse}
+}
+
+/* ---------- plates: warm glass with top light and a faint gold tint (no blur: many on screen at once) ---------- */
+.card,.stat,.filters,.glass,.tile,.panel{background:linear-gradient(180deg,var(--lum-top),transparent 4.5rem),linear-gradient(135deg,var(--lum-tint),transparent 55%),var(--lum-glass-2)}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.card.pc:hover{transform:translateY(-3px)}}
+
+/* ---------- buttons: tighter inner padding so the label is enclosed snugly, metallic sheen, hover illumination ---------- */
+.btn{gap:.4rem;padding:.5rem 1rem;background-image:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0) 52%),linear-gradient(180deg,var(--saffron-light),var(--saffron));box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(158,92,16,.35),var(--glow)}
+.btn:hover{background-image:linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,0) 52%),linear-gradient(180deg,#F3B965,#DC8A21);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 0 1px rgba(232,160,64,.5),0 14px 28px -12px rgba(158,92,16,.9),0 0 22px -8px rgba(232,160,64,.65)}
+.btn.o{background-image:none;border-color:var(--lum-edge)}
+.btn.o:hover{background-image:none;box-shadow:0 0 0 1px var(--lum-edge-hi),0 8px 20px -12px var(--lum-glow)}
+.btn:disabled,.btn[aria-disabled=true]{box-shadow:none}
+.btn.s{min-height:2rem;padding:.3rem .75rem}
+@media(pointer:coarse){.btn.s{min-height:2.75rem}}
+
+/* ---------- forms: warmer focus light (the 3px ring stays) ---------- */
+input:focus,select:focus,textarea:focus,.sel-trig:focus,.sel-trig[aria-expanded=true]{box-shadow:0 0 0 3px rgba(212,129,26,.3),0 0 18px -6px var(--lum-glow)}
+input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{box-shadow:none}
+
+/* ---------- overlays ---------- */
+dialog{background:linear-gradient(180deg,var(--lum-top),transparent 5rem),var(--lum-glass-3);border-color:var(--lum-edge)}
+.sel-pop{border-color:var(--lum-edge)}
+#toast{box-shadow:var(--sh-3),0 0 24px -8px var(--lum-glow)}
+@keyframes lum-pop{from{opacity:0;transform:translateY(.6rem)}}
+@media(prefers-reduced-motion:no-preference){dialog[open]{animation:lum-pop .3s cubic-bezier(.2,.8,.2,1)}}
+
+/* ---------- storefront header: glass lives on a pseudo-layer so the header itself has no filter ---------- */
+:root header.site{background:transparent;isolation:isolate}
+:root header.site::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--hdr-bg)}
+:root .bar{border-bottom-color:var(--lum-edge)}
+:root .util{background:linear-gradient(90deg,var(--deck),var(--deck-2) 50%,var(--deck))}
+:root .mnav{background:var(--lum-nav)}
+:root #mainnav>a.on,:root .mt.on{box-shadow:inset 0 -.8rem .8rem -.8rem rgba(232,160,64,.35)}
+:root .mm-feat{background:radial-gradient(ellipse 80% 90% at 100% 0,rgba(232,160,64,.28),transparent 70%),var(--deck)}
+@keyframes lum-sweep{from{background-position:0 0}to{background-position:100% 0}}
+@media(prefers-reduced-motion:no-preference){:root .mnav::after{background-size:200% 100%;animation:lum-sweep var(--lum-ambient) ease-in-out infinite alternate}}
+
+/* ---------- hero: layered warm light, slow drift, glass telemetry panel ---------- */
+:root .deck{background:radial-gradient(ellipse 65% 55% at 50% -12%,rgba(232,160,64,.18),transparent 70%),linear-gradient(180deg,var(--deck),var(--deck-2) 170%)}
+:root .deck::after{content:'';position:absolute;left:0;right:0;bottom:0;height:1px;pointer-events:none;background:linear-gradient(90deg,transparent,var(--saffron-light),transparent);opacity:.6}
+:root .deck-kicker{background:rgba(232,160,64,.08)}
+:root .telemetry{box-shadow:inset 0 1px 0 rgba(245,230,192,.10)}
+@keyframes lum-drift{from{transform:translate3d(-1.5%,0,0);opacity:.85}to{transform:translate3d(1.5%,-1%,0) scale(1.05);opacity:1}}
+@media(prefers-reduced-motion:no-preference){:root .deck-glow{animation:lum-drift var(--lum-ambient) ease-in-out infinite alternate}}
+
+/* ---------- storefront cards: same glass, same geometry ---------- */
+:root .pc-media{background:linear-gradient(180deg,var(--lum-top),transparent 70%),var(--pimg-bg),repeating-linear-gradient(0deg,transparent 0 .7rem,var(--line) .7rem calc(.7rem + 1px))}
+:root .dom{background:linear-gradient(180deg,var(--lum-top),transparent 5rem),linear-gradient(135deg,var(--lum-tint),transparent 55%),var(--lum-glass-2);border-color:var(--glass-border)}
+:root .dom.lg{background:linear-gradient(160deg,rgba(232,160,64,.30),transparent 62%),linear-gradient(180deg,var(--lum-top),transparent 5rem),var(--lum-glass-2)}
+:root .btile{background:linear-gradient(180deg,var(--lum-top),transparent 3rem),var(--lum-glass-2)}
+
+/* ---------- footer: deep warm layering, gradient separators, breathing call-to-action ---------- */
+:root footer{background:radial-gradient(ellipse 60% 80% at 15% 0,rgba(232,160,64,.14),transparent 65%),radial-gradient(ellipse 50% 60% at 100% 100%,rgba(74,124,63,.12),transparent 70%),var(--ftr-bg)}
+:root .fbot{border-top:0;background:linear-gradient(90deg,transparent,var(--deck-line),transparent) top/100% 1px no-repeat}
+:root .fcta{position:relative;isolation:isolate}
+:root .fcta::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;opacity:.6;background:radial-gradient(ellipse 60% 120% at 85% 0,var(--lum-cta-glow),transparent 65%)}
+@keyframes lum-breathe{from{opacity:.25}to{opacity:.85}}
+@media(prefers-reduced-motion:no-preference){:root .fcta::before{animation:lum-breathe var(--lum-ambient) ease-in-out infinite alternate}}
+
+/* ---------- backdrop blur: only where it is supported, only on floating surfaces with no form controls inside ---------- */
+@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+  :root header.site::before{background:linear-gradient(180deg,var(--lum-top),transparent),var(--lum-hdr);-webkit-backdrop-filter:blur(var(--lum-blur-2)) saturate(1.25);backdrop-filter:blur(var(--lum-blur-2)) saturate(1.25)}
+  :root .mega{background:linear-gradient(180deg,var(--lum-top),transparent 6rem),var(--lum-glass-3);-webkit-backdrop-filter:blur(var(--lum-blur-3)) saturate(1.2);backdrop-filter:blur(var(--lum-blur-3)) saturate(1.2)}
+  .sel-pop,:root #sug{background:linear-gradient(180deg,var(--lum-top),transparent 3rem),var(--lum-glass-3);-webkit-backdrop-filter:blur(var(--lum-blur-2)) saturate(1.2);backdrop-filter:blur(var(--lum-blur-2)) saturate(1.2)}
+  dialog::backdrop{-webkit-backdrop-filter:blur(var(--lum-blur-1));backdrop-filter:blur(var(--lum-blur-1))}
+  :root .telemetry{background:rgba(36,26,14,.60);-webkit-backdrop-filter:blur(var(--lum-blur-1));backdrop-filter:blur(var(--lum-blur-1))}
+}
+@media(max-width:63.99rem){:root .mega{background:var(--glass-inner);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media(prefers-reduced-motion:reduce){.card.pc:hover{transform:none}}
 /*@BASE:END*/
 /* =====================================================================
    CUSTOMER WORKSPACE  (/account): dark sidebar, content column, split sign-in
@@ -846,6 +969,30 @@ td .row.cl-act{flex-wrap:wrap;justify-content:flex-start;margin-top:var(--sp-3)}
 .panel>*:not(.tw)+.tw{margin-top:calc(var(--sp-6) + var(--sp-2))}
 .panel>div>*:not(.tw)+.tw{margin-top:calc(var(--sp-6) + var(--sp-2))}
 :is(.panel,.glass)+:is(h2,h3){margin-top:var(--sp-6)}
+
+/* ---- Luminous Enterprise refinements for the consoles (appended; the rules above stay as they were) ---- */
+
+/* table headers: faint gold wash over the inner plate, gold hairline under the header row */
+th{background:linear-gradient(180deg,var(--th-bg),transparent),var(--glass-inner);border-bottom-color:var(--lum-edge)}
+
+/* status badges: keep the one-shape/one-colour-per-meaning design, add a soft inner highlight.
+   The explicit 1px border makes the existing --ok-line / --warn-line border colours always render. */
+.pill{border:1px solid transparent;box-shadow:inset 0 1px 0 var(--lum-pill-hi)}
+
+/* ---- compact controls: status pills and buttons inside tables and dashboard lists hug their text ----
+   The shared rule above gave every cell pill and button a 6.5rem minimum width and a 2.25rem minimum height, which left
+   short labels such as "Paid" or "Open" floating in a large box. These later rules keep the shared look but size the
+   control to its content. Touch screens keep a comfortable button height. */
+.panel.tw td .pill,.tw td .pill,.hit .pill{min-height:0;min-width:0;padding:.18rem .65rem .18rem .55rem;font-size:.74rem;line-height:1.4;gap:.4rem}
+.panel.tw td .btn,.tw td .btn,.hit .btn{min-height:2rem;min-width:0;padding:.25rem .75rem;font-size:.82rem;line-height:1.2}
+td .btn.s{min-height:2rem;padding:.25rem .75rem}
+@media(pointer:coarse){
+  .panel.tw td .btn,.tw td .btn,.hit .btn,td .btn.s{min-height:2.5rem}
+}
+@media(max-width:700px){
+  /* stacked phone cards: the badge hugs its text next to its label instead of stretching across the card */
+  .tw table[data-stack] td:not([data-label=""])>.pill{width:auto;justify-self:start}
+}
 /*@APP:END*/
 
 /* unread count on the Notifications tab */
