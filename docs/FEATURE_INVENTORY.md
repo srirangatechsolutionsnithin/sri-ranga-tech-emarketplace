@@ -170,11 +170,15 @@ Customer portal tab "Network assessment" (`account/assess.js`; API `POST/GET /me
 - Staff view: read-only admin tab "Assessments" (`admin/assessments.js`, `GET /admin/assessments`, permission `customer:read`: sales, quotation, support and auditor roles) shows each assessment with the customer's email, answers, recommendations, estimates and survey items.
 - Not done: organisation-wide sharing (records belong to the person who made them), edit or delete, and the equipment rules are first-version rules of thumb (see the assumptions text) that the owner should review.
 
+## A25. Supplier price history (master prompt section 8; December 2026)
+
+Staff-only "Supplier prices" tab (`admin/pricehistory.js`) and `GET /admin/procurement-price-history` (`src/routes/pricehistory.js`; permission `procurement:read`: super admin, order manager, finance manager, auditor). It groups the purchase costs already recorded on procurement rows by supplier and supplier SKU and shows the latest cost, the change from the previous record, lowest and highest, and the last 20 records (date, cost, PO reference, status). Cancelled rows and rows without a cost or supplier SKU are left out; optional filters `vendor_id` and `q` (supplier SKU contains). Read-only, no new table, nothing customer-facing. Not done: charting, alerts on large increases, a link from a purchase order to our own SKU.
+
 ## B. Gaps against the master prompt (nothing below exists in the code today)
 
 - Organisations: first version done (A7), staff view (A13), notifications to all relevant contacts (A9) and per-person email choices (A15). Remaining: moving an existing separate account into an organisation.
 - Warranty/AMC: records, reminders (A5), customer-raised claims (A10), claim timeline and reopening a resolved claim (merged after A10; see the roadmap). Remaining: claim photos. Warranty and AMC records are still created by staff only.
-- Procurement: per-order tracking (migration 020), supplier on-time dispatch from recorded actual dates and Overview tiles for procurement readers (merged after A8; see the roadmap). Remaining: supplier purchase-order documents, receipt against stock, a supplier price history.
+- Procurement: per-order tracking (migration 020), supplier on-time dispatch from recorded actual dates and Overview tiles for procurement readers (merged after A8; see the roadmap). Supplier purchase-order PDFs already exist (`GET /admin/procurement/:id/po.pdf`). Supplier price history done (A25). Remaining: receipt against stock.
 - Reports: sales, gross margin, RFQ conversion, outstanding payments, fulfilment, GST totals, product and supplier performance (A8), AMC due in 60 days, CSV download of reports (A16) and of the orders register (A17). Remaining: saved report definitions and scheduled delivery; an invoice-level (line and GST) register.
 - Margin calculator exists (internal, finance only). Costs are entered excluding GST; input tax credit is not modelled.
 - SMB network assessment workflow: first version done (A24). Staff view done. Remaining: organisation sharing, edit/delete.
