@@ -1,6 +1,6 @@
 // Customer network assessments: save the answers and the preliminary summary built from them (src/assessment.js). Owner-only; other customers' records answer 404.
 import { buildSummary, planText } from '../assessment.js';
-export function mountAssessmentRoutes(app, { auth, fail, parse, ah, z, V, pool, tx, audit, nextNo, cy, config }) {
+export function mountAssessmentRoutes(app, { auth, fail, parse, ah, z, V, pool, tx, audit, nextNo, cy, config, need }) {
   const customer = (req, res, next) => req.user.role === 'customer' ? next() : fail(res, 403, 'forbidden');
   const t = (max, min = 0) => z.string().trim().min(min).max(max).optional();
   const body = z.object({
@@ -33,5 +33,9 @@ export function mountAssessmentRoutes(app, { auth, fail, parse, ah, z, V, pool, 
     const id = req.params.id; if (!/^[0-9a-f-]{36}$/i.test(id)) return fail(res, 404, 'not_found');
     const a = (await pool.query('SELECT id,number,org_name,users_count,locations,floors,preferred_date::text AS preferred_date,created_at,summary FROM network_assessments WHERE id=$1 AND user_id=$2', [id, req.user.id])).rows[0];
     a ? res.json({ ...a, plan_text: planText(a.number, a.summary) }) : fail(res, 404, 'not_found');
+  }));
+  // Staff view (read-only): newest first, with the customer's email and the saved summary. Same permission as the customer and organisation lists.
+  app.get(`${V}/admin/assessments`, need('customer:read'), ah(async (req, res) => {
+    res.json({ items: (await pool.query(`SELECT a.id,a.number,a.org_name,a.users_count,a.locations,a.floors,a.budget_range,a.preferred_date::text AS preferred_date,a.created_at,a.summary,u.email AS customer_email FROM network_assessments a JOIN users u ON u.id=a.user_id ORDER BY a.created_at DESC LIMIT 100`)).rows });
   }));
 }
