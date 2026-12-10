@@ -31,8 +31,28 @@ export function mountAssessmentRoutes(app, { auth, fail, parse, ah, z, V, pool, 
   }));
   app.get(`${V}/me/assessments/:id`, auth, customer, ah(async (req, res) => {
     const id = req.params.id; if (!/^[0-9a-f-]{36}$/i.test(id)) return fail(res, 404, 'not_found');
-    const a = (await pool.query('SELECT id,number,org_name,users_count,locations,floors,preferred_date::text AS preferred_date,created_at,summary FROM network_assessments WHERE id=$1 AND user_id=$2', [id, req.user.id])).rows[0];
+    const a = (await pool.query('SELECT id,number,org_name,users_count,locations,floors,internet,router_firewall,switches,wifi_problems,outages,security_concerns,cctv_cameras,cctv_notes,server_needs,budget_range,preferred_date::text AS preferred_date,created_at,summary FROM network_assessments WHERE id=$1 AND user_id=$2', [id, req.user.id])).rows[0];
     a ? res.json({ ...a, plan_text: planText(a.number, a.summary) }) : fail(res, 404, 'not_found');
+  }));
+  const idOk = id => /^[0-9a-f-]{36}$/i.test(id);
+  // Edit: same validation as create; the summary is rebuilt from the new answers; the number stays. The business is not emailed again (it already has the first notice).
+  app.put(`${V}/me/assessments/:id`, auth, customer, ah(async (req, res) => {
+    const id = req.params.id; if (!idOk(id)) return fail(res, 404, 'not_found');
+    const b = parse(body, req.body, res); if (!b) return;
+    const summary = buildSummary(b);
+    const r = await tx(async c => {
+      const cur = (await c.query('SELECT number FROM network_assessments WHERE id=$1 AND user_id=$2 FOR UPDATE', [id, req.user.id])).rows[0]; if (!cur) return null;
+      await c.query(`UPDATE network_assessments SET org_name=$3,users_count=$4,locations=$5,floors=$6,${COLS.split(',').map((k, i) => `${k}=$${7 + i}`).join(',')},cctv_cameras=$15,budget_range=$16,preferred_date=$17,summary=$18 WHERE id=$1 AND user_id=$2`,
+        [id, req.user.id, b.org_name, b.users_count, b.locations, b.floors, ...COLS.split(',').map(k => b[k] || null), b.cctv_cameras, b.budget_range, b.preferred_date ?? null, summary]);
+      await audit(c, req.user.id, 'assessment.update', 'network_assessment', id, { number: cur.number }); return cur;
+    });
+    r ? res.json({ id, number: r.number, summary, plan_text: planText(r.number, summary) }) : fail(res, 404, 'not_found');
+  }));
+  // Delete: the customer removes their own record. (An email the business already received stays in the mailbox.)
+  app.delete(`${V}/me/assessments/:id`, auth, customer, ah(async (req, res) => {
+    const id = req.params.id; if (!idOk(id)) return fail(res, 404, 'not_found');
+    const n = await tx(async c => { const d = await c.query('DELETE FROM network_assessments WHERE id=$1 AND user_id=$2 RETURNING number', [id, req.user.id]); if (d.rowCount) await audit(c, req.user.id, 'assessment.delete', 'network_assessment', id, { number: d.rows[0].number }); return d.rowCount; });
+    n ? res.status(204).end() : fail(res, 404, 'not_found');
   }));
   // Staff view (read-only): newest first, with the customer's email and the saved summary. Same permission as the customer and organisation lists.
   app.get(`${V}/admin/assessments`, need('customer:read'), ah(async (req, res) => {
