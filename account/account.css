@@ -44,9 +44,9 @@
   --hover:rgba(212,129,26,.12);--th-bg:rgba(212,129,26,.15);--th-ink:#7A4608;
   --btn-o-bg:transparent;
   /* status */
-  --ok:#2F5A27;--ok-bg:rgba(74,124,63,.16);--ok-line:rgba(74,124,63,.45);
-  --warn:#7A4608;--warn-bg:rgba(212,129,26,.18);--warn-line:rgba(158,92,16,.45);
-  --danger:#A63A24;--danger-bg:rgba(166,58,36,.10);--danger-line:rgba(166,58,36,.42);
+  --ok:#2F5A27;--ok-bg:rgba(74,124,63,.08);--ok-line:rgba(74,124,63,.45);
+  --warn:#7A4608;--warn-bg:rgba(212,129,26,.09);--warn-line:rgba(158,92,16,.45);
+  --danger:#A63A24;--danger-bg:rgba(166,58,36,.06);--danger-line:rgba(166,58,36,.42);
   /* depth + light */
   --sh-1:0 1px 0 rgba(255,255,255,.7) inset,0 1px 2px rgba(110,70,15,.08),0 8px 22px -14px rgba(110,70,15,.30);
   --sh-2:0 1px 0 rgba(255,255,255,.7) inset,0 2px 4px rgba(110,70,15,.08),0 22px 40px -20px rgba(110,70,15,.42);
@@ -77,9 +77,9 @@
   --field:#1B1208;--field-border:rgba(245,230,192,.36);--placeholder:rgba(245,230,192,.68);
   --hover:rgba(232,160,64,.16);--th-bg:rgba(232,160,64,.10);--th-ink:#E8A040;
   --btn-o-bg:transparent;
-  --ok:#9BD28F;--ok-bg:rgba(106,171,94,.22);--ok-line:rgba(155,210,143,.45);
-  --warn:#F0B866;--warn-bg:rgba(232,160,64,.22);--warn-line:rgba(240,184,102,.45);
-  --danger:#F29A86;--danger-bg:rgba(220,90,66,.22);--danger-line:rgba(242,154,134,.45);
+  --ok:#9BD28F;--ok-bg:rgba(106,171,94,.11);--ok-line:rgba(155,210,143,.45);
+  --warn:#F0B866;--warn-bg:rgba(232,160,64,.11);--warn-line:rgba(240,184,102,.45);
+  --danger:#F29A86;--danger-bg:rgba(220,90,66,.11);--danger-line:rgba(242,154,134,.45);
   --sh-1:0 1px 0 rgba(255,240,210,.06) inset,0 1px 2px rgba(0,0,0,.35),0 10px 26px -14px rgba(0,0,0,.65);
   --sh-2:0 1px 0 rgba(255,240,210,.06) inset,0 2px 4px rgba(0,0,0,.35),0 24px 46px -20px rgba(0,0,0,.75);
   --sh-3:0 34px 80px -24px rgba(0,0,0,.85);
@@ -108,9 +108,9 @@
   --field:#1B1208;--field-border:rgba(245,230,192,.36);--placeholder:rgba(245,230,192,.68);
   --hover:rgba(232,160,64,.16);--th-bg:rgba(232,160,64,.10);--th-ink:#E8A040;
   --btn-o-bg:transparent;
-  --ok:#9BD28F;--ok-bg:rgba(106,171,94,.22);--ok-line:rgba(155,210,143,.45);
-  --warn:#F0B866;--warn-bg:rgba(232,160,64,.22);--warn-line:rgba(240,184,102,.45);
-  --danger:#F29A86;--danger-bg:rgba(220,90,66,.22);--danger-line:rgba(242,154,134,.45);
+  --ok:#9BD28F;--ok-bg:rgba(106,171,94,.11);--ok-line:rgba(155,210,143,.45);
+  --warn:#F0B866;--warn-bg:rgba(232,160,64,.11);--warn-line:rgba(240,184,102,.45);
+  --danger:#F29A86;--danger-bg:rgba(220,90,66,.11);--danger-line:rgba(242,154,134,.45);
   --sh-1:0 1px 0 rgba(255,240,210,.06) inset,0 1px 2px rgba(0,0,0,.35),0 10px 26px -14px rgba(0,0,0,.65);
   --sh-2:0 1px 0 rgba(255,240,210,.06) inset,0 2px 4px rgba(0,0,0,.35),0 24px 46px -20px rgba(0,0,0,.75);
   --sh-3:0 34px 80px -24px rgba(0,0,0,.85);
@@ -307,49 +307,49 @@ dialog li{margin:.25rem 0}dialog ul{padding-left:var(--sp-5)}
   --sh-1:0 1px 0 rgba(255,255,255,.8) inset,0 1px 2px rgba(110,70,15,.08),0 12px 26px -16px rgba(158,92,16,.34);
   --sh-2:0 1px 0 rgba(255,255,255,.8) inset,0 0 0 1px rgba(212,129,26,.22),0 2px 4px rgba(110,70,15,.08),0 24px 44px -18px rgba(158,92,16,.50);
   --ch-glow-bg:radial-gradient(ellipse 70% 38% at 50% -8%,rgba(233,188,112,.20),transparent 72%);
-  --ch-streak:transparent;--ch-sheen:rgba(255,255,255,.80);
+  --ch-streak:transparent;--ch-warm:transparent;--ch-sheen:rgba(255,255,255,.80);
   --ch-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 1px rgba(233,188,112,.20),0 1px 2px rgba(111,76,29,.10),0 18px 38px -22px rgba(111,76,29,.34),0 0 0 1px rgba(184,130,48,.16);
   --ch-shadow-hi:inset 0 1px 0 rgba(255,255,255,1),0 0 0 1px rgba(185,130,48,.50),0 22px 40px -24px rgba(111,76,29,.42);
   --ch-btn-bg:linear-gradient(180deg,#F6DCA0,#E9BC70 52%,#D9A64C);--ch-btn-bg-hi:linear-gradient(180deg,#FBE6B4,#F0C77C 52%,#E0AE55);
   --ch-btn-glow:rgba(255,255,255,.45);--ch-btn-ink:#2A1C08;--ch-btn-edge:#B98230;--ch-sec-bg:rgba(255,255,255,.55);--ch-sec-bg-hi:rgba(233,188,112,.28);
-  --ch-row-hi:linear-gradient(90deg,rgba(233,188,112,.30),rgba(233,188,112,.08));--ch-ring:0 0 0 3px rgba(185,130,48,.34),0 0 18px -6px rgba(217,166,76,.6);
+  --ch-row-hi:linear-gradient(rgba(233,188,112,.16),rgba(233,188,112,.16));--ch-ring:0 0 0 3px rgba(185,130,48,.34),0 0 18px -6px rgba(217,166,76,.6);
 }
 :root[data-theme=dark]{
-  --bg:#100C07;--bg-alt:#181108;--ink:#FFF5DE;--ink-2:#D8C6A1;--ink-3:#B7A27C;--accent-ink:#FFD166;--link:#FFD166;--th-ink:#FFD166;--focus:#FFD166;
-  --glass-border:rgba(255,218,145,.48);--line:rgba(255,240,197,.14);--line-strong:rgba(255,240,197,.36);
-  --hdr-bg:#181108;--th-bg:rgba(255,209,102,.14);--field:#181108;
-  --lum-glass-1:rgba(232,176,84,.16);--lum-glass-2:rgba(232,176,84,.26);--lum-glass-3:rgba(33,23,12,.95);
+  --bg:#100C07;--bg-alt:#181108;--ink:#F7EBD2;--ink-2:#D3C2A0;--ink-3:#B7A27C;--accent-ink:#EBBB66;--link:#EBBB66;--th-ink:#EBBB66;--focus:#EBBB66;
+  --glass-border:rgba(236,176,84,.40);--line:rgba(255,240,197,.14);--line-strong:rgba(255,240,197,.36);
+  --hdr-bg:#181108;--th-bg:rgba(226,150,52,.13);--field:#181108;
+  --lum-glass-1:rgba(226,150,52,.09);--lum-glass-2:rgba(226,150,52,.15);--lum-glass-3:rgba(33,23,12,.95);
   --lum-hdr:rgba(24,17,8,.74);--lum-nav:rgba(16,12,7,.62);
-  --lum-top:rgba(255,240,197,.46);--lum-tint:rgba(255,209,102,.30);--lum-edge:rgba(255,224,160,.66);--lum-edge-hi:rgba(255,232,170,.96);
-  --lum-glow:rgba(255,209,102,.42);--lum-cta-glow:rgba(232,160,64,.30);--lum-pill-hi:rgba(255,240,210,.10);--tech-grid:rgba(255,209,102,.065);
+  --lum-top:rgba(255,232,180,.20);--lum-tint:rgba(240,196,92,.15);--lum-edge:rgba(236,176,84,.44);--lum-edge-hi:rgba(244,200,112,.74);
+  --lum-glow:rgba(233,170,80,.30);--lum-cta-glow:rgba(232,160,64,.24);--lum-pill-hi:rgba(255,240,210,.10);--tech-grid:rgba(233,170,80,.06);
   --sh-1:0 1px 0 rgba(255,240,210,.07) inset,0 1px 2px rgba(0,0,0,.35),0 12px 28px -14px rgba(0,0,0,.7);
   --sh-2:0 1px 0 rgba(255,240,210,.09) inset,0 0 0 1px rgba(232,160,64,.26),0 2px 4px rgba(0,0,0,.35),0 26px 48px -18px rgba(0,0,0,.8);
-  --ch-glow-bg:radial-gradient(ellipse 70% 38% at 50% -8%,rgba(255,209,102,.11),transparent 72%);
-  --ch-streak:rgba(255,240,197,.10);--ch-sheen:rgba(255,240,197,.30);
-  --ch-shadow:inset 0 1px 0 rgba(255,240,197,.55),inset 0 0 26px -4px rgba(255,209,102,.50),inset 0 0 0 1px rgba(255,224,160,.14),0 16px 30px -22px rgba(0,0,0,.75);
-  --ch-shadow-hi:inset 0 1px 0 rgba(255,244,214,.70),inset 0 0 38px -4px rgba(255,209,102,.72),inset 0 0 0 1px rgba(255,232,170,.30),0 20px 36px -22px rgba(0,0,0,.8);
-  --ch-btn-bg:linear-gradient(180deg,#FFE4A0,#F5B942 55%,#DFA13B);--ch-btn-bg-hi:linear-gradient(180deg,#FFEDB9,#FFCB5E 55%,#EAB04B);
-  --ch-btn-glow:rgba(255,255,255,.60);--ch-btn-ink:#241706;--ch-btn-edge:#FFE4A0;--ch-sec-bg:rgba(232,176,84,.16);--ch-sec-bg-hi:rgba(255,209,102,.30);
-  --ch-row-hi:linear-gradient(90deg,rgba(255,209,102,.22),rgba(255,209,102,.06));--ch-ring:0 0 0 3px rgba(255,209,102,.40),0 0 20px -6px rgba(255,209,102,.7);
+  --ch-glow-bg:radial-gradient(ellipse 70% 38% at 50% -8%,rgba(226,150,52,.09),transparent 72%);--ch-warm:rgba(226,120,40,.13);
+  --ch-streak:rgba(255,232,180,.06);--ch-sheen:rgba(255,232,180,.22);
+  --ch-shadow:inset 0 1px 0 rgba(255,232,180,.30),inset 0 0 22px -6px rgba(232,150,50,.30),inset 0 0 0 1px rgba(244,200,112,.08),0 14px 28px -22px rgba(0,0,0,.7);
+  --ch-shadow-hi:inset 0 1px 0 rgba(255,236,190,.42),inset 0 0 30px -6px rgba(240,190,90,.40),inset 0 0 0 1px rgba(244,200,112,.20),0 18px 34px -22px rgba(0,0,0,.78);
+  --ch-btn-bg:linear-gradient(180deg,#F0CB7A,#E3A444 55%,#CF8730);--ch-btn-bg-hi:linear-gradient(180deg,#F5D58E,#E9B058 55%,#D69238);
+  --ch-btn-glow:rgba(255,232,180,.38);--ch-btn-ink:#241706;--ch-btn-edge:#F0C46C;--ch-sec-bg:rgba(226,150,52,.12);--ch-sec-bg-hi:rgba(226,150,52,.22);
+  --ch-row-hi:linear-gradient(rgba(226,150,52,.13),rgba(226,150,52,.13));--ch-ring:0 0 0 3px rgba(235,187,102,.38);
 }
 @media(prefers-color-scheme:dark){
 :root:not([data-theme]){
-  --bg:#100C07;--bg-alt:#181108;--ink:#FFF5DE;--ink-2:#D8C6A1;--ink-3:#B7A27C;--accent-ink:#FFD166;--link:#FFD166;--th-ink:#FFD166;--focus:#FFD166;
-  --glass-border:rgba(255,218,145,.48);--line:rgba(255,240,197,.14);--line-strong:rgba(255,240,197,.36);
-  --hdr-bg:#181108;--th-bg:rgba(255,209,102,.14);--field:#181108;
-  --lum-glass-1:rgba(232,176,84,.16);--lum-glass-2:rgba(232,176,84,.26);--lum-glass-3:rgba(33,23,12,.95);
+  --bg:#100C07;--bg-alt:#181108;--ink:#F7EBD2;--ink-2:#D3C2A0;--ink-3:#B7A27C;--accent-ink:#EBBB66;--link:#EBBB66;--th-ink:#EBBB66;--focus:#EBBB66;
+  --glass-border:rgba(236,176,84,.40);--line:rgba(255,240,197,.14);--line-strong:rgba(255,240,197,.36);
+  --hdr-bg:#181108;--th-bg:rgba(226,150,52,.13);--field:#181108;
+  --lum-glass-1:rgba(226,150,52,.09);--lum-glass-2:rgba(226,150,52,.15);--lum-glass-3:rgba(33,23,12,.95);
   --lum-hdr:rgba(24,17,8,.74);--lum-nav:rgba(16,12,7,.62);
-  --lum-top:rgba(255,240,197,.46);--lum-tint:rgba(255,209,102,.30);--lum-edge:rgba(255,224,160,.66);--lum-edge-hi:rgba(255,232,170,.96);
-  --lum-glow:rgba(255,209,102,.42);--lum-cta-glow:rgba(232,160,64,.30);--lum-pill-hi:rgba(255,240,210,.10);--tech-grid:rgba(255,209,102,.065);
+  --lum-top:rgba(255,232,180,.20);--lum-tint:rgba(240,196,92,.15);--lum-edge:rgba(236,176,84,.44);--lum-edge-hi:rgba(244,200,112,.74);
+  --lum-glow:rgba(233,170,80,.30);--lum-cta-glow:rgba(232,160,64,.24);--lum-pill-hi:rgba(255,240,210,.10);--tech-grid:rgba(233,170,80,.06);
   --sh-1:0 1px 0 rgba(255,240,210,.07) inset,0 1px 2px rgba(0,0,0,.35),0 12px 28px -14px rgba(0,0,0,.7);
   --sh-2:0 1px 0 rgba(255,240,210,.09) inset,0 0 0 1px rgba(232,160,64,.26),0 2px 4px rgba(0,0,0,.35),0 26px 48px -18px rgba(0,0,0,.8);
-  --ch-glow-bg:radial-gradient(ellipse 70% 38% at 50% -8%,rgba(255,209,102,.11),transparent 72%);
-  --ch-streak:rgba(255,240,197,.10);--ch-sheen:rgba(255,240,197,.30);
-  --ch-shadow:inset 0 1px 0 rgba(255,240,197,.55),inset 0 0 26px -4px rgba(255,209,102,.50),inset 0 0 0 1px rgba(255,224,160,.14),0 16px 30px -22px rgba(0,0,0,.75);
-  --ch-shadow-hi:inset 0 1px 0 rgba(255,244,214,.70),inset 0 0 38px -4px rgba(255,209,102,.72),inset 0 0 0 1px rgba(255,232,170,.30),0 20px 36px -22px rgba(0,0,0,.8);
-  --ch-btn-bg:linear-gradient(180deg,#FFE4A0,#F5B942 55%,#DFA13B);--ch-btn-bg-hi:linear-gradient(180deg,#FFEDB9,#FFCB5E 55%,#EAB04B);
-  --ch-btn-glow:rgba(255,255,255,.60);--ch-btn-ink:#241706;--ch-btn-edge:#FFE4A0;--ch-sec-bg:rgba(232,176,84,.16);--ch-sec-bg-hi:rgba(255,209,102,.30);
-  --ch-row-hi:linear-gradient(90deg,rgba(255,209,102,.22),rgba(255,209,102,.06));--ch-ring:0 0 0 3px rgba(255,209,102,.40),0 0 20px -6px rgba(255,209,102,.7);
+  --ch-glow-bg:radial-gradient(ellipse 70% 38% at 50% -8%,rgba(226,150,52,.09),transparent 72%);--ch-warm:rgba(226,120,40,.13);
+  --ch-streak:rgba(255,232,180,.06);--ch-sheen:rgba(255,232,180,.22);
+  --ch-shadow:inset 0 1px 0 rgba(255,232,180,.30),inset 0 0 22px -6px rgba(232,150,50,.30),inset 0 0 0 1px rgba(244,200,112,.08),0 14px 28px -22px rgba(0,0,0,.7);
+  --ch-shadow-hi:inset 0 1px 0 rgba(255,236,190,.42),inset 0 0 30px -6px rgba(240,190,90,.40),inset 0 0 0 1px rgba(244,200,112,.20),0 18px 34px -22px rgba(0,0,0,.78);
+  --ch-btn-bg:linear-gradient(180deg,#F0CB7A,#E3A444 55%,#CF8730);--ch-btn-bg-hi:linear-gradient(180deg,#F5D58E,#E9B058 55%,#D69238);
+  --ch-btn-glow:rgba(255,232,180,.38);--ch-btn-ink:#241706;--ch-btn-edge:#F0C46C;--ch-sec-bg:rgba(226,150,52,.12);--ch-sec-bg-hi:rgba(226,150,52,.22);
+  --ch-row-hi:linear-gradient(rgba(226,150,52,.13),rgba(226,150,52,.13));--ch-ring:0 0 0 3px rgba(235,187,102,.38);
 }}
 
 /* ---------- backdrop: html carries the page colour, so body must be transparent for the fixed grid layer to show ---------- */
@@ -359,7 +359,7 @@ body{background:transparent}
 
 /* ---------- glass plates: reflection line, diagonal streak, radial light, sheen, champagne tint, fill ---------- */
 .card,.stat,.filters,.glass,.tile,.panel{
-  background:linear-gradient(90deg,transparent,var(--lum-edge-hi) 50%,transparent) top/100% 1px no-repeat,linear-gradient(112deg,transparent 0 38%,var(--ch-streak) 48%,transparent 58% 100%),radial-gradient(ellipse 70% 90% at 100% 0,var(--lum-tint),transparent 65%),linear-gradient(180deg,var(--lum-top),transparent 4.5rem),var(--lum-glass-2);
+  background:linear-gradient(90deg,transparent,var(--lum-edge-hi) 50%,transparent) top/100% 1px no-repeat,linear-gradient(112deg,transparent 0 38%,var(--ch-streak) 48%,transparent 58% 100%),radial-gradient(ellipse 70% 90% at 100% 0,var(--lum-tint),transparent 65%),radial-gradient(ellipse 80% 90% at 0 100%,var(--ch-warm),transparent 65%),linear-gradient(180deg,var(--lum-top),transparent 4.5rem),var(--lum-glass-2);
   border-color:var(--lum-edge);box-shadow:var(--ch-shadow);
   transition:transform var(--lx-t) cubic-bezier(.2,.8,.2,1),box-shadow var(--lx-t),border-color var(--lx-t)}
 @media(hover:hover){.card:hover,.stat:hover,.tile:hover{border-color:var(--lum-edge-hi);box-shadow:var(--ch-shadow-hi)}}
@@ -1044,12 +1044,10 @@ td .btn.s{min-height:2rem;padding:.25rem .75rem}
 .side{background:radial-gradient(ellipse 130% 36% at 0 0,rgba(232,160,64,.30),transparent 70%),radial-gradient(ellipse 110% 38% at 100% 100%,rgba(106,171,94,.16),transparent 72%),linear-gradient(180deg,var(--deck),var(--deck-2) 160%);box-shadow:1px 0 0 rgba(232,160,64,.35)}
 .top{background:linear-gradient(180deg,rgba(232,160,64,.14),transparent),var(--lum-hdr);border-bottom-color:var(--lum-edge);box-shadow:0 10px 30px -22px rgba(158,92,16,.6)}
 @supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){.top{-webkit-backdrop-filter:blur(var(--lum-blur-2)) saturate(1.25);backdrop-filter:blur(var(--lum-blur-2)) saturate(1.25)}}
-tbody tr:hover>td,table>tr:hover>td{background:linear-gradient(90deg,rgba(232,160,64,.20),rgba(232,160,64,.07))}
-tbody tr:hover>td:first-child{box-shadow:inset 3px 0 0 rgba(212,129,26,.9)}
 dialog{box-shadow:var(--sh-3),inset 0 0 60px -20px rgba(232,160,64,.35)}
 
 /* ---- Luminous Enterprise III: status badges glow, live dot ---- */
-.pill{box-shadow:inset 0 1px 0 var(--lum-pill-hi),inset 0 0 14px -2px color-mix(in srgb,currentColor 55%,transparent)}
+.pill{box-shadow:inset 0 1px 0 var(--lum-pill-hi),inset 0 0 12px -3px color-mix(in srgb,currentColor 38%,transparent)}
 .pill::before{box-shadow:0 0 4px currentColor;opacity:1}
 @keyframes lx-dot{from{opacity:.55;transform:scale(.85)}to{opacity:1;transform:scale(1.1)}}
 @media(prefers-reduced-motion:no-preference){.pill::before{animation:lx-dot 2.4s ease-in-out infinite alternate}}
@@ -1058,10 +1056,14 @@ dialog{box-shadow:var(--sh-3),inset 0 0 60px -20px rgba(232,160,64,.35)}
 th{background:linear-gradient(180deg,var(--th-bg),transparent),var(--glass-inner);color:var(--th-ink);border-bottom:1px solid var(--lum-edge)}
 td{border-bottom-color:var(--line)}
 tbody tr:hover>td,table>tr:hover>td{background:var(--ch-row-hi)}
-tbody tr:hover>td:first-child{box-shadow:inset 3px 0 0 var(--lum-edge-hi)}
-.pill{background-image:linear-gradient(180deg,rgba(255,255,255,.18),transparent 60%);backdrop-filter:none}
+.pill{background-image:linear-gradient(180deg,rgba(255,255,255,.14),transparent 60%)}
+@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){.pill{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}}
 .top{background:linear-gradient(180deg,var(--lum-tint),transparent),var(--lum-hdr);border-bottom-color:var(--lum-edge)}
 .side{border-right-color:var(--lum-edge-hi)}
+
+/* ---- KPI tiles: no coloured left edge or corner blob; plain glass like every other plate ---- */
+:root .tile{border-left:1px solid var(--lum-edge)}
+:root .tile::after{display:none}
 /*@APP:END*/
 
 /* unread count on the Notifications tab */
