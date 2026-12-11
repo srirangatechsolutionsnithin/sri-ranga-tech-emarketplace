@@ -252,3 +252,12 @@ dialog{box-shadow:var(--sh-3),0 0 64px -18px rgba(232,160,64,.55)}
 .pill::before{box-shadow:0 0 8px 1px currentColor;opacity:1}
 @keyframes lx-dot{from{opacity:.55;transform:scale(.85)}to{opacity:1;transform:scale(1.1)}}
 @media(prefers-reduced-motion:no-preference){.pill::before{animation:lx-dot 2.4s ease-in-out infinite alternate}}
+
+/* ---- Champagne Gold Glass 2.0: tables, status badges, console chrome ---- */
+th{background:linear-gradient(180deg,var(--th-bg),transparent),var(--glass-inner);color:var(--th-ink);border-bottom:1px solid var(--lum-edge)}
+td{border-bottom-color:var(--line)}
+tbody tr:hover>td,table>tr:hover>td{background:var(--ch-row-hi)}
+tbody tr:hover>td:first-child{box-shadow:inset 3px 0 0 var(--lum-edge-hi)}
+.pill{background-image:linear-gradient(180deg,rgba(255,255,255,.18),transparent 60%);backdrop-filter:none}
+.top{background:linear-gradient(180deg,var(--lum-tint),transparent),var(--lum-hdr);border-bottom-color:var(--lum-edge)}
+.side{border-right-color:var(--lum-edge-hi)}
