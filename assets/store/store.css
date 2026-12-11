@@ -34,12 +34,12 @@
 /*@THEME_LIGHT@*/
 :root,:root[data-theme=light]{
   color-scheme:light;
-  --bg:#FFF8EA;--bg-alt:#F7EAD0;
-  --ink:#1C130A;--ink-2:#4B3A22;--ink-3:#6F5733;--accent-ink:#7A4608;--link:#7A4608;
+  --bg:#FFF9EF;--bg-alt:#F8F0E2;
+  --ink:#302416;--ink-2:#5A4930;--ink-3:#6B5835;--accent-ink:#7A4608;--link:#7A4608;
   /* plates */
   --glass:#FFFCF4;--glass-strong:#FFFEFA;--glass-solid:#FFFCF4;--glass-inner:#FAF0DA;
   --glass-border:rgba(110,70,15,.20);--glass-hi:rgba(255,255,255,.95);
-  --line:rgba(110,70,15,.16);--line-strong:rgba(110,70,15,.36);
+  --line:rgba(140,98,36,.16);--line-strong:rgba(140,98,36,.38);
   --field:#FFFFFF;--field-border:rgba(110,70,15,.38);--placeholder:#85704F;
   --hover:rgba(212,129,26,.12);--th-bg:rgba(212,129,26,.15);--th-ink:#7A4608;
   --btn-o-bg:transparent;
@@ -288,305 +288,173 @@ dialog li{margin:.25rem 0}dialog ul{padding-left:var(--sp-5)}
 @media(forced-colors:active){.btn,input,select,textarea,.tag,.pill,.sel-trig,.theme-toggle{border:1px solid ButtonText}}
 
 /* =====================================================================
-   LUMINOUS ENTERPRISE LAYER  (Ember Lattice - Luminous Enterprise Edition)
-   Palette unchanged: every colour below is an rgba() of saffron 212,129,26 / gold 232,160,64 / bronze 158,92,16 /
-   cream 255,252,244 and 245,230,192 / the browns. Typography, layout and spacing are untouched.
-   Glass = warm translucent plate + gold hairline + soft top light. Backdrop blur is used only on floating surfaces that
-   hold no form controls (header, mega menu, dropdown popups, modal backdrop, hero telemetry) so nothing that positions
-   itself against the viewport can be displaced. Ambient motion is 14-18s, transform/opacity only, and is switched off
-   by prefers-reduced-motion (see the rule at the end of this block).
-   This layer sits after the original rules, so it refines them; storefront-only selectors carry a :root prefix so they
-   also win against assets/store/store.css, which follows the BASE block.
+   LUMINOUS CHAMPAGNE GOLD GLASS 2.0  (dual-theme material layer; refines the rules above, same layout and behaviour)
+   Dark = champagne-gold crystal over obsidian. Light = radiant ivory frosted crystal. One token set per theme (--lum-*, --ch-*);
+   every component rule below reads those tokens, so the two themes cannot drift apart. Backdrop blur is used only on floating
+   surfaces and on plates that hold no form controls (a select popup is position:fixed and would be re-anchored by a filter).
+   Motion is transform/opacity (plus hover-only background sweeps) and is switched off by prefers-reduced-motion.
    ===================================================================== */
-:root{--lum-blur-1:8px;--lum-blur-2:16px;--lum-blur-3:22px;--lum-ambient:14s}
-@media(max-width:47.99rem){:root{--lum-blur-1:5px;--lum-blur-2:10px;--lum-blur-3:14px}}
+:root{--lum-blur-1:14px;--lum-blur-2:18px;--lum-blur-3:24px;--lum-ambient:14s;--lx-g:232,160,64;--lx-t:.28s}
+@media(max-width:47.99rem){:root{--lum-blur-1:8px;--lum-blur-2:12px;--lum-blur-3:16px}}
+@property --lx-ang{syntax:'<angle>';inherits:false;initial-value:0deg}
 :root,:root[data-theme=light]{
-  --lum-glass-1:rgba(255,252,244,.36);--lum-glass-2:rgba(255,252,244,.44);--lum-glass-3:rgba(255,254,250,.92);
-  --lum-hdr:rgba(255,252,244,.80);--lum-nav:rgba(250,240,218,.60);
-  --lum-top:rgba(255,255,255,.62);--lum-tint:rgba(232,160,64,.20);
-  --lum-edge:rgba(158,92,16,.42);--lum-edge-hi:rgba(212,129,26,.80);--lum-glow:rgba(232,160,64,.48);
-  --lum-cta-glow:rgba(255,255,255,.38);--lum-pill-hi:rgba(255,255,255,.55);
-  --glass-border:rgba(158,92,16,.28);
+  --glass-border:rgba(184,130,48,.34);
+  --hdr-bg:#FFFCF6;--th-bg:rgba(233,188,112,.26);
+  --lum-glass-1:rgba(255,255,255,.52);--lum-glass-2:rgba(255,255,255,.66);--lum-glass-3:rgba(255,252,246,.95);
+  --lum-hdr:rgba(255,252,246,.78);--lum-nav:rgba(248,240,226,.66);
+  --lum-top:rgba(255,255,255,.85);--lum-tint:rgba(233,188,112,.20);--lum-edge:rgba(184,130,48,.38);--lum-edge-hi:rgba(185,130,48,.85);
+  --lum-glow:rgba(217,166,76,.42);--lum-cta-glow:rgba(255,255,255,.38);--lum-pill-hi:rgba(255,255,255,.55);--tech-grid:rgba(184,130,48,.075);
   --sh-1:0 1px 0 rgba(255,255,255,.8) inset,0 1px 2px rgba(110,70,15,.08),0 12px 26px -16px rgba(158,92,16,.34);
   --sh-2:0 1px 0 rgba(255,255,255,.8) inset,0 0 0 1px rgba(212,129,26,.22),0 2px 4px rgba(110,70,15,.08),0 24px 44px -18px rgba(158,92,16,.50),0 0 30px -12px rgba(232,160,64,.45);
+  --ch-glow-bg:radial-gradient(ellipse 70% 38% at 50% -8%,rgba(233,188,112,.20),transparent 72%);
+  --ch-streak:rgba(255,241,208,.55);--ch-sheen:rgba(255,255,255,.80);
+  --ch-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 1px rgba(233,188,112,.20),0 1px 2px rgba(111,76,29,.10),0 18px 38px -22px rgba(111,76,29,.34),0 0 0 1px rgba(184,130,48,.16);
+  --ch-shadow-hi:inset 0 1px 0 rgba(255,255,255,1),0 0 0 1px rgba(185,130,48,.50),0 26px 48px -22px rgba(111,76,29,.46),0 0 34px -10px rgba(217,166,76,.55);
+  --ch-btn-bg:linear-gradient(180deg,#F6DCA0,#E9BC70 52%,#D9A64C);--ch-btn-bg-hi:linear-gradient(180deg,#FBE6B4,#F0C77C 52%,#E0AE55);
+  --ch-btn-ink:#2A1C08;--ch-btn-edge:#B98230;--ch-sec-bg:rgba(255,255,255,.55);--ch-sec-bg-hi:rgba(233,188,112,.28);
+  --ch-row-hi:linear-gradient(90deg,rgba(233,188,112,.30),rgba(233,188,112,.08));--ch-ring:0 0 0 3px rgba(185,130,48,.34),0 0 18px -6px rgba(217,166,76,.6);
 }
 :root[data-theme=dark]{
-  --lum-glass-1:rgba(232,160,64,.10);--lum-glass-2:rgba(232,160,64,.15);--lum-glass-3:rgba(43,31,17,.92);
-  --lum-hdr:rgba(27,18,8,.78);--lum-nav:rgba(21,14,6,.50);
-  --lum-top:rgba(255,240,210,.07);--lum-tint:rgba(232,160,64,.24);
-  --lum-edge:rgba(232,160,64,.34);--lum-edge-hi:rgba(232,160,64,.78);--lum-glow:rgba(232,160,64,.42);
-  --lum-cta-glow:rgba(232,160,64,.30);--lum-pill-hi:rgba(255,240,210,.10);
-  --glass-border:rgba(232,160,64,.30);
+  --bg:#100C07;--bg-alt:#181108;--ink:#FFF5DE;--ink-2:#D8C6A1;--ink-3:#B7A27C;--accent-ink:#FFD166;--link:#FFD166;--th-ink:#FFD166;--focus:#FFD166;
+  --glass-border:rgba(255,218,145,.48);--line:rgba(255,240,197,.14);--line-strong:rgba(255,240,197,.36);
+  --hdr-bg:#181108;--th-bg:rgba(255,209,102,.14);--field:#181108;
+  --lum-glass-1:rgba(222,165,75,.11);--lum-glass-2:rgba(222,165,75,.17);--lum-glass-3:rgba(33,23,12,.95);
+  --lum-hdr:rgba(24,17,8,.74);--lum-nav:rgba(16,12,7,.62);
+  --lum-top:rgba(255,240,197,.34);--lum-tint:rgba(255,209,102,.20);--lum-edge:rgba(255,218,145,.50);--lum-edge-hi:rgba(255,228,160,.90);
+  --lum-glow:rgba(255,209,102,.42);--lum-cta-glow:rgba(232,160,64,.30);--lum-pill-hi:rgba(255,240,210,.10);--tech-grid:rgba(255,209,102,.065);
   --sh-1:0 1px 0 rgba(255,240,210,.07) inset,0 1px 2px rgba(0,0,0,.35),0 12px 28px -14px rgba(0,0,0,.7);
   --sh-2:0 1px 0 rgba(255,240,210,.09) inset,0 0 0 1px rgba(232,160,64,.26),0 2px 4px rgba(0,0,0,.35),0 26px 48px -18px rgba(0,0,0,.8),0 0 34px -12px rgba(232,160,64,.40);
+  --ch-glow-bg:radial-gradient(ellipse 70% 38% at 50% -8%,rgba(255,209,102,.11),transparent 72%);
+  --ch-streak:rgba(255,240,197,.13);--ch-sheen:rgba(255,240,197,.22);
+  --ch-shadow:inset 0 1px 0 rgba(255,240,197,.40),inset 0 0 0 1px rgba(255,209,102,.10),0 0 0 1px rgba(255,218,145,.18),0 20px 42px -24px rgba(0,0,0,.78),0 0 42px -16px rgba(255,209,102,.50);
+  --ch-shadow-hi:inset 0 1px 0 rgba(255,240,197,.55),0 0 0 1px rgba(255,228,160,.62),0 28px 52px -24px rgba(0,0,0,.85),0 0 56px -10px rgba(255,209,102,.70);
+  --ch-btn-bg:linear-gradient(180deg,#FFE4A0,#F5B942 55%,#DFA13B);--ch-btn-bg-hi:linear-gradient(180deg,#FFEDB9,#FFCB5E 55%,#EAB04B);
+  --ch-btn-ink:#241706;--ch-btn-edge:#FFE4A0;--ch-sec-bg:rgba(222,165,75,.10);--ch-sec-bg-hi:rgba(255,209,102,.22);
+  --ch-row-hi:linear-gradient(90deg,rgba(255,209,102,.22),rgba(255,209,102,.06));--ch-ring:0 0 0 3px rgba(255,209,102,.40),0 0 20px -6px rgba(255,209,102,.7);
 }
 @media(prefers-color-scheme:dark){
 :root:not([data-theme]){
-  --lum-glass-1:rgba(232,160,64,.10);--lum-glass-2:rgba(232,160,64,.15);--lum-glass-3:rgba(43,31,17,.92);
-  --lum-hdr:rgba(27,18,8,.78);--lum-nav:rgba(21,14,6,.50);
-  --lum-top:rgba(255,240,210,.07);--lum-tint:rgba(232,160,64,.24);
-  --lum-edge:rgba(232,160,64,.34);--lum-edge-hi:rgba(232,160,64,.78);--lum-glow:rgba(232,160,64,.42);
-  --lum-cta-glow:rgba(232,160,64,.30);--lum-pill-hi:rgba(255,240,210,.10);
-  --glass-border:rgba(232,160,64,.30);
+  --bg:#100C07;--bg-alt:#181108;--ink:#FFF5DE;--ink-2:#D8C6A1;--ink-3:#B7A27C;--accent-ink:#FFD166;--link:#FFD166;--th-ink:#FFD166;--focus:#FFD166;
+  --glass-border:rgba(255,218,145,.48);--line:rgba(255,240,197,.14);--line-strong:rgba(255,240,197,.36);
+  --hdr-bg:#181108;--th-bg:rgba(255,209,102,.14);--field:#181108;
+  --lum-glass-1:rgba(222,165,75,.11);--lum-glass-2:rgba(222,165,75,.17);--lum-glass-3:rgba(33,23,12,.95);
+  --lum-hdr:rgba(24,17,8,.74);--lum-nav:rgba(16,12,7,.62);
+  --lum-top:rgba(255,240,197,.34);--lum-tint:rgba(255,209,102,.20);--lum-edge:rgba(255,218,145,.50);--lum-edge-hi:rgba(255,228,160,.90);
+  --lum-glow:rgba(255,209,102,.42);--lum-cta-glow:rgba(232,160,64,.30);--lum-pill-hi:rgba(255,240,210,.10);--tech-grid:rgba(255,209,102,.065);
   --sh-1:0 1px 0 rgba(255,240,210,.07) inset,0 1px 2px rgba(0,0,0,.35),0 12px 28px -14px rgba(0,0,0,.7);
   --sh-2:0 1px 0 rgba(255,240,210,.09) inset,0 0 0 1px rgba(232,160,64,.26),0 2px 4px rgba(0,0,0,.35),0 26px 48px -18px rgba(0,0,0,.8),0 0 34px -12px rgba(232,160,64,.40);
+  --ch-glow-bg:radial-gradient(ellipse 70% 38% at 50% -8%,rgba(255,209,102,.11),transparent 72%);
+  --ch-streak:rgba(255,240,197,.13);--ch-sheen:rgba(255,240,197,.22);
+  --ch-shadow:inset 0 1px 0 rgba(255,240,197,.40),inset 0 0 0 1px rgba(255,209,102,.10),0 0 0 1px rgba(255,218,145,.18),0 20px 42px -24px rgba(0,0,0,.78),0 0 42px -16px rgba(255,209,102,.50);
+  --ch-shadow-hi:inset 0 1px 0 rgba(255,240,197,.55),0 0 0 1px rgba(255,228,160,.62),0 28px 52px -24px rgba(0,0,0,.85),0 0 56px -10px rgba(255,209,102,.70);
+  --ch-btn-bg:linear-gradient(180deg,#FFE4A0,#F5B942 55%,#DFA13B);--ch-btn-bg-hi:linear-gradient(180deg,#FFEDB9,#FFCB5E 55%,#EAB04B);
+  --ch-btn-ink:#241706;--ch-btn-edge:#FFE4A0;--ch-sec-bg:rgba(222,165,75,.10);--ch-sec-bg-hi:rgba(255,209,102,.22);
+  --ch-row-hi:linear-gradient(90deg,rgba(255,209,102,.22),rgba(255,209,102,.06));--ch-ring:0 0 0 3px rgba(255,209,102,.40),0 0 20px -6px rgba(255,209,102,.7);
 }}
 
-/* ---------- atmosphere: third saffron light, slow drift (transform only, no blur filters) ---------- */
-.orbs i:nth-child(3){display:block;width:44vmax;height:44vmax;top:34%;left:28%;background:radial-gradient(circle,var(--orb-3) 0,transparent 66%)}
-@keyframes lum-orb-a{to{transform:translate3d(-3vmax,2vmax,0)}}
-@keyframes lum-orb-b{to{transform:translate3d(3vmax,-2vmax,0)}}
-@media(prefers-reduced-motion:no-preference){
-  .orbs i:nth-child(1){animation:lum-orb-a 18s ease-in-out infinite alternate}
-  .orbs i:nth-child(2){animation:lum-orb-b 16s ease-in-out infinite alternate}
-  .orbs i:nth-child(3){animation:lum-orb-a 14s ease-in-out infinite alternate-reverse}
-}
+/* ---------- backdrop: html carries the page colour, so body must be transparent for the fixed grid layer to show ---------- */
+body{background:transparent}
+.orbs i{display:none}
+.orbs{background-image:var(--ch-glow-bg),linear-gradient(var(--tech-grid) 1px,transparent 1px),linear-gradient(90deg,var(--tech-grid) 1px,transparent 1px);background-size:auto,2.5rem 2.5rem,2.5rem 2.5rem}
 
-/* ---------- plates: warm glass with top light and a faint gold tint (no blur: many on screen at once) ---------- */
-.card,.stat,.filters,.glass,.tile,.panel{background:linear-gradient(180deg,var(--lum-top),transparent 4.5rem),linear-gradient(135deg,var(--lum-tint),transparent 55%),var(--lum-glass-2)}
-@media(hover:hover) and (prefers-reduced-motion:no-preference){.card.pc:hover{transform:translateY(-3px)}}
+/* ---------- glass plates: reflection line, diagonal streak, radial light, sheen, champagne tint, fill ---------- */
+.card,.stat,.filters,.glass,.tile,.panel{
+  background:linear-gradient(90deg,transparent,var(--lum-edge-hi) 50%,transparent) top/100% 1px no-repeat,linear-gradient(112deg,transparent 0 38%,var(--ch-streak) 48%,transparent 58% 100%),radial-gradient(ellipse 70% 90% at 100% 0,var(--lum-tint),transparent 65%),linear-gradient(180deg,var(--lum-top),transparent 4.5rem),var(--lum-glass-2);
+  border-color:var(--lum-edge);box-shadow:var(--ch-shadow);
+  transition:transform var(--lx-t) cubic-bezier(.2,.8,.2,1),box-shadow var(--lx-t),border-color var(--lx-t)}
+@media(hover:hover){.card:hover,.stat:hover,.tile:hover{border-color:var(--lum-edge-hi);box-shadow:var(--ch-shadow-hi)}}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){.card.pc:hover{transform:translateY(-4px)}}
+.card .tw,.panel .tw,dialog .tw,.filters .tw{background:linear-gradient(180deg,var(--th-bg),transparent 3.2rem),var(--glass-inner)}
 
-/* ---------- buttons: tighter inner padding so the label is enclosed snugly, metallic sheen, hover illumination ---------- */
-.btn{gap:.4rem;padding:.5rem 1rem;background-image:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0) 52%),linear-gradient(180deg,var(--saffron-light),var(--saffron));box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(158,92,16,.35),var(--glow)}
-.btn:hover{background-image:linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,0) 52%),linear-gradient(180deg,#F3B965,#DC8A21);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 0 1px rgba(232,160,64,.5),0 14px 28px -12px rgba(158,92,16,.9),0 0 22px -8px rgba(232,160,64,.65)}
-.btn.o{background-image:none;border-color:var(--lum-edge)}
-.btn.o:hover{background-image:none;box-shadow:0 0 0 1px var(--lum-edge-hi),0 8px 20px -12px var(--lum-glow)}
-.btn:disabled,.btn[aria-disabled=true]{box-shadow:none}
+/* ---------- buttons: primary champagne metal, secondary translucent glass, clear disabled / active / focus ---------- */
+.btn{gap:.4rem;padding:.5rem 1rem;background-size:260% 100%,100% 100%,100% 100%;background-position:-130% 0,0 0,0 0;background-repeat:no-repeat;transition:background-position .7s ease,box-shadow var(--lx-t),transform var(--lx-t),border-color var(--lx-t),background-color var(--lx-t)}
+.btn:not(.o):not(.danger){color:var(--ch-btn-ink);border-color:var(--ch-btn-edge);
+  background-image:linear-gradient(115deg,transparent 36%,var(--ch-sheen) 50%,transparent 64%),linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,0) 52%),var(--ch-btn-bg);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -1px 0 rgba(141,97,37,.35),0 0 20px -5px var(--lum-glow),0 8px 18px -10px rgba(111,76,29,.7)}
+.btn:not(.o):not(.danger):not(:disabled):not([aria-disabled=true]):hover{background-position:130% 0,0 0,0 0;background-image:linear-gradient(115deg,transparent 36%,var(--ch-sheen) 50%,transparent 64%),linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,0) 52%),var(--ch-btn-bg-hi);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 0 0 1px var(--lum-edge-hi),0 0 36px -2px var(--lum-glow),0 14px 28px -12px rgba(111,76,29,.8)}
+.btn:not(:disabled):not([aria-disabled=true]):active{transform:translateY(1px);filter:saturate(1.08)}
+.btn.o{background-image:none;background-color:var(--ch-sec-bg);border-color:var(--lum-edge);color:var(--ink);box-shadow:0 0 16px -8px var(--lum-glow)}
+.btn.o:not(:disabled):not([aria-disabled=true]):hover{background-color:var(--ch-sec-bg-hi);border-color:var(--lum-edge-hi);box-shadow:0 0 0 1px var(--lum-edge-hi),0 0 26px -4px var(--lum-glow)}
+.btn:disabled,.btn[aria-disabled=true]{opacity:.5;filter:grayscale(.35);box-shadow:none;cursor:not-allowed}
+.btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .btn.s{min-height:2rem;padding:.3rem .75rem}
 @media(pointer:coarse){.btn.s{min-height:2.75rem}}
-
-/* ---------- forms: warmer focus light (the 3px ring stays) ---------- */
-input:focus,select:focus,textarea:focus,.sel-trig:focus,.sel-trig[aria-expanded=true]{box-shadow:0 0 0 3px rgba(212,129,26,.3),0 0 18px -6px var(--lum-glow)}
+input:focus,select:focus,textarea:focus,.sel-trig:focus,.sel-trig[aria-expanded=true]{box-shadow:var(--ch-ring)}
 input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{box-shadow:none}
+:root .tag{box-shadow:inset 0 1px 0 var(--lum-pill-hi),0 0 14px -4px currentColor}
 
 /* ---------- overlays ---------- */
-dialog{background:linear-gradient(180deg,var(--lum-top),transparent 5rem),var(--lum-glass-3);border-color:var(--lum-edge)}
+dialog{background:linear-gradient(180deg,var(--lum-top),transparent 5rem),var(--lum-glass-3);border-color:var(--lum-edge-hi)}
 .sel-pop{border-color:var(--lum-edge)}
 #toast{box-shadow:var(--sh-3),0 0 24px -8px var(--lum-glow)}
-@keyframes lum-pop{from{opacity:0;transform:translateY(.6rem)}}
+@keyframes lum-pop{from{opacity:.0;transform:translateY(.6rem)}}
 @media(prefers-reduced-motion:no-preference){dialog[open]{animation:lum-pop .3s cubic-bezier(.2,.8,.2,1)}}
 
-/* ---------- storefront header: glass lives on a pseudo-layer so the header itself has no filter ---------- */
+/* ---------- storefront header, navigation, mega menu ---------- */
 :root header.site{background:transparent;isolation:isolate}
 :root header.site::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--hdr-bg)}
 :root .bar{border-bottom-color:var(--lum-edge)}
 :root .util{background:linear-gradient(90deg,var(--deck),var(--deck-2) 50%,var(--deck))}
-:root .mnav{background:var(--lum-nav)}
-:root #mainnav>a.on,:root .mt.on{box-shadow:inset 0 -.8rem .8rem -.8rem rgba(232,160,64,.35)}
+:root .mnav{background:linear-gradient(180deg,var(--lum-tint),transparent),var(--lum-nav)}
+:root #mainnav>a:hover,:root .mt:hover{background:var(--ch-sec-bg-hi)}
+:root #mainnav>a.on,:root .mt.on{box-shadow:inset 0 -1rem 1rem -1rem var(--lum-glow)}
 :root .mm-feat{background:radial-gradient(ellipse 80% 90% at 100% 0,rgba(232,160,64,.28),transparent 70%),var(--deck)}
 @keyframes lum-sweep{from{background-position:0 0}to{background-position:100% 0}}
 @media(prefers-reduced-motion:no-preference){:root .mnav::after{background-size:200% 100%;animation:lum-sweep var(--lum-ambient) ease-in-out infinite alternate}}
 
-/* ---------- hero: layered warm light, slow drift, glass telemetry panel ---------- */
+/* ---------- hero: layered light, travelling band, glass telemetry panel with corner brackets ---------- */
 :root .deck{background:radial-gradient(ellipse 65% 55% at 50% -12%,rgba(232,160,64,.18),transparent 70%),linear-gradient(180deg,var(--deck),var(--deck-2) 170%)}
+:root .deck::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(108deg,transparent 32%,rgba(232,160,64,.20) 46%,rgba(212,129,26,.12) 52%,transparent 66%)}
 :root .deck::after{content:'';position:absolute;left:0;right:0;bottom:0;height:1px;pointer-events:none;background:linear-gradient(90deg,transparent,var(--saffron-light),transparent);opacity:.6}
 :root .deck-kicker{background:rgba(232,160,64,.08)}
-:root .telemetry{box-shadow:inset 0 1px 0 rgba(245,230,192,.10)}
+@keyframes lx-hero{from{transform:translate3d(-14%,0,0);opacity:.5}to{transform:translate3d(14%,0,0);opacity:1}}
 @keyframes lum-drift{from{transform:translate3d(-1.5%,0,0);opacity:.85}to{transform:translate3d(1.5%,-1%,0) scale(1.05);opacity:1}}
-@media(prefers-reduced-motion:no-preference){:root .deck-glow{animation:lum-drift var(--lum-ambient) ease-in-out infinite alternate}}
+@media(prefers-reduced-motion:no-preference){:root .deck::before{animation:lx-hero 15s ease-in-out infinite alternate}:root .deck-glow{animation:lum-drift var(--lum-ambient) ease-in-out infinite alternate}}
+:root{--br:linear-gradient(rgba(var(--lx-g),.95),rgba(var(--lx-g),.95))}
+:root .telemetry{border-color:rgba(var(--lx-g),.55);background-image:var(--br),var(--br),var(--br),var(--br),var(--br),var(--br),var(--br),var(--br);background-size:16px 2px,2px 16px,16px 2px,2px 16px,16px 2px,2px 16px,16px 2px,2px 16px;background-position:left top,left top,right top,right top,left bottom,left bottom,right bottom,right bottom;background-repeat:no-repeat;box-shadow:inset 0 1px 0 rgba(245,230,192,.18),0 0 56px -10px rgba(var(--lx-g),.8)}
 
-/* ---------- storefront cards: same glass, same geometry ---------- */
-:root .pc-media{background:linear-gradient(180deg,var(--lum-top),transparent 70%),var(--pimg-bg),repeating-linear-gradient(0deg,transparent 0 .7rem,var(--line) .7rem calc(.7rem + 1px))}
-:root .dom{background:linear-gradient(180deg,var(--lum-top),transparent 5rem),linear-gradient(135deg,var(--lum-tint),transparent 55%),var(--lum-glass-2);border-color:var(--glass-border)}
-:root .dom.lg{background:linear-gradient(160deg,rgba(232,160,64,.30),transparent 62%),linear-gradient(180deg,var(--lum-top),transparent 5rem),var(--lum-glass-2)}
-:root .btile{background:linear-gradient(180deg,var(--lum-top),transparent 3rem),var(--lum-glass-2)}
+/* ---------- storefront cards ---------- */
+:root .pc-media{background:linear-gradient(115deg,transparent 38%,var(--ch-sheen) 50%,transparent 62%) -160% 0/260% 100% no-repeat,radial-gradient(ellipse 80% 120% at 100% 0,var(--lum-tint),transparent 62%),linear-gradient(180deg,var(--lum-top),transparent 70%),var(--pimg-bg),repeating-linear-gradient(0deg,transparent 0 .7rem,var(--line) .7rem calc(.7rem + 1px));transition:background-position .9s ease}
+@media(hover:hover){:root .card.pc:hover .pc-media{background-position:160% 0,0 0,0 0,0 0,0 0}}
+:root .dom{background:linear-gradient(180deg,var(--lum-top),transparent 5rem),linear-gradient(135deg,var(--lum-tint),transparent 55%),var(--lum-glass-2);border-color:var(--lum-edge)}
+:root .dom.lg{background:linear-gradient(160deg,var(--lum-tint),transparent 62%),linear-gradient(180deg,var(--lum-top),transparent 5rem),var(--lum-glass-2)}
+:root .btile{background:linear-gradient(180deg,var(--lum-top),transparent 3rem),var(--lum-glass-2);border-color:var(--lum-edge)}
+:root .dom .num{color:rgba(212,129,26,.30);text-shadow:0 0 26px rgba(var(--lx-g),.7)}
 
-/* ---------- footer: deep warm layering, gradient separators, breathing call-to-action ---------- */
+/* ---------- feature band, section headings, footer ---------- */
+:root .sec-feature{position:relative;isolation:isolate;background:radial-gradient(ellipse 60% 90% at 100% 0,rgba(var(--lx-g),.34),transparent 65%),var(--feature-bg);border-color:var(--lum-edge-hi)}
+:root .sec-feature::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;background:radial-gradient(ellipse 50% 80% at 0 100%,rgba(106,171,94,.22),transparent 65%);opacity:.9}
+:root .sec-hd{position:relative}
+:root .sec-hd::after{content:'';position:absolute;left:0;right:0;bottom:calc(var(--sp-6) / -2);height:1px;pointer-events:none;background:linear-gradient(90deg,var(--lum-edge-hi),transparent 45%)}
 :root footer{background:radial-gradient(ellipse 60% 80% at 15% 0,rgba(232,160,64,.14),transparent 65%),radial-gradient(ellipse 50% 60% at 100% 100%,rgba(74,124,63,.12),transparent 70%),var(--ftr-bg)}
 :root .fbot{border-top:0;background:linear-gradient(90deg,transparent,var(--deck-line),transparent) top/100% 1px no-repeat}
-:root .fcta{position:relative;isolation:isolate}
+:root .fcta{position:relative;isolation:isolate;border-color:var(--lum-edge-hi);box-shadow:0 0 40px -16px var(--lum-glow)}
 :root .fcta::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;opacity:.6;background:radial-gradient(ellipse 60% 120% at 85% 0,var(--lum-cta-glow),transparent 65%)}
 @keyframes lum-breathe{from{opacity:.25}to{opacity:.85}}
-@media(prefers-reduced-motion:no-preference){:root .fcta::before{animation:lum-breathe var(--lum-ambient) ease-in-out infinite alternate}}
+@media(prefers-reduced-motion:no-preference){:root .fcta::before,:root .sec-feature::before{animation:lum-breathe 12s ease-in-out infinite alternate}}
 
-/* ---------- backdrop blur: only where it is supported, only on floating surfaces with no form controls inside ---------- */
+/* ---------- travelling light along the edge of featured surfaces (hover only on product cards) ---------- */
+@keyframes lx-spin{to{--lx-ang:360deg}}
+.dom.lg::before,.card.pc:hover::before,:root .sec-feature::after,:root .fcta::after{content:'';position:absolute;inset:0;padding:1px;border-radius:inherit;pointer-events:none;background:conic-gradient(from var(--lx-ang),transparent 0 58%,rgba(var(--lx-g),.95) 78%,rgba(255,244,214,.95) 85%,transparent 93%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+@keyframes lx-cta{from{box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 16px -4px var(--lum-glow)}to{box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 34px -2px var(--lum-glow),0 0 0 4px rgba(var(--lx-g),.18)}}
+@media(prefers-reduced-motion:no-preference){
+  .dom.lg::before,.card.pc:hover::before,:root .sec-feature::after,:root .fcta::after{animation:lx-spin 7s linear infinite}
+  :root .deck .btn:not(.o):not(:disabled),:root .fcta .btn:not(.o):not(:disabled),:root .act-quote{animation:lx-cta 3.6s ease-in-out infinite alternate}
+}
+@media(prefers-reduced-motion:reduce){.dom.lg::before,.card.pc:hover::before,:root .sec-feature::after,:root .fcta::after{display:none}.btn,:root .pc-media{transition:none}}
+
+/* ---------- frosted blur: floating surfaces everywhere, plates only where they hold no form controls ---------- */
 @supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
   :root header.site::before{background:linear-gradient(180deg,var(--lum-top),transparent),var(--lum-hdr);-webkit-backdrop-filter:blur(var(--lum-blur-2)) saturate(1.25);backdrop-filter:blur(var(--lum-blur-2)) saturate(1.25)}
   :root .mega{background:linear-gradient(180deg,var(--lum-top),transparent 6rem),var(--lum-glass-3);-webkit-backdrop-filter:blur(var(--lum-blur-3)) saturate(1.2);backdrop-filter:blur(var(--lum-blur-3)) saturate(1.2)}
   .sel-pop,:root #sug{background:linear-gradient(180deg,var(--lum-top),transparent 3rem),var(--lum-glass-3);-webkit-backdrop-filter:blur(var(--lum-blur-2)) saturate(1.2);backdrop-filter:blur(var(--lum-blur-2)) saturate(1.2)}
   dialog::backdrop{-webkit-backdrop-filter:blur(var(--lum-blur-1));backdrop-filter:blur(var(--lum-blur-1))}
-  :root .telemetry{background:rgba(36,26,14,.60);-webkit-backdrop-filter:blur(var(--lum-blur-1));backdrop-filter:blur(var(--lum-blur-1))}
+  :root .telemetry{background-color:rgba(36,26,14,.60);-webkit-backdrop-filter:blur(var(--lum-blur-1));backdrop-filter:blur(var(--lum-blur-1))}
+  @media(min-width:48rem){:root .dom,:root .btile,.card.path,.tile,.stat{-webkit-backdrop-filter:blur(var(--lum-blur-1)) saturate(1.4);backdrop-filter:blur(var(--lum-blur-1)) saturate(1.4)}}
 }
 @media(max-width:63.99rem){:root .mega{background:var(--glass-inner);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media(max-width:47.99rem){.card,.stat,.filters,.glass,.tile,.panel{box-shadow:inset 0 1px 0 var(--lum-top),0 10px 22px -16px rgba(60,40,10,.5)}}
 @media(prefers-reduced-motion:reduce){.card.pc:hover{transform:none}}
-
-/* =====================================================================
-   LUMINOUS ENTERPRISE LAYER II  (vivid pass: visible glass, living backdrop, edge light)
-   Same palette: only rgba() of saffron 212,129,26 / gold 232,160,64 / bronze 158,92,16 / cream / green 106,171,94.
-   Plates above are now translucent, so the backdrop below is what makes them read as glass.
-   ===================================================================== */
-:root{--lx-a:212,129,26;--lx-g:232,160,64;--lx-b:158,92,16;--lx-gr:106,171,94;--lx-t:.28s}
-:root,:root[data-theme=light]{--tech-grid:rgba(158,92,16,.13);--lx-aur-a:.42;--lx-aur-g:.32;--lx-pool-1:.62;--lx-pool-2:.36;--lx-pool-3:.26}
-:root[data-theme=dark]{--tech-grid:rgba(232,160,64,.11);--lx-aur-a:.26;--lx-aur-g:.20;--lx-pool-1:.44;--lx-pool-2:.26;--lx-pool-3:.20}
-@media(prefers-color-scheme:dark){:root:not([data-theme]){--tech-grid:rgba(232,160,64,.11);--lx-aur-a:.26;--lx-aur-g:.20;--lx-pool-1:.44;--lx-pool-2:.26;--lx-pool-3:.20}}
-
-/* The page colour is already on <html>; a second opaque fill on <body> painted over the fixed .orbs layer, which is why the
-   lattice and light pools never showed. Making body transparent lets the backdrop through with no other change. */
-body{background:transparent}
-
-/* ---------- living backdrop: three light pools, a technical grid that fades, one slow light band ---------- */
-.orbs{background-image:
-  radial-gradient(ellipse 62% 48% at 88% -6%,rgba(var(--lx-g),var(--lx-pool-1)),transparent 72%),
-  radial-gradient(ellipse 52% 42% at -4% 62%,rgba(var(--lx-a),var(--lx-pool-2)),transparent 72%),
-  radial-gradient(ellipse 56% 44% at 70% 108%,rgba(var(--lx-gr),var(--lx-pool-3)),transparent 72%),
-  linear-gradient(var(--tech-grid) 1px,transparent 1px),linear-gradient(90deg,var(--tech-grid) 1px,transparent 1px);
-  background-size:auto,auto,auto,2.5rem 2.5rem,2.5rem 2.5rem;
-  -webkit-mask-image:linear-gradient(180deg,#000 0,#000 62%,rgba(0,0,0,.55));mask-image:linear-gradient(180deg,#000 0,#000 62%,rgba(0,0,0,.55))}
-.orbs::before{content:'';position:absolute;inset:-25% -10%;pointer-events:none;
-  background:linear-gradient(112deg,transparent 34%,rgba(var(--lx-g),var(--lx-aur-g)) 46%,rgba(var(--lx-a),var(--lx-aur-a)) 52%,rgba(var(--lx-g),var(--lx-aur-g)) 58%,transparent 70%);opacity:.9}
-@keyframes lx-band{from{transform:translate3d(-7%,0,0);opacity:.55}to{transform:translate3d(7%,0,0);opacity:1}}
-@media(prefers-reduced-motion:no-preference){.orbs::before{animation:lx-band 16s ease-in-out infinite alternate}}
-
-/* ---------- glass plates: top edge light, corner glow, gold hairline, layered depth ---------- */
-.card,.stat,.filters,.glass,.tile,.panel{
-  background:
-    linear-gradient(90deg,transparent,rgba(var(--lx-g),.85) 50%,transparent) top/100% 1px no-repeat,
-    radial-gradient(ellipse 70% 90% at 100% 0,rgba(var(--lx-g),.20),transparent 65%),
-    linear-gradient(180deg,var(--lum-top),transparent 5rem),
-    linear-gradient(135deg,var(--lum-tint),transparent 58%),
-    var(--lum-glass-2);
-  border-color:var(--lum-edge);
-  box-shadow:inset 0 1px 0 var(--lum-top),0 0 0 1px rgba(var(--lx-g),.10),0 20px 40px -24px rgba(var(--lx-b),.60),0 0 36px -20px rgba(var(--lx-g),.55);
-  transition:transform var(--lx-t) cubic-bezier(.2,.8,.2,1),box-shadow var(--lx-t),border-color var(--lx-t)}
-@media(hover:hover){
-  .card:hover,.stat:hover,.tile:hover{border-color:var(--lum-edge-hi);box-shadow:inset 0 1px 0 var(--lum-top),0 0 0 1px rgba(var(--lx-g),.38),0 26px 48px -22px rgba(var(--lx-b),.75),0 0 44px -10px rgba(var(--lx-g),.65)}
-}
-/* tables nested in plates stay readable: slightly firmer inner plate */
-.card .tw,.panel .tw,dialog .tw,.filters .tw{background:linear-gradient(180deg,rgba(var(--lx-g),.10),transparent 3rem),var(--glass-inner)}
-
-/* ---------- product cards: gold light sweeps the image band on hover, border ignites ---------- */
-:root .pc-media{
-  background:
-    linear-gradient(115deg,transparent 38%,rgba(255,255,255,.55) 50%,transparent 62%) -160% 0/260% 100% no-repeat,
-    radial-gradient(ellipse 80% 120% at 100% 0,rgba(var(--lx-g),.32),transparent 62%),
-    linear-gradient(180deg,var(--lum-top),transparent 70%),var(--pimg-bg),
-    repeating-linear-gradient(0deg,transparent 0 .7rem,var(--line) .7rem calc(.7rem + 1px));
-  transition:background-position .9s ease}
-@media(hover:hover){:root .card.pc:hover .pc-media{background-position:160% 0,0 0,0 0,0 0,0 0}}
-@media(hover:hover) and (prefers-reduced-motion:no-preference){.card.pc:hover{transform:translateY(-4px)}}
-
-/* ---------- primary buttons: moving metallic highlight, lit on hover ---------- */
-.btn{background-image:linear-gradient(115deg,transparent 36%,rgba(255,255,255,.42) 50%,transparent 64%),linear-gradient(180deg,rgba(255,255,255,.30),rgba(255,255,255,0) 52%),linear-gradient(180deg,var(--saffron-light),var(--saffron));background-size:260% 100%,100% 100%,100% 100%;background-position:-130% 0,0 0,0 0;background-repeat:no-repeat;transition:background-position .7s ease,box-shadow var(--lx-t),transform var(--lx-t),border-color var(--lx-t),background-color var(--lx-t)}
-.btn:not(:disabled):not([aria-disabled=true]):hover{background-image:linear-gradient(115deg,transparent 36%,rgba(255,255,255,.5) 50%,transparent 64%),linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,0) 52%),linear-gradient(180deg,#F3B965,#DC8A21);background-position:130% 0,0 0,0 0}
-.btn.o,.btn.o:hover{background-image:none}
-.btn.o{background-color:rgba(var(--lx-g),.08)}
-.btn.o:not(:disabled):hover{background-color:rgba(var(--lx-g),.20)}
-
-/* ---------- storefront header / nav: brighter glass, lit active tab ---------- */
-:root .mnav{background:linear-gradient(180deg,rgba(var(--lx-g),.16),transparent),var(--lum-nav)}
-:root #mainnav>a.on,:root .mt.on{box-shadow:inset 0 -1rem 1rem -1rem rgba(var(--lx-g),.65)}
-:root #mainnav>a:hover,:root .mt:hover{background:rgba(var(--lx-g),.14)}
-
-/* ---------- hero: travelling light band + corner brackets on the telemetry panel ---------- */
-:root .deck::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(108deg,transparent 32%,rgba(var(--lx-g),.20) 46%,rgba(var(--lx-a),.12) 52%,transparent 66%)}
-@keyframes lx-hero{from{transform:translate3d(-14%,0,0);opacity:.5}to{transform:translate3d(14%,0,0);opacity:1}}
-@media(prefers-reduced-motion:no-preference){:root .deck::before{animation:lx-hero 15s ease-in-out infinite alternate}}
-:root .telemetry{border-color:rgba(var(--lx-g),.55);
-  background-image:
-    linear-gradient(rgba(var(--lx-g),.95),rgba(var(--lx-g),.95)),linear-gradient(rgba(var(--lx-g),.95),rgba(var(--lx-g),.95)),
-    linear-gradient(rgba(var(--lx-g),.95),rgba(var(--lx-g),.95)),linear-gradient(rgba(var(--lx-g),.95),rgba(var(--lx-g),.95)),
-    linear-gradient(rgba(var(--lx-g),.95),rgba(var(--lx-g),.95)),linear-gradient(rgba(var(--lx-g),.95),rgba(var(--lx-g),.95)),
-    linear-gradient(rgba(var(--lx-g),.95),rgba(var(--lx-g),.95)),linear-gradient(rgba(var(--lx-g),.95),rgba(var(--lx-g),.95));
-  background-size:16px 2px,2px 16px,16px 2px,2px 16px,16px 2px,2px 16px,16px 2px,2px 16px;
-  background-position:left top,left top,right top,right top,left bottom,left bottom,right bottom,right bottom;
-  background-repeat:no-repeat;
-  box-shadow:inset 0 1px 0 rgba(245,230,192,.16),0 0 40px -12px rgba(var(--lx-g),.55)}
-
-/* ---------- feature band and section headings ---------- */
-:root .sec-feature{position:relative;isolation:isolate;background:radial-gradient(ellipse 60% 90% at 100% 0,rgba(var(--lx-g),.34),transparent 65%),var(--feature-bg);border-color:var(--lum-edge-hi)}
-:root .sec-feature::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;background:radial-gradient(ellipse 50% 80% at 0 100%,rgba(var(--lx-gr),.22),transparent 65%);opacity:.9}
-@keyframes lx-breathe{from{opacity:.35}to{opacity:1}}
-@media(prefers-reduced-motion:no-preference){:root .sec-feature::before{animation:lx-breathe 12s ease-in-out infinite alternate}}
-:root .sec-hd{position:relative}
-:root .sec-hd::after{content:'';position:absolute;left:0;right:0;bottom:calc(var(--sp-6) / -2);height:1px;pointer-events:none;background:linear-gradient(90deg,rgba(var(--lx-g),.8),rgba(var(--lx-g),.18) 45%,transparent)}
-
-/* ---------- footer call-to-action band: edge light ---------- */
-:root .fcta{border-color:var(--lum-edge-hi);box-shadow:0 0 40px -16px rgba(var(--lx-g),.6)}
-
-/* ---------- touch / small screens: keep the colour, drop the heavier shadows ---------- */
-@media(max-width:47.99rem){
-  .card,.stat,.filters,.glass,.tile,.panel{box-shadow:inset 0 1px 0 var(--lum-top),0 12px 26px -18px rgba(var(--lx-b),.55)}
-  .orbs::before{opacity:.6}
-}
-@media(prefers-reduced-motion:reduce){.card.pc:hover{transform:none}.btn{transition:none}:root .pc-media{transition:none}}
-
-/* =====================================================================
-   LUMINOUS ENTERPRISE LAYER III  (brighter, more transparent, more alive)
-   Brand colours only. Every animation is off under prefers-reduced-motion.
-   ===================================================================== */
-@property --lx-ang{syntax:'<angle>';inherits:false;initial-value:0deg}
-@keyframes lx-spin{to{--lx-ang:360deg}}
-@keyframes lx-band2{from{transform:translate3d(8%,0,0);opacity:.4}to{transform:translate3d(-8%,0,0);opacity:.95}}
-@keyframes lx-cta{from{box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -1px 0 rgba(158,92,16,.35),0 0 16px -4px rgba(232,160,64,.55),0 0 0 0 rgba(232,160,64,.0)}to{box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -1px 0 rgba(158,92,16,.35),0 0 34px -2px rgba(232,160,64,.95),0 0 0 4px rgba(232,160,64,.18)}}
-
-/* airy white wash over the top of the page so the light theme reads bright, plus a second counter-moving band */
-:root,:root[data-theme=light]{--lx-wash:rgba(255,255,255,.55)}
-:root[data-theme=dark]{--lx-wash:rgba(232,160,64,.06)}
-@media(prefers-color-scheme:dark){:root:not([data-theme]){--lx-wash:rgba(232,160,64,.06)}}
-.orbs{background-image:
-  linear-gradient(180deg,var(--lx-wash),transparent 38%),
-  radial-gradient(ellipse 62% 48% at 88% -6%,rgba(var(--lx-g),var(--lx-pool-1)),transparent 72%),
-  radial-gradient(ellipse 52% 42% at -4% 62%,rgba(var(--lx-a),var(--lx-pool-2)),transparent 72%),
-  radial-gradient(ellipse 56% 44% at 70% 108%,rgba(var(--lx-gr),var(--lx-pool-3)),transparent 72%),
-  radial-gradient(ellipse 40% 34% at 30% 12%,rgba(var(--lx-g),calc(var(--lx-pool-3) * .9)),transparent 72%),
-  linear-gradient(var(--tech-grid) 1px,transparent 1px),linear-gradient(90deg,var(--tech-grid) 1px,transparent 1px);
-  background-size:auto,auto,auto,auto,auto,2.5rem 2.5rem,2.5rem 2.5rem}
-.orbs::after{content:'';position:absolute;inset:-25% -10%;pointer-events:none;background:linear-gradient(68deg,transparent 38%,rgba(var(--lx-g),calc(var(--lx-aur-g) * .8)) 50%,transparent 62%)}
-@media(prefers-reduced-motion:no-preference){.orbs::after{animation:lx-band2 22s ease-in-out infinite alternate}}
-
-/* ---------- plates: more transparent, brighter inner glaze, stronger golden glow ---------- */
-.card,.stat,.filters,.glass,.tile,.panel{
-  box-shadow:inset 0 1px 0 var(--lum-top),inset 0 0 0 1px rgba(255,255,255,.10),0 0 0 1px rgba(var(--lx-g),.18),0 22px 44px -26px rgba(var(--lx-b),.55),0 0 48px -14px rgba(var(--lx-g),.72)}
-@media(hover:hover){
-  .card:hover,.stat:hover,.tile:hover{box-shadow:inset 0 1px 0 var(--lum-top),0 0 0 1px rgba(var(--lx-g),.55),0 28px 52px -24px rgba(var(--lx-b),.75),0 0 64px -8px rgba(var(--lx-g),.95)}
-}
-/* true frosted glass where a plate holds no form controls (selects open fixed popups that backdrop-filter would re-anchor) */
-@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
-  @media(min-width:48rem){
-    :root .dom,:root .btile,.card.path,.tile,.stat{-webkit-backdrop-filter:blur(var(--lum-blur-1)) saturate(1.35);backdrop-filter:blur(var(--lum-blur-1)) saturate(1.35)}
-  }
-}
-:root .dom .num{color:rgba(var(--lx-a),.30);text-shadow:0 0 26px rgba(var(--lx-g),.7)}
-
-/* ---------- travelling light along the edge of featured surfaces (hover only on product cards) ---------- */
-.dom.lg::before,.card.pc:hover::before,:root .sec-feature::after,:root .fcta::after{content:'';position:absolute;inset:0;padding:1px;border-radius:inherit;pointer-events:none;
-  background:conic-gradient(from var(--lx-ang),transparent 0 58%,rgba(var(--lx-g),.95) 78%,rgba(255,244,214,.95) 85%,transparent 93%);
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
-@media(prefers-reduced-motion:no-preference){.dom.lg::before,.card.pc:hover::before,:root .sec-feature::after,:root .fcta::after{animation:lx-spin 7s linear infinite}}
-@media(prefers-reduced-motion:reduce){.dom.lg::before,.card.pc:hover::before,:root .sec-feature::after,:root .fcta::after{display:none}}
-
-/* ---------- buttons: brighter glow at rest, hotter on hover, primary calls to action breathe ---------- */
-.btn{box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -1px 0 rgba(158,92,16,.35),0 0 20px -4px rgba(var(--lx-g),.70),0 8px 18px -10px rgba(var(--lx-b),.8)}
-.btn:not(:disabled):not([aria-disabled=true]):hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 0 0 1px rgba(var(--lx-g),.65),0 0 38px -2px rgba(var(--lx-g),.95),0 14px 28px -12px rgba(var(--lx-b),.9)}
-.btn.o{box-shadow:0 0 16px -8px rgba(var(--lx-g),.6)}
-.btn.o:not(:disabled):hover{box-shadow:0 0 0 1px var(--lum-edge-hi),0 0 26px -4px rgba(var(--lx-g),.8)}
-.btn:disabled,.btn[aria-disabled=true]{box-shadow:none}
-@media(prefers-reduced-motion:no-preference){
-  :root .deck .btn:not(.o):not(:disabled),:root .fcta .btn:not(.o):not(:disabled),:root .act-quote{animation:lx-cta 3.6s ease-in-out infinite alternate}
-}
-:root .tag{box-shadow:inset 0 1px 0 var(--lum-pill-hi),0 0 14px -4px currentColor}
-:root .telemetry{box-shadow:inset 0 1px 0 rgba(245,230,192,.18),0 0 56px -10px rgba(var(--lx-g),.8)}
-
-/* =====================================================================
-   LUMINOUS ENTERPRISE LAYER IV  (clean backdrop; golden glass in dark)
-   The page backdrop shading (light pools, drifting bands, corner orbs, white wash) is removed in both themes, leaving the plain
-   page colour with only the faint technical grid. Plates keep their translucency; in the dark theme they are now golden glass.
-   ===================================================================== */
-:root,:root[data-theme=light],:root[data-theme=dark]{--lx-pool-1:0;--lx-pool-2:0;--lx-pool-3:0;--lx-aur-a:0;--lx-aur-g:0;--lx-wash:transparent}
-@media(prefers-color-scheme:dark){:root:not([data-theme]){--lx-pool-1:0;--lx-pool-2:0;--lx-pool-3:0;--lx-aur-a:0;--lx-aur-g:0;--lx-wash:transparent}}
-:root,:root[data-theme=light]{--tech-grid:rgba(158,92,16,.07)}
-:root[data-theme=dark]{--tech-grid:rgba(232,160,64,.06)}
-@media(prefers-color-scheme:dark){:root:not([data-theme]){--tech-grid:rgba(232,160,64,.06)}}
-.orbs i,.orbs::before,.orbs::after{display:none!important}
-.orbs{background-image:linear-gradient(var(--tech-grid) 1px,transparent 1px),linear-gradient(90deg,var(--tech-grid) 1px,transparent 1px);background-size:2.5rem 2.5rem,2.5rem 2.5rem}
-
-/* dark theme: golden glass components - warm gold fill that thickens toward the top edge, bright gold hairline, soft gold halo */
-:root[data-theme=dark] :is(.card,.stat,.filters,.glass,.tile,.panel,.dom,.btile){border-color:rgba(232,160,64,.50)}
-:root[data-theme=dark] :is(.card,.stat,.filters,.glass,.tile,.panel){box-shadow:inset 0 1px 0 rgba(255,236,190,.22),inset 0 0 0 1px rgba(232,160,64,.10),0 0 0 1px rgba(232,160,64,.16),0 18px 40px -24px rgba(0,0,0,.7),0 0 40px -14px rgba(232,160,64,.55)}
-@media(prefers-color-scheme:dark){
-  :root:not([data-theme]) :is(.card,.stat,.filters,.glass,.tile,.panel,.dom,.btile){border-color:rgba(232,160,64,.50)}
-  :root:not([data-theme]) :is(.card,.stat,.filters,.glass,.tile,.panel){box-shadow:inset 0 1px 0 rgba(255,236,190,.22),inset 0 0 0 1px rgba(232,160,64,.10),0 0 0 1px rgba(232,160,64,.16),0 18px 40px -24px rgba(0,0,0,.7),0 0 40px -14px rgba(232,160,64,.55)}
-}
 /*@BASE:END*/
 
 /* =====================================================================
