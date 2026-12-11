@@ -311,9 +311,9 @@ dialog li{margin:.25rem 0}dialog ul{padding-left:var(--sp-5)}
   --sh-2:0 1px 0 rgba(255,255,255,.8) inset,0 0 0 1px rgba(212,129,26,.22),0 2px 4px rgba(110,70,15,.08),0 24px 44px -18px rgba(158,92,16,.50),0 0 30px -12px rgba(232,160,64,.45);
 }
 :root[data-theme=dark]{
-  --lum-glass-1:rgba(36,26,14,.38);--lum-glass-2:rgba(36,26,14,.46);--lum-glass-3:rgba(43,31,17,.92);
+  --lum-glass-1:rgba(232,160,64,.10);--lum-glass-2:rgba(232,160,64,.15);--lum-glass-3:rgba(43,31,17,.92);
   --lum-hdr:rgba(27,18,8,.78);--lum-nav:rgba(21,14,6,.50);
-  --lum-top:rgba(255,240,210,.07);--lum-tint:rgba(232,160,64,.13);
+  --lum-top:rgba(255,240,210,.07);--lum-tint:rgba(232,160,64,.24);
   --lum-edge:rgba(232,160,64,.34);--lum-edge-hi:rgba(232,160,64,.78);--lum-glow:rgba(232,160,64,.42);
   --lum-cta-glow:rgba(232,160,64,.30);--lum-pill-hi:rgba(255,240,210,.10);
   --glass-border:rgba(232,160,64,.30);
@@ -322,9 +322,9 @@ dialog li{margin:.25rem 0}dialog ul{padding-left:var(--sp-5)}
 }
 @media(prefers-color-scheme:dark){
 :root:not([data-theme]){
-  --lum-glass-1:rgba(36,26,14,.38);--lum-glass-2:rgba(36,26,14,.46);--lum-glass-3:rgba(43,31,17,.92);
+  --lum-glass-1:rgba(232,160,64,.10);--lum-glass-2:rgba(232,160,64,.15);--lum-glass-3:rgba(43,31,17,.92);
   --lum-hdr:rgba(27,18,8,.78);--lum-nav:rgba(21,14,6,.50);
-  --lum-top:rgba(255,240,210,.07);--lum-tint:rgba(232,160,64,.13);
+  --lum-top:rgba(255,240,210,.07);--lum-tint:rgba(232,160,64,.24);
   --lum-edge:rgba(232,160,64,.34);--lum-edge-hi:rgba(232,160,64,.78);--lum-glow:rgba(232,160,64,.42);
   --lum-cta-glow:rgba(232,160,64,.30);--lum-pill-hi:rgba(255,240,210,.10);
   --glass-border:rgba(232,160,64,.30);
@@ -566,6 +566,27 @@ body{background:transparent}
 }
 :root .tag{box-shadow:inset 0 1px 0 var(--lum-pill-hi),0 0 14px -4px currentColor}
 :root .telemetry{box-shadow:inset 0 1px 0 rgba(245,230,192,.18),0 0 56px -10px rgba(var(--lx-g),.8)}
+
+/* =====================================================================
+   LUMINOUS ENTERPRISE LAYER IV  (clean backdrop; golden glass in dark)
+   The page backdrop shading (light pools, drifting bands, corner orbs, white wash) is removed in both themes, leaving the plain
+   page colour with only the faint technical grid. Plates keep their translucency; in the dark theme they are now golden glass.
+   ===================================================================== */
+:root,:root[data-theme=light],:root[data-theme=dark]{--lx-pool-1:0;--lx-pool-2:0;--lx-pool-3:0;--lx-aur-a:0;--lx-aur-g:0;--lx-wash:transparent}
+@media(prefers-color-scheme:dark){:root:not([data-theme]){--lx-pool-1:0;--lx-pool-2:0;--lx-pool-3:0;--lx-aur-a:0;--lx-aur-g:0;--lx-wash:transparent}}
+:root,:root[data-theme=light]{--tech-grid:rgba(158,92,16,.07)}
+:root[data-theme=dark]{--tech-grid:rgba(232,160,64,.06)}
+@media(prefers-color-scheme:dark){:root:not([data-theme]){--tech-grid:rgba(232,160,64,.06)}}
+.orbs i,.orbs::before,.orbs::after{display:none!important}
+.orbs{background-image:linear-gradient(var(--tech-grid) 1px,transparent 1px),linear-gradient(90deg,var(--tech-grid) 1px,transparent 1px);background-size:2.5rem 2.5rem,2.5rem 2.5rem}
+
+/* dark theme: golden glass components - warm gold fill that thickens toward the top edge, bright gold hairline, soft gold halo */
+:root[data-theme=dark] :is(.card,.stat,.filters,.glass,.tile,.panel,.dom,.btile){border-color:rgba(232,160,64,.50)}
+:root[data-theme=dark] :is(.card,.stat,.filters,.glass,.tile,.panel){box-shadow:inset 0 1px 0 rgba(255,236,190,.22),inset 0 0 0 1px rgba(232,160,64,.10),0 0 0 1px rgba(232,160,64,.16),0 18px 40px -24px rgba(0,0,0,.7),0 0 40px -14px rgba(232,160,64,.55)}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme]) :is(.card,.stat,.filters,.glass,.tile,.panel,.dom,.btile){border-color:rgba(232,160,64,.50)}
+  :root:not([data-theme]) :is(.card,.stat,.filters,.glass,.tile,.panel){box-shadow:inset 0 1px 0 rgba(255,236,190,.22),inset 0 0 0 1px rgba(232,160,64,.10),0 0 0 1px rgba(232,160,64,.16),0 18px 40px -24px rgba(0,0,0,.7),0 0 40px -14px rgba(232,160,64,.55)}
+}
 /*@BASE:END*/
 
 /* =====================================================================
