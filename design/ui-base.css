@@ -301,34 +301,34 @@ dialog li{margin:.25rem 0}dialog ul{padding-left:var(--sp-5)}
   --hdr-bg:#FFFCF6;--th-bg:rgba(233,188,112,.26);
   --lum-glass-1:rgba(255,255,255,.52);--lum-glass-2:rgba(255,255,255,.66);--lum-glass-3:rgba(255,252,246,.95);
   --lum-hdr:rgba(255,252,246,.78);--lum-nav:rgba(248,240,226,.66);
-  --lum-top:rgba(255,255,255,.85);--lum-tint:rgba(233,188,112,.20);--lum-edge:rgba(184,130,48,.38);--lum-edge-hi:rgba(185,130,48,.85);
+  --lum-top:rgba(255,255,255,.85);--lum-tint:transparent;--lum-edge:rgba(184,130,48,.38);--lum-edge-hi:rgba(185,130,48,.85);
   --lum-glow:rgba(217,166,76,.42);--lum-cta-glow:rgba(255,255,255,.38);--lum-pill-hi:rgba(255,255,255,.55);--tech-grid:rgba(184,130,48,.075);
   --sh-1:0 1px 0 rgba(255,255,255,.8) inset,0 1px 2px rgba(110,70,15,.08),0 12px 26px -16px rgba(158,92,16,.34);
-  --sh-2:0 1px 0 rgba(255,255,255,.8) inset,0 0 0 1px rgba(212,129,26,.22),0 2px 4px rgba(110,70,15,.08),0 24px 44px -18px rgba(158,92,16,.50),0 0 30px -12px rgba(232,160,64,.45);
+  --sh-2:0 1px 0 rgba(255,255,255,.8) inset,0 0 0 1px rgba(212,129,26,.22),0 2px 4px rgba(110,70,15,.08),0 24px 44px -18px rgba(158,92,16,.50);
   --ch-glow-bg:radial-gradient(ellipse 70% 38% at 50% -8%,rgba(233,188,112,.20),transparent 72%);
-  --ch-streak:rgba(255,241,208,.55);--ch-sheen:rgba(255,255,255,.80);
+  --ch-streak:transparent;--ch-sheen:rgba(255,255,255,.80);
   --ch-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 1px rgba(233,188,112,.20),0 1px 2px rgba(111,76,29,.10),0 18px 38px -22px rgba(111,76,29,.34),0 0 0 1px rgba(184,130,48,.16);
-  --ch-shadow-hi:inset 0 1px 0 rgba(255,255,255,1),0 0 0 1px rgba(185,130,48,.50),0 26px 48px -22px rgba(111,76,29,.46),0 0 34px -10px rgba(217,166,76,.55);
+  --ch-shadow-hi:inset 0 1px 0 rgba(255,255,255,1),0 0 0 1px rgba(185,130,48,.50),0 22px 40px -24px rgba(111,76,29,.42);
   --ch-btn-bg:linear-gradient(180deg,#F6DCA0,#E9BC70 52%,#D9A64C);--ch-btn-bg-hi:linear-gradient(180deg,#FBE6B4,#F0C77C 52%,#E0AE55);
-  --ch-btn-ink:#2A1C08;--ch-btn-edge:#B98230;--ch-sec-bg:rgba(255,255,255,.55);--ch-sec-bg-hi:rgba(233,188,112,.28);
+  --ch-btn-glow:rgba(255,255,255,.45);--ch-btn-ink:#2A1C08;--ch-btn-edge:#B98230;--ch-sec-bg:rgba(255,255,255,.55);--ch-sec-bg-hi:rgba(233,188,112,.28);
   --ch-row-hi:linear-gradient(90deg,rgba(233,188,112,.30),rgba(233,188,112,.08));--ch-ring:0 0 0 3px rgba(185,130,48,.34),0 0 18px -6px rgba(217,166,76,.6);
 }
 :root[data-theme=dark]{
   --bg:#100C07;--bg-alt:#181108;--ink:#FFF5DE;--ink-2:#D8C6A1;--ink-3:#B7A27C;--accent-ink:#FFD166;--link:#FFD166;--th-ink:#FFD166;--focus:#FFD166;
   --glass-border:rgba(255,218,145,.48);--line:rgba(255,240,197,.14);--line-strong:rgba(255,240,197,.36);
   --hdr-bg:#181108;--th-bg:rgba(255,209,102,.14);--field:#181108;
-  --lum-glass-1:rgba(222,165,75,.11);--lum-glass-2:rgba(222,165,75,.17);--lum-glass-3:rgba(33,23,12,.95);
+  --lum-glass-1:rgba(232,176,84,.16);--lum-glass-2:rgba(232,176,84,.26);--lum-glass-3:rgba(33,23,12,.95);
   --lum-hdr:rgba(24,17,8,.74);--lum-nav:rgba(16,12,7,.62);
-  --lum-top:rgba(255,240,197,.34);--lum-tint:rgba(255,209,102,.20);--lum-edge:rgba(255,218,145,.50);--lum-edge-hi:rgba(255,228,160,.90);
+  --lum-top:rgba(255,240,197,.46);--lum-tint:rgba(255,209,102,.30);--lum-edge:rgba(255,224,160,.66);--lum-edge-hi:rgba(255,232,170,.96);
   --lum-glow:rgba(255,209,102,.42);--lum-cta-glow:rgba(232,160,64,.30);--lum-pill-hi:rgba(255,240,210,.10);--tech-grid:rgba(255,209,102,.065);
   --sh-1:0 1px 0 rgba(255,240,210,.07) inset,0 1px 2px rgba(0,0,0,.35),0 12px 28px -14px rgba(0,0,0,.7);
-  --sh-2:0 1px 0 rgba(255,240,210,.09) inset,0 0 0 1px rgba(232,160,64,.26),0 2px 4px rgba(0,0,0,.35),0 26px 48px -18px rgba(0,0,0,.8),0 0 34px -12px rgba(232,160,64,.40);
+  --sh-2:0 1px 0 rgba(255,240,210,.09) inset,0 0 0 1px rgba(232,160,64,.26),0 2px 4px rgba(0,0,0,.35),0 26px 48px -18px rgba(0,0,0,.8);
   --ch-glow-bg:radial-gradient(ellipse 70% 38% at 50% -8%,rgba(255,209,102,.11),transparent 72%);
-  --ch-streak:rgba(255,240,197,.13);--ch-sheen:rgba(255,240,197,.22);
-  --ch-shadow:inset 0 1px 0 rgba(255,240,197,.40),inset 0 0 0 1px rgba(255,209,102,.10),0 0 0 1px rgba(255,218,145,.18),0 20px 42px -24px rgba(0,0,0,.78),0 0 42px -16px rgba(255,209,102,.50);
-  --ch-shadow-hi:inset 0 1px 0 rgba(255,240,197,.55),0 0 0 1px rgba(255,228,160,.62),0 28px 52px -24px rgba(0,0,0,.85),0 0 56px -10px rgba(255,209,102,.70);
+  --ch-streak:rgba(255,240,197,.10);--ch-sheen:rgba(255,240,197,.30);
+  --ch-shadow:inset 0 1px 0 rgba(255,240,197,.55),inset 0 0 26px -4px rgba(255,209,102,.50),inset 0 0 0 1px rgba(255,224,160,.14),0 16px 30px -22px rgba(0,0,0,.75);
+  --ch-shadow-hi:inset 0 1px 0 rgba(255,244,214,.70),inset 0 0 38px -4px rgba(255,209,102,.72),inset 0 0 0 1px rgba(255,232,170,.30),0 20px 36px -22px rgba(0,0,0,.8);
   --ch-btn-bg:linear-gradient(180deg,#FFE4A0,#F5B942 55%,#DFA13B);--ch-btn-bg-hi:linear-gradient(180deg,#FFEDB9,#FFCB5E 55%,#EAB04B);
-  --ch-btn-ink:#241706;--ch-btn-edge:#FFE4A0;--ch-sec-bg:rgba(222,165,75,.10);--ch-sec-bg-hi:rgba(255,209,102,.22);
+  --ch-btn-glow:rgba(255,255,255,.60);--ch-btn-ink:#241706;--ch-btn-edge:#FFE4A0;--ch-sec-bg:rgba(232,176,84,.16);--ch-sec-bg-hi:rgba(255,209,102,.30);
   --ch-row-hi:linear-gradient(90deg,rgba(255,209,102,.22),rgba(255,209,102,.06));--ch-ring:0 0 0 3px rgba(255,209,102,.40),0 0 20px -6px rgba(255,209,102,.7);
 }
 @media(prefers-color-scheme:dark){
@@ -336,18 +336,18 @@ dialog li{margin:.25rem 0}dialog ul{padding-left:var(--sp-5)}
   --bg:#100C07;--bg-alt:#181108;--ink:#FFF5DE;--ink-2:#D8C6A1;--ink-3:#B7A27C;--accent-ink:#FFD166;--link:#FFD166;--th-ink:#FFD166;--focus:#FFD166;
   --glass-border:rgba(255,218,145,.48);--line:rgba(255,240,197,.14);--line-strong:rgba(255,240,197,.36);
   --hdr-bg:#181108;--th-bg:rgba(255,209,102,.14);--field:#181108;
-  --lum-glass-1:rgba(222,165,75,.11);--lum-glass-2:rgba(222,165,75,.17);--lum-glass-3:rgba(33,23,12,.95);
+  --lum-glass-1:rgba(232,176,84,.16);--lum-glass-2:rgba(232,176,84,.26);--lum-glass-3:rgba(33,23,12,.95);
   --lum-hdr:rgba(24,17,8,.74);--lum-nav:rgba(16,12,7,.62);
-  --lum-top:rgba(255,240,197,.34);--lum-tint:rgba(255,209,102,.20);--lum-edge:rgba(255,218,145,.50);--lum-edge-hi:rgba(255,228,160,.90);
+  --lum-top:rgba(255,240,197,.46);--lum-tint:rgba(255,209,102,.30);--lum-edge:rgba(255,224,160,.66);--lum-edge-hi:rgba(255,232,170,.96);
   --lum-glow:rgba(255,209,102,.42);--lum-cta-glow:rgba(232,160,64,.30);--lum-pill-hi:rgba(255,240,210,.10);--tech-grid:rgba(255,209,102,.065);
   --sh-1:0 1px 0 rgba(255,240,210,.07) inset,0 1px 2px rgba(0,0,0,.35),0 12px 28px -14px rgba(0,0,0,.7);
-  --sh-2:0 1px 0 rgba(255,240,210,.09) inset,0 0 0 1px rgba(232,160,64,.26),0 2px 4px rgba(0,0,0,.35),0 26px 48px -18px rgba(0,0,0,.8),0 0 34px -12px rgba(232,160,64,.40);
+  --sh-2:0 1px 0 rgba(255,240,210,.09) inset,0 0 0 1px rgba(232,160,64,.26),0 2px 4px rgba(0,0,0,.35),0 26px 48px -18px rgba(0,0,0,.8);
   --ch-glow-bg:radial-gradient(ellipse 70% 38% at 50% -8%,rgba(255,209,102,.11),transparent 72%);
-  --ch-streak:rgba(255,240,197,.13);--ch-sheen:rgba(255,240,197,.22);
-  --ch-shadow:inset 0 1px 0 rgba(255,240,197,.40),inset 0 0 0 1px rgba(255,209,102,.10),0 0 0 1px rgba(255,218,145,.18),0 20px 42px -24px rgba(0,0,0,.78),0 0 42px -16px rgba(255,209,102,.50);
-  --ch-shadow-hi:inset 0 1px 0 rgba(255,240,197,.55),0 0 0 1px rgba(255,228,160,.62),0 28px 52px -24px rgba(0,0,0,.85),0 0 56px -10px rgba(255,209,102,.70);
+  --ch-streak:rgba(255,240,197,.10);--ch-sheen:rgba(255,240,197,.30);
+  --ch-shadow:inset 0 1px 0 rgba(255,240,197,.55),inset 0 0 26px -4px rgba(255,209,102,.50),inset 0 0 0 1px rgba(255,224,160,.14),0 16px 30px -22px rgba(0,0,0,.75);
+  --ch-shadow-hi:inset 0 1px 0 rgba(255,244,214,.70),inset 0 0 38px -4px rgba(255,209,102,.72),inset 0 0 0 1px rgba(255,232,170,.30),0 20px 36px -22px rgba(0,0,0,.8);
   --ch-btn-bg:linear-gradient(180deg,#FFE4A0,#F5B942 55%,#DFA13B);--ch-btn-bg-hi:linear-gradient(180deg,#FFEDB9,#FFCB5E 55%,#EAB04B);
-  --ch-btn-ink:#241706;--ch-btn-edge:#FFE4A0;--ch-sec-bg:rgba(222,165,75,.10);--ch-sec-bg-hi:rgba(255,209,102,.22);
+  --ch-btn-glow:rgba(255,255,255,.60);--ch-btn-ink:#241706;--ch-btn-edge:#FFE4A0;--ch-sec-bg:rgba(232,176,84,.16);--ch-sec-bg-hi:rgba(255,209,102,.30);
   --ch-row-hi:linear-gradient(90deg,rgba(255,209,102,.22),rgba(255,209,102,.06));--ch-ring:0 0 0 3px rgba(255,209,102,.40),0 0 20px -6px rgba(255,209,102,.7);
 }}
 
@@ -369,23 +369,23 @@ body{background:transparent}
 .btn{gap:.4rem;padding:.5rem 1rem;background-size:260% 100%,100% 100%,100% 100%;background-position:-130% 0,0 0,0 0;background-repeat:no-repeat;transition:background-position .7s ease,box-shadow var(--lx-t),transform var(--lx-t),border-color var(--lx-t),background-color var(--lx-t)}
 .btn:not(.o):not(.danger){color:var(--ch-btn-ink);border-color:var(--ch-btn-edge);
   background-image:linear-gradient(115deg,transparent 36%,var(--ch-sheen) 50%,transparent 64%),linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,0) 52%),var(--ch-btn-bg);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -1px 0 rgba(141,97,37,.35),0 0 20px -5px var(--lum-glow),0 8px 18px -10px rgba(111,76,29,.7)}
-.btn:not(.o):not(.danger):not(:disabled):not([aria-disabled=true]):hover{background-position:130% 0,0 0,0 0;background-image:linear-gradient(115deg,transparent 36%,var(--ch-sheen) 50%,transparent 64%),linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,0) 52%),var(--ch-btn-bg-hi);box-shadow:inset 0 1px 0 rgba(255,255,255,.8),0 0 0 1px var(--lum-edge-hi),0 0 36px -2px var(--lum-glow),0 14px 28px -12px rgba(111,76,29,.8)}
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.75),inset 0 -1px 0 rgba(141,97,37,.35),inset 0 0 16px -2px var(--ch-btn-glow),0 8px 16px -12px rgba(111,76,29,.7)}
+.btn:not(.o):not(.danger):not(:disabled):not([aria-disabled=true]):hover{background-position:130% 0,0 0,0 0;background-image:linear-gradient(115deg,transparent 36%,var(--ch-sheen) 50%,transparent 64%),linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,0) 52%),var(--ch-btn-bg-hi);box-shadow:inset 0 1px 0 rgba(255,255,255,.85),inset 0 0 0 1px var(--lum-edge-hi),inset 0 0 24px -2px var(--ch-btn-glow),0 10px 20px -12px rgba(111,76,29,.8)}
 .btn:not(:disabled):not([aria-disabled=true]):active{transform:translateY(1px);filter:saturate(1.08)}
-.btn.o{background-image:none;background-color:var(--ch-sec-bg);border-color:var(--lum-edge);color:var(--ink);box-shadow:0 0 16px -8px var(--lum-glow)}
-.btn.o:not(:disabled):not([aria-disabled=true]):hover{background-color:var(--ch-sec-bg-hi);border-color:var(--lum-edge-hi);box-shadow:0 0 0 1px var(--lum-edge-hi),0 0 26px -4px var(--lum-glow)}
+.btn.o{background-image:none;background-color:var(--ch-sec-bg);border-color:var(--lum-edge);color:var(--ink);box-shadow:inset 0 0 14px -4px var(--ch-btn-glow)}
+.btn.o:not(:disabled):not([aria-disabled=true]):hover{background-color:var(--ch-sec-bg-hi);border-color:var(--lum-edge-hi);box-shadow:inset 0 0 0 1px var(--lum-edge-hi),inset 0 0 22px -3px var(--ch-btn-glow)}
 .btn:disabled,.btn[aria-disabled=true]{opacity:.5;filter:grayscale(.35);box-shadow:none;cursor:not-allowed}
 .btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .btn.s{min-height:2rem;padding:.3rem .75rem}
 @media(pointer:coarse){.btn.s{min-height:2.75rem}}
 input:focus,select:focus,textarea:focus,.sel-trig:focus,.sel-trig[aria-expanded=true]{box-shadow:var(--ch-ring)}
 input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{box-shadow:none}
-:root .tag{box-shadow:inset 0 1px 0 var(--lum-pill-hi),0 0 14px -4px currentColor}
+:root .tag{box-shadow:inset 0 1px 0 var(--lum-pill-hi),inset 0 0 10px -3px currentColor}
 
 /* ---------- overlays ---------- */
 dialog{background:linear-gradient(180deg,var(--lum-top),transparent 5rem),var(--lum-glass-3);border-color:var(--lum-edge-hi)}
 .sel-pop{border-color:var(--lum-edge)}
-#toast{box-shadow:var(--sh-3),0 0 24px -8px var(--lum-glow)}
+#toast{box-shadow:var(--sh-3)}
 @keyframes lum-pop{from{opacity:.0;transform:translateY(.6rem)}}
 @media(prefers-reduced-motion:no-preference){dialog[open]{animation:lum-pop .3s cubic-bezier(.2,.8,.2,1)}}
 
@@ -410,7 +410,7 @@ dialog{background:linear-gradient(180deg,var(--lum-top),transparent 5rem),var(--
 @keyframes lum-drift{from{transform:translate3d(-1.5%,0,0);opacity:.85}to{transform:translate3d(1.5%,-1%,0) scale(1.05);opacity:1}}
 @media(prefers-reduced-motion:no-preference){:root .deck::before{animation:lx-hero 15s ease-in-out infinite alternate}:root .deck-glow{animation:lum-drift var(--lum-ambient) ease-in-out infinite alternate}}
 :root{--br:linear-gradient(rgba(var(--lx-g),.95),rgba(var(--lx-g),.95))}
-:root .telemetry{border-color:rgba(var(--lx-g),.55);background-image:var(--br),var(--br),var(--br),var(--br),var(--br),var(--br),var(--br),var(--br);background-size:16px 2px,2px 16px,16px 2px,2px 16px,16px 2px,2px 16px,16px 2px,2px 16px;background-position:left top,left top,right top,right top,left bottom,left bottom,right bottom,right bottom;background-repeat:no-repeat;box-shadow:inset 0 1px 0 rgba(245,230,192,.18),0 0 56px -10px rgba(var(--lx-g),.8)}
+:root .telemetry{border-color:rgba(var(--lx-g),.55);background-image:var(--br),var(--br),var(--br),var(--br),var(--br),var(--br),var(--br),var(--br);background-size:16px 2px,2px 16px,16px 2px,2px 16px,16px 2px,2px 16px,16px 2px,2px 16px;background-position:left top,left top,right top,right top,left bottom,left bottom,right bottom,right bottom;background-repeat:no-repeat;box-shadow:inset 0 1px 0 rgba(245,230,192,.18),inset 0 0 40px -10px rgba(var(--lx-g),.7)}
 
 /* ---------- storefront cards ---------- */
 :root .pc-media{background:linear-gradient(115deg,transparent 38%,var(--ch-sheen) 50%,transparent 62%) -160% 0/260% 100% no-repeat,radial-gradient(ellipse 80% 120% at 100% 0,var(--lum-tint),transparent 62%),linear-gradient(180deg,var(--lum-top),transparent 70%),var(--pimg-bg),repeating-linear-gradient(0deg,transparent 0 .7rem,var(--line) .7rem calc(.7rem + 1px));transition:background-position .9s ease}
@@ -427,7 +427,7 @@ dialog{background:linear-gradient(180deg,var(--lum-top),transparent 5rem),var(--
 :root .sec-hd::after{content:'';position:absolute;left:0;right:0;bottom:calc(var(--sp-6) / -2);height:1px;pointer-events:none;background:linear-gradient(90deg,var(--lum-edge-hi),transparent 45%)}
 :root footer{background:radial-gradient(ellipse 60% 80% at 15% 0,rgba(232,160,64,.14),transparent 65%),radial-gradient(ellipse 50% 60% at 100% 100%,rgba(74,124,63,.12),transparent 70%),var(--ftr-bg)}
 :root .fbot{border-top:0;background:linear-gradient(90deg,transparent,var(--deck-line),transparent) top/100% 1px no-repeat}
-:root .fcta{position:relative;isolation:isolate;border-color:var(--lum-edge-hi);box-shadow:0 0 40px -16px var(--lum-glow)}
+:root .fcta{position:relative;isolation:isolate;border-color:var(--lum-edge-hi);box-shadow:inset 0 0 40px -14px var(--lum-glow)}
 :root .fcta::before{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;opacity:.6;background:radial-gradient(ellipse 60% 120% at 85% 0,var(--lum-cta-glow),transparent 65%)}
 @keyframes lum-breathe{from{opacity:.25}to{opacity:.85}}
 @media(prefers-reduced-motion:no-preference){:root .fcta::before,:root .sec-feature::before{animation:lum-breathe 12s ease-in-out infinite alternate}}
@@ -435,7 +435,7 @@ dialog{background:linear-gradient(180deg,var(--lum-top),transparent 5rem),var(--
 /* ---------- travelling light along the edge of featured surfaces (hover only on product cards) ---------- */
 @keyframes lx-spin{to{--lx-ang:360deg}}
 .dom.lg::before,.card.pc:hover::before,:root .sec-feature::after,:root .fcta::after{content:'';position:absolute;inset:0;padding:1px;border-radius:inherit;pointer-events:none;background:conic-gradient(from var(--lx-ang),transparent 0 58%,rgba(var(--lx-g),.95) 78%,rgba(255,244,214,.95) 85%,transparent 93%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
-@keyframes lx-cta{from{box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 16px -4px var(--lum-glow)}to{box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 34px -2px var(--lum-glow),0 0 0 4px rgba(var(--lx-g),.18)}}
+@keyframes lx-cta{from{box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 0 10px -2px var(--ch-btn-glow)}to{box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 0 24px -2px var(--ch-btn-glow)}}
 @media(prefers-reduced-motion:no-preference){
   .dom.lg::before,.card.pc:hover::before,:root .sec-feature::after,:root .fcta::after{animation:lx-spin 7s linear infinite}
   :root .deck .btn:not(.o):not(:disabled),:root .fcta .btn:not(.o):not(:disabled),:root .act-quote{animation:lx-cta 3.6s ease-in-out infinite alternate}
