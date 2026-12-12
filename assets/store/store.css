@@ -455,6 +455,16 @@ dialog{background:linear-gradient(180deg,var(--lum-top),transparent 5rem),var(--
 @media(max-width:63.99rem){:root .mega{background:var(--glass-inner);-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media(max-width:47.99rem){.card,.stat,.filters,.glass,.tile,.panel{box-shadow:inset 0 1px 0 var(--lum-top),0 10px 22px -16px rgba(60,40,10,.5)}}
 @media(prefers-reduced-motion:reduce){.card.pc:hover{transform:none}}
+
+/* =====================================================================
+   ROUND 3 — storefront: one step smaller type scale (matches the consoles), card step numbers never
+   overlap the headings, two-line brand lockup
+   ===================================================================== */
+html{font-size:93.75%}
+:root .card.path{padding-top:2.9rem}
+:root .card.path .step{top:1rem;left:var(--sp-5);line-height:1}
+.brand b{font:700 1.3rem/1.05 var(--serif);letter-spacing:.01em}
+.brand small{margin-top:.25rem;font-size:.62rem;font-weight:800;letter-spacing:.2em}
 /*@BASE:END*/
 
 /* =====================================================================

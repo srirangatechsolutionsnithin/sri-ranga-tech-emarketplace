@@ -455,6 +455,16 @@ dialog{background:linear-gradient(180deg,var(--lum-top),transparent 5rem),var(--
 @media(max-width:63.99rem){:root .mega{background:var(--glass-inner);-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media(max-width:47.99rem){.card,.stat,.filters,.glass,.tile,.panel{box-shadow:inset 0 1px 0 var(--lum-top),0 10px 22px -16px rgba(60,40,10,.5)}}
 @media(prefers-reduced-motion:reduce){.card.pc:hover{transform:none}}
+
+/* =====================================================================
+   ROUND 3 — storefront: one step smaller type scale (matches the consoles), card step numbers never
+   overlap the headings, two-line brand lockup
+   ===================================================================== */
+html{font-size:93.75%}
+:root .card.path{padding-top:2.9rem}
+:root .card.path .step{top:1rem;left:var(--sp-5);line-height:1}
+.brand b{font:700 1.3rem/1.05 var(--serif);letter-spacing:.01em}
+.brand small{margin-top:.25rem;font-size:.62rem;font-weight:800;letter-spacing:.2em}
 /*@BASE:END*/
 /* =====================================================================
    CUSTOMER WORKSPACE  (/account): dark sidebar, content column, split sign-in
@@ -1134,6 +1144,105 @@ td.num,td.r,th.num,th.r{text-align:right}
   .tw table[data-stack] td{grid-template-columns:minmax(5.5rem,38%) minmax(0,1fr);border-right:0;padding:.55rem .85rem!important}
   .tw table[data-stack] td:first-child{display:grid}
 }
+
+/* =====================================================================
+   ROUND 3 — screenshot fixes: KPI figures never clip, ruled-on-hover tables, aligned actions,
+   key-value strips, sectioned forms and dialogs, notification cards, two-line brand
+   ===================================================================== */
+
+/* ---------- KPI tiles: figure scales to the tile, label and figure separated by a rule ---------- */
+.tile,#view>.grid.ov .tile{container-type:inline-size;min-width:0;overflow:hidden}
+.tile b,#view>.grid.ov .tile b{font-size:clamp(1.05rem,12.5cqi,1.65rem);padding-top:.55rem;border-top:1px solid var(--line);overflow:hidden;text-overflow:clip}
+.tile span,#view>.grid.ov .tile span{padding-bottom:.1rem}
+
+/* ---------- tables: no standing column gridlines; a thin rule appears only on the hovered row ---------- */
+th+th,td+td{border-left:1px solid transparent}
+tbody tr>td+td,tr>th+th{transition:border-color .15s ease}
+tbody tr:hover>td+td{border-left-color:var(--line)}
+tbody tr:hover>td:first-child+td{border-left-color:var(--line)}
+
+/* ---------- row actions: equal-width, left aligned, never squeezed or vertical ---------- */
+.tw td .btn,.tw td button{white-space:nowrap}
+.tw td:has(>.btn+.btn){min-width:7.5rem}
+.tw td:has(>.btn+.btn)>.btn{display:flex;width:100%;margin:0 0 .4rem}
+.tw td:has(>.btn+.btn)>.btn:last-child{margin-bottom:0}
+.tw td:last-child>.btn:only-child{display:flex;width:100%;min-width:4.5rem}
+.tw td>.pill+.row,.tw td>.pill+select,.tw td>.pill+.sel,.tw td>.pill+.btn{margin-top:.55rem;margin-left:0}
+.tw td>.pill+.btn{display:flex;width:fit-content}
+.tw td .row select,.tw td .row .sel{flex:1 1 100%;min-width:0;width:100%}
+.tw td .row .btn{flex:0 0 auto}
+
+/* stacked record cards: footer action row fills the card width */
+.tw table[data-stack] td:last-child:has(.btn,.row){display:flex!important;flex-wrap:wrap;gap:.5rem;padding:.7rem .9rem!important}
+.tw table[data-stack] td:last-child:has(.btn,.row)>.btn,.tw table[data-stack] td:last-child:has(.btn,.row) .row>.btn{flex:1 1 9rem;display:flex;width:auto;min-width:0;margin:0;justify-content:center;white-space:nowrap}
+.tw table[data-stack] td:last-child:has(.btn,.row) .row{display:flex;flex:1 1 100%;gap:.5rem}
+.tw table[data-stack] td:has(>.btn+.btn)>.btn{width:auto;margin:0}
+@media(max-width:700px){
+  .tw table[data-stack] td:last-child:has(.btn,.row){display:flex!important}
+  .tw table[data-stack] td:last-child:has(.btn,.row)>.btn{flex:1 1 100%}
+}
+
+/* ---------- key-value strip: label above, value below, ruled cells ---------- */
+.stat-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));margin:0;padding:0;border-bottom:1px solid var(--line)}
+.stat-strip>div{display:flex;flex-direction:column;gap:.3rem;padding:.8rem 1.25rem;border-left:1px solid var(--line);min-width:0}
+.stat-strip>div:first-child{border-left:0}
+.stat-strip dt{font-size:.62rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+.stat-strip dd{margin:0;font-size:1rem;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.stat-strip dd small{display:block;margin-top:.15rem;font-size:.72rem;font-weight:500;color:var(--ink-3)}
+.panel.tw>.stat-strip+table,.panel.tw>.stat-strip+.tw{margin-top:0}
+
+/* ---------- dialogs: sections with clear headings, fitted columns (no empty space) ---------- */
+.dl-sec{margin-top:var(--sp-4);padding:var(--sp-4);border:1px solid var(--line);border-radius:var(--r-md);background:var(--glass-inner)}
+.dl-sec>h4,.cd-sec>h4{margin:0 0 var(--sp-3);padding-bottom:.55rem;border-bottom:1px solid var(--line);font:700 .68rem/1.2 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+.dl-sec .kv>div{grid-template-columns:7.5rem minmax(0,1fr)}
+.dl-sec .form{margin-top:0}
+.dl-sec .form+.row,.dl-sec .tw+.form,.dl-sec .tw+.form+.row{margin-top:var(--sp-3)}
+.dl-sec .tw{margin-top:0}
+.dl-sec .tw+.form{margin-top:var(--sp-4);padding-top:var(--sp-4);border-top:1px dashed var(--line)}
+.cd-grid{display:block;columns:19rem 2;column-gap:var(--sp-4)}
+.cd-grid>.cd-sec{break-inside:avoid;margin:0 0 var(--sp-4)}
+.cd-sec>h4{margin-bottom:var(--sp-2)}
+dialog .cd-hd{margin-bottom:var(--sp-4)}
+
+/* ---------- sectioned form (network assessment) ---------- */
+.as-form{display:grid;gap:var(--sp-4)}
+.fs{margin:0;padding:0;min-width:0;border:1px solid var(--line);border-radius:var(--r-md);background:var(--glass-inner);overflow:hidden}
+.fs>legend{float:left;width:100%;display:flex;align-items:center;gap:.75rem;margin:0;padding:.8rem 1.1rem;background:var(--th-bg);border-bottom:1px solid var(--line)}
+.fs>legend+*{clear:both}
+.fs-n{flex:none;display:grid;place-items:center;width:1.6rem;height:1.6rem;border-radius:50%;background:linear-gradient(180deg,var(--saffron-light,#F0C060),var(--saffron,#D4811A));color:#2a1a05;font:700 .75rem/1 var(--sans)}
+.fs-t{text-transform:none;letter-spacing:0;display:flex;flex-direction:column;gap:.1rem;font:700 .92rem/1.25 var(--sans);color:var(--ink)}
+.fs-t small{font-weight:500;font-size:.74rem;color:var(--ink-3)}
+.fs-body{padding:1rem 1.1rem 1.15rem;margin:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:1rem 1.1rem}
+.fs-body>label:has(textarea){grid-column:1/-1}
+.as-actions{padding-top:var(--sp-2)}
+
+/* ---------- notifications ---------- */
+.nt{padding:0;overflow:hidden}
+.nt-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.35rem 1rem;padding:.85rem 1.25rem;background:var(--th-bg);border-bottom:1px solid var(--line)}
+.nt-h h3{margin:0;font-size:1rem;display:flex;align-items:center;gap:.6rem}
+.nt-when{font-size:.74rem;font-weight:600;color:var(--ink-3);padding:.15rem .6rem;border:1px solid var(--line);border-radius:999px;white-space:nowrap}
+.nt-b{padding:.95rem 1.25rem .35rem}
+.nt-b p{margin:0 0 .5rem;color:var(--ink-2)}
+.nt-kv{margin:.35rem 1.25rem .9rem;border:1px solid var(--line);border-radius:var(--r-sm);overflow:hidden}
+.nt-kv>div{grid-template-columns:8rem minmax(0,1fr);padding:.55rem .9rem;border-top:1px solid var(--line)}
+.nt-kv>div:first-child{border-top:0}
+.nt-f{padding:.75rem 1.25rem;border-top:1px solid var(--line);background:color-mix(in srgb,var(--th-bg) 35%,transparent)}
+.nt-new{border-color:var(--lum-edge-hi)}
+@media(max-width:700px){.nt-f .btn{width:100%}.nt-kv>div{grid-template-columns:minmax(0,1fr)}}
+
+/* ---------- panel intro line inside table panels + spacing above a table that follows controls ---------- */
+.panel.tw>.row+table,.panel.tw>.row+.tw,.glass.panel>.row+.tw{margin-top:var(--sp-4)}
+.panel>.form+.row,.panel>.form+.tw{margin-top:var(--sp-4)}
+
+/* ---------- brand: two-line lockup  "Sri Ranga" / "Tech eMarket" ---------- */
+.side .brand b{font:700 1.3rem/1.05 var(--serif);letter-spacing:.01em}
+.side .brand small{margin-top:.3rem;font:800 .62rem/1 var(--sans);letter-spacing:.2em}
+/* audit: space between the search/verify buttons and the results table */
+#t-sf{margin-bottom:var(--sp-4);align-items:flex-end}
+#t-vr:empty{display:none}
+#t-vr,#t-res{margin-top:var(--sp-5)}
+.panel>form.row+*{margin-top:var(--sp-5)}
+@media(max-width:700px){.stat-strip>div:nth-child(odd){border-left:0}.stat-strip>div{border-top:1px solid var(--line)}.stat-strip>div:nth-child(-n+2){border-top:0}}
 /*@APP:END*/
 
 /* unread count on the Notifications tab */
