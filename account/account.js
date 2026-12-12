@@ -225,7 +225,7 @@ async function boot() {
     me = await api('GET', '/me');
     if (me.role !== 'customer') { location.replace('/admin/'); return; } // staff belong in the admin dashboard (same session, same origin)
     csrf = me.csrfToken; $('#auth').hidden = true; $('#app').hidden = false; $('#who').textContent = me.organisation || me.email;
-    $('#nav').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-tab="${k}">${v}</button>`).join(''); if (sessionStorage.getItem('sr_next') === 'new') { sessionStorage.removeItem('sr_next'); tab = 'new'; } go(tab);
+    $('#nav').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-tab="${k}">${v}</button>`).join(''); if (sessionStorage.getItem('sr_next') === 'new') { sessionStorage.removeItem('sr_next'); tab = 'new'; } go(tab); window.askJoin?.();
   } catch { showAuth(); }
 }
 async function start() {

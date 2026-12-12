@@ -503,11 +503,11 @@ export function createApp() {
     res.json({ items: view.filter(i => i.available), rejected: view.filter(i => !i.available).map(({ sku, qty, reason }) => ({ sku, qty, reason })) });
   }));
   const rfqFull = async (where, p) => { const r = (await pool.query(`SELECT * FROM rfqs WHERE ${where}`, p)).rows[0]; if (r) r.items = (await pool.query('SELECT i.sku,i.qty,p.name,p.list_price_paise FROM rfq_items i JOIN products p USING(sku) WHERE rfq_id=$1', [r.id])).rows; return r; };
-  app.get(`${V}/rfqs`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT id,number,status,created_at FROM rfqs WHERE user_id = ANY($1::uuid[]) ORDER BY created_at DESC LIMIT 100', [await scoped(req, 'rfq:read')])).rows })));
+  app.get(`${V}/rfqs`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT id,number,status,created_at FROM rfqs WHERE user_id = ANY($1::uuid[]) AND org_row_visible(user_id, created_at, $1::uuid[]) ORDER BY created_at DESC LIMIT 100', [await scoped(req, 'rfq:read')])).rows })));
   app.get(`${V}/rfqs/:id`, auth, ah(async (req, res) => { // object-level authorisation: owner or permitted staff; otherwise indistinguishable 404
     if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
     const staff = can(req.user.role, 'rfq:read');
-    const r = await rfqFull(staff ? 'id=$1' : 'id=$1 AND user_id = ANY($2::uuid[])', staff ? [req.params.id] : [req.params.id, await scoped(req, 'rfq:read')]);
+    const r = await rfqFull(staff ? 'id=$1' : 'id=$1 AND user_id = ANY($2::uuid[]) AND org_row_visible(user_id, created_at, $2::uuid[])', staff ? [req.params.id] : [req.params.id, await scoped(req, 'rfq:read')]);
     if (!r) return fail(res, 404, 'not_found');
     const h = (await pool.query('SELECT h.to_status,h.created_at,h.note,u.email FROM rfq_status_history h LEFT JOIN users u ON u.id=h.actor WHERE h.rfq_id=$1 ORDER BY h.id', [r.id])).rows;
     r.history = [{ status: 'submitted', at: r.created_at }, ...h.map(x => staff ? { status: x.to_status, at: x.created_at, by: x.email, note: x.note } : { status: x.to_status, at: x.created_at })]; // customers never receive staff names or internal notes
@@ -554,13 +554,13 @@ export function createApp() {
     if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
     const r = await tx(async c => {
       const q = (await c.query(`UPDATE quotations SET status='sent' WHERE id=$1 AND status='draft' RETURNING number, rfq_id`, [req.params.id])).rows[0]; if (!q) return false;
-      const u = (await c.query('SELECT u.email,u.id uid FROM rfqs r JOIN users u ON u.id=r.user_id WHERE r.id=$1', [q.rfq_id])).rows[0];
-      await fanMail(c, u.uid, 'quotation:read', { to: u.email, subject: `Quotation ${q.number}`, body: 'Your quotation is ready. Sign in to review and accept it.', link: `${config.publicUrl}/account/#quotes` }); await audit(c, req.user.id, 'quotation.send', 'quotation', req.params.id); return true;
+      const u = (await c.query('SELECT r.created_at,u.email,u.id uid FROM rfqs r JOIN users u ON u.id=r.user_id WHERE r.id=$1', [q.rfq_id])).rows[0];
+      await fanMail(c, u.uid, 'quotation:read', { to: u.email, subject: `Quotation ${q.number}`, body: 'Your quotation is ready. Sign in to review and accept it.', link: `${config.publicUrl}/account/#quotes` }, u.created_at); await audit(c, req.user.id, 'quotation.send', 'quotation', req.params.id); return true;
     });
     r ? res.json({ ok: true }) : fail(res, 409, 'not_a_draft');
   }));
   const quoteFull = async (id, userId) => { // userId: null = staff view, otherwise the array of customer ids that may see it
-    const q = (await pool.query(`SELECT q.* FROM quotations q JOIN rfqs r ON r.id=q.rfq_id WHERE q.id=$1 ${userId ? `AND r.user_id = ANY($2::uuid[]) AND q.status<>'draft'` : ''}`, userId ? [id, userId] : [id])).rows[0];
+    const q = (await pool.query(`SELECT q.* FROM quotations q JOIN rfqs r ON r.id=q.rfq_id WHERE q.id=$1 ${userId ? `AND r.user_id = ANY($2::uuid[]) AND org_row_visible(r.user_id, r.created_at, $2::uuid[]) AND q.status<>'draft'` : ''}`, userId ? [id, userId] : [id])).rows[0];
     if (q) q.lines = (await pool.query('SELECT * FROM quotation_lines WHERE quotation_id=$1 ORDER BY line_no', [id])).rows; return q;
   };
   app.get(`${V}/quotations/:id`, auth, ah(async (req, res) => {
@@ -572,7 +572,7 @@ export function createApp() {
     if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
     if (!(await mayDo(req, 'quotation:write'))) return fail(res, 403, 'forbidden'); const owners = await scoped(req, 'quotation:write');
     const r = await tx(async c => {
-      const q = (await c.query(`SELECT q.* FROM quotations q JOIN rfqs r ON r.id=q.rfq_id WHERE q.id=$1 AND r.user_id = ANY($2::uuid[]) AND q.status='sent' FOR UPDATE OF q`, [req.params.id, owners])).rows[0];
+      const q = (await c.query(`SELECT q.* FROM quotations q JOIN rfqs r ON r.id=q.rfq_id WHERE q.id=$1 AND r.user_id = ANY($2::uuid[]) AND org_row_visible(r.user_id, r.created_at, $2::uuid[]) AND q.status='sent' FOR UPDATE OF q`, [req.params.id, owners])).rows[0];
       if (!q) return { code: 404 }; if (new Date(q.valid_until) < new Date(new Date().toDateString())) { await c.query(`UPDATE quotations SET status='expired' WHERE id=$1`, [q.id]); return { code: 409, error: 'expired' }; }
       if (b.decision === 'revise') { await c.query(`UPDATE quotations SET status='revision_requested', revision_note=$2, responded_at=now() WHERE id=$1`, [q.id, b.note]); await setRfqStatus(c, q.rfq_id, 'revision_requested', req.user.id, `Customer requested changes to ${q.number}`); await audit(c, req.user.id, 'quotation.revise', 'quotation', q.id); return { code: 200, body: { status: 'revision_requested' } }; }
       if (b.decision === 'reject') { await c.query(`UPDATE quotations SET status='rejected', responded_at=now() WHERE id=$1`, [q.id]); await setRfqStatus(c, q.rfq_id, 'rejected', req.user.id, `Customer rejected ${q.number}`); await audit(c, req.user.id, 'quotation.reject', 'quotation', q.id); return { code: 200, body: { status: 'rejected' } }; }
@@ -583,10 +583,10 @@ export function createApp() {
     r.code === 200 ? res.json(r.body) : fail(res, r.code, r.error ?? 'not_found');
   }));
 
-  app.get(`${V}/quotations`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT q.id,q.number,q.status,q.total_paise,q.valid_until,r.number rfq_number FROM quotations q JOIN rfqs r ON r.id=q.rfq_id WHERE r.user_id = ANY($1::uuid[]) AND q.status<>'draft' ORDER BY q.created_at DESC LIMIT 100`, [await scoped(req, 'quotation:read')])).rows })));
+  app.get(`${V}/quotations`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT q.id,q.number,q.status,q.total_paise,q.valid_until,r.number rfq_number FROM quotations q JOIN rfqs r ON r.id=q.rfq_id WHERE r.user_id = ANY($1::uuid[]) AND org_row_visible(r.user_id, r.created_at, $1::uuid[]) AND q.status<>'draft' ORDER BY q.created_at DESC LIMIT 100`, [await scoped(req, 'quotation:read')])).rows })));
 
   // ---------- Orders ----------
-  app.get(`${V}/orders`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT o.id,o.status,o.payment_status,o.total_paise,o.created_at,o.carrier,o.tracking_number,o.expected_dispatch_date::text expected_dispatch_date,o.expected_delivery_date::text expected_delivery_date,i.id invoice_id,i.number invoice_number,po.file_id po_file_id,po.po_number FROM orders o LEFT JOIN invoices i ON i.order_id=o.id LEFT JOIN LATERAL (SELECT d.file_id,d.po_number FROM order_documents d WHERE d.order_id=o.id ORDER BY d.created_at DESC LIMIT 1) po ON true WHERE o.user_id = ANY($1::uuid[]) ORDER BY o.created_at DESC LIMIT 100', [await scoped(req, 'order:read')])).rows })));
+  app.get(`${V}/orders`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT o.id,o.status,o.payment_status,o.total_paise,o.created_at,o.carrier,o.tracking_number,o.expected_dispatch_date::text expected_dispatch_date,o.expected_delivery_date::text expected_delivery_date,i.id invoice_id,i.number invoice_number,po.file_id po_file_id,po.po_number FROM orders o LEFT JOIN invoices i ON i.order_id=o.id LEFT JOIN LATERAL (SELECT d.file_id,d.po_number FROM order_documents d WHERE d.order_id=o.id ORDER BY d.created_at DESC LIMIT 1) po ON true WHERE o.user_id = ANY($1::uuid[]) AND org_row_visible(o.user_id, o.created_at, $1::uuid[]) ORDER BY o.created_at DESC LIMIT 100', [await scoped(req, 'order:read')])).rows })));
   app.get(`${V}/admin/orders`, need('order:read'), ah(async (req, res) => {
     const rows = (await pool.query('SELECT o.*,u.organisation,i.id invoice_id,i.number invoice_number,po.file_id po_file_id,po.po_number FROM orders o JOIN users u ON u.id=o.user_id LEFT JOIN invoices i ON i.order_id=o.id LEFT JOIN LATERAL (SELECT d.file_id,d.po_number FROM order_documents d WHERE d.order_id=o.id ORDER BY d.created_at DESC LIMIT 1) po ON true ORDER BY o.created_at DESC LIMIT 200')).rows;
     if (req.query.format === 'csv') { // register of orders for accounts; the same rows and fields the screen has (no supplier cost or margin)
@@ -598,7 +598,7 @@ export function createApp() {
   }));
   // ---------- Online payment (Razorpay) ----------
   app.get(`${V}/payments/config`, (_q, res) => res.json({ enabled: payOn(), provider: payOn() ? 'razorpay' : null }));
-  const ownOrder = async (id, ids) => (await pool.query('SELECT * FROM orders WHERE id=$1 AND user_id = ANY($2::uuid[])', [id, ids])).rows[0];
+  const ownOrder = async (id, ids) => (await pool.query('SELECT * FROM orders WHERE id=$1 AND user_id = ANY($2::uuid[]) AND org_row_visible(user_id, created_at, $2::uuid[])', [id, ids])).rows[0];
   app.post(`${V}/orders/:id/pay`, auth, ah(async (req, res) => {
     if (!payOn()) return fail(res, 503, 'payments_not_configured'); if (!isId(req.params.id)) return fail(res, 404, 'not_found');
     if (!(await mayDo(req, 'order:pay'))) return fail(res, 403, 'forbidden');
@@ -653,11 +653,11 @@ export function createApp() {
   app.get(`${V}/files/:id`, auth, ah(async (req, res) => { // owner, or staff with the permission that matches the file's purpose
     if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const f = (await pool.query('SELECT * FROM files WHERE id=$1', [req.params.id])).rows[0]; if (!f) return fail(res, 404, 'not_found');
     let ok = f.owner_id === req.user.id;
-    if (!ok && f.kind === 'po') ok = can(req.user.role, 'order:read') || (await scoped(req, 'order:read')).includes(f.owner_id); // an organisation's purchase orders are visible to members whose role may see orders
+    if (!ok && f.kind === 'po') ok = can(req.user.role, 'order:read') || await (async () => { const ids = await scoped(req, 'order:read'); return ids.includes(f.owner_id) && (await pool.query('SELECT org_row_visible($1, $2, $3::uuid[]) v', [f.owner_id, f.created_at, ids])).rows[0].v; })(); // an organisation's purchase orders are visible to members whose role may see orders
     if (!ok && f.kind === 'datasheet') ok = can(req.user.role, 'product:read');
-    if (!ok && f.kind === 'requirement') ok = can(req.user.role, 'solution:read') || !!(await pool.query(`SELECT 1 FROM requirement_files rf JOIN requirements r ON r.id=rf.requirement_id WHERE rf.file_id=$1 AND rf.added_by = ANY($2::uuid[]) AND r.user_id = ANY($2::uuid[])`, [f.id, await scoped(req, 'rfq:read')])).rowCount; // evidence a customer uploaded stays visible to their organisation; staff need solution:read
-    if (!ok && f.kind === 'warranty_claim') ok = can(req.user.role, 'service:read') || !!(await pool.query('SELECT 1 FROM warranty_claim_files wf JOIN warranty_records w ON w.id=wf.warranty_id WHERE wf.file_id=$1 AND w.user_id = ANY($2::uuid[])', [f.id, await scoped(req, 'service:read', false)])).rowCount;
-    if (!ok && f.kind === 'ticket') ok = can(req.user.role, 'ticket:read') || !!(await pool.query('SELECT 1 FROM ticket_files tf JOIN tickets t ON t.id=tf.ticket_id WHERE tf.file_id=$1 AND t.user_id = ANY($2::uuid[])', [f.id, await scoped(req, 'ticket:read')])).rowCount;
+    if (!ok && f.kind === 'requirement') ok = can(req.user.role, 'solution:read') || !!(await pool.query(`SELECT 1 FROM requirement_files rf JOIN requirements r ON r.id=rf.requirement_id WHERE rf.file_id=$1 AND rf.added_by = ANY($2::uuid[]) AND r.user_id = ANY($2::uuid[]) AND org_row_visible(r.user_id, r.created_at, $2::uuid[])`, [f.id, await scoped(req, 'rfq:read')])).rowCount; // evidence a customer uploaded stays visible to their organisation; staff need solution:read
+    if (!ok && f.kind === 'warranty_claim') ok = can(req.user.role, 'service:read') || !!(await pool.query('SELECT 1 FROM warranty_claim_files wf JOIN warranty_records w ON w.id=wf.warranty_id WHERE wf.file_id=$1 AND w.user_id = ANY($2::uuid[]) AND org_row_visible(w.user_id, w.created_at, $2::uuid[])', [f.id, await scoped(req, 'service:read', false)])).rowCount;
+    if (!ok && f.kind === 'ticket') ok = can(req.user.role, 'ticket:read') || !!(await pool.query('SELECT 1 FROM ticket_files tf JOIN tickets t ON t.id=tf.ticket_id WHERE tf.file_id=$1 AND t.user_id = ANY($2::uuid[]) AND org_row_visible(t.user_id, t.created_at, $2::uuid[])', [f.id, await scoped(req, 'ticket:read')])).rowCount;
     ok ? await sendFile(res, f) : fail(res, 404, 'not_found');
   }));
 
@@ -665,7 +665,7 @@ export function createApp() {
   const msgZ = z.object({ body: z.string().trim().min(1).max(5000), file_id: z.string().uuid().optional() }).strict();
   const ticketAccess = async (req, id, write = false) => { // returns the ticket if the caller owns it or is permitted staff
     if (!isId(id)) return null; const staff = can(req.user.role, write ? 'ticket:write' : 'ticket:read');
-    return (await pool.query(`SELECT t.*,u.email,u.organisation FROM tickets t JOIN users u ON u.id=t.user_id WHERE t.id=$1 ${staff ? '' : 'AND t.user_id = ANY($2::uuid[])'}`, staff ? [id] : [id, await scoped(req, 'ticket:read')])).rows[0] ?? null;
+    return (await pool.query(`SELECT t.*,u.email,u.organisation FROM tickets t JOIN users u ON u.id=t.user_id WHERE t.id=$1 ${staff ? '' : 'AND t.user_id = ANY($2::uuid[]) AND org_row_visible(t.user_id, t.created_at, $2::uuid[])'}`, staff ? [id] : [id, await scoped(req, 'ticket:read')])).rows[0] ?? null;
   };
   const addMessage = async (c, t, user, staff, b) => {
     if (b.file_id && !(await c.query('SELECT 1 FROM ticket_files tf JOIN files f ON f.id=tf.file_id WHERE tf.file_id=$1 AND tf.ticket_id=$2 AND f.owner_id=$3', [b.file_id, t.id, user.id])).rowCount) return false;
@@ -684,7 +684,7 @@ export function createApp() {
       await email(c, config.supportEmail, `New support ticket ${number}`, `${b.subject}\n\nFrom: ${req.user.email}`, `${config.publicUrl}/admin/`); await audit(c, req.user.id, 'ticket.create', 'ticket', t.id, { number, category: b.category }); return t;
     }); res.status(201).json(r);
   }));
-  app.get(`${V}/tickets`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT id,number,subject,category,status,priority,created_at,updated_at FROM tickets WHERE user_id = ANY($1::uuid[]) ORDER BY updated_at DESC LIMIT 100', [await scoped(req, 'ticket:read')])).rows })));
+  app.get(`${V}/tickets`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT id,number,subject,category,status,priority,created_at,updated_at FROM tickets WHERE user_id = ANY($1::uuid[]) AND org_row_visible(user_id, created_at, $1::uuid[]) ORDER BY updated_at DESC LIMIT 100', [await scoped(req, 'ticket:read')])).rows })));
   const TK_STATUS = ['open', 'assigned', 'in_progress', 'pending_customer', 'waiting_supplier', 'resolved', 'closed'];
   // First-reply target, counted in calendar hours from when the ticket was raised: 8 h for high priority, 48 h for normal. Derived from the ticket and its messages, so it needs no stored timer.
   const SLA_HOURS = { high: 8, normal: 48 };
@@ -710,7 +710,7 @@ export function createApp() {
   app.post(`${V}/tickets/:id/messages`, auth, ah(async (req, res) => {
     const b = parse(msgZ, req.body, res); if (!b) return; const staff = can(req.user.role, 'ticket:write'), t = await ticketAccess(req, req.params.id, true); if (!t) return fail(res, 404, 'not_found'); // writing needs ownership or ticket:write; read-only roles cannot post
     if (t.status === 'closed') return fail(res, 409, 'ticket_closed');
-    const ok = await tx(async c => { const added = await addMessage(c, t, req.user, staff, b); if (added && staff) { await fanMail(c, t.user_id, 'ticket:read', { to: t.email, subject: `Update on ${t.number}`, body: `We replied to your support request "${t.subject}".`, link: `${config.publicUrl}/account/#tickets` }); await audit(c, req.user.id, 'ticket.reply', 'ticket', t.id); } return added; });
+    const ok = await tx(async c => { const added = await addMessage(c, t, req.user, staff, b); if (added && staff) { await fanMail(c, t.user_id, 'ticket:read', { to: t.email, subject: `Update on ${t.number}`, body: `We replied to your support request "${t.subject}".`, link: `${config.publicUrl}/account/#tickets` }, t.created_at); await audit(c, req.user.id, 'ticket.reply', 'ticket', t.id); } return added; });
     ok ? res.status(201).json({ ok: true }) : fail(res, 400, 'invalid_attachment');
   }));
   app.patch(`${V}/admin/tickets/:id`, need('ticket:write'), ah(async (req, res) => {
@@ -775,8 +775,8 @@ export function createApp() {
       e.gateway ? fail(res, 502, 'gateway_error') : (() => { throw e; })();
     }
   }));
-  const ownCn = async (id, user, ids) => (await pool.query(`SELECT n.*, i.number inv_number FROM credit_notes n JOIN invoices i ON i.id=n.invoice_id WHERE n.id=$1 ${can(user.role, 'credit_note:read') ? '' : 'AND i.user_id = ANY($2::uuid[])'}`, can(user.role, 'credit_note:read') ? [id] : [id, ids])).rows[0];
-  app.get(`${V}/credit-notes`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT n.id,n.number,n.issued_on,n.total_paise,i.number invoice_number FROM credit_notes n JOIN invoices i ON i.id=n.invoice_id WHERE i.user_id = ANY($1::uuid[]) ORDER BY n.created_at DESC LIMIT 100', [await scoped(req, 'invoice:read', false)])).rows })));
+  const ownCn = async (id, user, ids) => (await pool.query(`SELECT n.*, i.number inv_number FROM credit_notes n JOIN invoices i ON i.id=n.invoice_id WHERE n.id=$1 ${can(user.role, 'credit_note:read') ? '' : 'AND i.user_id = ANY($2::uuid[]) AND org_row_visible(i.user_id, i.created_at, $2::uuid[])'}`, can(user.role, 'credit_note:read') ? [id] : [id, ids])).rows[0];
+  app.get(`${V}/credit-notes`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT n.id,n.number,n.issued_on,n.total_paise,i.number invoice_number FROM credit_notes n JOIN invoices i ON i.id=n.invoice_id WHERE i.user_id = ANY($1::uuid[]) AND org_row_visible(i.user_id, i.created_at, $1::uuid[]) ORDER BY n.created_at DESC LIMIT 100', [await scoped(req, 'invoice:read', false)])).rows })));
   app.get(`${V}/credit-notes/:id/pdf`, auth, ah(async (req, res) => {
     if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const cn = await ownCn(req.params.id, req.user, await scoped(req, 'invoice:read', false)); if (!cn) return fail(res, 404, 'not_found');
     const [lines, inv] = await Promise.all([pool.query('SELECT * FROM credit_note_lines WHERE credit_note_id=$1 ORDER BY line_no', [cn.id]), invFull(cn.invoice_id, null)]);
@@ -1171,7 +1171,7 @@ export function createApp() {
     const b = parse(z.object({ description: z.string().trim().min(10).max(1000) }).strict(), req.body, res); if (!b) return;
     if (!(await mayDo(req, 'service:write'))) return fail(res, 403, 'forbidden'); const owners = await scoped(req, 'service:read', false);
     const r = await tx(async c => {
-      const w = (await c.query(`SELECT id,product_name,serial_number,claim_status,(warranty_end >= (now() AT TIME ZONE 'Asia/Kolkata')::date) running FROM warranty_records WHERE id=$1 AND user_id = ANY($2::uuid[]) FOR UPDATE`, [req.params.id, owners])).rows[0];
+      const w = (await c.query(`SELECT id,product_name,serial_number,claim_status,(warranty_end >= (now() AT TIME ZONE 'Asia/Kolkata')::date) running FROM warranty_records WHERE id=$1 AND user_id = ANY($2::uuid[]) AND org_row_visible(user_id, created_at, $2::uuid[]) FOR UPDATE`, [req.params.id, owners])).rows[0];
       if (!w) return { code: 404, error: 'not_found' }; if (w.claim_status !== 'none') return { code: 409, error: 'claim_exists' }; if (!w.running) return { code: 409, error: 'warranty_expired' };
       await c.query(`UPDATE warranty_records SET claim_status='claimed', claim_description=$2, claimed_at=now(), updated_at=now() WHERE id=$1`, [w.id, b.description]);
       await audit(c, req.user.id, 'warranty.claim_raised', 'warranty', w.id, {});
@@ -1185,13 +1185,13 @@ export function createApp() {
   const claimPhotos = async wid => (await pool.query('SELECT f.id,f.name,f.size_bytes,wf.created_at FROM warranty_claim_files wf JOIN files f ON f.id=wf.file_id WHERE wf.warranty_id=$1 ORDER BY wf.created_at,f.id', [wid])).rows;
   app.get(`${V}/warranties/:id/claim-photos`, auth, ah(async (req, res) => {
     if (!uid.safeParse(req.params.id).success) return fail(res, 404, 'not_found');
-    const w = (await pool.query('SELECT claim_status FROM warranty_records WHERE id=$1 AND user_id = ANY($2::uuid[])', [req.params.id, await scoped(req, 'service:read', false)])).rows[0]; if (!w) return fail(res, 404, 'not_found');
+    const w = (await pool.query('SELECT claim_status FROM warranty_records WHERE id=$1 AND user_id = ANY($2::uuid[]) AND org_row_visible(user_id, created_at, $2::uuid[])', [req.params.id, await scoped(req, 'service:read', false)])).rows[0]; if (!w) return fail(res, 404, 'not_found');
     res.json({ items: await claimPhotos(req.params.id), can_delete: ['claimed', 'in_progress'].includes(w.claim_status) && await mayDo(req, 'service:write') });
   }));
   app.post(`${V}/warranties/:id/claim-photos`, auth, rawUpload, ah(async (req, res) => {
     if (!uid.safeParse(req.params.id).success) return fail(res, 404, 'not_found');
     if (!(await mayDo(req, 'service:write'))) return fail(res, 403, 'forbidden');
-    const w = (await pool.query('SELECT id,claim_status FROM warranty_records WHERE id=$1 AND user_id = ANY($2::uuid[])', [req.params.id, await scoped(req, 'service:read', false)])).rows[0]; if (!w) return fail(res, 404, 'not_found');
+    const w = (await pool.query('SELECT id,claim_status FROM warranty_records WHERE id=$1 AND user_id = ANY($2::uuid[]) AND org_row_visible(user_id, created_at, $2::uuid[])', [req.params.id, await scoped(req, 'service:read', false)])).rows[0]; if (!w) return fail(res, 404, 'not_found');
     if (w.claim_status === 'none') return fail(res, 409, 'no_claim');
     if (Number((await pool.query('SELECT count(*) c FROM warranty_claim_files WHERE warranty_id=$1', [w.id])).rows[0].c) >= 5) return fail(res, 409, 'too_many_photos');
     const f = await ingest(req, res, { kind: 'warranty_claim', allowed: ['png', 'jpeg'], strip: true, ownerId: req.user.id, bind: async (c, id) => { await c.query('INSERT INTO warranty_claim_files(file_id,warranty_id) VALUES($1,$2)', [id, w.id]); await audit(c, req.user.id, 'warranty.claim_photo', 'warranty', w.id, { file: id }); } });
@@ -1201,7 +1201,7 @@ export function createApp() {
     if (!uid.safeParse(req.params.id).success || !uid.safeParse(req.params.fileId).success) return fail(res, 404, 'not_found');
     if (!(await mayDo(req, 'service:write'))) return fail(res, 403, 'forbidden');
     const r = await tx(async c => {
-      const w = (await c.query('SELECT id,claim_status FROM warranty_records WHERE id=$1 AND user_id = ANY($2::uuid[]) FOR UPDATE', [req.params.id, await scoped(req, 'service:read', false)])).rows[0]; if (!w) return 404;
+      const w = (await c.query('SELECT id,claim_status FROM warranty_records WHERE id=$1 AND user_id = ANY($2::uuid[]) AND org_row_visible(user_id, created_at, $2::uuid[]) FOR UPDATE', [req.params.id, await scoped(req, 'service:read', false)])).rows[0]; if (!w) return 404;
       if (!['claimed', 'in_progress'].includes(w.claim_status)) return 409; // photos are evidence: they stay once the claim is decided
       if (!(await c.query('SELECT 1 FROM warranty_claim_files WHERE file_id=$1 AND warranty_id=$2', [req.params.fileId, w.id])).rowCount) return 404;
       await c.query('DELETE FROM files WHERE id=$1', [req.params.fileId]); await audit(c, req.user.id, 'warranty.claim_photo_delete', 'warranty', w.id, { file: req.params.fileId }); return 200;
@@ -1220,7 +1220,7 @@ export function createApp() {
     const b = parse(z.object({ description: z.string().trim().min(10).max(1000) }).strict(), req.body, res); if (!b) return;
     if (!(await mayDo(req, 'service:write'))) return fail(res, 403, 'forbidden'); const owners = await scoped(req, 'service:read', false);
     const r = await tx(async c => {
-      const w = (await c.query(`SELECT id,product_name,serial_number,claim_status,(warranty_end >= (now() AT TIME ZONE 'Asia/Kolkata')::date) running FROM warranty_records WHERE id=$1 AND user_id = ANY($2::uuid[]) FOR UPDATE`, [req.params.id, owners])).rows[0];
+      const w = (await c.query(`SELECT id,product_name,serial_number,claim_status,(warranty_end >= (now() AT TIME ZONE 'Asia/Kolkata')::date) running FROM warranty_records WHERE id=$1 AND user_id = ANY($2::uuid[]) AND org_row_visible(user_id, created_at, $2::uuid[]) FOR UPDATE`, [req.params.id, owners])).rows[0];
       if (!w) return { code: 404, error: 'not_found' }; if (w.claim_status !== 'resolved') return { code: 409, error: 'not_resolved' }; if (!w.running) return { code: 409, error: 'warranty_expired' };
       const n = (await c.query(`SELECT count(*)::int n FROM warranty_claim_events WHERE warranty_id=$1 AND from_status='resolved' AND to_status='claimed'`, [w.id])).rows[0].n; if (n >= 2) return { code: 409, error: 'reopen_limit' };
       await c.query(`UPDATE warranty_records SET claim_status='claimed', claim_description=$2, claimed_at=now(), updated_at=now() WHERE id=$1`, [w.id, b.description]);
@@ -1231,19 +1231,19 @@ export function createApp() {
     });
     r.code === 200 ? res.json({ claim_status: 'claimed' }) : fail(res, r.code, r.error);
   }));
-  app.get(`${V}/warranties`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT id,sku,product_name,serial_number,purchase_date::text purchase_date,warranty_start::text warranty_start,warranty_end::text warranty_end,manufacturer_info,claim_status,claim_description,claimed_at FROM warranty_records WHERE user_id = ANY($1::uuid[]) ORDER BY warranty_end, id`, [await scoped(req, 'service:read', false)])).rows })));
+  app.get(`${V}/warranties`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT id,sku,product_name,serial_number,purchase_date::text purchase_date,warranty_start::text warranty_start,warranty_end::text warranty_end,manufacturer_info,claim_status,claim_description,claimed_at FROM warranty_records WHERE user_id = ANY($1::uuid[]) AND org_row_visible(user_id, created_at, $1::uuid[]) ORDER BY warranty_end, id`, [await scoped(req, 'service:read', false)])).rows })));
   // Customer-safe claim timeline: status and time only. The actor, internal note and staff identities are never selected.
   const CLAIM_STEP = { claimed: 'Claim received', in_progress: 'Claim in progress', approved: 'Claim approved', rejected: 'Claim not accepted', resolved: 'Claim resolved' };
   app.get(`${V}/warranties/:id/timeline`, auth, ah(async (req, res) => {
     if (!uid.safeParse(req.params.id).success) return fail(res, 404, 'not_found');
-    const own = (await pool.query('SELECT 1 FROM warranty_records WHERE id=$1 AND user_id = ANY($2::uuid[])', [req.params.id, await scoped(req, 'service:read', false)])).rows[0]; if (!own) return fail(res, 404, 'not_found');
+    const own = (await pool.query('SELECT 1 FROM warranty_records WHERE id=$1 AND user_id = ANY($2::uuid[]) AND org_row_visible(user_id, created_at, $2::uuid[])', [req.params.id, await scoped(req, 'service:read', false)])).rows[0]; if (!own) return fail(res, 404, 'not_found');
     const rows = (await pool.query(`SELECT to_status, created_at FROM warranty_claim_events WHERE warranty_id=$1 AND to_status <> 'none' ORDER BY id`, [req.params.id])).rows;
     res.json({ items: rows.map(r => ({ status: r.to_status, label: CLAIM_STEP[r.to_status] || r.to_status, at: r.created_at })) });
   }));
-  app.get(`${V}/amc`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT a.id,a.number,a.plan,a.start_date::text start_date,a.end_date::text end_date,a.renewal_status,(SELECT count(*)::int FROM amc_devices d WHERE d.amc_id=a.id) devices FROM amc_contracts a WHERE a.user_id = ANY($1::uuid[]) ORDER BY a.end_date, a.number`, [await scoped(req, 'service:read', false)])).rows })));
+  app.get(`${V}/amc`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT a.id,a.number,a.plan,a.start_date::text start_date,a.end_date::text end_date,a.renewal_status,(SELECT count(*)::int FROM amc_devices d WHERE d.amc_id=a.id) devices FROM amc_contracts a WHERE a.user_id = ANY($1::uuid[]) AND org_row_visible(a.user_id, a.created_at, $1::uuid[]) ORDER BY a.end_date, a.number`, [await scoped(req, 'service:read', false)])).rows })));
   app.get(`${V}/amc/:id`, auth, ah(async (req, res) => {
     if (!uid.safeParse(req.params.id).success) return fail(res, 404, 'not_found');
-    const a = (await pool.query(`SELECT id,number,plan,services,start_date::text start_date,end_date::text end_date,installation_details,scope,exclusions,renewal_status FROM amc_contracts WHERE id=$1 AND user_id = ANY($2::uuid[])`, [req.params.id, await scoped(req, 'service:read', false)])).rows[0]; if (!a) return fail(res, 404, 'not_found');
+    const a = (await pool.query(`SELECT id,number,plan,services,start_date::text start_date,end_date::text end_date,installation_details,scope,exclusions,renewal_status FROM amc_contracts WHERE id=$1 AND user_id = ANY($2::uuid[]) AND org_row_visible(user_id, created_at, $2::uuid[])`, [req.params.id, await scoped(req, 'service:read', false)])).rows[0]; if (!a) return fail(res, 404, 'not_found');
     a.devices = (await pool.query('SELECT description,sku,serial_number,location FROM amc_devices WHERE amc_id=$1 ORDER BY created_at, id', [a.id])).rows;
     a.visits = (await pool.query('SELECT visit_date::text visit_date,status,summary FROM amc_visits WHERE amc_id=$1 ORDER BY visit_date, created_at', [a.id])).rows; res.json(a);
   }));
@@ -1251,7 +1251,7 @@ export function createApp() {
   app.get(`${V}/orders/:id`, auth, ah(async (req, res) => {
     if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
     const staff = can(req.user.role, 'order:read');
-    const o = (await pool.query(`SELECT id,status,payment_status,total_paise,created_at,carrier,tracking_number,expected_dispatch_date::text expected_dispatch_date,expected_delivery_date::text expected_delivery_date FROM orders WHERE id=$1 ${staff ? '' : 'AND user_id = ANY($2::uuid[])'}`, staff ? [req.params.id] : [req.params.id, await scoped(req, 'order:read')])).rows[0];
+    const o = (await pool.query(`SELECT id,status,payment_status,total_paise,created_at,carrier,tracking_number,expected_dispatch_date::text expected_dispatch_date,expected_delivery_date::text expected_delivery_date FROM orders WHERE id=$1 ${staff ? '' : 'AND user_id = ANY($2::uuid[]) AND org_row_visible(user_id, created_at, $2::uuid[])'}`, staff ? [req.params.id] : [req.params.id, await scoped(req, 'order:read')])).rows[0];
     if (!o) return fail(res, 404, 'not_found');
     const h = (await pool.query('SELECT h.to_status,h.created_at,h.note,u.email FROM order_status_history h LEFT JOIN users u ON u.id=h.actor WHERE h.order_id=$1 ORDER BY h.id', [o.id])).rows;
     o.history = [{ status: 'pending_payment', at: o.created_at }, ...h.map(x => staff ? { status: x.to_status, at: x.created_at, by: x.email, note: x.note } : { status: x.to_status, at: x.created_at })];
@@ -1316,8 +1316,8 @@ export function createApp() {
     });
     r.code === 201 ? res.status(201).json(r.body) : fail(res, r.code, r.error ?? 'not_found');
   }));
-  const invFull = async (id, userId) => { const i = (await pool.query(`SELECT * FROM invoices WHERE id=$1 ${userId ? 'AND user_id = ANY($2::uuid[])' : ''}`, userId ? [id, userId] : [id])).rows[0]; if (i) i.lines = (await pool.query('SELECT * FROM invoice_lines WHERE invoice_id=$1 ORDER BY line_no', [id])).rows; return i; };
-  app.get(`${V}/invoices`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT id,number,issued_on,total_paise FROM invoices WHERE user_id = ANY($1::uuid[]) ORDER BY created_at DESC LIMIT 100', [await scoped(req, 'invoice:read', false)])).rows })));
+  const invFull = async (id, userId) => { const i = (await pool.query(`SELECT * FROM invoices WHERE id=$1 ${userId ? 'AND user_id = ANY($2::uuid[]) AND org_row_visible(user_id, created_at, $2::uuid[])' : ''}`, userId ? [id, userId] : [id])).rows[0]; if (i) i.lines = (await pool.query('SELECT * FROM invoice_lines WHERE invoice_id=$1 ORDER BY line_no', [id])).rows; return i; };
+  app.get(`${V}/invoices`, auth, ah(async (req, res) => res.json({ items: (await pool.query('SELECT id,number,issued_on,total_paise FROM invoices WHERE user_id = ANY($1::uuid[]) AND org_row_visible(user_id, created_at, $1::uuid[]) ORDER BY created_at DESC LIMIT 100', [await scoped(req, 'invoice:read', false)])).rows })));
   app.get(`${V}/invoices/:id`, auth, ah(async (req, res) => { if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const i = await invFull(req.params.id, can(req.user.role, 'invoice:read') ? null : await scoped(req, 'invoice:read', false)); i ? res.json(i) : fail(res, 404, 'not_found'); }));
   app.get(`${V}/invoices/:id/pdf`, auth, ah(async (req, res) => { if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const i = await invFull(req.params.id, can(req.user.role, 'invoice:read') ? null : await scoped(req, 'invoice:read', false)); if (!i) return fail(res, 404, 'not_found'); sendPdf(res, await invoicePdf({ inv: i, lines: i.lines }), i.number); }));
 

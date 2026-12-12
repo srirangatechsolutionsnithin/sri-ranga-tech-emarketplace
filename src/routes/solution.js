@@ -82,7 +82,7 @@ export function mountSolutionRoutes(app, { auth, need, fail, ah, z, V, pool, tx,
   app.post(`${C}/requirements/:id/proposals/:sid/decision`, auth, isCustomer, run(cust.decideProposal, cx));
   app.post(`${C}/requirements/:id/files`, auth, isCustomer, rawUpload, ah(async (req, res) => {
     const a = await cx(req); if (!a.canWrite) return fail(res, 403, 'forbidden');
-    const r = /^[0-9a-f-]{36}$/i.test(req.params.id) ? (await pool.query('SELECT status FROM requirements WHERE id=$1 AND user_id = ANY($2::uuid[])', [req.params.id, a.ids])).rows[0] : null;
+    const r = /^[0-9a-f-]{36}$/i.test(req.params.id) ? (await pool.query('SELECT status FROM requirements WHERE id=$1 AND user_id = ANY($2::uuid[]) AND org_row_visible(user_id, created_at, $2::uuid[])', [req.params.id, a.ids])).rows[0] : null;
     if (!r) return fail(res, 404, 'not_found'); if (!['draft', 'needs_clarification', 'submitted', 'discovery'].includes(r.status)) return fail(res, 409, 'requirement_locked');
     const f = await ingest(req, res, { kind: 'requirement', allowed: ['pdf', 'png', 'jpeg'], ownerId: req.user.id, bind: async (c, id) => { await c.query('INSERT INTO requirement_files(requirement_id,file_id,label,added_by) VALUES($1,$2,$3,$4)', [req.params.id, id, String(req.get('x-label') || '').slice(0, 120) || null, req.user.id]); await audit(c, req.user.id, 'solution.file.add', 'requirement', req.params.id, { file: id }); } });
     if (f) res.status(201).json({ id: f.id, name: f.name });
