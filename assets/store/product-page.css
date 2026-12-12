@@ -1,5 +1,5 @@
 /* Styles for the server-rendered product pages (/products, /products/:sku). Same brand tokens and fonts as the storefront: saffron accent, Playfair Display headings, DM Sans text. */
-:root{--saffron:#D4811A;--saffron-deep:#9E5C10;--bg:#FFF9EF;--bg-alt:#F8F0E2;--ink:#302416;--ink-2:#5A4930;--ink-3:#6B5835;--link:#7A4608;--line:rgba(140,98,36,.16);--serif:'Playfair Display',Georgia,'Times New Roman',serif;--sans:'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color-scheme:light}
+:root{--saffron:#D4811A;--saffron-deep:#9E5C10;--bg:#FFF9EF;--bg-alt:#F8F0E2;--ink:#302416;--ink-2:#5A4930;--ink-3:#6B5835;--link:#7A4608;--line:rgba(140,98,36,.16);--serif:'Playfair Display',Georgia,'Times New Roman',serif;--sans:'Google Sans','DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color-scheme:light}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans)}
