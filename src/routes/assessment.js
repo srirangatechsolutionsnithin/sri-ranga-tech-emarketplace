@@ -1,6 +1,8 @@
-// Customer network assessments: save the answers and the preliminary summary built from them (src/assessment.js). Owner-only; other customers' records answer 404.
+// Customer network assessments: save the answers and the preliminary summary built from them (src/assessment.js). Other customers' records answer 404.
+// Organisation members who can read requests (rfq:read) can also READ each other's assessments, like requests and quotations; only the person who made one can edit or delete it,
+// and what a member kept private when joining stays private (org_row_visible, migration 041).
 import { buildSummary, planText } from '../assessment.js';
-export function mountAssessmentRoutes(app, { auth, fail, parse, ah, z, V, pool, tx, audit, nextNo, cy, config, need }) {
+export function mountAssessmentRoutes(app, { auth, fail, parse, ah, z, V, pool, tx, audit, nextNo, cy, config, need, scoped }) {
   const customer = (req, res, next) => req.user.role === 'customer' ? next() : fail(res, 403, 'forbidden');
   const t = (max, min = 0) => z.string().trim().min(min).max(max).optional();
   const body = z.object({
@@ -27,11 +29,12 @@ export function mountAssessmentRoutes(app, { auth, fail, parse, ah, z, V, pool, 
     res.status(201).json({ ...r, summary, plan_text: planText(r.number, summary) });
   }));
   app.get(`${V}/me/assessments`, auth, customer, ah(async (req, res) => {
-    res.json({ items: (await pool.query('SELECT id,number,org_name,users_count,locations,budget_range,created_at FROM network_assessments WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100', [req.user.id])).rows });
+    const ids = await scoped(req, 'rfq:read');
+    res.json({ items: (await pool.query(`SELECT a.id,a.number,a.org_name,a.users_count,a.locations,a.budget_range,a.created_at,(a.user_id=$2) AS mine,CASE WHEN a.user_id=$2 THEN NULL ELSE coalesce(nullif(u.full_name,''),u.email) END AS by FROM network_assessments a JOIN users u ON u.id=a.user_id WHERE a.user_id = ANY($1::uuid[]) AND org_row_visible(a.user_id, a.created_at, $1::uuid[]) ORDER BY a.created_at DESC LIMIT 100`, [ids, req.user.id])).rows });
   }));
   app.get(`${V}/me/assessments/:id`, auth, customer, ah(async (req, res) => {
     const id = req.params.id; if (!/^[0-9a-f-]{36}$/i.test(id)) return fail(res, 404, 'not_found');
-    const a = (await pool.query('SELECT id,number,org_name,users_count,locations,floors,internet,router_firewall,switches,wifi_problems,outages,security_concerns,cctv_cameras,cctv_notes,server_needs,budget_range,preferred_date::text AS preferred_date,created_at,summary FROM network_assessments WHERE id=$1 AND user_id=$2', [id, req.user.id])).rows[0];
+    const ids = await scoped(req, 'rfq:read'), a = (await pool.query(`SELECT id,(user_id=$3) AS mine,number,org_name,users_count,locations,floors,internet,router_firewall,switches,wifi_problems,outages,security_concerns,cctv_cameras,cctv_notes,server_needs,budget_range,preferred_date::text AS preferred_date,created_at,summary FROM network_assessments WHERE id=$1 AND user_id = ANY($2::uuid[]) AND org_row_visible(user_id, created_at, $2::uuid[])`, [id, ids, req.user.id])).rows[0];
     a ? res.json({ ...a, plan_text: planText(a.number, a.summary) }) : fail(res, 404, 'not_found');
   }));
   const idOk = id => /^[0-9a-f-]{36}$/i.test(id);
