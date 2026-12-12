@@ -33,6 +33,7 @@ import { mountEnquiryRoutes } from './routes/enquiry.js';
 import { mountAssessmentRoutes } from './routes/assessment.js';
 import { mountPriceHistoryRoutes } from './routes/pricehistory.js';
 import { mountReportScheduleRoutes } from './routes/reportschedules.js';
+import { mountReceiptRoutes } from './routes/receipts.js';
 import { runDueSchedules } from './reportSchedule.js';
 import { csv, rupees, reportRows } from './csv.js';
 import { buildGstr1, gstr1Csv, gstr1Pdf } from './gstr1.js';
@@ -1326,6 +1327,7 @@ export function createApp() {
   mountEmailPrefRoutes(app, { auth, fail, parse, ah, z, V, pool, audit });
   mountInboxRoutes(app, { auth, fail, parse, ah, z, V, pool });
   mountPriceHistoryRoutes(app, { need, fail, parse, ah, z, V, pool });
+  mountReceiptRoutes(app, { need, fail, parse, ah, z, V, pool, tx, audit, nextNo, ymd });
   mountReportScheduleRoutes(app, { need, fail, parse, ah, z, V, pool, tx, audit, ymd, config, buildReport });
   app.locals.runReportSchedules = (now = new Date()) => runDueSchedules({ pool, tx, build: buildReport, config, now }); // called by src/server.js on a timer, and by the tests
   mountAssessmentRoutes(app, { auth, fail, parse, ah, z, V, pool, tx, audit, nextNo, cy, config, need });
