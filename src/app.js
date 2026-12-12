@@ -32,6 +32,8 @@ import { mountInboxRoutes } from './routes/inbox.js';
 import { mountEnquiryRoutes } from './routes/enquiry.js';
 import { mountAssessmentRoutes } from './routes/assessment.js';
 import { mountPriceHistoryRoutes } from './routes/pricehistory.js';
+import { mountReportScheduleRoutes } from './routes/reportschedules.js';
+import { runDueSchedules } from './reportSchedule.js';
 import { csv, rupees, reportRows } from './csv.js';
 import { buildGstr1, gstr1Csv, gstr1Pdf } from './gstr1.js';
 import { INVOICE_ISSUER } from './documents/issuer.js';
@@ -933,11 +935,8 @@ export function createApp() {
     const revenue = Number(o.revenue), cost = Number(o.cost), have = o.cost_rows > 0;
     res.json({ revenue_ex_gst_paise: revenue, cost_rows: o.cost_rows, cost_paise: have ? cost : null, gross_profit_paise: have ? revenue - cost : null, margin_bps: have && revenue > 0 ? divRound((revenue - cost) * 10000, revenue) : null });
   }));
-  app.get(`${V}/admin/reports`, need('report:read'), ah(async (req, res) => {
-    const q = parse(z.object({ from: ymd.optional(), to: ymd.optional(), format: z.enum(['json', 'csv']).optional() }).strict(), req.query, res); if (!q) return;
-    const today = (await pool.query(`SELECT ((now() AT TIME ZONE 'Asia/Kolkata')::date)::text d, ((now() AT TIME ZONE 'Asia/Kolkata')::date - 29)::text f`)).rows[0];
-    const from = q.from ?? today.f, to = q.to ?? today.d;
-    if (from > to) return fail(res, 400, 'bad_range'); if ((Date.parse(to) - Date.parse(from)) / 86400000 > 366) return fail(res, 400, 'range_too_long');
+  // The report numbers, built once for the screen, the CSV and the scheduled emails. `role` decides whether margin and supplier spend are included.
+  const buildReport = async (from, to, role) => {
     const D = col => `(${col} AT TIME ZONE 'Asia/Kolkata')::date BETWEEN $1::date AND $2::date`, P = [from, to], one = async (sql, p = P) => (await pool.query(sql, p)).rows[0], num = r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v == null ? v : Number(v)]));
     const [sales, byStatus, rfq, out, gstInv, gstCn] = await Promise.all([
       one(`SELECT count(*)::int orders, coalesce(sum(total_paise),0)::bigint total_paise, coalesce(sum(total_paise) FILTER (WHERE payment_status='paid'),0)::bigint paid_paise FROM orders o WHERE status<>'cancelled' AND ${D('o.created_at')}`),
@@ -958,14 +957,22 @@ export function createApp() {
       one(`SELECT coalesce(sum(l.taxable_paise),0)::bigint revenue_ex_gst_paise FROM orders o JOIN quotation_lines l ON l.quotation_id=o.quotation_id WHERE o.status<>'cancelled' AND l.sku IS NULL AND ${D('o.created_at')}`),
       pool.query(`SELECT coalesce(v.name,'(no supplier recorded)') supplier, v.kind, count(*)::int items, count(*) FILTER (WHERE p.status='received')::int received, count(*) FILTER (WHERE p.status='cancelled')::int cancelled, count(*) FILTER (WHERE p.status NOT IN ('received','cancelled'))::int open, count(p.supplier_confirmed_at)::int confirmed, round(avg(extract(epoch FROM (p.supplier_confirmed_at - p.created_at)) / 86400)::numeric, 1) avg_days_to_confirm, count(*) FILTER (WHERE p.actual_dispatch_date IS NOT NULL AND p.expected_dispatch_date IS NOT NULL)::int dispatch_dated, count(*) FILTER (WHERE p.actual_dispatch_date IS NOT NULL AND p.expected_dispatch_date IS NOT NULL AND p.actual_dispatch_date <= p.expected_dispatch_date)::int dispatched_on_time, round(avg(p.actual_dispatch_date - p.expected_dispatch_date) FILTER (WHERE p.actual_dispatch_date > p.expected_dispatch_date)::numeric, 1) avg_days_late, coalesce(sum(p.purchase_cost_paise) FILTER (WHERE p.status<>'cancelled'),0)::bigint purchase_total_paise FROM order_procurement p LEFT JOIN vendors v ON v.id=p.vendor_id WHERE ${D('p.created_at')} GROUP BY v.id, v.name, v.kind ORDER BY items DESC, supplier LIMIT 25`, P)
     ]);
-    const showSpend = can(req.user.role, 'margin:read');
+    const showSpend = can(role, 'margin:read');
     out2.products = { top: prod.rows.map(r => ({ ...r, revenue_ex_gst_paise: Number(r.revenue_ex_gst_paise) })), services_and_custom_ex_gst_paise: Number(other.revenue_ex_gst_paise), note: 'Top 10 catalogue products by sales excluding GST on orders created in the period (cancelled orders excluded). Lines without a catalogue SKU are shown together.' };
     out2.suppliers = { items: sup.rows.map(r => { const x = { ...r, purchase_total_paise: Number(r.purchase_total_paise), avg_days_to_confirm: r.avg_days_to_confirm == null ? null : Number(r.avg_days_to_confirm), avg_days_late: r.avg_days_late == null ? null : Number(r.avg_days_late) }; if (!showSpend) delete x.purchase_total_paise; return x; }), note: 'Procurement rows created in the period, grouped by supplier. Days to confirm is the average from the row being created to the supplier confirmation date, over rows that were confirmed. On-time dispatch counts rows that have both an expected and an actual dispatch date: the actual date is recorded when a row is marked shipped or received (or entered by staff) and is on time when it is on or before the expected date. Rows without both dates are not counted.' };
-    if (can(req.user.role, 'margin:read')) {
+    if (can(role, 'margin:read')) {
       const m = await one(`SELECT count(*)::int orders_counted, coalesce(sum(q.taxable_paise),0)::bigint revenue, coalesce(sum(c.cost),0)::bigint cost FROM orders o JOIN quotations q ON q.id=o.quotation_id JOIN LATERAL (SELECT sum(p.purchase_cost_paise) cost FROM order_procurement p WHERE p.order_id=o.id AND p.status<>'cancelled' AND p.purchase_cost_paise IS NOT NULL) c ON c.cost IS NOT NULL WHERE o.status<>'cancelled' AND ${D('o.created_at')}`);
       const rev = Number(m.revenue), cost = Number(m.cost);
       out2.margin = { orders_counted: m.orders_counted, orders_without_costs: sales.orders - m.orders_counted, revenue_ex_gst_paise: rev, cost_paise: cost, gross_profit_paise: rev - cost, margin_bps: rev > 0 ? divRound((rev - cost) * 10000, rev) : null, note: 'Only orders with a recorded purchase cost are counted; orders without one are listed separately.' };
     }
+    return out2;
+  };
+  app.get(`${V}/admin/reports`, need('report:read'), ah(async (req, res) => {
+    const q = parse(z.object({ from: ymd.optional(), to: ymd.optional(), format: z.enum(['json', 'csv']).optional() }).strict(), req.query, res); if (!q) return;
+    const today = (await pool.query(`SELECT ((now() AT TIME ZONE 'Asia/Kolkata')::date)::text d, ((now() AT TIME ZONE 'Asia/Kolkata')::date - 29)::text f`)).rows[0];
+    const from = q.from ?? today.f, to = q.to ?? today.d;
+    if (from > to) return fail(res, 400, 'bad_range'); if ((Date.parse(to) - Date.parse(from)) / 86400000 > 366) return fail(res, 400, 'range_too_long');
+    const out2 = await buildReport(from, to, req.user.role);
     if (q.format === 'csv') { // same payload as the screen, so a role never gets a column it cannot see there (purchase totals and margin need margin:read)
       await audit(pool, req.user.id, 'report.export', 'report', null, { from, to, format: 'csv' });
       res.set({ 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="srts-report-${from}-to-${to}.csv"`, 'cache-control': 'no-store' });
@@ -1319,6 +1326,8 @@ export function createApp() {
   mountEmailPrefRoutes(app, { auth, fail, parse, ah, z, V, pool, audit });
   mountInboxRoutes(app, { auth, fail, parse, ah, z, V, pool });
   mountPriceHistoryRoutes(app, { need, fail, parse, ah, z, V, pool });
+  mountReportScheduleRoutes(app, { need, fail, parse, ah, z, V, pool, tx, audit, ymd, config, buildReport });
+  app.locals.runReportSchedules = (now = new Date()) => runDueSchedules({ pool, tx, build: buildReport, config, now }); // called by src/server.js on a timer, and by the tests
   mountAssessmentRoutes(app, { auth, fail, parse, ah, z, V, pool, tx, audit, nextNo, cy, config, need });
   mountEnquiryRoutes(app, { fail, parse, ah, z, V, pool, config, rateLimit });
   mountIntegrationRoutes(app, { ia, express, auth, need, fail, parse, ah, z, V, pool, config, sha256, randomToken, STAFF, SID, rateLimit, can, audit });
