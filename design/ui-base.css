@@ -18,7 +18,7 @@
   --deck:#150E06;--deck-2:#241A0E;--deck-ink:#F5E6C0;--deck-ink-2:#D8C79E;--deck-line:rgba(232,160,64,.30);
   /* ---- typography ---- */
   --serif:'Playfair Display',Georgia,'Times New Roman',serif;
-  --sans:'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;
+  --sans:'Google Sans','DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;
   --t-display:clamp(2.1rem,1.35rem + 2.6vw,3.5rem);--t-h1:clamp(1.75rem,1.4rem + 1.5vw,2.4rem);
   --t-h2:clamp(1.4rem,1.15rem + 1vw,2rem);--t-h3:clamp(1.05rem,1rem + .3vw,1.2rem);
   --t-small:.875rem;--t-label:.72rem;

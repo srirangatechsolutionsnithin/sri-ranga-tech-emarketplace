@@ -19,7 +19,7 @@
   --deck:#150E06;--deck-2:#241A0E;--deck-ink:#F5E6C0;--deck-ink-2:#D8C79E;--deck-line:rgba(232,160,64,.30);
   /* ---- typography ---- */
   --serif:'Playfair Display',Georgia,'Times New Roman',serif;
-  --sans:'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;
+  --sans:'Google Sans','DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;
   --t-display:clamp(2.1rem,1.35rem + 2.6vw,3.5rem);--t-h1:clamp(1.75rem,1.4rem + 1.5vw,2.4rem);
   --t-h2:clamp(1.4rem,1.15rem + 1vw,2rem);--t-h3:clamp(1.05rem,1rem + .3vw,1.2rem);
   --t-small:.875rem;--t-label:.72rem;
@@ -1064,6 +1064,76 @@ tbody tr:hover>td,table>tr:hover>td{background:var(--ch-row-hi)}
 /* ---- KPI tiles: no coloured left edge or corner blob; plain glass like every other plate ---- */
 :root .tile{border-left:1px solid var(--lum-edge)}
 :root .tile::after{display:none}
+
+/* =====================================================================
+   CONSOLE DENSITY, HEADER AND DATA LAYOUT  (admin + customer account)
+   - one step smaller type scale (14px root) so nothing looks enlarged on scaled Windows displays
+   - compact, modern top bar
+   - tables sized to fit before they ever need to stack; when a table must stack it becomes a ruled record card
+   - KPI tiles share one grid so labels and values line up across a row
+   ===================================================================== */
+html:has(body[data-portal]){font-size:87.5%}
+body[data-portal] h1{font-size:clamp(1.45rem,1.2rem + .9vw,1.85rem)}
+body[data-portal] h2{font-size:clamp(1.15rem,1.05rem + .5vw,1.4rem)}
+
+/* ---------- top bar ---------- */
+.top{min-height:3.25rem;padding:.35rem var(--gutter);padding-top:calc(.35rem + env(safe-area-inset-top,0px));gap:.5rem .75rem}
+.top::after{height:1px;opacity:1;background:linear-gradient(90deg,var(--lum-edge-hi),transparent 65%)}
+.crumbs-t{gap:.55rem;font-size:.78rem}
+.crumbs-t .cr{padding:.22rem .55rem;border-radius:var(--r-sm);background:var(--th-bg);border:1px solid var(--line);color:var(--accent-ink);font-size:.6rem;letter-spacing:.14em}
+.crumbs-t .sep{opacity:.6}
+.crumbs-t #crumb{font-size:.95rem;letter-spacing:-.005em}
+.who{gap:.4rem}
+.who .btn{min-height:2rem;padding:.3rem .8rem;border-radius:var(--r-input);font-size:.78rem;font-weight:600}
+.who .btn.cta{font-weight:700}
+.who #out{border-color:transparent;background-color:transparent;box-shadow:none}
+.who #out:hover{border-color:var(--lum-edge);background-color:var(--ch-sec-bg-hi)}
+.who .theme-toggle{width:2rem;height:2rem;border-radius:var(--r-input)}
+.who .idc{margin-inline:.2rem;padding:.15rem .75rem .15rem .2rem;gap:.5rem;border-radius:999px;border-color:var(--lum-edge)}
+.av{width:1.65rem;height:1.65rem;font-size:.62rem}
+.idn b{font-size:.78rem}
+.idn small{font-size:.64rem;letter-spacing:.02em}
+
+/* ---------- KPI tiles: same grid, labels on top, values on one baseline, no clipped or floating text ---------- */
+.grid:has(>.tile){align-items:stretch;grid-template-columns:repeat(auto-fit,minmax(min(100%,10.5rem),1fr))}
+.tile,#view>.grid.ov .tile{display:grid;grid-template-rows:1fr auto;align-content:space-between;gap:.5rem;min-height:5.25rem;padding:.8rem 1rem;justify-content:stretch}
+.tile span,#view>.grid.ov .tile span{grid-row:1;align-self:start;font-size:.64rem;line-height:1.35;letter-spacing:.07em;text-wrap:balance}
+.tile b,#view>.grid.ov .tile b{grid-row:2;align-self:end;font-size:clamp(1.3rem,1.1rem + .6vw,1.65rem);line-height:1.05;white-space:nowrap;font-variant-numeric:tabular-nums lining-nums}
+
+/* ---------- tables: compact, ruled, aligned ---------- */
+table{font-size:.84rem}
+th{padding:.55rem .85rem;font-size:.64rem;letter-spacing:.09em;white-space:nowrap;border-bottom:1px solid var(--lum-edge)}
+td{padding:.6rem .85rem;line-height:1.4;vertical-align:middle;font-variant-numeric:tabular-nums}
+th+th,td+td{border-left:1px solid var(--line)}
+tbody tr:nth-child(even)>td{background:color-mix(in srgb,var(--th-bg) 22%,transparent)}
+tbody tr:hover>td{background:var(--ch-row-hi)}
+.panel.tw td:first-child,.tw td:first-child{font-weight:700;color:var(--ink)}
+.tw td>.btn,.tw td>.pill,.tw td>.sel{vertical-align:middle}
+.tw td>*+.btn,.tw td>*+.pill,.panel.tw td .pill+.btn,.panel.tw td .btn+.pill{margin-left:.4rem}
+.tw td .row{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin:0}
+.panel.tw td .btn,.tw td .btn{min-height:1.85rem;padding:.2rem .7rem;font-size:.76rem}
+.tw td input,.tw td select,.tw td .sel-trig{min-height:1.95rem;padding:.25rem .55rem;font-size:.82rem}
+td:empty::after{content:'\2014';color:var(--ink-3);opacity:.5}
+td.num,td.r,th.num,th.r{text-align:right}
+
+/* ---------- a table that still has to stack becomes a ruled record card ---------- */
+.tw table[data-stack] tr{grid-template-columns:repeat(auto-fit,minmax(11.5rem,1fr));gap:0;padding:0;margin:.65rem;border:1px solid var(--lum-edge);border-radius:var(--r-md);overflow:hidden;background:var(--glass-inner)}
+.tw table[data-stack] tr{align-items:stretch}
+.tw table[data-stack] tr:first-child,.tw table[data-stack] tr:has(th)+tr{border-top:1px solid var(--lum-edge)}
+.tw table[data-stack] td{padding:.65rem .9rem!important;border-top:0;border-left:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.tw table[data-stack] td:first-child{grid-column:1/-1;display:flex;align-items:baseline;gap:.6rem;background:var(--th-bg);border-right:0;font-size:.95rem}
+.tw table[data-stack] td:first-child::before{margin:0;white-space:nowrap}
+.tw table[data-stack] td:last-child:has(.btn,.row){grid-column:1/-1;display:flex;flex-wrap:wrap;gap:.4rem;border-right:0;border-bottom:0;background:color-mix(in srgb,var(--th-bg) 35%,transparent)}
+.tw table[data-stack] td:last-child:has(.btn,.row)::before{display:none}
+.tw table[data-stack] td::before{font-size:.6rem;margin-bottom:.25rem}
+.tw table[data-stack] tbody tr:nth-child(even){background:var(--glass-inner)}
+.tw table[data-stack] tbody tr:hover{background:var(--glass-inner)}
+.tw table[data-stack] td .btn+.btn{margin-left:0}
+@media(max-width:700px){
+  .tw table[data-stack] tr{margin:.5rem;grid-template-columns:minmax(0,1fr)}
+  .tw table[data-stack] td{grid-template-columns:minmax(5.5rem,38%) minmax(0,1fr);border-right:0;padding:.55rem .85rem!important}
+  .tw table[data-stack] td:first-child{display:grid}
+}
 /*@APP:END*/
 
 /* unread count on the Notifications tab */
