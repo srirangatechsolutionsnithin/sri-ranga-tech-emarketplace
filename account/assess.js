@@ -25,15 +25,14 @@
   const open = async id => { try { show(await api('GET', '/me/assessments/' + encodeURIComponent(id))); } catch (e) { toast('Could not open it: ' + (e.message || 'error')); } };
   const val = v => v === null || v === undefined ? '' : esc(String(v));
   const field = (id, label, extra = '', v) => `<label>${label}<input id="${id}" ${extra} value="${val(v)}"></label>`, area = (id, label, max, v) => `<label>${label}<textarea id="${id}" rows="2" maxlength="${max}">${val(v)}</textarea></label>`;
-  const formHtml = (v = {}, edit = false) => `<form id="as-form" class="form" novalidate>
-        ${field('as-org', 'Organisation name', 'maxlength="200" required', v.org_name)}
-        ${field('as-users', 'Number of users', 'type="number" min="1" max="100000" required', v.users_count)}${field('as-loc', 'Number of locations', 'type="number" min="1" max="1000" required', v.locations ?? 1)}${field('as-floors', 'Number of floors (in total)', 'type="number" min="1" max="200" required', v.floors ?? 1)}
-        ${field('as-net', 'Current internet connection', 'maxlength="500" placeholder="Provider and speed, if you know"', v.internet)}${field('as-rtr', 'Current router / firewall', 'maxlength="300"', v.router_firewall)}${field('as-sw', 'Current switches', 'maxlength="300"', v.switches)}
-        ${area('as-wifi', 'Wi-Fi problems', 1000, v.wifi_problems)}${area('as-out', 'Network outages', 1000, v.outages)}${area('as-sec', 'Security concerns', 1000, v.security_concerns)}
-        ${field('as-cam', 'CCTV cameras wanted', 'type="number" min="0" max="5000"', v.cctv_cameras ?? 0)}${field('as-camn', 'CCTV notes', 'maxlength="500"', v.cctv_notes)}
-        ${area('as-srv', 'Server requirements', 1000, v.server_needs)}
-        <label>Budget range<select id="as-bud">${BUDGETS.map(([k, t]) => `<option value="${k}" ${k === (v.budget_range || 'not_sure') ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>${field('as-date', 'Preferred implementation date', 'type="date"', v.preferred_date)}
-        <div class="row"><button class="btn" type="submit">${edit ? 'Save and rebuild summary' : 'Prepare summary'}</button>${edit ? '<button class="btn s o" id="as-cancel" type="button">Cancel</button>' : ''}</div></form>`;
+  const sec = (n, title, hint, body) => `<fieldset class="fs"><legend><span class="fs-n" aria-hidden="true">${n}</span><span class="fs-t">${title}<small>${hint}</small></span></legend><div class="form fs-body">${body}</div></fieldset>`;
+  const formHtml = (v = {}, edit = false) => `<form id="as-form" class="as-form" novalidate>
+        ${sec(1, 'About your organisation', 'Who you are and how big the network is', `${field('as-org', 'Organisation name', 'maxlength="200" required', v.org_name)}${field('as-users', 'Number of users', 'type="number" min="1" max="100000" required', v.users_count)}${field('as-loc', 'Number of locations', 'type="number" min="1" max="1000" required', v.locations ?? 1)}${field('as-floors', 'Number of floors (in total)', 'type="number" min="1" max="200" required', v.floors ?? 1)}`)}
+        ${sec(2, 'What you have today', 'Your current internet and equipment, if you know it', `${field('as-net', 'Current internet connection', 'maxlength="500" placeholder="Provider and speed, if you know"', v.internet)}${field('as-rtr', 'Current router / firewall', 'maxlength="300"', v.router_firewall)}${field('as-sw', 'Current switches', 'maxlength="300"', v.switches)}`)}
+        ${sec(3, 'Problems and concerns', 'Tell us what is not working', `${area('as-wifi', 'Wi-Fi problems', 1000, v.wifi_problems)}${area('as-out', 'Network outages', 1000, v.outages)}${area('as-sec', 'Security concerns', 1000, v.security_concerns)}`)}
+        ${sec(4, 'CCTV and servers', 'Optional', `${field('as-cam', 'CCTV cameras wanted', 'type="number" min="0" max="5000"', v.cctv_cameras ?? 0)}${field('as-camn', 'CCTV notes', 'maxlength="500"', v.cctv_notes)}${area('as-srv', 'Server requirements', 1000, v.server_needs)}`)}
+        ${sec(5, 'Budget and timing', 'Helps us size the recommendation', `<label>Budget range<select id="as-bud">${BUDGETS.map(([k, t]) => `<option value="${k}" ${k === (v.budget_range || 'not_sure') ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>${field('as-date', 'Preferred implementation date', 'type="date"', v.preferred_date)}`)}
+        <div class="row as-actions"><button class="btn" type="submit">${edit ? 'Save and rebuild summary' : 'Prepare summary'}</button>${edit ? '<button class="btn s o" id="as-cancel" type="button">Cancel</button>' : ''}</div></form>`;
   const wire = editId => {
     $('#as-form').addEventListener('submit', async e => {
       e.preventDefault(); const n = id => $('#' + id).value.trim(), num = id => Number(n(id));
