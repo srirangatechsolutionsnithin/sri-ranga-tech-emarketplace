@@ -1257,6 +1257,7 @@ dialog .cd-hd{margin-bottom:var(--sp-4)}
 .kv dd:has(.mp-copy){display:flex;align-items:center;justify-content:space-between;gap:.6rem}
 .mp-copy{flex:none;min-height:1.6rem;padding:.1rem .6rem;font-size:.72rem}
 dialog .chk{display:flex;align-items:center;gap:.5rem;margin-top:var(--sp-3);font-weight:600}
+.mp-qr .kv dd,.mp-qr .kv dd span{text-align:left}
 /*@APP:END*/
 
 /* unread count on the Notifications tab */
