@@ -237,3 +237,8 @@ Numbers are `SRTS-GRN-<year>-00001`, by the received date's year. Routes: `GET /
 
 ### A29. Organisation sharing of network assessments (December 2026)
 Members of an organisation whose role includes `rfq:read` (organisation admin, purchaser and the other roles that can read requests) can now READ each other's assessments, the same way they read each other's requests and quotations. `GET /me/assessments` lists their own and their colleagues' (each item has `mine`, and `by` names the colleague), `GET /me/assessments/:id` opens one (with `mine`). Editing and deleting stay with the person who made it: `PUT` and `DELETE` are unchanged and answer 404 to anyone else, and the portal hides those buttons on a colleague's assessment. Roles without `rfq:read` still see only their own. Assessments a member made before joining stay private if they chose to keep their earlier records private (A27, `org_row_visible`). No migration; staff view and emails are unchanged.
+
+## A31. CSV attachment on report emails
+- Report emails (on-demand, "Send now" and scheduled) can carry the report as a CSV attachment (`srts-report-<from>-to-<to>.csv`, the same rows as the Reports screen's CSV, built without margin or supplier spend). On-demand and new schedules attach by default; a schedule has an "Attach CSV / Stop CSV" switch and the API accepts `attach_csv`. Schedules created before this feature keep sending no attachment until switched on.
+- Migration 043 adds `outbox.attachment_name/attachment_text` and `report_schedules.attach_csv` (rollback script included). The mail sender (`npm run mail`) adds the CSV to the message; template images and all other mail are unchanged.
+- Not built: attaching a PDF, or attaching the GST register.

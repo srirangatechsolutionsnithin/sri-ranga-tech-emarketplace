@@ -14,7 +14,8 @@ export async function sendPending(transport, { limit = 20 } = {}) {
     let sent = 0;
     for (const m of rows) {
       try {
-        const { html, text, attachments } = renderEmail(m);
+        const { html, text, attachments: inline } = renderEmail(m);
+        const attachments = m.attachment_text ? [...(inline || []), { filename: m.attachment_name || 'report.csv', content: Buffer.from(m.attachment_text, 'utf8'), contentType: 'text/csv; charset=utf-8' }] : inline;
         await transport.sendMail({ from: config.mailFrom, to: m.to_email, subject: m.subject, text, html, attachments, ...(m.reply_to ? { replyTo: m.reply_to } : {}) });
         await c.query('UPDATE outbox SET sent_at=now(), attempts=attempts+1 WHERE id=$1', [m.id]); sent++;
       } catch (e) {
