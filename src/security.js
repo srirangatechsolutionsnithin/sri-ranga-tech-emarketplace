@@ -42,7 +42,7 @@ export const PERMS = {
   quotation_manager: ['solution:read', 'solution:write', 'solution:review', 'framework:read', 'rfq:read', 'quotation:read', 'quotation:write', 'customer:read', 'product:read'],
   order_manager: ['order:read', 'order:write', 'service:read', 'report:read', 'procurement:read', 'procurement:write', 'quotation:read', 'invoice:read', 'credit_note:read'],
   support_engineer: ['solution:read', 'rfq:read', 'customer:read', 'product:read', 'ticket:read', 'ticket:write', 'service:read', 'service:write'],
-  finance_manager: ['order:read', 'service:read', 'report:read', 'margin:read', 'procurement:read', 'quotation:read', 'payment:read', 'invoice:read', 'invoice:write', 'credit_note:read', 'credit_note:write', 'refund:write'],
+  finance_manager: ['order:read', 'service:read', 'report:read', 'margin:read', 'procurement:read', 'quotation:read', 'payment:read', 'payment:verify', 'invoice:read', 'invoice:write', 'credit_note:read', 'credit_note:write', 'refund:write'],
   auditor: ['solution:read', 'framework:read', 'audit:read', 'compliance:read', 'verification:read', 'agreement:read', 'invoice:read', 'credit_note:read', 'ticket:read', 'rfq:read', 'quotation:read', 'order:read', 'service:read', 'report:read', 'procurement:read', 'product:read', 'customer:read', 'vendor:read'],
   customer: [],
 };
