@@ -465,3 +465,17 @@ dialog .row{align-items:center}
 dialog .row>.btn{flex:0 0 auto}
 @media(max-width:700px){dialog .row>.btn{flex:1 1 100%}}
 @media(max-width:700px){.mp-grid .kv>div{grid-template-columns:minmax(0,1fr);gap:.2rem;padding:.55rem 0}.mp-grid .kv dd{overflow-wrap:normal}}
+
+/* ---------- pay dialog: both option cards are the same height and their rows share the space, so neither has an empty area ---------- */
+.mp-grid>.dl-sec{display:flex;flex-direction:column}
+.mp-grid>.dl-sec>.kv{flex:1 1 auto;display:grid;grid-auto-rows:minmax(min-content,1fr);margin-bottom:0}
+.mp-grid>.dl-sec>.kv>div{align-items:center;border-top:1px solid var(--line)}
+.mp-grid>.dl-sec>.kv>div:first-child{border-top:0}
+.mp-grid>.dl-sec>.mp-code+.muted{margin-bottom:var(--sp-3)}
+@media(max-width:700px){.mp-grid>.dl-sec>.kv{display:block}}
+
+/* ---------- status pill with an action under it (e.g. Unpaid / Pay now): same left edge, no stray offset ---------- */
+:root .panel.tw td>.pill+.btn,:root .tw td>.pill+.btn,:root .tw td>.pill+button{margin:.55rem 0 0 0;display:inline-flex}
+:root .tw td:has(>.pill+.btn)>.pill{display:flex;width:fit-content}
+:root .tw td:has(>.pill+.btn)>.btn{width:fit-content}
+:root .tw td:has(>.pill+.btn)>.pill,:root .tw td:has(>.pill+.btn)>.btn{min-width:7rem;justify-content:center}
