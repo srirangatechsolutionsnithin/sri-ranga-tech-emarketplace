@@ -1066,10 +1066,26 @@ export function createApp() {
   }));
   // GST sales register: issued invoices and credit notes, one row per document and GST rate, as a CSV for the accountant. Not a filed return.
   app.get(`${V}/admin/reports/gst-register`, need('report:read'), ah(async (req, res) => {
-    const q = parse(z.object({ from: ymd.optional(), to: ymd.optional() }).strict(), req.query, res); if (!q) return;
+    const q = parse(z.object({ from: ymd.optional(), to: ymd.optional(), detail: z.enum(['document', 'lines']).default('document') }).strict(), req.query, res); if (!q) return;
     const today = (await pool.query(`SELECT ((now() AT TIME ZONE 'Asia/Kolkata')::date)::text d, ((now() AT TIME ZONE 'Asia/Kolkata')::date - 29)::text f`)).rows[0];
     const from = q.from ?? today.f, to = q.to ?? today.d;
     if (from > to) return fail(res, 400, 'bad_range'); if ((Date.parse(to) - Date.parse(from)) / 86400000 > 366) return fail(res, 400, 'range_too_long');
+    if (q.detail === 'lines') { // one row per invoice or credit-note line, with HSN/SAC, quantity and rate; the default document view below is unchanged
+      const [li, lc] = await Promise.all([
+        pool.query(`SELECT i.number, i.issued_on::text d, '' against, i.buyer_name, i.buyer_gstin, i.place_of_supply pos, l.line_no, l.description, l.hsn_sac, l.qty, l.rate_paise, l.gst_bps, l.taxable_paise taxable, l.cgst_paise cgst, l.sgst_paise sgst, l.igst_paise igst FROM invoices i JOIN invoice_lines l ON l.invoice_id=i.id WHERE i.issued_on BETWEEN $1::date AND $2::date ORDER BY i.issued_on, i.number, l.line_no`, [from, to]),
+        pool.query(`SELECT n.number, n.issued_on::text d, i.number against, i.buyer_name, i.buyer_gstin, i.place_of_supply pos, l.line_no, l.description, l.hsn_sac, l.qty, l.rate_paise, l.gst_bps, l.taxable_paise taxable, l.cgst_paise cgst, l.sgst_paise sgst, l.igst_paise igst FROM credit_notes n JOIN invoices i ON i.id=n.invoice_id JOIN credit_note_lines l ON l.credit_note_id=n.id WHERE n.issued_on BETWEEN $1::date AND $2::date ORDER BY n.issued_on, n.number, l.line_no`, [from, to]),
+      ]);
+      const Rl = rupees, sumL = (rows, k) => rows.reduce((t, x) => t + Number(x[k]), 0);
+      const rowL = (type, x) => [type, x.number, x.d, x.against, x.buyer_name, x.buyer_gstin || 'Unregistered', x.pos, x.line_no, x.description, x.hsn_sac || '', x.qty, Rl(x.rate_paise), x.gst_bps / 100, Rl(x.taxable), Rl(x.cgst), Rl(x.sgst), Rl(x.igst), Rl(Number(x.taxable) + Number(x.cgst) + Number(x.sgst) + Number(x.igst))];
+      const linesOut = [['Sri Ranga Tech Emarket GST sales register (line level)'], ['Period', from, to], ['Issued documents only. One row per document line. Credit notes are shown as their own rows and are not netted. This is not a GST return.'], [],
+        ['Type', 'Document no.', 'Date', 'Against invoice', 'Customer', 'Customer GSTIN', 'Place of supply (state code)', 'Line', 'Description', 'HSN/SAC', 'Qty', 'Rate (INR)', 'GST rate %', 'Taxable (INR)', 'CGST (INR)', 'SGST (INR)', 'IGST (INR)', 'Total (INR)'],
+        ...li.rows.map(x => rowL('Invoice', x)), ...lc.rows.map(x => rowL('Credit note', x)), [],
+        ['Invoices total', '', '', '', '', '', '', '', '', '', '', '', '', Rl(sumL(li.rows, 'taxable')), Rl(sumL(li.rows, 'cgst')), Rl(sumL(li.rows, 'sgst')), Rl(sumL(li.rows, 'igst'))],
+        ['Credit notes total', '', '', '', '', '', '', '', '', '', '', '', '', Rl(sumL(lc.rows, 'taxable')), Rl(sumL(lc.rows, 'cgst')), Rl(sumL(lc.rows, 'sgst')), Rl(sumL(lc.rows, 'igst'))]];
+      await audit(pool, req.user.id, 'report.export', 'report', null, { from, to, format: 'gst-register-lines' });
+      res.set({ 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="srts-gst-register-lines-${from}-to-${to}.csv"`, 'cache-control': 'no-store' });
+      return res.send('\ufeff' + csv(linesOut));
+    }
     const [inv, cn] = await Promise.all([
       pool.query(`SELECT i.number, i.issued_on::text d, '' against, i.buyer_name, i.buyer_gstin, i.place_of_supply pos, l.gst_bps, sum(l.taxable_paise)::bigint taxable, sum(l.cgst_paise)::bigint cgst, sum(l.sgst_paise)::bigint sgst, sum(l.igst_paise)::bigint igst FROM invoices i JOIN invoice_lines l ON l.invoice_id=i.id WHERE i.issued_on BETWEEN $1::date AND $2::date GROUP BY i.id, l.gst_bps ORDER BY i.issued_on, i.number, l.gst_bps`, [from, to]),
       pool.query(`SELECT n.number, n.issued_on::text d, i.number against, i.buyer_name, i.buyer_gstin, i.place_of_supply pos, l.gst_bps, sum(l.taxable_paise)::bigint taxable, sum(l.cgst_paise)::bigint cgst, sum(l.sgst_paise)::bigint sgst, sum(l.igst_paise)::bigint igst FROM credit_notes n JOIN invoices i ON i.id=n.invoice_id JOIN credit_note_lines l ON l.credit_note_id=n.id WHERE n.issued_on BETWEEN $1::date AND $2::date GROUP BY n.id, i.id, l.gst_bps ORDER BY n.issued_on, n.number, l.gst_bps`, [from, to]),
@@ -1335,7 +1351,7 @@ export function createApp() {
   mountReceiptRoutes(app, { need, fail, parse, ah, z, V, pool, tx, audit, nextNo, ymd });
   mountReportScheduleRoutes(app, { need, fail, parse, ah, z, V, pool, tx, audit, ymd, config, buildReport });
   app.locals.runReportSchedules = (now = new Date()) => runDueSchedules({ pool, tx, build: buildReport, config, now }); // called by src/server.js on a timer, and by the tests
-  mountAssessmentRoutes(app, { auth, fail, parse, ah, z, V, pool, tx, audit, nextNo, cy, config, need });
+  mountAssessmentRoutes(app, { auth, fail, parse, ah, z, V, pool, tx, audit, nextNo, cy, config, need, scoped });
   mountEnquiryRoutes(app, { fail, parse, ah, z, V, pool, config, rateLimit });
   mountIntegrationRoutes(app, { ia, express, auth, need, fail, parse, ah, z, V, pool, config, sha256, randomToken, STAFF, SID, rateLimit, can, audit });
 
