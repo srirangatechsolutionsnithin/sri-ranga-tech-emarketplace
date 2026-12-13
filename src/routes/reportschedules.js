@@ -1,10 +1,10 @@
-import { FREQ, FREQ_LABEL, nextRun, periodFor, sendReport } from '../reportSchedule.js';
+import { FREQ, FREQ_LABEL, STANDARD_NAMES, nextRun, periodFor, sendReport } from '../reportSchedule.js';
 // Staff-managed report emails. Everything needs report:read (the same permission as the Reports screen). A person manages their own schedules; a super admin manages all.
 // Emails carry the summary figures only (never margin or supplier spend) and go out through the normal outbox, so they need the mail sender (`npm run mail`) running.
 const MAX_SCHEDULES = 10;
 export function mountReportScheduleRoutes(app, { need, fail, parse, ah, z, V, pool, tx, audit, ymd, config, buildReport }) {
   const emails = z.array(z.string().trim().toLowerCase().email().max(254)).min(1).max(5).refine(a => new Set(a).size === a.length, 'duplicate_recipient');
-  const nm = z.string().trim().min(1).max(60).refine(v => !/[\u0000-\u001f\u007f]/.test(v), 'bad_name'); // one line, no control characters: it goes into the email body
+  const nm = z.enum(STANDARD_NAMES); // only the standard Sri Ranga eMarket names: nothing free-typed goes into the email
   const freq = z.enum(FREQ), isId = s => z.string().uuid().safeParse(s).success;
   const link = `${config.publicUrl}/admin/`;
   const mine = (req, id) => pool.query(`SELECT * FROM report_schedules WHERE id=$1 AND ($2 OR created_by=$3)`, [id, req.user.role === 'super_admin', req.user.id]).then(r => r.rows[0]);
@@ -15,7 +15,7 @@ export function mountReportScheduleRoutes(app, { need, fail, parse, ah, z, V, po
 
   app.get(`${V}/admin/report-schedules`, need('report:read'), ah(async (req, res) => {
     const rows = (await pool.query(`SELECT s.id, s.frequency, s.recipients, s.active, s.next_run_at, s.last_run_at, s.last_period, s.last_status, s.attach_csv, s.name, u.email created_by_email FROM report_schedules s JOIN users u ON u.id=s.created_by WHERE $1 OR s.created_by=$2 ORDER BY s.created_at`, [req.user.role === 'super_admin', req.user.id])).rows;
-    res.json({ items: rows.map(r => ({ ...r, label: FREQ_LABEL[r.frequency] })), frequencies: FREQ.map(f => ({ id: f, label: FREQ_LABEL[f] })), my_email: req.user.email });
+    res.json({ items: rows.map(r => ({ ...r, label: FREQ_LABEL[r.frequency] })), frequencies: FREQ.map(f => ({ id: f, label: FREQ_LABEL[f] })), names: STANDARD_NAMES, my_email: req.user.email });
   }));
 
   app.post(`${V}/admin/report-schedules`, need('report:read'), ah(async (req, res) => {

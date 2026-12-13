@@ -247,6 +247,7 @@ Members of an organisation whose role includes `rfq:read` (organisation admin, p
 - Migration 044 adds `outbox.attachment_name/attachment_text` and `report_schedules.attach_csv` (rollback script included). The mail sender (`npm run mail`) adds the CSV to the message; template images and all other mail are unchanged.
 - Not built: attaching a PDF, or attaching the GST register.
 
-## A32. Names for automatic report emails
-- An automatic report email can be given an optional name (up to 60 characters, one line) when it is added or later with "Rename" (blank removes it). The name shows in the Reports panel and, when set, is added to the email subject in brackets and as a "Report name" line in the body. Unnamed schedules send exactly what they did before. Migration 045 adds `report_schedules.name` (rollback included).
+## A32. Standard names for automatic report emails
+- An automatic report email can carry an optional name chosen from a fixed list of Sri Ranga eMarket names (Management, Sales, Accounts or Operations Report); free text is refused, so nothing typed goes into the email. The name shows in the Reports panel (a dropdown on each row and in the add form) and, when set, is added to the email subject in brackets and as a "Report name" line in the body. Unnamed schedules send exactly what they did before. Migration 045 adds `report_schedules.name` (rollback included).
+- The names label who the email is for; every report carries the same summary figures.
 - Not built: saving other filters with a report (the report has only a date range and, for schedules, a frequency).

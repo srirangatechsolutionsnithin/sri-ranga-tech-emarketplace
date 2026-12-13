@@ -6,6 +6,8 @@ import { can } from './security.js';
 //   every six months: 1 Jan/1 Jul;  yearly: 1 Jan for the previous calendar year.
 // Pure date maths lives here so it can be tested without a database or a clock.
 export const FREQ = ['weekly', 'monthly', 'quarterly', 'half_yearly', 'yearly'];
+// The standard names an automatic report email can carry (chosen from a list, never typed), so every email keeps the Sri Ranga eMarket brand naming.
+export const STANDARD_NAMES = ['Sri Ranga eMarket Management Report', 'Sri Ranga eMarket Sales Report', 'Sri Ranga eMarket Accounts Report', 'Sri Ranga eMarket Operations Report'];
 export const FREQ_LABEL = { weekly: 'Weekly', monthly: 'Monthly', quarterly: 'Quarterly', half_yearly: 'Every six months', yearly: 'Yearly' };
 const IST_MS = 330 * 60000, SEND_HOUR = 8;
 const parts = now => { const t = new Date(now.getTime() + IST_MS); return { y: t.getUTCFullYear(), m: t.getUTCMonth(), d: t.getUTCDate() }; };
