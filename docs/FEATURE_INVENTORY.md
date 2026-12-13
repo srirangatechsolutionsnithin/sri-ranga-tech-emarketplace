@@ -241,3 +241,8 @@ Members of an organisation whose role includes `rfq:read` (organisation admin, p
 ## A30. GST sales register by line
 - `GET /api/v1/admin/reports/gst-register?detail=lines` returns one CSV row per invoice and credit-note line (HSN/SAC, quantity, rate, GST rate, taxable, CGST/SGST/IGST, total) with totals. Without `detail` the existing one-row-per-document-and-rate register is unchanged. Same access (`report:read`), 366-day limit, audit (`gst-register-lines`) and "not a GST return" note. Admin Reports has a "GST register by line (CSV)" link.
 - Not built: invoice-level GST in a saved report, input tax credit.
+
+## A31. CSV attachment on report emails
+- Report emails (on-demand, "Send now" and scheduled) can carry the report as a CSV attachment (`srts-report-<from>-to-<to>.csv`, the same rows as the Reports screen's CSV, built without margin or supplier spend). On-demand and new schedules attach by default; a schedule has an "Attach CSV / Stop CSV" switch and the API accepts `attach_csv`. Schedules created before this feature keep sending no attachment until switched on.
+- Migration 044 adds `outbox.attachment_name/attachment_text` and `report_schedules.attach_csv` (rollback script included). The mail sender (`npm run mail`) adds the CSV to the message; template images and all other mail are unchanged.
+- Not built: attaching a PDF, or attaching the GST register.

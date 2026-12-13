@@ -1,4 +1,4 @@
-import { rupees } from './csv.js';
+import { rupees, csv, reportRows } from './csv.js';
 import { can } from './security.js';
 
 // Scheduled report emails. A schedule sends the previous COMPLETE calendar period (India time) on the first run boundary after it ends:
@@ -48,13 +48,14 @@ export function reportMail(r, label) {
   return `${label} report for the period below. Open the admin console, Reports tab, for the full report and the CSV download.\n` + lines.map(([k, v]) => `${k}: ${v}`).join('\n');
 }
 
-const queue = (c, { to, subject, body, link, key }) => c.query(`INSERT INTO outbox(to_email,subject,body,link,dedupe_key) VALUES($1,$2,$3,$4,$5) ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING`, [to, subject, body, link, key]);
+const queue = (c, { to, subject, body, link, key, file }) => c.query(`INSERT INTO outbox(to_email,subject,body,link,dedupe_key,attachment_name,attachment_text) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING`, [to, subject, body, link, key, file?.name ?? null, file?.text ?? null]);
 
 // Queue one report email per recipient. `key` makes a scheduled send idempotent; manual sends pass none and always go out.
-export async function sendReport(c, { build, from, to, recipients, label, link, key }) {
+export async function sendReport(c, { build, from, to, recipients, label, link, key, attach = false }) {
   const r = await build(from, to, null); // null role: no margin, no supplier spend
   const subject = `Sri Ranga eMarket ${label.toLowerCase()} report: ${from} to ${to}`, body = reportMail(r, label);
-  for (const e of recipients) await queue(c, { to: e, subject, body, link, key: key ? `${key}:${e}` : null });
+  const file = attach ? { name: `srts-report-${from}-to-${to}.csv`, text: '\ufeff' + csv(reportRows(r)) } : null; // the same summary rows as the Reports screen's CSV, built for the same no-margin view
+  for (const e of recipients) await queue(c, { to: e, subject, body, link, key: key ? `${key}:${e}` : null, file });
   return recipients.length;
 }
 
@@ -69,7 +70,7 @@ export async function runDueSchedules({ pool, tx, build, config, now = new Date(
     if (!s.is_active || !can(s.role, 'report:read')) { await c.query(`UPDATE report_schedules SET active=false, last_status='stopped: the person who created it can no longer see reports' WHERE id=$1`, [id]); return; }
     const { from, to } = periodFor(s.frequency, now);
     try {
-      await sendReport(c, { build, from, to, recipients: s.recipients, label: FREQ_LABEL[s.frequency], link: `${config.publicUrl}/admin/`, key: `rpt:${id}:${from}` });
+      await sendReport(c, { build, from, to, recipients: s.recipients, label: FREQ_LABEL[s.frequency], link: `${config.publicUrl}/admin/`, key: `rpt:${id}:${from}`, attach: s.attach_csv });
       await c.query(`UPDATE report_schedules SET last_run_at=$2, last_period=$3, last_status='sent', next_run_at=$4 WHERE id=$1`, [id, now, `${from} to ${to}`, next]); sent++;
     } catch (e) { await c.query(`UPDATE report_schedules SET last_run_at=$2, last_status=$3, next_run_at=$4 WHERE id=$1`, [id, now, ('failed: ' + (e.message || e)).slice(0, 200), next]); }
   });
