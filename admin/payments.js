@@ -15,8 +15,8 @@
 
   const settingsForm = s => {
     const f = (id, label, v, extra = '') => `<label>${label}<input id="ps-${id}" value="${esc(v || '')}" ${extra}></label>`, ro = !can('super_admin');
-    return `<section class="glass panel mt-16" aria-label="Receiving details"><h3>Receiving details</h3><p class="muted">Customers see these on the pay screen. The QR code is built from the UPI ID with the exact order amount.${ro ? ' Only a super admin can change them.' : ''}</p>
-      <div class="form">${f('payee', 'Name shown to customers', s.payee_name, 'maxlength="120"')}${f('upi', 'UPI ID', s.upi_id, 'maxlength="100" placeholder="name@bank"')}${f('holder', 'Account holder', s.account_holder, 'maxlength="120"')}${f('bank', 'Bank', s.bank_name, 'maxlength="120"')}${f('acc', 'Account number', s.account_number, 'maxlength="20" inputmode="numeric"')}${f('ifsc', 'IFSC', s.ifsc, 'maxlength="11"')}${f('branch', 'Branch', s.branch, 'maxlength="120"')}</div>
+    return `<section class="glass panel mt-16" aria-label="Receiving details"><h3>Receiving details</h3><p class="muted">Customers see these on the pay screen. They also see the business QR code (a file in assets/payments).${ro ? ' Only a super admin can change them.' : ''}</p>
+      <div class="form">${f('payee', 'Name shown to customers', s.payee_name, 'maxlength="120"')}${f('upi', 'UPI ID', s.upi_id, 'maxlength="100" placeholder="name@bank"')}${f('holder', 'Account holder', s.account_holder, 'maxlength="120"')}${f('bank', 'Bank', s.bank_name, 'maxlength="120"')}${f('acc', 'Account number', s.account_number, 'maxlength="20" inputmode="numeric"')}${f('type', 'Account type', s.account_type, 'maxlength="60"')}${f('ifsc', 'IFSC', s.ifsc, 'maxlength="11"')}${f('branch', 'Branch', s.branch, 'maxlength="120"')}</div>
       <label class="mt-12">Instructions shown to the customer (optional)<textarea id="ps-ins" rows="2" maxlength="600">${esc(s.instructions || '')}</textarea></label>
       ${ro ? '' : '<div class="row mt-12"><button class="btn s" id="ps-save" type="button">Save details</button></div>'}</section>`;
   };
@@ -49,7 +49,7 @@
     try {
       if (b.id === 'ps-save') {
         b.disabled = true; const v = id => $('#ps-' + id).value.trim();
-        await api('PUT', '/admin/payment-settings', { payee_name: v('payee'), upi_id: v('upi'), account_holder: v('holder'), bank_name: v('bank'), account_number: v('acc'), ifsc: v('ifsc').toUpperCase(), branch: v('branch'), instructions: v('ins') }); toast('Receiving details saved'); return VIEWS.payments();
+        await api('PUT', '/admin/payment-settings', { payee_name: v('payee'), upi_id: v('upi'), account_holder: v('holder'), bank_name: v('bank'), account_number: v('acc'), account_type: v('type'), ifsc: v('ifsc').toUpperCase(), branch: v('branch'), instructions: v('ins') }); toast('Receiving details saved'); return VIEWS.payments();
       }
       const m = all.find(x => x.id === b.dataset.id);
       if (b.dataset.pm === 'approve' && m) return approveDialog(m);

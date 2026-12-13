@@ -15,7 +15,8 @@ const today = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10
 
 test('UPI / bank payment: settings, submit, reject, approve with invoice, credit note, manual refund', async () => {
   const { cust, mgr, fin, sup, orderId } = await unpaid(); const other = new Client(app.base); await other.loginCustomer('mp-other@x.in');
-  await pool.query('UPDATE payment_settings SET upi_id=NULL,account_number=NULL,ifsc=NULL');
+  const seeded = (await cust.req('GET', `/api/v1/orders/${orderId}/pay/manual`)); assert.equal(seeded.status, 200, 'the owner details are seeded by the migration'); assert.match(seeded.body.qr_image, /^data:image\/png;base64,/); assert.equal(seeded.body.bank.ifsc, 'UBIN0905267'); assert.equal(seeded.body.qr_svg, null);
+  await pool.query('UPDATE payment_settings SET upi_id=NULL,account_number=NULL,ifsc=NULL,qr_image=NULL');
   assert.equal((await cust.req('GET', '/api/v1/payments/config')).body.manual, false); assert.equal((await cust.req('GET', `/api/v1/orders/${orderId}/pay/manual`)).status, 503);
 
   const good = { payee_name: 'Sri Ranga Tech Solutions', upi_id: 'srirangatest@sbi', account_holder: 'Sri Ranga Tech Solutions', bank_name: 'State Bank of India', account_number: '12345678901', ifsc: 'SBIN0001234', branch: 'Bengaluru', instructions: '' };

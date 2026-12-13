@@ -3,13 +3,17 @@
 // then submits the bank reference (UTR). Finance matches it with the bank statement and approves (the order becomes paid, optionally the invoice is issued) or rejects with a reason.
 // Refunds work the other way round: a credit note is issued, finance sends the money from the bank and records the reference here.
 // No card or bank login is ever entered on this site. Every state change is audited; approvals and refunds ask for the password again (step-up).
+import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { qrSvg } from '../qr.js';
 import { manualPaymentSubmitted, manualPaymentRejected, refundRecorded } from '../notify.js';
 
 const UPI = /^[A-Za-z0-9._-]{2,64}@[A-Za-z][A-Za-z0-9.-]{1,31}$/, IFSC = /^[A-Z]{4}0[A-Z0-9]{6}$/, ACC = /^[0-9]{6,20}$/, REF = /^[A-Za-z0-9-]{6,40}$/;
-const FIELDS = ['payee_name', 'upi_id', 'account_holder', 'bank_name', 'account_number', 'ifsc', 'branch', 'instructions'];
-export const getSettings = async db => (await db.query('SELECT payee_name,upi_id,account_holder,bank_name,account_number,ifsc,branch,instructions FROM payment_settings WHERE id')).rows[0] || {};
-export const manualEnabled = s => !!(s && (s.upi_id || (s.account_number && s.ifsc)));
+const FIELDS = ['payee_name', 'upi_id', 'account_holder', 'bank_name', 'account_number', 'account_type', 'ifsc', 'branch', 'instructions'];
+const QR_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets', 'payments'), qrCache = new Map();
+// The business's own UPI QR (a PNG in assets/payments/), shown to the customer as a data URI so it needs no public URL. Null if missing.
+const qrImage = name => { if (!name || !/^[a-z0-9._-]+\.png$/.test(name)) return null; if (!qrCache.has(name)) { try { qrCache.set(name, 'data:image/png;base64,' + fs.readFileSync(path.join(QR_DIR, name)).toString('base64')); } catch { qrCache.set(name, null); } } return qrCache.get(name); };
+export const getSettings = async db => (await db.query('SELECT payee_name,upi_id,account_holder,bank_name,account_number,account_type,ifsc,branch,qr_image,instructions FROM payment_settings WHERE id')).rows[0] || {};
+export const manualEnabled = s => !!(s && (s.upi_id || s.qr_image || (s.account_number && s.ifsc)));
 export const upiUri = (s, amountPaise, ref) => `upi://pay?pa=${encodeURIComponent(s.upi_id)}&pn=${encodeURIComponent(s.payee_name || s.account_holder || 'Sri Ranga Tech Solutions')}&am=${(amountPaise / 100).toFixed(2)}&cu=INR&tn=${encodeURIComponent(ref)}`;
 const istToday = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
 
@@ -25,8 +29,8 @@ export function mountManualPaymentRoutes(app, { auth, need, fail, parse, ah, z, 
     if (o.payment_status !== 'unpaid' || o.status !== 'pending_payment') return fail(res, 409, 'not_payable');
     const uri = s.upi_id ? upiUri(s, o.total_paise, ref(o)) : null;
     const subs = (await pool.query('SELECT id,method,reference,paid_on::text paid_on,status,review_note,created_at FROM manual_payments WHERE order_id=$1 ORDER BY created_at DESC LIMIT 10', [o.id])).rows;
-    res.json({ amount_paise: o.total_paise, order_ref: ref(o), payee_name: s.payee_name || s.account_holder || null, upi_id: s.upi_id || null, upi_uri: uri, qr_svg: uri ? qrSvg(uri) : null,
-      bank: s.account_number ? { account_holder: s.account_holder || s.payee_name || null, bank_name: s.bank_name || null, account_number: s.account_number, ifsc: s.ifsc || null, branch: s.branch || null } : null, instructions: s.instructions || null, submissions: subs });
+    res.json({ amount_paise: o.total_paise, order_ref: ref(o), payee_name: s.payee_name || s.account_holder || null, upi_id: s.upi_id || null, upi_uri: uri, qr_image: qrImage(s.qr_image), qr_svg: !qrImage(s.qr_image) && uri ? qrSvg(uri) : null,
+      bank: s.account_number ? { account_holder: s.account_holder || s.payee_name || null, account_type: s.account_type || null, bank_name: s.bank_name || null, account_number: s.account_number, ifsc: s.ifsc || null, branch: s.branch || null } : null, instructions: s.instructions || null, submissions: subs });
   }));
   const submitZ = z.object({ method: z.enum(['upi', 'bank_transfer']), reference: z.string().trim().regex(REF, 'letters, digits and dashes only, 6 to 40 characters'), paid_on: ymd, note: z.string().trim().max(300).optional() }).strict();
   app.post(`${V}/orders/:id/pay/manual`, auth, ah(async (req, res) => {
@@ -48,9 +52,9 @@ export function mountManualPaymentRoutes(app, { auth, need, fail, parse, ah, z, 
   }));
 
   // ---------- staff: receiving details ----------
-  app.get(`${V}/admin/payment-settings`, need('payment:read'), ah(async (_q, res) => res.json({ ...(await getSettings(pool)), can_edit: true })));
+  app.get(`${V}/admin/payment-settings`, need('payment:read'), ah(async (_q, res) => res.json({ ...(await getSettings(pool)), qr_image: undefined, has_qr_image: !!qrImage((await getSettings(pool)).qr_image), can_edit: true })));
   const setZ = z.object({ payee_name: z.string().trim().min(2).max(120), upi_id: z.string().trim().regex(UPI, 'a UPI ID such as name@bank').or(z.literal('')), account_holder: z.string().trim().max(120).or(z.literal('')), bank_name: z.string().trim().max(120).or(z.literal('')),
-    account_number: z.string().trim().regex(ACC, '6 to 20 digits').or(z.literal('')), ifsc: z.string().trim().toUpperCase().regex(IFSC, 'an 11-character IFSC such as SBIN0001234').or(z.literal('')), branch: z.string().trim().max(120).or(z.literal('')), instructions: z.string().trim().max(600).or(z.literal('')) }).strict()
+    account_number: z.string().trim().regex(ACC, '6 to 20 digits').or(z.literal('')), account_type: z.string().trim().max(60).or(z.literal('')).optional(), ifsc: z.string().trim().toUpperCase().regex(IFSC, 'an 11-character IFSC such as SBIN0001234').or(z.literal('')), branch: z.string().trim().max(120).or(z.literal('')), instructions: z.string().trim().max(600).or(z.literal('')) }).strict()
     .refine(x => x.upi_id || (x.account_number && x.ifsc), { message: 'enter a UPI ID, or an account number with its IFSC', path: ['upi_id'] });
   app.put(`${V}/admin/payment-settings`, need('payment:settings'), stepUp, ah(async (req, res) => {
     const b = parse(setZ, req.body, res); if (!b) return;
