@@ -94,7 +94,40 @@ export function mountOrgRoutes(app, { auth, fail, parse, ah, z, V, pool, tx, con
   app.post(`${V}/auth/org-invite`, signupLimit, ah(async (req, res) => {
     const b = parse(z.object({ token: z.string().min(10).max(100) }).strict(), req.body, res); if (!b) return;
     const i = await inviteOf(pool, b.token); if (!i) return fail(res, 400, 'invalid_token');
-    res.json({ organisation: i.name, email: i.email, role: i.role, role_label: ROLE_LABEL[i.role] });
+    const exists = (await pool.query('SELECT 1 FROM users WHERE lower(email)=lower($1)', [i.email])).rowCount > 0; // the person holding the link already knows the address; this only says which screen to show
+    res.json({ organisation: i.name, email: i.email, role: i.role, role_label: ROLE_LABEL[i.role], account_exists: exists });
+  }));
+
+  // ----- an EXISTING customer account joins through the invitation (signed in as the invited address) -----
+  // The customer decides whether their earlier requests, quotations, orders, invoices, tickets and warranties come along:
+  //   bring_history true  -> everything is visible to the organisation by role (as for any member);
+  //   bring_history false -> only what they create from now on is shared; what they already have stays private to them (org_members.history_before).
+  const mine = async (req, res, token) => { // the invitation, if it is for this signed-in account
+    const i = await inviteOf(pool, token); if (!i) { fail(res, 400, 'invalid_token'); return null; }
+    if (i.email.toLowerCase() !== String(req.user.email).toLowerCase()) { fail(res, 403, 'wrong_account'); return null; }
+    return i;
+  };
+  app.post(`${V}/me/org-invite/preview`, auth, customer, ah(async (req, res) => {
+    const b = parse(z.object({ token: z.string().min(10).max(100) }).strict(), req.body, res); if (!b) return;
+    const i = await mine(req, res, b.token); if (!i) return;
+    const n = (await pool.query(`SELECT (SELECT count(*) FROM rfqs WHERE user_id=$1)::int requests, (SELECT count(*) FROM orders WHERE user_id=$1)::int orders, (SELECT count(*) FROM invoices WHERE user_id=$1)::int invoices, (SELECT count(*) FROM tickets WHERE user_id=$1)::int tickets`, [req.user.id])).rows[0];
+    const already = (await pool.query('SELECT 1 FROM org_members WHERE user_id=$1 AND removed_at IS NULL', [req.user.id])).rowCount > 0;
+    res.json({ organisation: i.name, role: i.role, role_label: ROLE_LABEL[i.role], existing: n, already_in_organisation: already });
+  }));
+  app.post(`${V}/me/org-invite/accept`, auth, customer, ah(async (req, res) => {
+    const b = parse(z.object({ token: z.string().min(10).max(100), bring_history: z.boolean() }).strict(), req.body, res); if (!b) return;
+    const r = await tx(async c => {
+      const i = (await c.query(`SELECT i.id,i.org_id,i.email,i.role,i.invited_by,o.name FROM org_invites i JOIN organisations o ON o.id=i.org_id WHERE i.token_hash=$1 AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at>now() FOR UPDATE OF i`, [sha256(b.token)])).rows[0];
+      if (!i) return { code: 400, error: 'invalid_token' };
+      if (i.email.toLowerCase() !== String(req.user.email).toLowerCase()) return { code: 403, error: 'wrong_account' };
+      await c.query('SELECT 1 FROM users WHERE id=$1 FOR UPDATE', [req.user.id]);
+      if ((await c.query('SELECT 1 FROM org_members WHERE user_id=$1 AND removed_at IS NULL', [req.user.id])).rowCount) return { code: 409, error: 'already_in_organisation' };
+      await c.query('DELETE FROM org_members WHERE user_id=$1', [req.user.id]); // a former member starts again, as when creating an organisation
+      await c.query('INSERT INTO org_members(user_id,org_id,role,joined_via,invited_by,history_before) VALUES($1,$2,$3,$4,$5,$6)', [req.user.id, i.org_id, i.role, 'invite', i.invited_by, b.bring_history ? null : new Date()]);
+      await c.query('UPDATE org_invites SET accepted_at=now() WHERE id=$1', [i.id]);
+      await audit(c, req.user.id, 'org.join', 'organisation', i.org_id, { role: i.role, invite: i.id, existing_account: true, bring_history: b.bring_history }); return { code: 200, body: { joined: true, organisation: i.name, bring_history: b.bring_history } };
+    });
+    r.code === 200 ? res.json(r.body) : fail(res, r.code, r.error);
   }));
   app.post(`${V}/auth/org-invite/accept`, signupLimit, ah(async (req, res) => {
     const b = parse(z.object({ token: z.string().min(10).max(100), password: z.string().max(128), full_name: z.string().trim().max(120).optional(), phone: z.string().trim().max(20).optional() }).strict(), req.body, res); if (!b) return;

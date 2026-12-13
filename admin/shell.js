@@ -19,6 +19,7 @@
     assessments: I('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM8.5 12l2 2 3.5-4M8.5 17.5h7"/>'),
     payments: I('<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>'),
     pricehistory: I('<path d="M3 17l5-5 4 4 8-9"/><path d="M15 7h5v5"/>'),
+    receipts: I('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'),
     stock: I('<path d="M3 8l9-5 9 5-9 5-9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>'),
     organisations: I('<rect x="4" y="3" width="10" height="18" rx="1.5"/><path d="M14 9h5a1 1 0 0 1 1 1v11h-6M8 7h2M8 11h2M8 15h2"/>'),
     solution: I('<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8 7l3 9M16 7l-3 9M8.5 6h7"/>'),
@@ -30,7 +31,7 @@
     trust_evidence: I(DOC),
     trust_compliance: I('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>')
   };
-  const GROUPS = [['Overview', ['overview']], ['Sales', ['rfqs', 'customers', 'organisations', 'assessments', 'orders', 'payments']], ['Catalogue', ['products', 'vendors', 'pricehistory', 'stock']], ['Service', ['support', 'service']], ['Solutions', ['solution', 'framework']], ['Insight', ['reports', 'audit']], ['Trust', ['trust_verify', 'trust_agree', 'trust_evidence', 'trust_compliance']]];
+  const GROUPS = [['Overview', ['overview']], ['Sales', ['rfqs', 'customers', 'organisations', 'assessments', 'orders', 'payments']], ['Catalogue', ['products', 'vendors', 'pricehistory', 'stock', 'receipts']], ['Service', ['support', 'service']], ['Solutions', ['solution', 'framework']], ['Insight', ['reports', 'audit']], ['Trust', ['trust_verify', 'trust_agree', 'trust_evidence', 'trust_compliance']]];
   const groupOf = k => GROUPS.find(g => g[1].includes(k));
   let busy = false;
   const decorate = () => {

@@ -1240,3 +1240,11 @@ dialog .cd-hd{margin-bottom:var(--sp-4)}
 .mp-copy{flex:none;min-height:1.6rem;padding:.1rem .6rem;font-size:.72rem}
 dialog .chk{display:flex;align-items:center;gap:.5rem;margin-top:var(--sp-3);font-weight:600}
 /*@APP:END*/
+
+/* goods receipts: one row per received item; stacks on narrow screens */
+.gr-head,.gr-line{display:grid;grid-template-columns:1.1fr 1.5fr .7fr .7fr 1.2fr 2.4rem;gap:.5rem;align-items:center}
+.gr-head{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;opacity:.75;margin-top:.5rem}
+.gr-line{margin:.35rem 0}
+@media (max-width:720px){.gr-head{display:none}.gr-line{grid-template-columns:1fr 1fr;padding:.5rem 0;border-bottom:1px solid var(--line,rgba(0,0,0,.12))}.gr-line .gr-desc,.gr-line .gr-ser{grid-column:1/-1}}
+
+.gr-form>.gr-head,.gr-form>#gr-lines,.gr-form>p,.gr-form>.row,.gr-form>.gr-wide{grid-column:1/-1}

@@ -19,7 +19,8 @@ export const roleCan = (role, perm) => !!ORG_PERMS[role]?.includes(perm);
 export async function orgAccess(db, user) {
   const m = (await db.query(`SELECT m.org_id, m.role, o.name FROM org_members m JOIN organisations o ON o.id=m.org_id WHERE m.user_id=$1 AND m.removed_at IS NULL`, [user.id])).rows[0];
   if (!m) return { userId: user.id, orgId: null, orgName: null, role: null, memberIds: [user.id], can: () => true, ids: () => [user.id] };
-  const memberIds = (await db.query('SELECT user_id FROM org_members WHERE org_id=$1', [m.org_id])).rows.map(r => r.user_id);
+  // The person asking goes first: org_row_visible() (migration 041) treats ids[1] as the viewer, so a member who kept earlier records private still sees their own.
+  const memberIds = [user.id, ...(await db.query('SELECT user_id FROM org_members WHERE org_id=$1 AND user_id<>$2', [m.org_id, user.id])).rows.map(r => r.user_id)];
   const can = perm => roleCan(m.role, perm);
   // own=false: documents the staff issue to the organisation (invoices, warranty, AMC) are role-only for members, even if the member's account is the one on the order
   return { userId: user.id, orgId: m.org_id, orgName: m.name, role: m.role, memberIds, can, ids: (perm, own = true) => can(perm) ? memberIds : own ? [user.id] : [] };

@@ -14,7 +14,7 @@ export const upiUri = (s, amountPaise, ref) => `upi://pay?pa=${encodeURIComponen
 const istToday = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
 
 export function mountManualPaymentRoutes(app, { auth, need, fail, parse, ah, z, V, pool, tx, audit, can, stepUp, mayDo, scoped, isId, markPaid, issueInvoice, syncRefundStatus, alertOp, ymd }) {
-  const ownOrder = async (id, ids) => (await pool.query('SELECT * FROM orders WHERE id=$1 AND user_id = ANY($2::uuid[])', [id, ids])).rows[0];
+  const ownOrder = async (id, ids) => (await pool.query('SELECT * FROM orders WHERE id=$1 AND user_id = ANY($2::uuid[]) AND org_row_visible(user_id, created_at, $2::uuid[])', [id, ids])).rows[0];
   const ref = o => 'Order ' + o.id.slice(0, 8);
 
   // ---------- customer ----------
