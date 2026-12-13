@@ -237,3 +237,7 @@ Numbers are `SRTS-GRN-<year>-00001`, by the received date's year. Routes: `GET /
 
 ### A29. Organisation sharing of network assessments (December 2026)
 Members of an organisation whose role includes `rfq:read` (organisation admin, purchaser and the other roles that can read requests) can now READ each other's assessments, the same way they read each other's requests and quotations. `GET /me/assessments` lists their own and their colleagues' (each item has `mine`, and `by` names the colleague), `GET /me/assessments/:id` opens one (with `mine`). Editing and deleting stay with the person who made it: `PUT` and `DELETE` are unchanged and answer 404 to anyone else, and the portal hides those buttons on a colleague's assessment. Roles without `rfq:read` still see only their own. Assessments a member made before joining stay private if they chose to keep their earlier records private (A27, `org_row_visible`). No migration; staff view and emails are unchanged.
+
+## A30. GST sales register by line
+- `GET /api/v1/admin/reports/gst-register?detail=lines` returns one CSV row per invoice and credit-note line (HSN/SAC, quantity, rate, GST rate, taxable, CGST/SGST/IGST, total) with totals. Without `detail` the existing one-row-per-document-and-rate register is unchanged. Same access (`report:read`), 366-day limit, audit (`gst-register-lines`) and "not a GST return" note. Admin Reports has a "GST register by line (CSV)" link.
+- Not built: invoice-level GST in a saved report, input tax credit.
