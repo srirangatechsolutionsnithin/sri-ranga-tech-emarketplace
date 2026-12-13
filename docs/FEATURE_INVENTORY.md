@@ -244,5 +244,5 @@ Members of an organisation whose role includes `rfq:read` (organisation admin, p
 
 ## A31. CSV attachment on report emails
 - Report emails (on-demand, "Send now" and scheduled) can carry the report as a CSV attachment (`srts-report-<from>-to-<to>.csv`, the same rows as the Reports screen's CSV, built without margin or supplier spend). On-demand and new schedules attach by default; a schedule has an "Attach CSV / Stop CSV" switch and the API accepts `attach_csv`. Schedules created before this feature keep sending no attachment until switched on.
-- Migration 043 adds `outbox.attachment_name/attachment_text` and `report_schedules.attach_csv` (rollback script included). The mail sender (`npm run mail`) adds the CSV to the message; template images and all other mail are unchanged.
+- Migration 044 adds `outbox.attachment_name/attachment_text` and `report_schedules.attach_csv` (rollback script included). The mail sender (`npm run mail`) adds the CSV to the message; template images and all other mail are unchanged.
 - Not built: attaching a PDF, or attaching the GST register.
