@@ -16,10 +16,10 @@
       <section class="glass panel mt-12" aria-label="Equipment, planning estimate"><h3>Equipment (planning estimate)</h3><div class="tw"><table><thead><tr><th scope="col">Item</th><th scope="col">Estimate</th><th scope="col">Based on</th></tr></thead><tbody>${s.equipment.map(e => `<tr><td>${esc(e.item)}</td><td>${esc(e.quantity)}</td><td>${esc(e.basis)}</td></tr>`).join('')}</tbody></table></div></section>
       <section class="glass panel mt-12" aria-label="Approximate budget"><h3>Approximate budget</h3><p><b>${esc(s.budget.stated)}</b></p><p class="muted">${esc(s.budget.note)}</p></section>
       <section class="glass panel mt-12" aria-label="Needs a site survey"><h3>To be confirmed at a site survey</h3>${li(s.survey)}</section>
-      <div class="row mt-12"><button class="btn" id="as-quote" type="button">Start a quote from this assessment</button><button class="btn s o" id="as-edit" type="button">Edit answers</button><button class="btn s o" id="as-del" type="button">Delete</button><span class="muted">You choose the products; nothing is ordered for you.</span></div>`;
+      <div class="row mt-12"><button class="btn" id="as-quote" type="button">Start a quote from this assessment</button>${a.mine === false ? '' : '<button class="btn s o" id="as-edit" type="button">Edit answers</button><button class="btn s o" id="as-del" type="button">Delete</button>'}<span class="muted">You choose the products; nothing is ordered for you.</span></div>`;
     $('#as-back').addEventListener('click', () => VIEWS.assessment());
-    $('#as-edit').addEventListener('click', async () => { try { editForm(await api('GET', '/me/assessments/' + encodeURIComponent(a.id))); } catch (e) { toast('Could not open it: ' + (e.message || 'error')); } });
-    $('#as-del').addEventListener('click', async () => { if (!confirm('Delete this assessment? This cannot be undone.')) return; try { await api('DELETE', '/me/assessments/' + encodeURIComponent(a.id)); toast('Assessment deleted.'); VIEWS.assessment(); } catch (e) { toast('Could not delete it: ' + (e.message || 'error')); } });
+    $('#as-edit')?.addEventListener('click', async () => { try { editForm(await api('GET', '/me/assessments/' + encodeURIComponent(a.id))); } catch (e) { toast('Could not open it: ' + (e.message || 'error')); } });
+    $('#as-del')?.addEventListener('click', async () => { if (!confirm('Delete this assessment? This cannot be undone.')) return; try { await api('DELETE', '/me/assessments/' + encodeURIComponent(a.id)); toast('Assessment deleted.'); VIEWS.assessment(); } catch (e) { toast('Could not delete it: ' + (e.message || 'error')); } });
     $('#as-quote').addEventListener('click', () => { try { localStorage.setItem(SRBasket.PLAN_KEY, JSON.stringify({ text: a.plan_text })); } catch { /* storage blocked: the notes are simply not pre-filled */ } if (typeof go === 'function') go('new'); });
   };
   const open = async id => { try { show(await api('GET', '/me/assessments/' + encodeURIComponent(id))); } catch (e) { toast('Could not open it: ' + (e.message || 'error')); } };
@@ -47,7 +47,7 @@
     const d = await api('GET', '/me/assessments'), v = $('#view');
     v.innerHTML = `<h2>Network assessment</h2><p class="muted">Tell us about your network and we will prepare a preliminary summary: what you told us, our assumptions, recommendations, a planning estimate of equipment and what needs a site survey. You can then start a quote from it.</p>
       <section class="glass panel" aria-label="New assessment"><h3>New assessment</h3>${formHtml()}</section>
-      <section class="glass panel mt-12" aria-label="Your assessments"><h3>Your assessments</h3>${d.items.length ? `<ul>${d.items.map(a => `<li><button class="btn s o" type="button" data-as="${esc(a.id)}">${esc(a.number)}</button> ${esc(a.org_name)} <span class="muted">${esc(when(a.created_at))}</span></li>`).join('')}</ul>` : '<p class="muted">None yet.</p>'}</section>`;
+      <section class="glass panel mt-12" aria-label="Your assessments"><h3>Your assessments</h3>${d.items.length ? `<ul>${d.items.map(a => `<li><button class="btn s o" type="button" data-as="${esc(a.id)}">${esc(a.number)}</button> ${esc(a.org_name)} <span class="muted">${esc(when(a.created_at))}${a.by ? ' · by ' + esc(a.by) : ''}</span></li>`).join('')}</ul>` : '<p class="muted">None yet.</p>'}</section>`;
     v.querySelectorAll('[data-as]').forEach(b => b.addEventListener('click', () => open(b.dataset.as)));
     wire(null);
   };
