@@ -36,10 +36,10 @@ export function nextRun(freq, now = new Date()) {
 
 // Plain "Label: value" lines (the email template turns them into its details table). Built from the same numbers as the Reports screen,
 // for a role with no margin access, so a scheduled email never carries margin or supplier spend whoever receives it.
-export function reportMail(r, label) {
+export function reportMail(r, label, name) {
   const R = p => '₹' + Number(rupees(p)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const gst = g => Number(g.cgst_paise) + Number(g.sgst_paise) + Number(g.igst_paise);
-  const lines = [['Period', `${r.from} to ${r.to}`], ['Orders (not cancelled)', r.sales.orders], ['Order value incl. GST', R(r.sales.total_paise)], ['Paid', R(r.sales.paid_paise)],
+  const lines = [...(name ? [['Report name', name]] : []), ['Period', `${r.from} to ${r.to}`], ['Orders (not cancelled)', r.sales.orders], ['Order value incl. GST', R(r.sales.total_paise)], ['Paid', R(r.sales.paid_paise)],
     ['RFQs received', r.rfq.received], ['RFQs quoted', r.rfq.quoted], ['RFQs converted to orders', r.rfq.converted],
     ['Unpaid orders (all time)', `${r.outstanding.orders} worth ${R(r.outstanding.total_paise)}`],
     ['Invoices issued', `${r.gst.invoices.documents} (GST ${R(gst(r.gst.invoices))})`], ['Credit notes issued', `${r.gst.credit_notes.documents} (GST ${R(gst(r.gst.credit_notes))})`],
@@ -51,9 +51,9 @@ export function reportMail(r, label) {
 const queue = (c, { to, subject, body, link, key, file }) => c.query(`INSERT INTO outbox(to_email,subject,body,link,dedupe_key,attachment_name,attachment_text) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING`, [to, subject, body, link, key, file?.name ?? null, file?.text ?? null]);
 
 // Queue one report email per recipient. `key` makes a scheduled send idempotent; manual sends pass none and always go out.
-export async function sendReport(c, { build, from, to, recipients, label, link, key, attach = false }) {
+export async function sendReport(c, { build, from, to, recipients, label, link, key, attach = false, name = null }) {
   const r = await build(from, to, null); // null role: no margin, no supplier spend
-  const subject = `Sri Ranga eMarket ${label.toLowerCase()} report: ${from} to ${to}`, body = reportMail(r, label);
+  const subject = `Sri Ranga eMarket ${label.toLowerCase()} report: ${from} to ${to}${name ? ' (' + name + ')' : ''}`, body = reportMail(r, label, name);
   const file = attach ? { name: `srts-report-${from}-to-${to}.csv`, text: '\ufeff' + csv(reportRows(r)) } : null; // the same summary rows as the Reports screen's CSV, built for the same no-margin view
   for (const e of recipients) await queue(c, { to: e, subject, body, link, key: key ? `${key}:${e}` : null, file });
   return recipients.length;
@@ -70,7 +70,7 @@ export async function runDueSchedules({ pool, tx, build, config, now = new Date(
     if (!s.is_active || !can(s.role, 'report:read')) { await c.query(`UPDATE report_schedules SET active=false, last_status='stopped: the person who created it can no longer see reports' WHERE id=$1`, [id]); return; }
     const { from, to } = periodFor(s.frequency, now);
     try {
-      await sendReport(c, { build, from, to, recipients: s.recipients, label: FREQ_LABEL[s.frequency], link: `${config.publicUrl}/admin/`, key: `rpt:${id}:${from}`, attach: s.attach_csv });
+      await sendReport(c, { build, from, to, recipients: s.recipients, label: FREQ_LABEL[s.frequency], link: `${config.publicUrl}/admin/`, key: `rpt:${id}:${from}`, attach: s.attach_csv, name: s.name });
       await c.query(`UPDATE report_schedules SET last_run_at=$2, last_period=$3, last_status='sent', next_run_at=$4 WHERE id=$1`, [id, now, `${from} to ${to}`, next]); sent++;
     } catch (e) { await c.query(`UPDATE report_schedules SET last_run_at=$2, last_status=$3, next_run_at=$4 WHERE id=$1`, [id, now, ('failed: ' + (e.message || e)).slice(0, 200), next]); }
   });
