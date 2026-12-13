@@ -106,3 +106,19 @@ export async function queueDueNotices(c) {
     await add({ cat: 'reminders', uid: w.uid, perm: 'service:read', to: w.email, subject: `Warranty ends soon: ${w.product_name}`, body: `The warranty on this product ends on ${day(w.we)}.\nProduct: ${w.product_name}\nWarranty ends: ${day(w.we)}\nRaise any issue before then so it can be recorded.`, link: acct('service'), key: `warranty-30:${w.id}` }, 'warranty');
   return made;
 }
+
+// ---- Manual payments (UPI / bank transfer) and manual refunds ----
+const mpRow = async (c, id) => (await c.query('SELECT m.*,o.total_paise,q.number,u.email,u.id uid FROM manual_payments m JOIN orders o ON o.id=m.order_id JOIN quotations q ON q.id=o.quotation_id JOIN users u ON u.id=m.user_id WHERE m.id=$1', [id])).rows[0];
+export async function manualPaymentSubmitted(c, id) {
+  const m = await mpRow(c, id); if (!m) return;
+  await fanMail(c, m.uid, 'invoice:read', { to: m.email, subject: `We received your payment details for quotation ${m.number}`, body: `Thank you. We have your payment details and our team will check them against our bank account.\nQuotation: ${m.number}\nAmount: ${inr(m.amount_paise)}\nReference you gave: ${m.reference}\nWe will email you as soon as the payment is confirmed (usually within one working day).`, link: acct('orders'), key: `manualpay-submitted:${id}` });
+  if (config.supportEmail) await c.query('INSERT INTO outbox(to_email,subject,body,link) VALUES($1,$2,$3,$4)', [config.supportEmail, `Payment to verify: ${m.number} ${inr(m.amount_paise)}`, `A customer says they have paid by ${plain(m.method)}.\nQuotation: ${m.number}\nAmount: ${inr(m.amount_paise)}\nReference (UTR): ${m.reference}\nPaid on: ${day(m.paid_on)}\nCheck it against the bank statement, then approve or reject it in the admin console (Payments).`, `${config.publicUrl}/admin/#payments`]);
+}
+export async function manualPaymentRejected(c, id) {
+  const m = await mpRow(c, id); if (!m) return;
+  await fanMail(c, m.uid, 'invoice:read', { to: m.email, subject: `We could not confirm your payment for quotation ${m.number}`, body: `We could not match your payment to our bank account.\nQuotation: ${m.number}\nReference you gave: ${m.reference}\nReason: ${m.review_note || 'not given'}\nPlease check the reference and submit it again from the Orders tab, or contact us if you need help. Nothing is lost: your order is still waiting for payment.`, link: acct('orders'), key: `manualpay-rejected:${id}` });
+}
+export async function refundRecorded(c, refundId) {
+  const r = (await c.query('SELECT f.*,q.number,u.email,u.id uid FROM refunds f JOIN orders o ON o.id=f.order_id JOIN quotations q ON q.id=o.quotation_id JOIN users u ON u.id=o.user_id WHERE f.id=$1', [refundId])).rows[0]; if (!r) return;
+  await fanMail(c, r.uid, 'invoice:read', { to: r.email, subject: `Refund sent for quotation ${r.number}`, body: `We have sent your refund.\nQuotation: ${r.number}\nAmount: ${inr(r.amount_paise)}\nSent by: ${plain(r.method || 'bank transfer')}${r.paid_on ? ' on ' + day(r.paid_on) : ''}\nBank reference: ${r.reference || '-'}\nIt can take 1 to 3 working days to show in your account.`, link: acct('invoices'), key: `refund-sent:${refundId}` });
+}
