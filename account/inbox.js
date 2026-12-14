@@ -15,6 +15,11 @@
     nav.addEventListener('click', e => { if (e.target.closest('[data-tab]') && !e.target.closest('[data-tab=inbox]')) setTimeout(refresh, 300); });
   }
   const rel = l => { try { const u = new URL(l, location.href); return u.origin === location.origin && u.hash ? u.hash : ''; } catch { return ''; } };
+  // The "Open" button on a notification goes to the tab the notification is about. The portal does not route on the address, so open the tab directly (this also works when the address already ends in that tab).
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[data-nt]'); if (!a) return; const t = decodeURIComponent((a.getAttribute('href') || '').replace(/^#/, ''));
+    if (t && Object.hasOwn(TABS, t) && typeof go === 'function') { e.preventDefault(); go(t); }
+  });
   VIEWS.inbox = async () => {
     const d = await api('GET', '/me/notifications'), v = $('#view');
     v.innerHTML = `<div class="row"><h2>Notifications</h2>${d.unread ? '<button class="btn s o" id="nt-all" type="button">Mark all as read</button>' : ''}</div><p class="muted">Updates about your requests, orders, support and service. We also email them to you; you can choose which optional ones to receive under Profile. Showing the latest 50.</p>
