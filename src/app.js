@@ -31,6 +31,7 @@ import { mountEmailPrefRoutes } from './routes/emailprefs.js';
 import { mountInboxRoutes } from './routes/inbox.js';
 import { mountEnquiryRoutes } from './routes/enquiry.js';
 import { mountAssessmentRoutes } from './routes/assessment.js';
+import { mountSelfServiceRoutes } from './routes/selfservice.js';
 import { mountPriceHistoryRoutes } from './routes/pricehistory.js';
 import { mountReportScheduleRoutes } from './routes/reportschedules.js';
 import { mountManualPaymentRoutes, getSettings as paySettings, manualEnabled } from './routes/manualpay.js';
@@ -1112,7 +1113,7 @@ export function createApp() {
   };
   const warrantyZ = { customer_email: z.string().email().max(254).optional(), order_id: uid.optional(), sku: txt(60).optional(), product_name: txt(200), serial_number: txt(120).optional(), purchase_date: ymd.optional(), warranty_start: ymd, warranty_end: ymd, manufacturer_info: txt(1000).optional() };
   const WARR_COLS = ['sku', 'product_name', 'serial_number', 'purchase_date', 'warranty_start', 'warranty_end', 'manufacturer_info'];
-  const WARR_STAFF = `SELECT w.id,w.user_id,coalesce(u.organisation,u.email) customer,u.email customer_email,w.order_id,w.sku,w.product_name,w.serial_number,w.purchase_date::text purchase_date,w.warranty_start::text warranty_start,w.warranty_end::text warranty_end,w.manufacturer_info,w.claim_status,w.claim_note,w.claim_description,w.claimed_at,w.updated_at FROM warranty_records w JOIN users u ON u.id=w.user_id`;
+  const WARR_STAFF = `SELECT w.id,w.user_id,coalesce(u.organisation,u.email) customer,u.email customer_email,w.order_id,w.sku,w.product_name,w.serial_number,w.purchase_date::text purchase_date,w.warranty_start::text warranty_start,w.warranty_end::text warranty_end,w.manufacturer_info,w.claim_status,w.claim_note,w.claim_description,w.claimed_at,w.updated_at,w.source,(w.source='staff' OR w.verified_at IS NOT NULL) AS verified FROM warranty_records w JOIN users u ON u.id=w.user_id`;
   const expiring = z.object({ expiring_in: z.coerce.number().int().min(0).max(730).optional() }).strict();
   app.get(`${V}/admin/service/warranties`, need('service:read'), ah(async (req, res) => {
     const q = parse(expiring, req.query, res); if (!q) return;
@@ -1265,7 +1266,7 @@ export function createApp() {
     });
     r.code === 200 ? res.json({ claim_status: 'claimed' }) : fail(res, r.code, r.error);
   }));
-  app.get(`${V}/warranties`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT id,sku,product_name,serial_number,purchase_date::text purchase_date,warranty_start::text warranty_start,warranty_end::text warranty_end,manufacturer_info,claim_status,claim_description,claimed_at FROM warranty_records WHERE user_id = ANY($1::uuid[]) AND org_row_visible(user_id, created_at, $1::uuid[]) ORDER BY warranty_end, id`, [await scoped(req, 'service:read', false)])).rows })));
+  app.get(`${V}/warranties`, auth, ah(async (req, res) => res.json({ items: (await pool.query(`SELECT id,sku,product_name,serial_number,purchase_date::text purchase_date,warranty_start::text warranty_start,warranty_end::text warranty_end,manufacturer_info,claim_status,claim_description,claimed_at,source,(source='staff' OR verified_at IS NOT NULL) AS verified,(user_id=$2 AND source='customer' AND verified_at IS NULL AND claim_status='none') AS editable FROM warranty_records WHERE user_id = ANY($1::uuid[]) AND org_row_visible(user_id, created_at, $1::uuid[]) ORDER BY warranty_end, id`, [await scoped(req, 'service:read', false), req.user.id])).rows })));
   // Customer-safe claim timeline: status and time only. The actor, internal note and staff identities are never selected.
   const CLAIM_STEP = { claimed: 'Claim received', in_progress: 'Claim in progress', approved: 'Claim approved', rejected: 'Claim not accepted', resolved: 'Claim resolved' };
   app.get(`${V}/warranties/:id/timeline`, auth, ah(async (req, res) => {
@@ -1352,6 +1353,7 @@ export function createApp() {
   mountReportScheduleRoutes(app, { need, fail, parse, ah, z, V, pool, tx, audit, ymd, config, buildReport });
   app.locals.runReportSchedules = (now = new Date()) => runDueSchedules({ pool, tx, build: buildReport, config, now }); // called by src/server.js on a timer, and by the tests
   mountAssessmentRoutes(app, { auth, fail, parse, ah, z, V, pool, tx, audit, nextNo, cy, config, need, scoped });
+  mountSelfServiceRoutes(app, { auth, need, fail, parse, ah, z, V, pool, tx, audit, nextNo, cy, config, ymd });
   mountEnquiryRoutes(app, { fail, parse, ah, z, V, pool, config, rateLimit });
   mountIntegrationRoutes(app, { ia, express, auth, need, fail, parse, ah, z, V, pool, config, sha256, randomToken, STAFF, SID, rateLimit, can, audit });
 
