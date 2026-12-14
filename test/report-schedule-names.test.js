@@ -1,4 +1,4 @@
-// Automatic report emails can carry an optional STANDARD Sri Ranga eMarket name chosen from a fixed list: stored, shown, used in the email subject and body, changeable and clearable; free text is refused.
+// Automatic report emails can carry an optional STANDARD Sri Ranga Tech eMarket name chosen from a fixed list: stored, shown, used in the email subject and body, changeable and clearable; free text is refused.
 import test, { before, after } from 'node:test'; import assert from 'node:assert/strict';
 process.env.AUTH_RATE_MAX = '100000'; process.env.API_RATE_MAX = '100000';
 const { boot, Client } = await import('./helpers.js'); const { pool } = await import('../src/db.js'); const { createApp } = await import('../src/app.js'); const { STANDARD_NAMES } = await import('../src/reportSchedule.js');
@@ -6,7 +6,7 @@ const [N1, N2, N3] = STANDARD_NAMES; let app, svc; before(async () => { app = aw
 const P = '/api/v1', ob = to => pool.query(`SELECT subject, body FROM outbox WHERE to_email=$1 ORDER BY id DESC`, [to]).then(r => r.rows), re = s => new RegExp(s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
 
 test('the standard names all carry the brand, and the list is served to the admin panel', async () => {
-  assert.ok(STANDARD_NAMES.length >= 3 && STANDARD_NAMES.every(n => n.startsWith('Sri Ranga eMarket ') && n.length <= 60)); assert.equal(new Set(STANDARD_NAMES).size, STANDARD_NAMES.length);
+  assert.ok(STANDARD_NAMES.length >= 3 && STANDARD_NAMES.every(n => n.startsWith('Sri Ranga Tech eMarket ') && n.length <= 60)); assert.equal(new Set(STANDARD_NAMES).size, STANDARD_NAMES.length);
   const f = new Client(app.base); await f.loginStaff('nm-l@sri.in', 'finance_manager'); assert.deepEqual((await f.req('GET', `${P}/admin/report-schedules`)).body.names, STANDARD_NAMES);
 });
 
@@ -48,4 +48,12 @@ test('admin panel: a standard name is chosen when adding and can be changed from
     await wait(() => posts.some(p => p[0] === 'PATCH')); assert.equal(JSON.parse(posts.find(p => p[0] === 'PATCH')[2]).name, N3);
     await wait(() => d.querySelector('select[data-rsname]')?.value === N3);
   } finally { dom.window.close(); }
+});
+
+test('names saved under the earlier wording are renamed by migration 047 and still match the list', async () => {
+  const { readFileSync } = await import('node:fs'); const f = new Client(app.base); await f.loginStaff('nm-m@sri.in', 'finance_manager');
+  const id = (await f.req('POST', `${P}/admin/report-schedules`, { frequency: 'weekly', recipients: ['nm-m@sri.in'] })).body.id;
+  await pool.query(`UPDATE report_schedules SET name='Sri Ranga eMarket Sales Report' WHERE id=$1`, [id]); await pool.query(readFileSync(new URL('../migrations/047_report_names_brand.sql', import.meta.url), 'utf8'));
+  const name = (await f.req('GET', `${P}/admin/report-schedules`)).body.items.find(s => s.id === id).name; assert.equal(name, 'Sri Ranga Tech eMarket Sales Report'); assert.ok(STANDARD_NAMES.includes(name));
+  await pool.query(readFileSync(new URL('../migrations/047_report_names_brand.sql', import.meta.url), 'utf8')); assert.equal((await f.req('GET', `${P}/admin/report-schedules`)).body.items.find(s => s.id === id).name, name, 'running it again changes nothing');
 });

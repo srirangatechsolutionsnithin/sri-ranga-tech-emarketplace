@@ -248,6 +248,9 @@ Members of an organisation whose role includes `rfq:read` (organisation admin, p
 - Not built: attaching a PDF, or attaching the GST register.
 
 ## A32. Standard names for automatic report emails
-- An automatic report email can carry an optional name chosen from a fixed list of Sri Ranga eMarket names (Management, Sales, Accounts or Operations Report); free text is refused, so nothing typed goes into the email. The name shows in the Reports panel (a dropdown on each row and in the add form) and, when set, is added to the email subject in brackets and as a "Report name" line in the body. Unnamed schedules send exactly what they did before. Migration 045 adds `report_schedules.name` (rollback included).
+- An automatic report email can carry an optional name chosen from a fixed list of names that each start "Sri Ranga Tech eMarket" (Management, Sales, Accounts or Operations Report, e.g. "Sri Ranga Tech eMarket Sales Report"); free text is refused, so nothing typed goes into the email. The name shows in the Reports panel (a dropdown on each row and in the add form) and, when set, is added to the email subject in brackets and as a "Report name" line in the body. Unnamed schedules send exactly what they did before. Migration 045 adds `report_schedules.name` and 047 renames names saved earlier (rollback included).
 - The names label who the email is for; every report carries the same summary figures.
 - Not built: saving other filters with a report (the report has only a date range and, for schedules, a frequency).
+
+## A33. Notification links open the right tab
+- The "Open" button on a portal notification, and a link such as `/account/#orders` or `/account/#support` in an email, now open that tab (before, only the address changed and nothing opened). An unknown tab in the address is ignored and the portal opens on Home as before.
