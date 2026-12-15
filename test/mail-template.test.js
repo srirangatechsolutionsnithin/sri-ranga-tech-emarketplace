@@ -30,3 +30,20 @@ test('everything user-supplied is escaped, and only http(s) links become a butto
 test('the admin link gets its own button label', () => {
   assert.ok(renderEmail({ subject: 'New support ticket T-1', body: 'x', link: 'https://e.test/admin/' }).html.includes('Open the admin console'));
 });
+
+test('responsive layout: fluid centred column, phone rules for every class used, Outlook fallback, signature intact', () => {
+  const r = renderEmail({ subject: 'New quotation request SRTS-RFQ-1 from a customer', body: 'Please review it.\nReference: SRTS-RFQ-1\nItems: 6 x FortiGate 60F', link: 'https://e.test/admin/' }), h = r.html;
+  assert.match(h, /<meta name="viewport" content="width=device-width,initial-scale=1">/); assert.ok(h.includes("@media only screen and (max-width:620px){"), "phone rules apply at every width up to 620px");
+  const media = h.slice(h.indexOf('@media'), h.indexOf('</style>')); const used = [...h.matchAll(/class="([^"]+)"/g)].flatMap(m => m[1].split(/\s+/));
+  for (const c of new Set(used)) if (c !== 'nw') assert.ok(media.includes('.' + c), `phone rule for .${c}`);
+  for (const c of ['hd-logo', 'hd-text', 'kv-k', 'kv-v', 'sg-logo', 'sg-text', 'btn', 'px']) assert.ok(used.includes(c), `markup uses .${c}`);
+  assert.ok(h.includes('max-width:680px') && h.includes('<!--[if mso]>') && h.includes('width="680"'), 'centred 680px column with an Outlook ghost table');
+  assert.ok(!/width="(?:[7-9]\d\d|\d{4,})"/.test(h.replace(/width="680"/g, '')), 'no fixed layout width wider than the column');
+  assert.ok(!/<table(?![^>]*role="presentation")/.test(h), 'layout tables are marked presentational');
+  const outer = h.match(/<table[^>]*>/g); assert.ok(outer.every(t => /width="100%"|width="680"/.test(t)), 'every table is fluid or the ghost table');
+  assert.ok(/class="sg-text"/.test(h) && h.includes('Nithin P') && h.includes('tel:+918147719129') && h.includes('mailto:nithin@sri-ranga.com') && h.includes('white-space:nowrap'), 'signature keeps its content and keeps each contact on one line');
+  assert.ok(h.includes('Warm regards,') && h.indexOf('Warm regards,') > h.indexOf('Next step'), 'signature follows the content');
+  for (const img of h.match(/<img[^>]*>/g)) assert.ok(/alt="[^"]+"/.test(img) && /max-width:100%|width="92"|width="104"/.test(img), 'images have alt text and cannot overflow');
+  assert.ok(Buffer.byteLength(h) < 60_000, 'well under the size at which Gmail clips a message');
+  const plain = renderEmail({ subject: 'Hello', body: 'No details here.' }).html; assert.ok(!plain.includes('class="kv-k"') && !plain.includes('Next step'), 'a plain message has no empty details or button');
+});
