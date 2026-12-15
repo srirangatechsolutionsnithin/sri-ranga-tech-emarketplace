@@ -479,3 +479,13 @@ dialog .row>.btn{flex:0 0 auto}
 :root .tw td:has(>.pill+.btn)>.pill{display:flex;width:fit-content}
 :root .tw td:has(>.pill+.btn)>.btn{width:fit-content}
 :root .tw td:has(>.pill+.btn)>.pill,:root .tw td:has(>.pill+.btn)>.btn{min-width:7rem;justify-content:center}
+
+/* ---- Overview band: the same glass plate as the KPI tiles and panels (no separate dark "deck" fill) ---- */
+:root .pg-hd.hero{background:linear-gradient(90deg,transparent,var(--lum-edge-hi) 50%,transparent) top/100% 1px no-repeat,linear-gradient(112deg,transparent 0 38%,var(--ch-streak) 48%,transparent 58% 100%),radial-gradient(ellipse 70% 90% at 100% 0,var(--lum-tint),transparent 65%),radial-gradient(ellipse 80% 90% at 0 100%,var(--ch-warm),transparent 65%),linear-gradient(180deg,var(--lum-top),transparent 4.5rem),var(--lum-glass-2);border:1px solid var(--lum-edge);box-shadow:var(--ch-shadow);color:var(--ink)}
+:root .pg-hd.hero::before{display:none}
+:root .pg-hd.hero .kicker{color:var(--accent-ink)}
+:root .pg-hd.hero h2{color:var(--ink)}
+:root .pg-hd.hero p.muted{color:var(--ink-2)}
+
+/* ---- Notifications: "mark all" sits under the page header like other screens' tool rows ---- */
+.nt-tools{margin:0 0 var(--sp-4)}

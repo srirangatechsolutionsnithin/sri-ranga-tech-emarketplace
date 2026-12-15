@@ -164,11 +164,14 @@ a{color:var(--link);text-underline-offset:.2em}
 
 /* ---------- themed scrollbars ---------- */
 @supports selector(::-webkit-scrollbar){
-  *::-webkit-scrollbar{width:.6rem;height:.6rem}
-  *::-webkit-scrollbar-track{background:transparent;margin:.4rem}
-  html::-webkit-scrollbar-track,body::-webkit-scrollbar-track{margin:0;background:var(--bg-alt)}
-  *::-webkit-scrollbar-thumb{background:var(--scroll-thumb);border:2px solid transparent;border-radius:var(--r-pill);background-clip:padding-box}
-  *::-webkit-scrollbar-thumb:hover{background:var(--scroll-thumb-h);background-clip:padding-box}
+  /* alien-tech rail: a hairline track with instrument tick marks and an angular, ribbed, softly lit thumb */
+  *::-webkit-scrollbar{width:.8rem;height:.8rem}
+  *::-webkit-scrollbar-track{margin:.4rem;border-radius:2px;background:repeating-linear-gradient(180deg,color-mix(in srgb,var(--scroll-thumb) 55%,transparent) 0 1px,transparent 1px 9px) center/.4rem 100% no-repeat,linear-gradient(90deg,transparent calc(50% - .5px),color-mix(in srgb,var(--scroll-thumb) 40%,transparent) 0 calc(50% + .5px),transparent 0)}
+  *::-webkit-scrollbar-track:horizontal{background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--scroll-thumb) 55%,transparent) 0 1px,transparent 1px 9px) center/100% .4rem no-repeat,linear-gradient(180deg,transparent calc(50% - .5px),color-mix(in srgb,var(--scroll-thumb) 40%,transparent) 0 calc(50% + .5px),transparent 0)}
+  html::-webkit-scrollbar-track,body::-webkit-scrollbar-track{margin:0;background-color:var(--bg-alt)}
+  *::-webkit-scrollbar-thumb{min-height:2.5rem;min-width:2.5rem;border:3px solid transparent;border-radius:3px;background:repeating-linear-gradient(180deg,rgba(0,0,0,.38) 0 1px,transparent 1px 5px) center/100% 1.1rem no-repeat,linear-gradient(90deg,var(--scroll-thumb),var(--scroll-thumb-h) 50%,var(--scroll-thumb));background-clip:padding-box;box-shadow:0 0 8px color-mix(in srgb,var(--scroll-thumb-h) 55%,transparent)}
+  *::-webkit-scrollbar-thumb:horizontal{background:repeating-linear-gradient(90deg,rgba(0,0,0,.38) 0 1px,transparent 1px 5px) center/1.1rem 100% no-repeat,linear-gradient(180deg,var(--scroll-thumb),var(--scroll-thumb-h) 50%,var(--scroll-thumb));background-clip:padding-box}
+  *::-webkit-scrollbar-thumb:hover,*::-webkit-scrollbar-thumb:active{filter:brightness(1.18) saturate(1.1);box-shadow:0 0 12px var(--scroll-thumb-h)}
   *::-webkit-scrollbar-corner{background:transparent}
 }
 @supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:var(--scroll-thumb) transparent}}
@@ -178,14 +181,9 @@ a{color:var(--link);text-underline-offset:.2em}
 .card .tw,.panel .tw,dialog .tw,.filters .tw{background:var(--glass-inner);box-shadow:none;border-color:var(--line);border-radius:var(--r-md)}
 /* technical micro-label (SKU, model, section kickers) */
 .kicker{font-size:var(--t-label);font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--accent-ink);font-variant-numeric:tabular-nums}
-/* corner registration marks: opt-in decoration for focal plates */
+/* .ticks is kept as a harmless positioning hook (older markup still carries it) */
 .ticks{position:relative}
-.ticks::after{content:'';position:absolute;inset:-1px;pointer-events:none;border-radius:inherit;opacity:0;transition:opacity var(--tr);
-  background:linear-gradient(var(--saffron),var(--saffron)) top left/.75rem 2px no-repeat,linear-gradient(var(--saffron),var(--saffron)) top left/2px .75rem no-repeat,
-  linear-gradient(var(--saffron),var(--saffron)) top right/.75rem 2px no-repeat,linear-gradient(var(--saffron),var(--saffron)) top right/2px .75rem no-repeat,
-  linear-gradient(var(--saffron),var(--saffron)) bottom left/.75rem 2px no-repeat,linear-gradient(var(--saffron),var(--saffron)) bottom left/2px .75rem no-repeat,
-  linear-gradient(var(--saffron),var(--saffron)) bottom right/.75rem 2px no-repeat,linear-gradient(var(--saffron),var(--saffron)) bottom right/2px .75rem no-repeat}
-.ticks:hover::after,.ticks:focus-within::after{opacity:1}
+/* no corner marks on cards: plates are defined by their edge and light only */
 
 /* ---------- utilities ---------- */
 .mt-8{margin-top:var(--sp-2)}.mt-12{margin-top:var(--sp-3)}.mt-16{margin-top:var(--sp-4)}.mt-20{margin-top:var(--sp-5)}.mt-24{margin-top:var(--sp-6)}.my-12{margin-block:var(--sp-3)}
@@ -402,7 +400,7 @@ dialog{background:linear-gradient(180deg,var(--lum-top),transparent 5rem),var(--
 @keyframes lum-sweep{from{background-position:0 0}to{background-position:100% 0}}
 @media(prefers-reduced-motion:no-preference){:root .mnav::after{background-size:200% 100%;animation:lum-sweep var(--lum-ambient) ease-in-out infinite alternate}}
 
-/* ---------- hero: layered light, travelling band, glass telemetry panel with corner brackets ---------- */
+/* ---------- hero: layered light, travelling band, glass telemetry panel ---------- */
 :root .deck{background:radial-gradient(ellipse 65% 55% at 50% -12%,rgba(232,160,64,.18),transparent 70%),linear-gradient(180deg,var(--deck),var(--deck-2) 170%)}
 :root .deck::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(108deg,transparent 32%,rgba(232,160,64,.20) 46%,rgba(212,129,26,.12) 52%,transparent 66%)}
 :root .deck::after{content:'';position:absolute;left:0;right:0;bottom:0;height:1px;pointer-events:none;background:linear-gradient(90deg,transparent,var(--saffron-light),transparent);opacity:.6}
@@ -411,7 +409,7 @@ dialog{background:linear-gradient(180deg,var(--lum-top),transparent 5rem),var(--
 @keyframes lum-drift{from{transform:translate3d(-1.5%,0,0);opacity:.85}to{transform:translate3d(1.5%,-1%,0) scale(1.05);opacity:1}}
 @media(prefers-reduced-motion:no-preference){:root .deck::before{animation:lx-hero 15s ease-in-out infinite alternate}:root .deck-glow{animation:lum-drift var(--lum-ambient) ease-in-out infinite alternate}}
 :root{--br:linear-gradient(rgba(var(--lx-g),.95),rgba(var(--lx-g),.95))}
-:root .telemetry{border-color:rgba(var(--lx-g),.55);background-image:var(--br),var(--br),var(--br),var(--br),var(--br),var(--br),var(--br),var(--br);background-size:16px 2px,2px 16px,16px 2px,2px 16px,16px 2px,2px 16px,16px 2px,2px 16px;background-position:left top,left top,right top,right top,left bottom,left bottom,right bottom,right bottom;background-repeat:no-repeat;box-shadow:inset 0 1px 0 rgba(245,230,192,.18),inset 0 0 40px -10px rgba(var(--lx-g),.7)}
+:root .telemetry{border-color:rgba(var(--lx-g),.55);box-shadow:inset 0 1px 0 rgba(245,230,192,.18),inset 0 0 40px -10px rgba(var(--lx-g),.7)}
 
 /* ---------- storefront cards ---------- */
 :root .pc-media{background:linear-gradient(115deg,transparent 38%,var(--ch-sheen) 50%,transparent 62%) -160% 0/260% 100% no-repeat,radial-gradient(ellipse 80% 120% at 100% 0,var(--lum-tint),transparent 62%),linear-gradient(180deg,var(--lum-top),transparent 70%),var(--pimg-bg),repeating-linear-gradient(0deg,transparent 0 .7rem,var(--line) .7rem calc(.7rem + 1px));transition:background-position .9s ease}
@@ -529,7 +527,7 @@ h3{margin:0 0 var(--sp-2)}
 .who{display:flex;align-items:center;gap:var(--sp-2);margin-left:auto;min-width:0}
 .who>*{flex:none}
 .who .btn{min-height:2.375rem;white-space:nowrap}
-.who a.btn::before{content:'\2197';margin-right:.35rem;font-weight:700;color:var(--accent-ink)}
+.who a.btn::before{content:'';flex:none;display:inline-block;width:1.05rem;height:1.05rem;margin-right:.45rem;background:var(--accent-ink);-webkit-mask:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 9l1.5-5h13L20 9'/><path d='M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9'/><path d='M5 12v8h14v-8M10 20v-5h4v5'/></svg>") center/contain no-repeat;mask:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 9l1.5-5h13L20 9'/><path d='M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9'/><path d='M5 12v8h14v-8M10 20v-5h4v5'/></svg>") center/contain no-repeat}
 .who .btn.cta::before{content:'+';margin-right:.4rem;font-weight:900;font-size:1.05em}
 .who .theme-toggle{width:2.375rem;height:2.375rem}
 #live{flex:0 1 auto;display:inline-flex;align-items:center;gap:.4rem;max-width:12rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.72rem;font-weight:600;color:var(--ink-3)}
@@ -1291,6 +1289,16 @@ dialog .row>.btn{flex:0 0 auto}
 :root .tw td:has(>.pill+.btn)>.pill{display:flex;width:fit-content}
 :root .tw td:has(>.pill+.btn)>.btn{width:fit-content}
 :root .tw td:has(>.pill+.btn)>.pill,:root .tw td:has(>.pill+.btn)>.btn{min-width:7rem;justify-content:center}
+
+/* ---- Overview band: the same glass plate as the KPI tiles and panels (no separate dark "deck" fill) ---- */
+:root .pg-hd.hero{background:linear-gradient(90deg,transparent,var(--lum-edge-hi) 50%,transparent) top/100% 1px no-repeat,linear-gradient(112deg,transparent 0 38%,var(--ch-streak) 48%,transparent 58% 100%),radial-gradient(ellipse 70% 90% at 100% 0,var(--lum-tint),transparent 65%),radial-gradient(ellipse 80% 90% at 0 100%,var(--ch-warm),transparent 65%),linear-gradient(180deg,var(--lum-top),transparent 4.5rem),var(--lum-glass-2);border:1px solid var(--lum-edge);box-shadow:var(--ch-shadow);color:var(--ink)}
+:root .pg-hd.hero::before{display:none}
+:root .pg-hd.hero .kicker{color:var(--accent-ink)}
+:root .pg-hd.hero h2{color:var(--ink)}
+:root .pg-hd.hero p.muted{color:var(--ink-2)}
+
+/* ---- Notifications: "mark all" sits under the page header like other screens' tool rows ---- */
+.nt-tools{margin:0 0 var(--sp-4)}
 /*@APP:END*/
 
 /* unread count on the Notifications tab */
