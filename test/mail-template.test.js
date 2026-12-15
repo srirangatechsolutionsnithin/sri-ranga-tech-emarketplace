@@ -47,3 +47,21 @@ test('responsive layout: fluid centred column, phone rules for every class used,
   assert.ok(Buffer.byteLength(h) < 60_000, 'well under the size at which Gmail clips a message');
   const plain = renderEmail({ subject: 'Hello', body: 'No details here.' }).html; assert.ok(!plain.includes('class="kv-k"') && !plain.includes('Next step'), 'a plain message has no empty details or button');
 });
+
+test('phones keep the desktop look: header, signature and footer scale down but never stack; Google Sans with fallbacks', () => {
+  const h = renderEmail({ subject: 'Q', body: 'Reference: SRTS-RFQ-2026-00001\nHello', link: '/admin/' }).html;
+  const media = h.slice(h.indexOf('@media only screen and (max-width:620px){'), h.indexOf('</style>'));
+  assert.ok(media.length > 100, 'phone rules exist');
+  // header, signature and footer keep their side-by-side arrangement: no rule turns their cells into blocks
+  for (const c of ['hd-logo', 'hd-text', 'sg-logo', 'sg-text', 'ft-banner']) {
+    const rule = (media.match(new RegExp('\\.' + c + '[^{]*\\{([^}]*)\\}')) || [])[1] || '';
+    assert.ok(!/display\s*:\s*block/.test(rule), `.${c} must not stack on phones`);
+  }
+  // they do get smaller type and images on phones
+  for (const c of ['hd-name', 'sg-name', 'sg-ct', 'ft-t']) assert.ok(new RegExp('\\.' + c + '\\{[^}]*font-size').test(media), `.${c} shrinks on phones`);
+  // Google Sans first, web-safe fallbacks after it, web font requested in the head
+  assert.ok(h.includes("font-family:'Google Sans','Product Sans',Arial,Helvetica,sans-serif"), 'Google Sans stack with fallbacks');
+  assert.ok(h.includes('fonts.googleapis.com/css2?family=Google+Sans'), 'web font is requested');
+  assert.ok(!/font-family:Georgia/.test(h), 'no Georgia left in the markup');
+});
+
