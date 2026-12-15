@@ -44,3 +44,34 @@
   const rail = document.getElementById('frail');
   if (rail && window.matchMedia) rail.open = window.matchMedia('(min-width:64rem)').matches;
 })();
+
+/* Signed-in state in the header: while the session cookie is valid the "My account / Sign in" button becomes the customer's
+   organisation (or name) with their logo or initials, linking to the account. A guest or an expired session keeps "Sign in".
+   Read-only: one GET /api/v1/me (same origin, cookie); nothing is stored or sent anywhere else. */
+(() => {
+  'use strict';
+  const a = document.getElementById('nav-login'); if (!a || !window.fetch) return;
+  const orig = a.innerHTML, href = a.getAttribute('href');
+  const initials = t => { const w = String(t || '').split(/[^A-Za-z0-9]+/).filter(Boolean); return ((w[0] || '?')[0] + (w.length > 1 ? w[1][0] : '')).toUpperCase(); };
+  const logo = email => { try { const v = localStorage.getItem('srts-logo:' + (email || '')); return v && /^data:image\//.test(v) ? v : ''; } catch { return ''; } };
+  const out = () => { if (!a.classList.contains('in')) return; a.classList.remove('in'); a.innerHTML = orig; a.setAttribute('href', href); a.removeAttribute('aria-label'); a.removeAttribute('title'); };
+  const paint = me => {
+    const label = me.organisation || me.full_name || me.email || 'My account', home = typeof me.home === 'string' && /^\/[a-z]+\/?$/.test(me.home) ? me.home : '/account/';
+    a.classList.add('in'); a.setAttribute('href', home); a.setAttribute('aria-label', 'My account: ' + label); a.title = 'Signed in as ' + (me.email || label) + '. Open my account';
+    a.textContent = '';
+    const av = document.createElement('span'); av.className = 'act-av'; av.setAttribute('aria-hidden', 'true');
+    const src = logo(me.email); if (src) { const im = document.createElement('img'); im.src = src; im.alt = ''; av.appendChild(im); } else av.textContent = initials(label);
+    const box = document.createElement('span'), sm = document.createElement('small'), b = document.createElement('b');
+    sm.textContent = 'My account'; b.textContent = label; box.append(sm, b); a.append(av, box);
+  };
+  let busy = false;
+  const check = async () => {
+    if (busy) return; busy = true;
+    try { const r = await fetch('/api/v1/me', { credentials: 'same-origin', headers: { accept: 'application/json' } }); if (r.ok) paint(await r.json()); else out(); }
+    catch { /* offline: leave the button as it is */ }
+    finally { busy = false; }
+  };
+  check();
+  addEventListener('pageshow', e => { if (e.persisted) check(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+})();
