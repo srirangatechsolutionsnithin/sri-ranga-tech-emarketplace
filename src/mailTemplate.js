@@ -27,10 +27,10 @@ img{border:0;outline:none;text-decoration:none;-ms-interpolation-mode:bicubic}
 a{word-break:break-word}
 @media only screen and (max-width:620px){
   .px{padding-left:18px!important;padding-right:18px!important}
-  .hd-logo{width:84px!important}
-  .hd-logo img{width:70px!important;height:70px!important}
+  .hd-logo{width:70px!important}
+  .hd-logo img{width:58px!important;height:58px!important}
   .hd-text{padding-left:10px!important}
-  .hd-name{font-size:17px!important;line-height:21px!important;letter-spacing:0.2px!important}
+  .hd-name{font-size:16px!important;line-height:20px!important;letter-spacing:0.2px!important;white-space:nowrap!important}
   .hd-sub{font-size:8px!important;line-height:12px!important;letter-spacing:1.2px!important;margin-top:4px!important}
   .hd-tag{font-size:11.5px!important;margin-top:6px!important}
   .ttl{font-size:19px!important;line-height:26px!important}
@@ -50,6 +50,16 @@ a{word-break:break-word}
   .ft-h{font-size:11px!important;letter-spacing:1.5px!important}
   .ft-t{font-size:11px!important;line-height:1.6!important}
   .ft-banner{width:100%!important;height:auto!important}
+}
+@media only screen and (max-width:400px){
+  .hd-name{font-size:14px!important;line-height:18px!important;letter-spacing:0!important}
+  .hd-sub{font-size:7.5px!important;letter-spacing:1px!important}
+  .hd-tag{font-size:11px!important}
+}
+@media only screen and (max-width:340px){
+  .hd-name{font-size:11.5px!important;line-height:16px!important}
+  .hd-sub{font-size:7px!important;letter-spacing:0.6px!important}
+  .hd-tag{font-size:10px!important}
 }
 </style>`;
 // A centred column: fluid up to 680px, with a fixed-width ghost table for Outlook desktop.
@@ -74,7 +84,7 @@ export function renderEmail({ subject, body, link }) {
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>${esc(subject)}</title><link href="${FONT_URL}" rel="stylesheet">${STYLE.replace('<style>', `<style>@import url(${FONT_URL});`)}</head><body style="margin:0;padding:0;background-color:#FFFFFF;font-family:${F};color:${C.ink}">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(subject)} - ${esc(I.name)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;font-family:${F};color:${C.ink};word-wrap:break-word">
-<tr><td bgcolor="${C.green}" style="background-color:${C.green};border-bottom:4px solid ${C.gold}">${col(`${T('100%')}<tr>${logo}<td class="hd-text" valign="middle" style="padding-left:${logo ? 14 : 0}px"><div class="hd-name" style="font-family:${F};font-size:26px;line-height:32px;font-weight:bold;color:${C.cream};letter-spacing:0.5px">${esc(I.name)}</div><div class="hd-sub" style="font-size:11px;line-height:16px;color:${C.gold};letter-spacing:4px;margin-top:6px">${esc(Q.sub)}</div><div class="hd-tag" style="font-family:${F};font-style:italic;font-size:14px;color:${C.cream};margin-top:10px">Your Network, Always ON. Always Secure.</div></td></tr></table>`, '22px 36px 20px 36px')}</td></tr>
+<tr><td bgcolor="${C.green}" style="background-color:${C.green};border-bottom:4px solid ${C.gold}">${col(`${T('100%')}<tr>${logo}<td class="hd-text" valign="middle" style="padding-left:${logo ? 14 : 0}px"><div class="hd-name" style="font-family:${F};font-size:24px;line-height:30px;font-weight:bold;color:${C.cream};letter-spacing:0.5px;white-space:nowrap">${esc(I.name)}</div><div class="hd-sub" style="font-size:11px;line-height:16px;color:${C.gold};letter-spacing:4px;margin-top:6px">${esc(Q.sub)}</div><div class="hd-tag" style="font-family:${F};font-style:italic;font-size:14px;color:${C.cream};margin-top:10px">Your Network, Always ON. Always Secure.</div></td></tr></table>`, '22px 36px 20px 36px')}</td></tr>
 <tr><td>${col(`<div style="display:inline-block;background-color:${C.box};color:${C.maroon};font-weight:bold;font-size:11px;letter-spacing:1px;padding:4px 10px;border-radius:3px;margin-bottom:14px">${esc(kind)}</div>
 <div class="ttl" style="font-family:${F};font-size:21px;line-height:28px;font-weight:bold;color:${C.maroon};margin:0 0 14px 0">${esc(subject)}</div><div style="font-size:15px;line-height:1.6;color:${C.ink}">${p}</div>`, '28px 36px 8px 36px')}</td></tr>
 ${detail}${btn}

@@ -63,5 +63,8 @@ test('phones keep the desktop look: header, signature and footer scale down but 
   assert.ok(h.includes("font-family:'Google Sans','Product Sans',Arial,Helvetica,sans-serif"), 'Google Sans stack with fallbacks');
   assert.ok(h.includes('fonts.googleapis.com/css2?family=Google+Sans'), 'web font is requested');
   assert.ok(!/font-family:Georgia/.test(h), 'no Georgia left in the markup');
+  // the company name in the header stays on one line at every width: no wrapping, and smaller type tiers for narrow phones
+  assert.ok(/class="hd-name" style="[^"]*white-space:nowrap/.test(h), 'header name cannot wrap');
+  assert.ok(h.includes('@media only screen and (max-width:400px){') && h.includes('@media only screen and (max-width:340px){'), 'narrow-phone font tiers');
 });
 
