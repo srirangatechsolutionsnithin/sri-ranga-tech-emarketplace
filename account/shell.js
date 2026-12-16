@@ -108,5 +108,44 @@
   let raf = 0; const schedule = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (view) labelTables(view); fitTables(); }); };
   if (view) { new MutationObserver(schedule).observe(view, { childList: true, subtree: true }); addEventListener('resize', schedule); if (window.ResizeObserver) new ResizeObserver(schedule).observe(view); }
   schedule();
+
+  // ---- profile menu: the profile button opens a menu with Profile and Sign out, right beneath it ----
+  {
+    const idc = document.querySelector('.idc'), out = document.getElementById('out'), who = document.querySelector('.who');
+    if (idc && out && who && !document.getElementById('um')) {
+      const wrap = document.createElement('span'); wrap.className = 'um-wrap'; idc.before(wrap); wrap.appendChild(idc); idc.removeAttribute('data-goto');
+      idc.insertAdjacentHTML('beforeend', '<svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>');
+      const menu = document.createElement('div'); menu.className = 'um glass'; menu.setAttribute('role', 'menu'); menu.id = 'um'; menu.hidden = true;
+      const pr = document.createElement('button'); pr.type = 'button'; pr.className = 'um-i'; pr.setAttribute('role', 'menuitem'); pr.dataset.goto = 'profile'; pr.innerHTML = ICON.profile + 'Profile';
+      out.classList.add('um-i'); out.setAttribute('role', 'menuitem'); menu.append(pr, out); wrap.appendChild(menu);
+      idc.setAttribute('role', 'button'); idc.setAttribute('aria-haspopup', 'menu'); idc.setAttribute('aria-controls', 'um'); idc.setAttribute('aria-expanded', 'false');
+      const set = open => { menu.hidden = !open; idc.setAttribute('aria-expanded', String(open)); if (open) pr.focus(); };
+      idc.addEventListener('click', () => set(menu.hidden));
+      menu.addEventListener('click', e => { if (e.target.closest('button')) set(false); });
+      document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target) && !idc.contains(e.target)) set(false); });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { set(false); idc.focus(); } });
+    }
+  }
+
+  // ---- phone: the section list becomes a slide-over drawer with a quick-jump filter (tablet and desktop keep their bars) ----
+  const sub = side && side.querySelector('.subnav'), brand = side && side.querySelector('.brand');
+  if (side && sub && brand) {
+    const tg = document.createElement('button'); tg.type = 'button'; tg.className = 'nav-toggle'; tg.setAttribute('aria-label', 'Open menu'); tg.setAttribute('aria-expanded', 'false'); tg.setAttribute('aria-controls', 'drawer'); tg.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+    brand.after(tg); sub.id = 'drawer';
+    const sc = document.createElement('div'); sc.className = 'nav-scrim'; sc.hidden = true; side.appendChild(sc);
+    const q = document.createElement('div'); q.className = 'nav-search'; q.innerHTML = '<input type="search" placeholder="Jump to a section…" aria-label="Filter sections" autocomplete="off">'; sub.prepend(q);
+    const inp = q.querySelector('input'), mq = window.matchMedia ? matchMedia('(max-width:47.99rem)') : { matches: false };
+    const filter = () => {
+      const t = inp.value.trim().toLowerCase(); let head = null, any = false;
+      [...nav.children].forEach(n => { if (n.classList.contains('ng')) { if (head) head.hidden = !any; head = n; any = false; } else { const show = !t || n.textContent.toLowerCase().includes(t); n.hidden = !show; if (show) any = true; } });
+      if (head) head.hidden = !any;
+    };
+    const open = o => { document.body.classList.toggle('nav-open', o); tg.setAttribute('aria-expanded', String(o)); tg.setAttribute('aria-label', o ? 'Close menu' : 'Open menu'); sc.hidden = !o; if (o) inp.focus(); else { inp.value = ''; filter(); } };
+    tg.addEventListener('click', () => open(!document.body.classList.contains('nav-open'))); sc.addEventListener('click', () => open(false));
+    nav.addEventListener('click', e => { if (e.target.closest('button[data-tab]') && document.body.classList.contains('nav-open')) open(false); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('nav-open')) { open(false); tg.focus(); } });
+    inp.addEventListener('input', filter); new MutationObserver(filter).observe(nav, { childList: true });
+    const wide = () => { if (!mq.matches && document.body.classList.contains('nav-open')) open(false); }; if (mq.addEventListener) mq.addEventListener('change', wide);
+  }
   syncTop(); pageHead();
 })();

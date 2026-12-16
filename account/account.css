@@ -1344,3 +1344,94 @@ dialog .row>.btn{flex:0 0 auto}
   .who .idc .av.has-logo{padding:.2rem;background:#fff}
   .who .idc .av img{width:100%;height:100%;object-fit:contain}
 }
+
+/* ---- Phone: slide-over drawer with quick-jump filter ---- */
+.nav-toggle,.nav-scrim,.nav-search{display:none}
+@media(max-width:47.99rem){
+  .side .brand{flex:1 1 auto;min-width:0}
+  .nav-toggle{display:inline-grid;place-items:center;flex:none;width:2.75rem;height:2.75rem;padding:0;border:1px solid var(--deck-line);border-radius:var(--r-sm);background:none;color:var(--saffron-light);cursor:pointer}
+  .nav-toggle svg{width:1.4rem;height:1.4rem}
+  .nav-toggle:focus-visible{outline:3px solid var(--saffron-light);outline-offset:2px}
+  .side .subnav{position:fixed;top:0;bottom:0;left:0;z-index:2;flex-direction:column;align-items:stretch;flex:none;width:min(21rem,88vw);gap:.6rem;padding:calc(var(--sp-5) + env(safe-area-inset-top,0px)) var(--sp-3) var(--sp-5);overflow-y:auto;background:var(--deck);border-right:2px solid var(--saffron);transform:translateX(-105%);visibility:hidden;transition:transform .25s ease,visibility 0s .25s}
+  body.nav-open .side .subnav{transform:none;visibility:visible;transition:transform .25s ease}
+  .side .subnav .sn-arrow{display:none}
+  .side .subnav nav{flex-direction:column;align-items:stretch;overflow:visible;gap:.15rem}
+  .side .subnav nav button{width:100%;border-bottom:0;border-left:3px solid transparent}
+  .side .subnav nav button.on{border-left-color:var(--saffron-light)}
+  .side .subnav nav [hidden]{display:none}
+  .nav-search{display:block}
+  .nav-search input{width:100%;min-height:2.75rem}
+  .nav-scrim{display:block;position:fixed;inset:0;z-index:1;background:rgba(10,7,3,.6)}
+  .nav-scrim[hidden]{display:none}
+  body.nav-open{overflow:hidden}
+}
+@media(prefers-reduced-motion:reduce){.side .subnav{transition:none}a.tile-link,a.tile-link::after{transition:none}}
+
+/* ======================================================================
+   Mobile navigation and spacing pass (both consoles)
+   ====================================================================== */
+/* profile menu: the menu is positioned against a wrapper that hugs the profile button, so it opens right under it */
+.um-wrap{position:relative;display:inline-flex;flex:none}
+.um{position:absolute;z-index:80;min-width:11rem;padding:.35rem;border-radius:var(--r-md,.75rem)}
+.um[hidden]{display:none}
+.um-wrap>.um{top:calc(100% + .4rem);right:0;left:auto}
+.idc .caret{flex:none;width:.9rem;height:.9rem;margin-left:.1rem;color:var(--ink-3);transition:transform .15s}
+.idc[aria-expanded=true] .caret{transform:rotate(180deg)}
+.um-wrap>.um{background:var(--glass-solid,var(--bg));border:1px solid var(--lum-edge-hi,var(--line-strong));box-shadow:0 12px 30px rgba(0,0,0,.22)}
+.um .um-i{display:flex;justify-content:flex-start;align-items:center;gap:.6rem;width:100%;min-height:2.5rem;padding:.45rem .75rem;border:0;border-radius:var(--r-sm,.5rem);background:none;color:var(--ink);font:600 .9rem/1.2 var(--sans);text-align:left;cursor:pointer}
+.um .um-i:hover,.um .um-i:focus-visible{background:var(--lum-tint)}
+.um .um-i+.um-i{margin-top:.1rem}
+.um .um-i svg{flex:none;width:1.1rem;height:1.1rem;color:var(--accent-ink)}
+.um #out,.who .um #out{display:flex;justify-content:flex-start;width:100%;height:auto;min-height:2.5rem;padding:.45rem .75rem;border:0;border-radius:var(--r-sm,.5rem);background:none;box-shadow:none;color:var(--ink);font:600 .9rem/1.2 var(--sans)}
+.um #out:hover{background:var(--lum-tint)}
+
+/* more air around the sub-tab bar on every screen size */
+.subtabs{margin:var(--sp-5) 0 var(--sp-5)}
+.pg-hd+.subtabs,.pg-hd + * + .subtabs{margin-top:var(--sp-4)}
+.subtabs+.st-panel,.subtabs+*{margin-top:0}
+
+/* a scrolling table never has its scroll bar glued to the last row, and scrolling lists keep a gutter */
+.tw{padding-bottom:.65rem}
+.tw table[data-stack]{margin-bottom:0}
+.panel>.tw,.panel>div>.tw{padding-bottom:.65rem}
+fieldset.chk,dialog pre,.qwork #hits,.qlist{padding-right:.85rem;scrollbar-gutter:stable}
+
+@media(max-width:47.99rem){
+  /* section headings show again inside the slide-over menu, as on desktop */
+  .side .subnav nav .ng{display:block;margin:var(--sp-4) var(--sp-3) var(--sp-1)}
+  .side .subnav nav .ng:first-child{margin-top:0}
+  .side .subnav nav .ng[hidden]{display:none}
+  .side .subnav nav .ng:not(:first-child){padding-top:var(--sp-3);border-top:1px solid var(--deck-line)}
+
+  /* profile: same height and outline as the buttons beside it, with a caret that shows it opens a menu */
+  .who .btn,.who .theme-toggle,.who .idc{min-height:2.375rem;height:2.375rem}
+  .who .theme-toggle{width:2.375rem}
+  .who .idc{width:auto;max-width:none;margin:0;padding:0 .55rem 0 .2rem;gap:.3rem;justify-content:flex-start;border:1px solid var(--saffron);border-radius:999px;overflow:visible;background:var(--glass-inner)}
+  .who .idc .idn,.who .idc #who{display:none}
+  .who .idc .av{width:1.85rem;height:1.85rem;border-radius:50%;font-size:.72rem;overflow:hidden}
+  .who .idc .av.has-logo{padding:.15rem;background:#fff}
+  .who .idc .av img{width:100%;height:100%;object-fit:contain}
+  .who .theme-toggle{order:1}
+  .who .um-wrap{order:2}
+  .who .um-wrap .um{min-width:10.5rem}
+
+  /* sub-tabs: one column of full-width tabs, straight under the page heading */
+  #view:has(>.subtabs){display:flex;flex-direction:column}
+  #view:has(>.subtabs)>*{min-width:0;order:3}
+  #view:has(>.subtabs)>.pg-hd,#view:has(>.subtabs)>h2{order:1}
+  #view:has(>.subtabs)>.subtabs{order:2}
+  .subtabs{flex-direction:column;align-items:stretch;gap:.3rem;width:100%;max-width:100%;overflow:visible;margin:var(--sp-4) 0 var(--sp-5);padding:.35rem}
+  .subtabs [role=tab]{flex:none;width:100%;justify-content:flex-start;min-height:2.75rem;padding:.5rem .9rem;white-space:normal;text-align:left}
+  .subtabs [role=tab] .st-n{margin-left:auto}
+  .st-n{margin-left:auto}
+}
+
+@media(max-width:47.99rem){
+  /* account: the navigation becomes the same slide-over menu as the console; the top bar keeps the actions only */
+  .crumbs-t{display:none}
+  .top{min-height:0;align-items:stretch;gap:var(--sp-2)}
+  .who{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:.5rem;width:100%;margin-left:0;padding-top:0}
+  .who .btn.cta{flex:1 1 100%;width:100%;min-height:2.375rem;height:2.375rem;padding-top:0;padding-bottom:0;justify-content:center}
+  .who .btn:not(.cta){width:auto}
+  .who a.btn::before{content:''}
+}

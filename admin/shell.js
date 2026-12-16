@@ -198,12 +198,28 @@
   // --- account menu: the avatar opens a small menu holding Sign out, so it is never next to a touch target by accident ---
   const idc = document.querySelector('.idc'), out = document.getElementById('out'), who = document.querySelector('.who');
   if (idc && out && who) {
-    const menu = document.createElement('div'); menu.className = 'um glass'; menu.setAttribute('role', 'menu'); menu.id = 'um'; menu.hidden = true; out.setAttribute('role', 'menuitem'); menu.appendChild(out); who.appendChild(menu);
+    // the menu sits in a wrapper that hugs the profile button, so it always opens right beneath it
+    const wrap = document.createElement('span'); wrap.className = 'um-wrap'; idc.before(wrap); wrap.appendChild(idc);
+    idc.insertAdjacentHTML('beforeend', '<svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>');
+    const menu = document.createElement('div'); menu.className = 'um glass'; menu.setAttribute('role', 'menu'); menu.id = 'um'; menu.hidden = true; out.setAttribute('role', 'menuitem'); menu.appendChild(out); wrap.appendChild(menu);
     idc.setAttribute('role', 'button'); idc.tabIndex = 0; idc.setAttribute('aria-haspopup', 'menu'); idc.setAttribute('aria-controls', 'um'); idc.setAttribute('aria-expanded', 'false');
     const set = open => { menu.hidden = !open; idc.setAttribute('aria-expanded', String(open)); if (open) out.focus(); };
     idc.addEventListener('click', () => set(menu.hidden)); idc.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') { e.preventDefault(); set(true); } });
     document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target) && !idc.contains(e.target)) set(false); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { set(false); idc.focus(); } });
+  }
+
+  // --- phone: Storefront, theme and profile move into the header row beside the "Admin console" badge, and the bar below the header goes away ---
+  {
+    const sideEl = document.querySelector('aside.side'), topEl = document.querySelector('header.top'), ptag = sideEl && sideEl.querySelector('.ptag');
+    const mqp = window.matchMedia ? matchMedia('(max-width:47.99rem)') : { matches: false };
+    const sf = who && who.querySelector('a.btn'); if (sf) { sf.setAttribute('aria-label', 'Storefront'); sf.title = 'Storefront'; }
+    const place = () => {
+      if (!sideEl || !topEl || !who || !ptag) return;
+      if (mqp.matches) { if (who.parentElement !== sideEl) ptag.after(who); topEl.classList.add('moved'); }
+      else { if (who.parentElement !== topEl) topEl.appendChild(who); topEl.classList.remove('moved'); }
+    };
+    place(); if (mqp.addEventListener) mqp.addEventListener('change', place);
   }
 
   // --- phone: the section list becomes a slide-over drawer with a quick-jump filter (tablet and desktop keep their bars) ---
