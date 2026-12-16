@@ -489,3 +489,13 @@ dialog .row>.btn{flex:0 0 auto}
 
 /* ---- Notifications: "mark all" sits under the page header like other screens' tool rows ---- */
 .nt-tools{margin:0 0 var(--sp-4)}
+
+/* ---- Sub-tabs inside a view (Network assessment, Support): a glass segmented bar under the page header ---- */
+.subtabs{display:flex;gap:.3rem;width:fit-content;max-width:100%;margin:0 0 var(--sp-4);padding:.3rem;overflow-x:auto;border:1px solid var(--lum-edge);border-radius:var(--r-md,.75rem);background:var(--lum-glass-2);box-shadow:var(--ch-shadow)}
+.subtabs [role=tab]{display:inline-flex;align-items:center;gap:.5rem;min-height:2.5rem;padding:.45rem 1.15rem;border:1px solid transparent;border-radius:var(--r-sm,.5rem);background:transparent;color:var(--ink-2);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer;transition:color .15s,background-color .15s,border-color .15s,box-shadow .15s}
+.subtabs [role=tab]:hover{color:var(--ink);background:var(--lum-tint)}
+.subtabs [role=tab][aria-selected=true]{color:var(--accent-ink);border-color:var(--lum-edge-hi);background:linear-gradient(180deg,var(--lum-top),transparent),var(--lum-tint);box-shadow:0 0 14px var(--lum-glow)}
+.subtabs [role=tab]:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
+.st-n{display:inline-grid;place-items:center;min-width:1.4rem;height:1.4rem;padding:0 .4rem;border-radius:999px;border:1px solid var(--lum-edge);background:var(--lum-glass-2);font-size:.75rem;font-weight:700;line-height:1}
+.st-panel>:first-child{margin-top:0}
+@media(max-width:40rem){.subtabs{width:100%}.subtabs [role=tab]{flex:1 1 0;justify-content:center;padding:.45rem .6rem}}

@@ -19,7 +19,7 @@ test('assessment tab: form to summary to list to quote notes', async () => {
     await wait(() => /Network assessment SRTS-NA-/.test(d.querySelector('#view').textContent)); const t = d.querySelector('#view').textContent;
     for (const h of ['What you told us', 'Assumptions we made', 'Recommendations', 'Equipment (planning estimate)', 'Approximate budget', 'To be confirmed at a site survey']) assert.ok(t.includes(h), h);
     assert.match(t, /not a survey result and not a quotation/); assert.ok(t.includes('Weak signal upstairs') && t.includes('₹1 to 5 lakh') && t.includes('Network video recorder'));
-    d.querySelector('#as-back').click(); await wait(() => d.querySelector('[data-as]')); const num = d.querySelector('[data-as]').textContent; assert.match(num, /^SRTS-NA-/);
+    d.querySelector('#as-back').click(); await wait(() => d.querySelector('[data-as]')); const num = d.querySelector('[data-as]').closest('tr').firstElementChild.textContent; assert.match(num, /^SRTS-NA-/); assert.equal(d.querySelector('[data-as]').textContent, 'View'); assert.equal(d.querySelector('.subtabs [aria-selected=true]').dataset.st, 'list', 'Back returns to the Your assessments sub-tab');
     d.querySelector('[data-as]').click(); await wait(() => d.querySelector('#as-quote'));
     // edit: the form is prefilled, saving rebuilds the summary under the same number
     d.querySelector('#as-edit').click(); await wait(() => d.querySelector('#as-form') && /Edit assessment/.test(d.querySelector('#view').textContent));
@@ -31,6 +31,6 @@ test('assessment tab: form to summary to list to quote notes', async () => {
     assert.ok(nt.value.includes('Preliminary planning estimate') && nt.value.includes('Network assessment ' + num), 'quote notes carry the estimate and reference');
     // delete: back in the assessment tab, open it and delete it
     d.querySelector('#nav [data-tab=assessment]').click(); await wait(() => d.querySelector('[data-as]')); d.querySelector('[data-as]').click(); await wait(() => d.querySelector('#as-del')); d.querySelector('#as-del').click();
-    await wait(() => d.querySelector('#as-form') && /None yet/.test(d.querySelector('#view').textContent));
+    await wait(() => /No assessments yet/.test(d.querySelector('#view').textContent)); d.querySelector('[data-st=new]').click(); await wait(() => d.querySelector('#as-form'));
   } finally { dom.window.close(); }
 });
