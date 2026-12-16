@@ -1322,3 +1322,25 @@ dialog .row>.btn{flex:0 0 auto}
 /* joining an organisation with an existing account: choice about earlier records */
 .jn-opt{display:flex;align-items:flex-start;gap:.6rem;margin:var(--sp-3) 0;font-weight:400}
 .jn-opt input{margin-top:.2rem;flex:none}
+
+/* ---- phones: portal top bar, profile button and table action buttons ---- */
+/* Action cells of stacked tables (Open, View ...): the cell is "width:1%" on desktop, which squeezed the button into a clipped box on phones.
+   On phones the button takes the whole width of its card. */
+@media(max-width:700px){
+  .tw table[data-stack] td.act,.tw table[data-stack] td[data-label=""]{display:flex!important;width:100%!important;max-width:100%;white-space:normal;text-align:center}
+  .tw table[data-stack] td.act>.btn,.tw table[data-stack] td.act>a.btn,.tw table[data-stack] td[data-label=""]>.btn,.tw table[data-stack] td[data-label=""]>a.btn{flex:1 1 100%;width:100%;min-width:0;max-width:100%;min-height:2.75rem;justify-content:center;white-space:normal}
+}
+@media(max-width:40rem){
+  /* the section name is already shown on the active navigation button: no second label under the navigation */
+  .crumbs-t{display:none}
+  .top{min-height:0}
+  .who{padding-top:0}
+  /* Storefront button keeps its icon, as on desktop */
+  .who a.btn::before{content:''}
+  /* profile: one round button, the same size as the theme toggle; the photo or initials fill it, no empty pill around them */
+  .who .idc{width:2.375rem;height:2.375rem;max-width:none;margin:0;padding:0;gap:0;justify-content:center;border:2px solid var(--saffron);border-radius:50%;overflow:hidden;background:var(--glass-inner)}
+  .who .idc .idn,.who .idc #who{display:none}
+  .who .idc .av{width:100%;height:100%;border-radius:50%;font-size:.8rem}
+  .who .idc .av.has-logo{padding:.2rem;background:#fff}
+  .who .idc .av img{width:100%;height:100%;object-fit:contain}
+}
