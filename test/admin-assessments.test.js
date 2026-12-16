@@ -24,7 +24,8 @@ test('Assessments tab lists the assessment and its parts', async () => {
   try {
     const d = dom.window.document, wait = async fn => { for (let i = 0; i < 240; i++) { const v = fn(); if (v) return v; await new Promise(r => setTimeout(r, 25)); } throw new Error('timeout'); };
     await wait(() => !d.querySelector('#app').hidden); await wait(() => d.querySelector('[data-tab=assessments]')); d.querySelector('[data-tab=assessments]').click();
-    await wait(() => new RegExp(r.body.number).test(d.querySelector('#view').textContent)); const t = d.querySelector('#view').textContent;
+    await wait(() => new RegExp(r.body.number).test(d.querySelector('#view').textContent)); assert.ok(/aasu-c@x.in/.test(d.querySelector('#view').textContent) && /Aasu Traders/.test(d.querySelector('#view').textContent), 'the table shows customer and organisation');
+    [...d.querySelectorAll('tr')].find(x => x.textContent.includes(r.body.number)).querySelector('[data-asv]').click(); await wait(() => d.querySelector('[data-asb]')); await wait(() => d.querySelector('.subtabs[data-auto] [role=tab]')); assert.ok(d.querySelectorAll('.subtabs[data-auto] [role=tab]').length >= 3, 'detail is split into sub-tabs'); const t = d.querySelector('#view').textContent;
     for (const x of ['aasu-c@x.in', 'Aasu Traders', "Customer's answers", 'Slow upstairs', 'Equipment (planning estimate)', 'To confirm at a site survey', 'not survey results']) assert.ok(t.includes(x), x);
   } finally { dom.window.close(); }
 });
