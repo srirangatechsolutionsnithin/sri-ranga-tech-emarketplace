@@ -5,8 +5,8 @@
 (() => {
   if (typeof VIEWS === 'undefined' || typeof go !== 'function') return;
 
-  // 1) Live data (not on the forms: New request and Profile).
-  const every = Number(window.SRTS_REFRESH_MS) || 20000, SKIP = ['new', 'profile'], view = document.querySelector('#view'), who = document.querySelector('.who');
+  // 1) Live data (not on the forms: New request, Profile and Network assessment, whose opened summaries and answers must stay put).
+  const every = Number(window.SRTS_REFRESH_MS) || 20000, SKIP = ['new', 'profile', 'assessment'], view = document.querySelector('#view'), who = document.querySelector('.who');
   const live = document.createElement('span'); live.id = 'live'; live.className = 'muted'; who?.insertBefore(live, who.firstChild);
   let busy = false, last = 0, dirty = false, lastAct = 0;
   // Any interaction pauses refreshing for a moment, so a refresh never starts just as someone begins to type, click or choose.

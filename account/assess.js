@@ -7,9 +7,9 @@
   const BUDGETS = [['not_sure', 'Not sure yet'], ['under_1l', 'Under ₹1 lakh'], ['1l_5l', '₹1 to 5 lakh'], ['5l_15l', '₹5 to 15 lakh'], ['15l_50l', '₹15 to 50 lakh'], ['above_50l', 'Above ₹50 lakh']];
   const li = a => `<ul>${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
   const show = a => {
-    const s = a.summary, v = $('#view');
-    v.innerHTML = `<div class="row"><h2>Network assessment ${esc(a.number)}</h2><button class="btn s o" id="as-back" type="button">Back to assessments</button></div>
-      <p class="muted" role="note">This is a preliminary summary built from the details you gave. It is a planning aid, not a survey result and not a quotation. Anything marked as an estimate is confirmed only after a site survey.</p>
+    const s = a.summary, v = $('#view'); SUB.assessment = 'list';
+    v.innerHTML = `<h2>Network assessment ${esc(a.number)}</h2>
+      <p class="muted" role="note">This is a preliminary summary built from the details you gave. It is a planning aid, not a survey result and not a quotation. Anything marked as an estimate is confirmed only after a site survey.</p><div class="row nt-tools"><button class="btn s o" id="as-back" type="button">Back to your assessments</button></div>
       <section class="glass panel mt-12" aria-label="What you told us"><h3>What you told us</h3><dl class="kv">${s.provided.map(p => `<div><dt>${esc(p.label)}</dt><dd>${esc(p.value)}</dd></div>`).join('')}</dl></section>
       <section class="glass panel mt-12" aria-label="Assumptions we made"><h3>Assumptions we made</h3>${li(s.assumptions)}</section>
       <section class="glass panel mt-12" aria-label="Recommendations"><h3>Recommendations</h3>${li(s.recommendations)}</section>
@@ -43,12 +43,13 @@
     });
   };
   const editForm = a => { $('#view').innerHTML = `<h2>Edit assessment ${esc(a.number)}</h2><section class="glass panel" aria-label="Edit assessment">${formHtml(a, true)}</section>`; wire(a.id); $('#as-cancel').addEventListener('click', () => open(a.id)); };
+  const BL = Object.fromEntries(BUDGETS);
+  const listHtml = items => table(['Reference', 'Organisation', 'Users', 'Locations', 'Budget', 'Created', ''], items.map(a => `<tr><td>${esc(a.number)}</td><td>${esc(a.org_name)}</td><td>${esc(a.users_count)}</td><td>${esc(a.locations)}</td><td>${esc(BL[a.budget_range] || 'Not sure yet')}</td><td>${esc(when(a.created_at))}${a.by ? `<br><span class="muted">by ${esc(a.by)}</span>` : ''}</td><td><button class="btn s o" type="button" data-as="${esc(a.id)}">View</button></td></tr>`), 'No assessments yet. Use New assessment to create your first one.');
   VIEWS.assessment = async () => {
     const d = await api('GET', '/me/assessments'), v = $('#view');
-    v.innerHTML = `<h2>Network assessment</h2><p class="muted">Tell us about your network and we will prepare a preliminary summary: what you told us, our assumptions, recommendations, a planning estimate of equipment and what needs a site survey. You can then start a quote from it.</p>
-      <section class="glass panel" aria-label="New assessment"><h3>New assessment</h3>${formHtml()}</section>
-      <section class="glass panel mt-12" aria-label="Your assessments"><h3>Your assessments</h3>${d.items.length ? `<ul>${d.items.map(a => `<li><button class="btn s o" type="button" data-as="${esc(a.id)}">${esc(a.number)}</button> ${esc(a.org_name)} <span class="muted">${esc(when(a.created_at))}${a.by ? ' · by ' + esc(a.by) : ''}</span></li>`).join('')}</ul>` : '<p class="muted">None yet.</p>'}</section>`;
-    v.querySelectorAll('[data-as]').forEach(b => b.addEventListener('click', () => open(b.dataset.as)));
-    wire(null);
+    v.innerHTML = `<h2>Network assessment</h2><p class="muted">Tell us about your network and we will prepare a preliminary summary: what you told us, our assumptions, recommendations, a planning estimate of equipment and what needs a site survey. You can then start a quote from it.</p><div id="st-host"></div>`;
+    subTabs('assessment', $('#st-host'), [['new', 'New assessment'], ['list', 'Your assessments', d.items.length]],
+      k => k === 'new' ? `<section class="glass panel" aria-label="New assessment"><h3>New assessment</h3>${formHtml()}</section>` : listHtml(d.items),
+      (k, p) => { if (k === 'new') wire(null); else p.querySelectorAll('[data-as]').forEach(b => b.addEventListener('click', () => open(b.dataset.as))); });
   };
 })();
