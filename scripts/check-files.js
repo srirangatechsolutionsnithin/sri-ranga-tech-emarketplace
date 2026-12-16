@@ -89,7 +89,7 @@ const required = [
   "test/helpers.js",
   "test/payments.test.js",
   "test/security.test.js",
-  "test/uploads.test.js", "test/mobile-ux.test.js"
+  "test/uploads.test.js", "test/mobile-ux.test.js", "test/mobile-nav.test.js"
 ];
 const has = f => { try { return fs.statSync(path.join(root, f)).size > 0; } catch { return false; } };
 const missingOf = list => list.filter(f => { try { return fs.statSync(path.join(root, f)).size === 0 && !f.endsWith('.gitkeep'); } catch { return true; } });

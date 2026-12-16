@@ -18,7 +18,7 @@
   };
   document.addEventListener('change', e => { if (e.target.id === 'st-low') { lowOnly = e.target.checked; go('stock'); } });
   document.addEventListener('click', async e => {
-    const b = e.target.closest('button[data-st]'); if (!b) return; const d = $('#dlg'), sku = b.dataset.sku, k = b.dataset.st;
+    const b = e.target.closest('button[data-st][data-sku]'); if (!b) return; const d = $('#dlg'), sku = b.dataset.sku, k = b.dataset.st;
     try {
       if (k === 'history') {
         const r = await api('GET', '/admin/stock/' + encodeURIComponent(sku) + '/movements');

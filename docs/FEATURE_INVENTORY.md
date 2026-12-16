@@ -269,3 +269,11 @@ Members of an organisation whose role includes `rfq:read` (organisation admin, p
 - **Signed-in button (storefront, phones):** shows the customer's logo or initials with a green dot while the session is valid, instead of an empty box.
 - **Account top bar (phones):** the repeated section name under the navigation is gone, Storefront keeps its icon, the profile is one round button (logo or initials fill it), and Open/View buttons in stacked tables use the full card width.
 - No server, API or database change. Tests: `test/mobile-ux.test.js`.
+
+## A37. Mobile navigation pass (admin console and customer account)
+- **"undefined" dialog fixed:** the Stock screen's click handler matched every `button[data-st]`, including the new sub-tab buttons, so clicking a sub-tab (Framework, Solution engineering, Reports ...) opened an empty Quantity/Note dialog titled "undefined". It now reacts only to stock buttons (`data-st` with `data-sku`).
+- **Profile menu:** the profile button is a pill with a caret; its menu opens directly beneath it (wrapper `.um-wrap`). Account: Profile and Sign out. Admin: Sign out only. Sign out is the same element as before, so its behaviour is unchanged.
+- **Phones (up to 47.99rem):** both portals use the same slide-over menu (account gains the quick-jump search) with the section headings (Overview, Sales ...) shown. The admin buttons (Storefront, theme, profile) move into the header row beside the "Admin console" badge and the empty bar below is hidden; the redundant section name is gone in both portals. Account "Request a quote" is the same height as the other buttons and the buttons below it are right-aligned.
+- **Sub-tabs:** on phones they are a vertical list of full-width tabs placed straight under the page heading (above filters and cards); on every screen size they have clear space above and below.
+- **Scroll bars:** scrolling tables and lists keep a gap between their content and the scroll bar.
+- No API or database change. Tests: `test/mobile-nav.test.js`.
