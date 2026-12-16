@@ -166,12 +166,12 @@ a{color:var(--link);text-underline-offset:.2em}
 @supports selector(::-webkit-scrollbar){
   /* golden glass scrollbar: a transparent rectangular frame holding a translucent gold bar, with arrow buttons at both ends; no lines or grid */
   *::-webkit-scrollbar{width:1.15rem;height:1.15rem}
-  *::-webkit-scrollbar-track{background:rgba(232,170,70,.07);border:1px solid rgba(232,170,70,.34);border-radius:5px;box-shadow:inset 0 0 6px rgba(232,170,70,.10)}
-  *::-webkit-scrollbar-track:hover{border-color:rgba(232,170,70,.55);box-shadow:inset 0 0 10px rgba(232,170,70,.22)}
-  *::-webkit-scrollbar-thumb{min-height:2.75rem;min-width:2.75rem;border:3px solid transparent;border-radius:6px;background:linear-gradient(180deg,rgba(255,214,140,.62),rgba(214,150,44,.42));background-clip:padding-box;box-shadow:inset 0 0 0 1px rgba(255,228,170,.7),inset 0 1px 0 rgba(255,255,255,.45)}
-  *::-webkit-scrollbar-thumb:horizontal{background:linear-gradient(90deg,rgba(255,214,140,.62),rgba(214,150,44,.42));background-clip:padding-box}
+  *::-webkit-scrollbar-track{background:rgba(232,170,70,.03);border:1px solid rgba(232,170,70,.22);border-radius:5px;box-shadow:inset 0 0 6px rgba(255,236,190,.06)}
+  *::-webkit-scrollbar-track:hover{border-color:rgba(232,170,70,.45);box-shadow:inset 0 0 10px rgba(232,170,70,.16)}
+  *::-webkit-scrollbar-thumb{min-height:2.75rem;min-width:2.75rem;border:3px solid transparent;border-radius:6px;background:linear-gradient(180deg,rgba(255,220,150,.34),rgba(214,150,44,.18));background-clip:padding-box;box-shadow:inset 0 0 0 1px rgba(255,228,170,.5),inset 0 1px 0 rgba(255,255,255,.35)}
+  *::-webkit-scrollbar-thumb:horizontal{background:linear-gradient(90deg,rgba(255,220,150,.34),rgba(214,150,44,.18));background-clip:padding-box}
   *::-webkit-scrollbar-thumb:hover,*::-webkit-scrollbar-thumb:active{background-color:rgba(255,200,100,.35);box-shadow:inset 0 0 0 1px rgba(255,236,190,.95),inset 0 1px 0 rgba(255,255,255,.55),0 0 12px 3px rgba(240,176,64,.85),0 0 24px rgba(240,176,64,.45)}
-  *::-webkit-scrollbar-button:single-button{display:block;width:1.15rem;height:1.15rem;background-color:rgba(232,170,70,.07);background-repeat:no-repeat;background-position:center;background-size:.62rem;border:1px solid rgba(232,170,70,.34);border-radius:5px}
+  *::-webkit-scrollbar-button:single-button{display:block;width:1.15rem;height:1.15rem;background-color:rgba(232,170,70,.03);background-repeat:no-repeat;background-position:center;background-size:.62rem;border:1px solid rgba(232,170,70,.22);border-radius:5px}
   *::-webkit-scrollbar-button:single-button:hover{background-color:rgba(240,176,64,.28);border-color:rgba(255,226,160,.85);box-shadow:0 0 10px 2px rgba(240,176,64,.75)}
   *::-webkit-scrollbar-button:single-button:vertical:decrement{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 7 5 3l3.5 4z' fill='rgb(214,150,44)'/%3E%3C/svg%3E")}
   *::-webkit-scrollbar-button:single-button:vertical:increment{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 3 5 7l3.5-4z' fill='rgb(214,150,44)'/%3E%3C/svg%3E")}
