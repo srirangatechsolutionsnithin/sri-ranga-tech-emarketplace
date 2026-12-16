@@ -53,10 +53,10 @@ test('account: change password, download link and two-step account deletion requ
 });
 
 test('account: live refresh waits while a glass dropdown is focused or open, then resumes', async () => {
-  const c = new Client(app.base); await c.loginCustomer('enh-sel@x.in', 'Select Co'); const { dom, q, wait } = await ui('/account/', c.cookie), L = dom.window.SRTS_LIVE; await wait(() => !q('#app').hidden); L.pause(); await sleep(300); q('[data-tab=support]').click(); await wait(() => q('#tnew') && q('#to').closest('.sel'));
+  const c = new Client(app.base); await c.loginCustomer('enh-sel@x.in', 'Select Co'); const { dom, q, wait } = await ui('/account/', c.cookie), L = dom.window.SRTS_LIVE; await wait(() => !q('#app').hidden); L.pause(); await sleep(300); q('[data-tab=support]').click(); await wait(() => q('#tnew') && q('#to').closest('.sel')); const badge = () => q('[data-st=tickets] .st-n').textContent, b0 = badge(); // the Support list is a sub-tab: the ticket count on its tab shows whether the view refreshed
   const trig = q('#to').closest('.sel').querySelector('.sel-trig'); trig.focus(); trig.click(); await wait(() => q('.sel-pop'));                  // the repo's custom dropdown is open
   const t1 = (await c.req('POST', '/api/v1/tickets', { subject: 'Dropdown test', body: 'Hello' })).body; L.resume(); await sleep(900); const n = L.count;
-  assert.ok(!q('#view').textContent.includes(t1.number), 'must not refresh while the dropdown is open'); assert.ok(q('.sel-pop'));
-  trig.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(() => !q('.sel-pop')); await sleep(900); assert.equal(L.count, n, 'still focused on the control: keep waiting'); assert.ok(!q('#view').textContent.includes(t1.number));
-  trig.blur(); await wait(() => q('#view').textContent.includes(t1.number)); dom.window.close();      // refresh resumes once focus leaves the control
+  assert.ok(badge() === b0, 'must not refresh while the dropdown is open'); assert.ok(q('.sel-pop'));
+  trig.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await wait(() => !q('.sel-pop')); await sleep(900); assert.equal(L.count, n, 'still focused on the control: keep waiting'); assert.ok(badge() === b0);
+  trig.blur(); await wait(() => badge() !== b0); dom.window.close();      // refresh resumes once focus leaves the control
 });

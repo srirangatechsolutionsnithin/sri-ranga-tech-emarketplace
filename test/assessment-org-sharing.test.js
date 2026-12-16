@@ -51,7 +51,7 @@ test('portal: a colleague\'s assessment is listed with who made it and has no Ed
     w.fetch = (u, o = {}) => fetch(new URL(u, app.base), { ...o, headers: { ...(o.headers || {}), cookie: buyer.cookie } }); w.scrollTo = () => {}; w.confirm = () => true; w.Element.prototype.scrollIntoView = () => {}; } });
   try {
     const d = dom.window.document, wait = async fn => { for (let i = 0; i < 240; i++) { const v = fn(); if (v) return v; await new Promise(r => setTimeout(r, 25)); } throw new Error('timeout'); };
-    (await wait(() => d.querySelector('#nav [data-tab=assessment]'))).click(); await wait(() => d.querySelector('[data-as]')); assert.match(d.querySelector('#view').textContent, /Shared plan.*by /s);
+    (await wait(() => d.querySelector('#nav [data-tab=assessment]'))).click(); (await wait(() => d.querySelector('[data-st=list]'))).click(); await wait(() => d.querySelector('[data-as]')); assert.match(d.querySelector('#view').textContent, /Shared plan.*by /s);
     d.querySelector('[data-as]').click(); await wait(() => d.querySelector('#as-quote')); assert.equal(d.querySelector('#as-edit'), null); assert.equal(d.querySelector('#as-del'), null); assert.ok(d.querySelector('#as-quote'), 'a colleague can still start a quote from it');
   } finally { dom.window.close(); }
 });

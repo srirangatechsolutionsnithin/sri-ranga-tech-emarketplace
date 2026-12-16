@@ -75,3 +75,51 @@
   addEventListener('pageshow', e => { if (e.persisted) check(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
 })();
+
+/* Quote basket on phones and tablets: three sequential steps (Review items, Your details, Send request) shown as the same sub-tabs
+   as the account portal. A step opens only after the one before it is acknowledged; going back is always allowed. On wide screens
+   nothing changes: the list and the form stay side by side. The submit buttons and the request itself are untouched. */
+(() => {
+  'use strict';
+  const view = document.getElementById('v-quote'), bar = document.getElementById('qsteps'), cart = document.getElementById('cart'), form = document.getElementById('rf');
+  if (!view || !bar || !cart || !form || !window.matchMedia) return;
+  const mq = matchMedia('(max-width:63.99rem)'), tabs = [...bar.querySelectorAll('[role=tab]')], $ = id => document.getElementById(id);
+  const ack1 = $('ack1'), ack2 = $('ack2'), go2 = $('go2'), go3 = $('go3'), wz1 = $('wz1'), msg = $('wz2m'), fields = form.querySelector('.fg');
+  const GSTIN = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+  let step = 1, ok1 = false, ok2 = false, sig = '';
+  const items = () => [...cart.querySelectorAll('[data-q]')];
+  const signature = () => items().map(i => i.dataset.q + ':' + i.value).join('|');
+  const allowed = n => n === 1 || (n === 2 && ok1) || (n === 3 && ok1 && ok2);
+  const paint = focus => {
+    view.dataset.step = String(step); const wide = !mq.matches; view.classList.toggle('wz', !wide);
+    tabs.forEach((t, i) => { const n = i + 1, on = n === step, can = allowed(n); t.setAttribute('aria-selected', String(on)); t.setAttribute('aria-disabled', String(!can)); t.title = can ? '' : 'Complete the previous step first'; t.tabIndex = on ? 0 : -1; t.classList.toggle('done', (n === 1 && ok1 && step > 1) || (n === 2 && ok2 && step > 2)); t.querySelector('.st-n').textContent = t.classList.contains('done') ? '✓' : String(n); if (on && focus) t.focus(); });
+    const panel = $('qwork'); if (panel) panel.setAttribute('aria-labelledby', 'qs-' + step);
+    const has = items().length > 0; wz1.hidden = !has; go2.disabled = !(has && ack1.checked); go3.disabled = !ack2.checked;
+  };
+  const show = (n, scroll) => { if (!allowed(n)) return; step = n; paint(false); if (scroll && mq.matches && bar.scrollIntoView) bar.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+  const reset = () => { ok1 = ok2 = false; ack1.checked = ack2.checked = false; step = 1; msg.hidden = true; };
+  bar.addEventListener('click', e => { const t = e.target.closest('[role=tab]'); if (t) show(+t.dataset.step, true); });
+  bar.addEventListener('keydown', e => {
+    const k = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!k) return;
+    e.preventDefault(); let n = step + k; while (n >= 1 && n <= 3 && !allowed(n)) n += k; if (n >= 1 && n <= 3) { step = n; paint(true); }
+  });
+  ack1.addEventListener('change', () => { ok1 = ack1.checked; if (!ok1) { ok2 = false; ack2.checked = false; } paint(false); });
+  ack2.addEventListener('change', () => { ok2 = ack2.checked; paint(false); });
+  go2.addEventListener('click', () => { if (ack1.checked) { ok1 = true; show(2, true); } });
+  go3.addEventListener('click', () => {
+    msg.hidden = true;
+    const bad = [...fields.querySelectorAll('input,textarea,select')].find(f => !f.checkValidity());
+    if (bad) { bad.reportValidity(); return; }
+    const g = (form.elements.gstin && form.elements.gstin.value.trim().toUpperCase()) || '';
+    if (g && !GSTIN.test(g)) { msg.textContent = 'GSTIN format looks wrong. It should be 15 characters, for example 29ABCDE1234F1Z5.'; msg.hidden = false; form.elements.gstin.focus(); return; }
+    ok2 = true; show(3, true);
+  });
+  form.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => show(+b.dataset.back, true)));
+  fields.addEventListener('input', () => { if (ok2) { ok2 = false; ack2.checked = false; paint(false); } });
+  // pressing Enter in a detail field moves to the next step instead of sending the enquiry early
+  form.addEventListener('submit', e => { if (mq.matches && step < 3) { e.preventDefault(); e.stopImmediatePropagation(); if (step === 2 && ack2.checked) go3.click(); } }, true);
+  // the list changed (quantity, removed item, another tab): it must be reviewed again
+  new MutationObserver(() => { const s = signature(); if (s !== sig) { const had = sig !== ''; sig = s; if (had || !s) reset(); paint(false); } }).observe(cart, { childList: true, subtree: true });
+  mq.addEventListener ? mq.addEventListener('change', () => paint(false)) : mq.addListener(() => paint(false));
+  sig = signature(); paint(false);
+})();

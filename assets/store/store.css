@@ -871,3 +871,62 @@ footer .fcta .btn.o:hover{background:rgba(255,255,255,.5);color:var(--cta-ink);t
 @media(max-width:35.99rem){.brand span{display:none}.act:not(.act-quote) span{display:none}.act{padding:.3rem .65rem}.fgrid{grid-template-columns:minmax(0,1fr)}.sec-hd,.pg-hd{align-items:flex-start}}
 @media(max-width:26.25rem){.stats{gap:var(--sp-2)}.card{padding:var(--sp-4)}.wa{width:3rem;height:3rem}}
 @media print{header,.wa,#scroll-top,.cmpbar,#toast,#preloader,.orbs,.theme-toggle,.mega{display:none!important}}
+
+/* ---- Sub-tabs: the same glass segmented bar as Network assessment and Support in the account portal ---- */
+.subtabs{display:flex;gap:.3rem;width:fit-content;max-width:100%;margin:0 0 var(--sp-4);padding:.3rem;overflow-x:auto;border:1px solid var(--lum-edge);border-radius:var(--r-md,.75rem);background:var(--lum-glass-2);box-shadow:var(--ch-shadow)}
+.subtabs [role=tab]{display:inline-flex;align-items:center;gap:.5rem;min-height:2.5rem;padding:.45rem 1.15rem;border:1px solid transparent;border-radius:var(--r-sm,.5rem);background:transparent;color:var(--ink-2);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer;transition:color .15s,background-color .15s,border-color .15s,box-shadow .15s}
+.subtabs [role=tab]:hover{color:var(--ink);background:var(--lum-tint)}
+.subtabs [role=tab][aria-selected=true]{color:var(--accent-ink);border-color:var(--lum-edge-hi);background:linear-gradient(180deg,var(--lum-top),transparent),var(--lum-tint);box-shadow:0 0 14px var(--lum-glow)}
+.subtabs [role=tab][aria-disabled=true]{opacity:.5;cursor:not-allowed}
+.subtabs [role=tab]:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
+.st-n{display:inline-grid;place-items:center;min-width:1.4rem;height:1.4rem;padding:0 .4rem;border-radius:999px;border:1px solid var(--lum-edge);background:var(--lum-glass-2);font-size:.75rem;font-weight:700;line-height:1}
+.subtabs [role=tab].done .st-n{border-color:var(--saffron-deep);background:var(--saffron);color:var(--brown-900)}
+
+/* ---- Quote basket on phones and tablets: header divider, three sequential steps, item cards ---- */
+#v-quote .pg-hd{position:relative;margin-bottom:var(--sp-5);padding-bottom:var(--sp-4);border-bottom:1px solid var(--line)}
+#v-quote .pg-hd::after{content:'';position:absolute;left:0;bottom:-1px;width:4.5rem;height:2px;background:var(--saffron)}
+.qsteps,.wz-nav{display:none}
+.wz-nav[hidden]{display:none!important}
+.wz-ack{display:flex;align-items:flex-start;gap:.6rem;font-weight:500;line-height:1.45;cursor:pointer}
+.wz-ack input{flex:none;margin-top:.2rem}
+.wz-nav .row{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-3)}
+.wz-nav .row .btn{flex:1 1 9rem;min-height:2.75rem;justify-content:center}
+.wz-nav .row .btn:not(.o){flex:2 1 12rem}
+@media(max-width:63.99rem){
+  #v-quote.wz .qsteps{display:flex;scroll-margin-top:8rem}
+  #v-quote.wz ol.steps{display:none}
+  #v-quote.wz .wz-nav{display:block}
+  #v-quote.wz .qwork{gap:var(--sp-4)}
+  #v-quote.wz[data-step="1"] [data-p="2"],#v-quote.wz[data-step="1"] [data-p="3"],
+  #v-quote.wz[data-step="2"] [data-p="1"],#v-quote.wz[data-step="2"] [data-p="3"],
+  #v-quote.wz[data-step="3"] [data-p="1"],#v-quote.wz[data-step="3"] [data-p="2"]{display:none!important}
+  #v-quote.wz[data-step="2"] .qside,#v-quote.wz[data-step="3"] .qside{display:none}
+  #v-quote.wz #wz1{margin-top:0}
+  #v-quote.wz .qwork{padding-bottom:4.5rem}
+  #v-quote.wz #rf .row[data-p="3"]{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-2)}
+  #v-quote.wz #rf .row[data-p="3"] .btn{width:100%;min-height:2.75rem;justify-content:center;text-align:center}
+}
+@media(max-width:40rem){
+  .qsteps{width:100%}
+  .qsteps [role=tab]{flex:1 1 0;flex-direction:column;justify-content:center;gap:.2rem;padding:.4rem .3rem;font-size:.8rem;line-height:1.15;white-space:normal;text-align:center}
+}
+@media(max-width:47.99rem){
+  #cart .tw{overflow-x:visible}
+  #cart .qt{min-width:0;width:100%}
+  #cart .qt,#cart .qt tbody{display:block}
+  #cart .qt tr:first-child{display:none}
+  #cart .qt tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-2) var(--sp-3);padding:var(--sp-4);border-top:1px solid var(--line)}
+  #cart .qt tr:nth-child(2){border-top:0}
+  #cart .qt td{display:block;min-width:0;padding:0;border:0;overflow-wrap:anywhere}
+  #cart .qt td.qt-i,#cart .qt td.qt-x{grid-column:1/-1}
+  #cart .qt td[data-l]::before{content:attr(data-l);display:block;margin-bottom:.2rem;font-size:.68rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
+  #cart .qt .w-qty{width:100%;max-width:6rem}
+  #cart .qt td.qt-x .btn{width:100%;min-height:2.5rem;justify-content:center}
+}
+
+/* ---- Signed-in button on phones: the avatar (photo or initials) stays, with a green dot, instead of an empty box ---- */
+@media(max-width:35.99rem){
+  .act.in{position:relative;width:2.75rem;padding:.3rem;justify-content:center}
+  .act.in>span.act-av{display:grid}
+  .act.in::after{content:'';position:absolute;right:-.2rem;bottom:-.2rem;width:.75rem;height:.75rem;border-radius:50%;background:#2E9E57;border:2px solid var(--bg)}
+}
