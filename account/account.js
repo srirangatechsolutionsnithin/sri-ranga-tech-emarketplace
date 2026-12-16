@@ -243,6 +243,24 @@ $('#out').onclick = async () => { try { await api('POST', '/auth/logout'); } cat
 $('#nav').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
 let navSeq = 0, navChain = Promise.resolve(); // screens are drawn one after another, so a slower, older tab can never overwrite a newer one (and a tab clicked past before it started is skipped)
 function go(t) { tab = t; const mine = ++navSeq; document.querySelectorAll('#nav button').forEach(b => { const on = b.dataset.tab === t; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); }); $('#view').innerHTML = '<p class="muted loading" role="status">Loading…</p>'; navChain = navChain.then(() => mine === navSeq ? VIEWS[t]() : null).catch(e => { if (mine === navSeq) $('#view').innerHTML = `<p class="err">Could not load: ${esc(e.message)}</p>`; }); }
+// Sub-tabs inside a view (e.g. New request / Tickets): a tablist under the page header; switching only swaps the panel. The chosen tab is remembered in SUB so a live refresh or a Back button returns to it.
+const SUB = {};
+function subTabs(key, host, tabs, html, after) {
+  const cur = tabs.some(t => t[0] === SUB[key]) ? SUB[key] : tabs[0][0], bar = document.createElement('div'), panel = document.createElement('div');
+  bar.className = 'subtabs'; bar.setAttribute('role', 'tablist'); panel.className = 'st-panel'; panel.setAttribute('role', 'tabpanel');
+  bar.innerHTML = tabs.map(([k, label, n]) => `<button type="button" role="tab" id="st-${key}-${k}" data-st="${k}" aria-controls="st-${key}-p">${esc(label)}${n === undefined ? '' : `<span class="st-n">${esc(n)}</span>`}</button>`).join('');
+  panel.id = `st-${key}-p`; host.replaceWith(bar); bar.after(panel);
+  const paint = (k, focus) => {
+    SUB[key] = k; bar.querySelectorAll('[role=tab]').forEach(b => { const on = b.dataset.st === k; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
+    panel.setAttribute('aria-labelledby', `st-${key}-${k}`); panel.innerHTML = html(k); if (after) after(k, panel);
+  };
+  bar.addEventListener('click', e => { const b = e.target.closest('[role=tab]'); if (b && b.dataset.st !== SUB[key]) paint(b.dataset.st); });
+  bar.addEventListener('keydown', e => {
+    const i = tabs.findIndex(t => t[0] === SUB[key]), n = e.key === 'ArrowRight' ? (i + 1) % tabs.length : e.key === 'ArrowLeft' ? (i + tabs.length - 1) % tabs.length : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : -1;
+    if (n >= 0) { e.preventDefault(); paint(tabs[n][0], true); }
+  });
+  paint(cur);
+}
 const table = (head, rows, empty) => `<div class="glass panel tw"><table><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr>${rows.join('') || `<tr><td colspan="${head.length}" class="muted">${empty}</td></tr>`}</table></div>`;
 const VIEWS = {
   async home() {
@@ -275,8 +293,8 @@ const VIEWS = {
   },
   async support() {
     const [{ items: t }, { items: o }] = await Promise.all([api('GET', '/tickets'), api('GET', '/orders')]);
-    $('#view').innerHTML = `<h2>Support</h2><div class="glass panel"><h3>New request</h3><div class="form"><label>Request type<select id="tc"><option value="general">General support</option><option value="installation">Installation</option><option value="amc">AMC / maintenance</option><option value="warranty">Warranty</option></select></label><label>Subject<input id="ts" maxlength="200"></label><label>Related order (optional)<select id="to"><option value="">None</option>${o.map(x => `<option value="${esc(x.id)}">Order ${esc(x.id.slice(0, 8))}</option>`).join('')}</select></label></div><label class="mt-12">Message<textarea id="tb" rows="4" maxlength="5000"></textarea></label><div class="row mt-12"><button class="btn" id="tnew">Send</button></div></div>`
-      + table(['Ticket', 'Type', 'Subject', 'Status', 'Updated', ''], t.map(x => `<tr><td>${esc(x.number)}</td><td>${esc(CAT[x.category] || 'General')}</td><td>${esc(x.subject)}</td><td>${tpill(x.status)}</td><td>${when(x.updated_at)}</td><td><button class="btn s o" data-tkt="${esc(x.id)}">Open</button></td></tr>`), 'No support requests yet.');
+    $('#view').innerHTML = `<h2>Support</h2><p class="muted">Raise a request or follow the tickets you have already sent.</p><div id="st-host"></div>`;
+    subTabs('support', $('#st-host'), [['new', 'New request'], ['tickets', 'Your tickets', t.length]], k => k === 'new' ? `<div class="glass panel"><h3>New request</h3><div class="form"><label>Request type<select id="tc"><option value="general">General support</option><option value="installation">Installation</option><option value="amc">AMC / maintenance</option><option value="warranty">Warranty</option></select></label><label>Subject<input id="ts" maxlength="200"></label><label>Related order (optional)<select id="to"><option value="">None</option>${o.map(x => `<option value="${esc(x.id)}">Order ${esc(x.id.slice(0, 8))}</option>`).join('')}</select></label></div><label class="mt-12">Message<textarea id="tb" rows="4" maxlength="5000"></textarea></label><div class="row mt-12"><button class="btn" id="tnew">Send</button></div></div>` : table(['Ticket', 'Type', 'Subject', 'Status', 'Updated', ''], t.map(x => `<tr><td>${esc(x.number)}</td><td>${esc(CAT[x.category] || 'General')}</td><td>${esc(x.subject)}</td><td>${tpill(x.status)}</td><td>${when(x.updated_at)}</td><td><button class="btn s o" data-tkt="${esc(x.id)}">Open</button></td></tr>`), 'No support requests yet.'));
   },
   async profile() {
     me = await api('GET', '/me'); const v = k => esc(me[k] || ''), val = k => me[k] ? esc(me[k]) : '<span class="none">Not added</span>';
@@ -377,7 +395,7 @@ document.addEventListener('click', async e => {
     else if (d.poup) { const f = $('#pof').files[0]; if (!f) return toast('Choose a file first.'); b.disabled = true; await upload(`/orders/${d.poup}/po?po_number=${encodeURIComponent($('#pon').value.trim())}`, f); $('#dlg').close(); toast('Purchase order uploaded'); go('orders'); }
     else if (d.tkt) await showTicket(d.tkt);
     else if (d.reply) { const body = $('#tr').value.trim(), f = $('#tf').files[0]; if (!body) return toast('Please type a message.'); b.disabled = true; const file_id = f ? (await upload(`/tickets/${d.reply}/files`, f)).id : undefined; await api('POST', `/tickets/${d.reply}/messages`, { body, ...(file_id ? { file_id } : {}) }); toast('Reply sent'); await showTicket(d.reply); }
-    else if (b.id === 'tnew') { const subject = $('#ts').value.trim(), body = $('#tb').value.trim(); if (subject.length < 3 || !body) return toast('Please add a subject and a message.'); b.disabled = true; const o = $('#to').value; const r = await api('POST', '/tickets', { subject, body, category: $('#tc').value, ...(o ? { order_id: o } : {}) }); toast(`Request ${r.number} sent. We will reply soon.`); go('support'); }
+    else if (b.id === 'tnew') { const subject = $('#ts').value.trim(), body = $('#tb').value.trim(); if (subject.length < 3 || !body) return toast('Please add a subject and a message.'); b.disabled = true; const o = $('#to').value; const r = await api('POST', '/tickets', { subject, body, category: $('#tc').value, ...(o ? { order_id: o } : {}) }); toast(`Request ${r.number} sent. We will reply soon.`); SUB.support = 'tickets'; go('support'); }
     else if (d.pay) { b.disabled = true; await pay(d.pay); }
     else if (d.rfq) await showRfq(d.rfq);
     else if (d.order) await showOrder(d.order);

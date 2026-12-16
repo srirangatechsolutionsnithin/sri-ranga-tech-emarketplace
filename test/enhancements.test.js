@@ -30,10 +30,10 @@ test('admin: sign in with a one-time backup code', async () => {
 });
 const document_buttons = q => q('#lf').querySelectorAll('button');
 test('account: lists update by themselves, but a half-typed message is never thrown away', async () => {
-  const c = new Client(app.base); await c.loginCustomer('enh-acc@x.in', 'Acc Co'); const { dom, q, wait } = await ui('/account/', c.cookie), L = dom.window.SRTS_LIVE; await wait(() => !q('#app').hidden); L.pause(); await sleep(300); q('[data-tab=support]').click(); await wait(() => q('#tnew')); L.resume();
+  const c = new Client(app.base); await c.loginCustomer('enh-acc@x.in', 'Acc Co'); const { dom, q, wait } = await ui('/account/', c.cookie), L = dom.window.SRTS_LIVE; await wait(() => !q('#app').hidden); L.pause(); await sleep(300); q('[data-tab=support]').click(); await wait(() => q('#tnew')); q('[data-st=tickets]').click(); L.resume();
   const t1 = (await c.req('POST', '/api/v1/tickets', { subject: 'First question', body: 'Hello' })).body; await wait(() => q('#view').textContent.includes(t1.number)); assert.match(q('#live').textContent, /^Live · updated/);
-  L.pause(); await sleep(300); q('#ts').value = 'Half typed subj'; q('#ts').dispatchEvent(new dom.window.Event('input', { bubbles: true })); L.resume(); const t2 = (await c.req('POST', '/api/v1/tickets', { subject: 'Second question', body: 'Hello again' })).body;
-  await sleep(500); const n = L.count; await sleep(900); assert.equal(L.count, n, 'no refresh while a field has been edited'); assert.ok(!q('#view').textContent.includes(t2.number)); assert.equal(q('#ts').value, 'Half typed subj'); dom.window.close();
+  L.pause(); await sleep(300); q('[data-st=new]').click(); const badge = q('.st-n').textContent; q('#ts').value = 'Half typed subj'; q('#ts').dispatchEvent(new dom.window.Event('input', { bubbles: true })); L.resume(); const t2 = (await c.req('POST', '/api/v1/tickets', { subject: 'Second question', body: 'Hello again' })).body;
+  await sleep(500); const n = L.count; await sleep(900); assert.equal(L.count, n, 'no refresh while a field has been edited'); assert.equal(q('.st-n').textContent, badge, 'ticket count not refreshed while typing'); assert.equal(q('#ts').value, 'Half typed subj'); dom.window.close();
 });
 test('account: switching tab while a refresh is still loading shows the chosen tab, not the old one', async () => {
   const c = new Client(app.base); await c.loginCustomer('enh-stale@x.in', 'Stale Co'); const { dom, q, wait } = await ui('/account/', c.cookie, { '/api/v1/orders': 500 }); await wait(() => !q('#app').hidden);

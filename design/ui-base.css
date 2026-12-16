@@ -155,7 +155,7 @@ a{color:var(--link);text-underline-offset:.2em}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* ---------- atmosphere: static lattice + one soft saffron light (no animation, no blur filters) ---------- */
-.orbs{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background-image:linear-gradient(var(--tech-grid) 1px,transparent 1px),linear-gradient(90deg,var(--tech-grid) 1px,transparent 1px);background-size:2.5rem 2.5rem;-webkit-mask-image:linear-gradient(180deg,#000,transparent 85%);mask-image:linear-gradient(180deg,#000,transparent 85%)}
+.orbs{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;}
 .orbs i{position:absolute;display:block;border-radius:50%}
 .orbs i:nth-child(1){width:60vmax;height:60vmax;top:-30vmax;right:-16vmax;background:radial-gradient(circle,var(--orb-1) 0,transparent 66%)}
 .orbs i:nth-child(2){width:50vmax;height:50vmax;bottom:-30vmax;left:-20vmax;background:radial-gradient(circle,var(--orb-2) 0,transparent 66%)}
@@ -163,14 +163,19 @@ a{color:var(--link);text-underline-offset:.2em}
 
 /* ---------- themed scrollbars ---------- */
 @supports selector(::-webkit-scrollbar){
-  /* alien-tech rail: a hairline track with instrument tick marks and an angular, ribbed, softly lit thumb */
-  *::-webkit-scrollbar{width:.8rem;height:.8rem}
-  *::-webkit-scrollbar-track{margin:.4rem;border-radius:2px;background:repeating-linear-gradient(180deg,color-mix(in srgb,var(--scroll-thumb) 55%,transparent) 0 1px,transparent 1px 9px) center/.4rem 100% no-repeat,linear-gradient(90deg,transparent calc(50% - .5px),color-mix(in srgb,var(--scroll-thumb) 40%,transparent) 0 calc(50% + .5px),transparent 0)}
-  *::-webkit-scrollbar-track:horizontal{background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--scroll-thumb) 55%,transparent) 0 1px,transparent 1px 9px) center/100% .4rem no-repeat,linear-gradient(180deg,transparent calc(50% - .5px),color-mix(in srgb,var(--scroll-thumb) 40%,transparent) 0 calc(50% + .5px),transparent 0)}
-  html::-webkit-scrollbar-track,body::-webkit-scrollbar-track{margin:0;background-color:var(--bg-alt)}
-  *::-webkit-scrollbar-thumb{min-height:2.5rem;min-width:2.5rem;border:3px solid transparent;border-radius:3px;background:repeating-linear-gradient(180deg,rgba(0,0,0,.38) 0 1px,transparent 1px 5px) center/100% 1.1rem no-repeat,linear-gradient(90deg,var(--scroll-thumb),var(--scroll-thumb-h) 50%,var(--scroll-thumb));background-clip:padding-box;box-shadow:0 0 8px color-mix(in srgb,var(--scroll-thumb-h) 55%,transparent)}
-  *::-webkit-scrollbar-thumb:horizontal{background:repeating-linear-gradient(90deg,rgba(0,0,0,.38) 0 1px,transparent 1px 5px) center/1.1rem 100% no-repeat,linear-gradient(180deg,var(--scroll-thumb),var(--scroll-thumb-h) 50%,var(--scroll-thumb));background-clip:padding-box}
-  *::-webkit-scrollbar-thumb:hover,*::-webkit-scrollbar-thumb:active{filter:brightness(1.18) saturate(1.1);box-shadow:0 0 12px var(--scroll-thumb-h)}
+  /* golden glass scrollbar: a transparent rectangular frame holding a translucent gold bar, with arrow buttons at both ends; no lines or grid */
+  *::-webkit-scrollbar{width:1.15rem;height:1.15rem}
+  *::-webkit-scrollbar-track{background:rgba(232,170,70,.07);border:1px solid rgba(232,170,70,.34);border-radius:5px;box-shadow:inset 0 0 6px rgba(232,170,70,.10)}
+  *::-webkit-scrollbar-track:hover{border-color:rgba(232,170,70,.55);box-shadow:inset 0 0 10px rgba(232,170,70,.22)}
+  *::-webkit-scrollbar-thumb{min-height:2.75rem;min-width:2.75rem;border:3px solid transparent;border-radius:6px;background:linear-gradient(180deg,rgba(255,214,140,.62),rgba(214,150,44,.42));background-clip:padding-box;box-shadow:inset 0 0 0 1px rgba(255,228,170,.7),inset 0 1px 0 rgba(255,255,255,.45)}
+  *::-webkit-scrollbar-thumb:horizontal{background:linear-gradient(90deg,rgba(255,214,140,.62),rgba(214,150,44,.42));background-clip:padding-box}
+  *::-webkit-scrollbar-thumb:hover,*::-webkit-scrollbar-thumb:active{background-color:rgba(255,200,100,.35);box-shadow:inset 0 0 0 1px rgba(255,236,190,.95),inset 0 1px 0 rgba(255,255,255,.55),0 0 12px 3px rgba(240,176,64,.85),0 0 24px rgba(240,176,64,.45)}
+  *::-webkit-scrollbar-button:single-button{display:block;width:1.15rem;height:1.15rem;background-color:rgba(232,170,70,.07);background-repeat:no-repeat;background-position:center;background-size:.62rem;border:1px solid rgba(232,170,70,.34);border-radius:5px}
+  *::-webkit-scrollbar-button:single-button:hover{background-color:rgba(240,176,64,.28);border-color:rgba(255,226,160,.85);box-shadow:0 0 10px 2px rgba(240,176,64,.75)}
+  *::-webkit-scrollbar-button:single-button:vertical:decrement{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 7 5 3l3.5 4z' fill='rgb(214,150,44)'/%3E%3C/svg%3E")}
+  *::-webkit-scrollbar-button:single-button:vertical:increment{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 3 5 7l3.5-4z' fill='rgb(214,150,44)'/%3E%3C/svg%3E")}
+  *::-webkit-scrollbar-button:single-button:horizontal:decrement{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M7 1.5 3 5l4 3.5z' fill='rgb(214,150,44)'/%3E%3C/svg%3E")}
+  *::-webkit-scrollbar-button:single-button:horizontal:increment{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M3 1.5 7 5 3 8.5z' fill='rgb(214,150,44)'/%3E%3C/svg%3E")}
   *::-webkit-scrollbar-corner{background:transparent}
 }
 @supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:var(--scroll-thumb) transparent}}
@@ -352,7 +357,7 @@ dialog li{margin:.25rem 0}dialog ul{padding-left:var(--sp-5)}
 /* ---------- backdrop: html carries the page colour, so body must be transparent for the fixed grid layer to show ---------- */
 body{background:transparent}
 .orbs i{display:none}
-.orbs{background-image:var(--ch-glow-bg),linear-gradient(var(--tech-grid) 1px,transparent 1px),linear-gradient(90deg,var(--tech-grid) 1px,transparent 1px);background-size:auto,2.5rem 2.5rem,2.5rem 2.5rem}
+.orbs{background-image:var(--ch-glow-bg);background-size:auto}
 
 /* ---------- glass plates: reflection line, diagonal streak, radial light, sheen, champagne tint, fill ---------- */
 .card,.stat,.filters,.glass,.tile,.panel{
