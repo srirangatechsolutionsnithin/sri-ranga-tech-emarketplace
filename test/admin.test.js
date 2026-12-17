@@ -15,7 +15,7 @@ test('stats are staff-only and real; /me gives the CSRF token; PDFs are not bloc
   assert.equal((await new Client(app.base).req('GET', '/api/v1/admin/stats')).status, 401);
   const me = (await cust.req('GET', '/api/v1/me')).body; assert.equal(me.csrfToken, cust.csrf);
   const st = new Client(app.base); await st.loginStaff('adm-s@sri.in', 'sales_manager'); const s = (await st.req('GET', '/api/v1/admin/stats')).body;
-  for (const k of ['pending_rfqs', 'draft_quotations', 'open_quotations', 'open_orders', 'unpaid_orders', 'invoiced_paise', 'customers']) assert.equal(typeof s[k], 'number', k);
+  for (const k of ['pending_rfqs', 'draft_quotations', 'open_quotations', 'open_orders', 'unpaid_orders', 'invoiced_paise', 'invoices_paid', 'invoices_unpaid', 'customers']) assert.equal(typeof s[k], 'number', k);
   const sku = (await pool.query(`SELECT sku FROM products WHERE kind='product' LIMIT 1`)).rows[0].sku;
   const rfq = (await cust.req('POST', '/api/v1/rfqs', { items: [{ sku, qty: 1 }], delivery_location: 'Hebbal', place_of_supply: '29' })).body;
   const qm = new Client(app.base); await qm.loginStaff('adm-q@sri.in', 'quotation_manager');
@@ -34,8 +34,8 @@ test('dashboard UI: sign in with password + TOTP, see stats, open an RFQ and cre
   await wait(() => !d.querySelector('#app').hidden); await wait(() => /Pending RFQs/.test(d.querySelector('#view').textContent));
   assert.match(d.querySelector('#who').textContent, /super admin/);
   d.querySelector('[data-tab=rfqs]').click(); await wait(() => d.querySelector(`[data-open="${rfq.id}"]`)); d.querySelector(`[data-open="${rfq.id}"]`).click();
-  await wait(() => d.querySelector('[data-make]')); const price = d.querySelector('#detail tr[data-sku] [data-f=price]'); price.value = '1500'; d.querySelector('#qs').value = 'Supply and installation at Yelahanka';
-  d.querySelector('[data-make]').click(); await wait(() => /SRTS-QTN-\d{6}-\d{3}/.test(d.querySelector('#detail').textContent));
+  await wait(() => d.querySelector('[data-make]')); const price = d.querySelector('#dlg tr[data-sku] [data-f=price]'); price.value = '1500'; d.querySelector('#qs').value = 'Supply and installation at Yelahanka';
+  d.querySelector('[data-make]').click(); await wait(() => /SRTS-QTN-\d{6}-\d{3}/.test(d.querySelector('#dlg').textContent));
   d.querySelector('[data-tab=audit]').click(); await wait(() => /quotation\.create/.test(d.querySelector('#view').textContent));
   assert.ok(!/<script/i.test(d.querySelector('#view').innerHTML)); dom.window.close();
 });

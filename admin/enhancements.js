@@ -21,8 +21,10 @@
   let paused = false, renders = 0;
   async function refresh(force) {
     if (paused || busy || !quiet() || (!force && Date.now() - last < Math.min(4000, every / 2))) return; busy = true; const startTab = tab, y = window.scrollY, typed = typedNow = new Map();
+    const before = view.innerHTML, oldNodes = [...view.childNodes];
     try {
       await VIEWS[startTab]();
+      if (tab === startTab && view.innerHTML === before) view.replaceChildren(...oldNodes); // nothing changed: put the existing screen back so nothing repaints, scrolls or loses focus
       if (tab !== startTab) { go(tab); return; } // the tab was switched while this loaded: show the tab that was chosen, not the old one
       let keep = null; for (const [sel, val] of typed) { const el = view.querySelector(sel); if (el) { el.value = val; keep = el; } }
       if (keep) { keep.focus(); keep.setSelectionRange?.(keep.value.length, keep.value.length); setTimeout(() => { dirty = true; }, 0); } // restored: leave it alone until the next real render

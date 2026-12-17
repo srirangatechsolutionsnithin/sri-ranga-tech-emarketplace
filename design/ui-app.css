@@ -499,3 +499,19 @@ dialog .row>.btn{flex:0 0 auto}
 .st-n{display:inline-grid;place-items:center;min-width:1.4rem;height:1.4rem;padding:0 .4rem;border-radius:999px;border:1px solid var(--lum-edge);background:var(--lum-glass-2);font-size:.75rem;font-weight:700;line-height:1}
 .st-panel>:first-child{margin-top:0}
 @media(max-width:40rem){.subtabs{width:100%}.subtabs [role=tab]{flex:1 1 0;justify-content:center;padding:.45rem .6rem}}
+/* visible separation between sub-tabs: every tab is its own outlined cell, the chosen one glows */
+.subtabs{gap:.4rem;padding:.4rem}
+.subtabs [role=tab]{border-color:var(--lum-edge);background:rgba(255,255,255,.025)}
+.subtabs [role=tab]:hover{border-color:var(--lum-edge-hi)}
+.subtabs [role=tab] .st-n{margin-left:.15rem}
+/* a checkbox and its sentence share one line (panels otherwise stack a label's contents) */
+:where(.panel,dialog)>label.chk,label.chk{display:flex;flex-direction:row;align-items:flex-start;gap:.65rem;font-weight:500;color:var(--ink);line-height:1.45}
+label.chk>input[type=checkbox]{flex:0 0 auto;margin:.2rem 0 0;width:1.05rem;height:1.05rem;accent-color:var(--saffron)}
+:where(.panel)>label.chk+label.chk{margin-top:var(--sp-3)}
+/* popup footer: a quiet note on the left, actions on the right */
+dialog>.row:last-child>.muted:first-child{margin-right:auto;flex:1 1 12rem}
+
+
+/* breathing room between scrolling content and its scrollbar */
+.tw{padding-bottom:.55rem}
+dialog,.panel{scrollbar-gutter:stable}

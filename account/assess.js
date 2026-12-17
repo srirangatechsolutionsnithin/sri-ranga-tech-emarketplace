@@ -6,21 +6,26 @@
   { const e = Object.entries(TABS); for (const [k] of e) delete TABS[k]; for (const [k, v] of e) { TABS[k] = v; if (k === 'requirements') TABS.assessment = 'Network assessment'; } if (!TABS.assessment) TABS.assessment = 'Network assessment'; }
   const BUDGETS = [['not_sure', 'Not sure yet'], ['under_1l', 'Under ₹1 lakh'], ['1l_5l', '₹1 to 5 lakh'], ['5l_15l', '₹5 to 15 lakh'], ['15l_50l', '₹15 to 50 lakh'], ['above_50l', 'Above ₹50 lakh']];
   const li = a => `<ul>${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  // The details open in a popup, the same way Quotations and Requests do, with the list kept behind it.
+  const sc = (t, body) => `<section class="dl-sec"><h4>${t}</h4>${body}</section>`;
   const show = a => {
-    const s = a.summary, v = $('#view'); SUB.assessment = 'list';
-    v.innerHTML = `<h2>Network assessment ${esc(a.number)}</h2>
-      <p class="muted" role="note">This is a preliminary summary built from the details you gave. It is a planning aid, not a survey result and not a quotation. Anything marked as an estimate is confirmed only after a site survey.</p><div class="row nt-tools"><button class="btn s o" id="as-back" type="button">Back to your assessments</button></div>
-      <section class="glass panel mt-12" aria-label="What you told us"><h3>What you told us</h3><dl class="kv">${s.provided.map(p => `<div><dt>${esc(p.label)}</dt><dd>${esc(p.value)}</dd></div>`).join('')}</dl></section>
-      <section class="glass panel mt-12" aria-label="Assumptions we made"><h3>Assumptions we made</h3>${li(s.assumptions)}</section>
-      <section class="glass panel mt-12" aria-label="Recommendations"><h3>Recommendations</h3>${li(s.recommendations)}</section>
-      <section class="glass panel mt-12" aria-label="Equipment, planning estimate"><h3>Equipment (planning estimate)</h3><div class="tw"><table><thead><tr><th scope="col">Item</th><th scope="col">Estimate</th><th scope="col">Based on</th></tr></thead><tbody>${s.equipment.map(e => `<tr><td>${esc(e.item)}</td><td>${esc(e.quantity)}</td><td>${esc(e.basis)}</td></tr>`).join('')}</tbody></table></div></section>
-      <section class="glass panel mt-12" aria-label="Approximate budget"><h3>Approximate budget</h3><p><b>${esc(s.budget.stated)}</b></p><p class="muted">${esc(s.budget.note)}</p></section>
-      <section class="glass panel mt-12" aria-label="Needs a site survey"><h3>To be confirmed at a site survey</h3>${li(s.survey)}</section>
-      <div class="row mt-12"><button class="btn" id="as-quote" type="button">Start a quote from this assessment</button>${a.mine === false ? '' : '<button class="btn s o" id="as-edit" type="button">Edit answers</button><button class="btn s o" id="as-del" type="button">Delete</button>'}<span class="muted">You choose the products; nothing is ordered for you.</span></div>`;
-    $('#as-back').addEventListener('click', () => VIEWS.assessment());
-    $('#as-edit')?.addEventListener('click', async () => { try { editForm(await api('GET', '/me/assessments/' + encodeURIComponent(a.id))); } catch (e) { toast('Could not open it: ' + (e.message || 'error')); } });
-    $('#as-del')?.addEventListener('click', async () => { if (!confirm('Delete this assessment? This cannot be undone.')) return; try { await api('DELETE', '/me/assessments/' + encodeURIComponent(a.id)); toast('Assessment deleted.'); VIEWS.assessment(); } catch (e) { toast('Could not delete it: ' + (e.message || 'error')); } });
-    $('#as-quote').addEventListener('click', () => { try { localStorage.setItem(SRBasket.PLAN_KEY, JSON.stringify({ text: a.plan_text })); } catch { /* storage blocked: the notes are simply not pre-filled */ } if (typeof go === 'function') go('new'); });
+    const s = a.summary, d = $('#dlg');
+    d.innerHTML = `<h3>Network assessment ${esc(a.number)}</h3>
+      <p class="muted" role="note">A preliminary summary built from the details you gave. It is a planning aid, not a survey result and not a quotation. Anything marked as an estimate is confirmed only after a site survey.</p>
+      <div class="cd-grid">
+      ${sc('What you told us', `<dl class="kv">${s.provided.map(p => `<div><dt>${esc(p.label)}</dt><dd>${esc(p.value)}</dd></div>`).join('')}</dl>`)}
+      ${sc('Assumptions we made', li(s.assumptions))}
+      ${sc('Recommendations', li(s.recommendations))}
+      ${sc('Equipment (planning estimate)', `<div class="tw"><table><thead><tr><th scope="col">Item</th><th scope="col">Estimate</th><th scope="col">Based on</th></tr></thead><tbody>${s.equipment.map(e => `<tr><td>${esc(e.item)}</td><td>${esc(e.quantity)}</td><td>${esc(e.basis)}</td></tr>`).join('')}</tbody></table></div>`)}
+      ${sc('Approximate budget', `<p><b>${esc(s.budget.stated)}</b></p><p class="muted">${esc(s.budget.note)}</p>`)}
+      ${sc('To be confirmed at a site survey', li(s.survey))}
+      </div>
+      <div class="row"><span class="muted">You choose the products; nothing is ordered for you.</span>${a.mine === false ? '' : '<button class="btn s o" id="as-del" type="button">Delete</button><button class="btn s o" id="as-edit" type="button">Edit answers</button>'}<button class="btn" id="as-quote" type="button">Start a quote</button><button class="btn o" id="as-back" type="button">Close</button></div>`;
+    openDlg(d);
+    $('#as-back').addEventListener('click', () => { d.close(); });
+    $('#as-edit')?.addEventListener('click', async () => { try { const x = await api('GET', '/me/assessments/' + encodeURIComponent(a.id)); d.close(); editForm(x); } catch (e) { toast('Could not open it: ' + (e.message || 'error')); } });
+    $('#as-del')?.addEventListener('click', async () => { if (!confirm('Delete this assessment? This cannot be undone.')) return; try { await api('DELETE', '/me/assessments/' + encodeURIComponent(a.id)); d.close(); toast('Assessment deleted.'); VIEWS.assessment(); } catch (e) { toast('Could not delete it: ' + (e.message || 'error')); } });
+    $('#as-quote').addEventListener('click', () => { try { localStorage.setItem(SRBasket.PLAN_KEY, JSON.stringify({ text: a.plan_text })); } catch { /* storage blocked: the notes are simply not pre-filled */ } d.close(); if (typeof go === 'function') go('new'); });
   };
   const open = async id => { try { show(await api('GET', '/me/assessments/' + encodeURIComponent(id))); } catch (e) { toast('Could not open it: ' + (e.message || 'error')); } };
   const val = v => v === null || v === undefined ? '' : esc(String(v));
@@ -39,10 +44,10 @@
       const body = { org_name: n('as-org'), users_count: num('as-users'), locations: num('as-loc'), floors: num('as-floors'), cctv_cameras: n('as-cam') === '' ? 0 : num('as-cam'), budget_range: $('#as-bud').value };
       for (const [k, id] of [['internet', 'as-net'], ['router_firewall', 'as-rtr'], ['switches', 'as-sw'], ['wifi_problems', 'as-wifi'], ['outages', 'as-out'], ['security_concerns', 'as-sec'], ['cctv_notes', 'as-camn'], ['server_needs', 'as-srv'], ['preferred_date', 'as-date']]) if (n(id)) body[k] = n(id);
       if (!body.org_name || !(body.users_count >= 1) || !(body.locations >= 1) || !(body.floors >= 1)) return toast('Please enter the organisation name and the number of users, locations and floors.');
-      try { show(await (editId ? api('PUT', '/me/assessments/' + encodeURIComponent(editId), body) : api('POST', '/me/assessments', body))); } catch (er) { toast('Could not prepare the summary: ' + (er.message || 'error')); }
+      try { const r = await (editId ? api('PUT', '/me/assessments/' + encodeURIComponent(editId), body) : api('POST', '/me/assessments', body)); SUB.assessment = 'list'; await VIEWS.assessment(); show(r); } catch (er) { toast('Could not prepare the summary: ' + (er.message || 'error')); }
     });
   };
-  const editForm = a => { $('#view').innerHTML = `<h2>Edit assessment ${esc(a.number)}</h2><section class="glass panel" aria-label="Edit assessment">${formHtml(a, true)}</section>`; wire(a.id); $('#as-cancel').addEventListener('click', () => open(a.id)); };
+  const editForm = a => { $('#view').innerHTML = `<h2>Edit assessment ${esc(a.number)}</h2><section class="glass panel" aria-label="Edit assessment">${formHtml(a, true)}</section>`; wire(a.id); $('#as-cancel').addEventListener('click', async () => { SUB.assessment = 'list'; await VIEWS.assessment(); open(a.id); }); };
   const BL = Object.fromEntries(BUDGETS);
   const listHtml = items => table(['Reference', 'Organisation', 'Users', 'Locations', 'Budget', 'Created', ''], items.map(a => `<tr><td>${esc(a.number)}</td><td>${esc(a.org_name)}</td><td>${esc(a.users_count)}</td><td>${esc(a.locations)}</td><td>${esc(BL[a.budget_range] || 'Not sure yet')}</td><td>${esc(when(a.created_at))}${a.by ? `<br><span class="muted">by ${esc(a.by)}</span>` : ''}</td><td><button class="btn s o" type="button" data-as="${esc(a.id)}">View</button></td></tr>`), 'No assessments yet. Use New assessment to create your first one.');
   VIEWS.assessment = async () => {

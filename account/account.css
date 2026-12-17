@@ -1314,6 +1314,22 @@ dialog .row>.btn{flex:0 0 auto}
 .st-n{display:inline-grid;place-items:center;min-width:1.4rem;height:1.4rem;padding:0 .4rem;border-radius:999px;border:1px solid var(--lum-edge);background:var(--lum-glass-2);font-size:.75rem;font-weight:700;line-height:1}
 .st-panel>:first-child{margin-top:0}
 @media(max-width:40rem){.subtabs{width:100%}.subtabs [role=tab]{flex:1 1 0;justify-content:center;padding:.45rem .6rem}}
+/* visible separation between sub-tabs: every tab is its own outlined cell, the chosen one glows */
+.subtabs{gap:.4rem;padding:.4rem}
+.subtabs [role=tab]{border-color:var(--lum-edge);background:rgba(255,255,255,.025)}
+.subtabs [role=tab]:hover{border-color:var(--lum-edge-hi)}
+.subtabs [role=tab] .st-n{margin-left:.15rem}
+/* a checkbox and its sentence share one line (panels otherwise stack a label's contents) */
+:where(.panel,dialog)>label.chk,label.chk{display:flex;flex-direction:row;align-items:flex-start;gap:.65rem;font-weight:500;color:var(--ink);line-height:1.45}
+label.chk>input[type=checkbox]{flex:0 0 auto;margin:.2rem 0 0;width:1.05rem;height:1.05rem;accent-color:var(--saffron)}
+:where(.panel)>label.chk+label.chk{margin-top:var(--sp-3)}
+/* popup footer: a quiet note on the left, actions on the right */
+dialog>.row:last-child>.muted:first-child{margin-right:auto;flex:1 1 12rem}
+
+
+/* breathing room between scrolling content and its scrollbar */
+.tw{padding-bottom:.55rem}
+dialog,.panel{scrollbar-gutter:stable}
 /*@APP:END*/
 
 /* unread count on the Notifications tab */
@@ -1434,4 +1450,27 @@ fieldset.chk,dialog pre,.qwork #hits,.qlist{padding-right:.85rem;scrollbar-gutte
   .who .btn.cta{flex:1 1 100%;width:100%;min-height:2.375rem;height:2.375rem;padding-top:0;padding-bottom:0;justify-content:center}
   .who .btn:not(.cta){width:auto}
   .who a.btn::before{content:''}
+}
+
+/* ---- profile menu: opens straight under the button at the button's full width, compact rows ---- */
+.um-wrap{min-width:0}
+.um-wrap>.idc{min-width:8.75rem;justify-content:space-between}
+.um-wrap>.um{left:0;right:0;width:100%;min-width:0;padding:.25rem}
+.um .um-i,.um #out,.who .um #out{min-height:2.1rem;padding:.3rem .7rem;font-size:.86rem}
+@media(max-width:47.99rem){
+  /* phone header: row 1 = menu, brand, portal badge at the right; row 2 = the action buttons */
+  .side{align-items:center}
+  .side .nav-toggle{order:0}
+  .side .brand{order:1;flex:1 1 0;min-width:0}
+  .side .ptag{order:2;flex:none;margin:0 0 0 auto;padding:.32rem .6rem;font-size:.62rem;letter-spacing:.1em;white-space:nowrap}
+  .side .who{order:3;flex:1 1 100%;width:100%;display:flex;flex-wrap:nowrap;justify-content:flex-end;align-items:center;gap:.45rem;margin:0}
+  .side .who a.btn{flex:none;width:2.375rem;padding:0;justify-content:center;font-size:0}
+  .side .who a.btn::before{content:'';margin:0}
+  .side .who .um-wrap>.idc{min-width:0;justify-content:flex-start}
+  .side .who .um-wrap>.um{left:auto;right:0;width:11rem}
+  .top.moved{display:none}
+}
+@media(max-width:47.99rem){
+  .side .who .btn.cta{flex:1 1 auto;width:auto;min-height:2.375rem;height:2.375rem;margin:0;padding:0 .9rem;font-size:.88rem;justify-content:center;white-space:nowrap}
+  .side .who .theme-toggle{order:1}.side .who .um-wrap{order:2}
 }
