@@ -892,7 +892,7 @@ footer .fcta .btn.o:hover{background:rgba(255,255,255,.5);color:var(--cta-ink);t
 .wz-nav .row{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-3)}
 .wz-nav .row .btn{flex:1 1 9rem;min-height:2.75rem;justify-content:center}
 .wz-nav .row .btn:not(.o){flex:2 1 12rem}
-@media(max-width:63.99rem){
+@media all{
   #v-quote.wz .qsteps{display:flex;scroll-margin-top:8rem}
   #v-quote.wz ol.steps{display:none}
   #v-quote.wz .wz-nav{display:block}
@@ -902,7 +902,8 @@ footer .fcta .btn.o:hover{background:rgba(255,255,255,.5);color:var(--cta-ink);t
   #v-quote.wz[data-step="3"] [data-p="1"],#v-quote.wz[data-step="3"] [data-p="2"]{display:none!important}
   #v-quote.wz[data-step="2"] .qside,#v-quote.wz[data-step="3"] .qside{display:none}
   #v-quote.wz #wz1{margin-top:0}
-  #v-quote.wz .qwork{padding-bottom:4.5rem}
+  #v-quote.wz .qwork{padding-bottom:4.5rem;grid-template-columns:minmax(0,1fr);max-width:52rem;margin-inline:auto}
+  #v-quote.wz .qside{position:static}
   #v-quote.wz #rf .row[data-p="3"]{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-2)}
   #v-quote.wz #rf .row[data-p="3"] .btn{width:100%;min-height:2.75rem;justify-content:center;text-align:center}
 }
@@ -930,3 +931,7 @@ footer .fcta .btn.o:hover{background:rgba(255,255,255,.5);color:var(--cta-ink);t
   .act.in>span.act-av{display:grid}
   .act.in::after{content:'';position:absolute;right:-.2rem;bottom:-.2rem;width:.75rem;height:.75rem;border-radius:50%;background:#2E9E57;border:2px solid var(--bg)}
 }
+/* domain cards: the index number sits on its own line above the text, so it can never overlap the title or the counts */
+.dom .num,:root .dom .num{position:static;align-self:flex-end;margin:0 0 auto;font-size:2rem;line-height:1;pointer-events:none}
+.dom.lg .num{font-size:4rem;margin-bottom:auto}
+.dom h3{margin-top:var(--sp-2)}

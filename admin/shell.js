@@ -160,7 +160,7 @@
       paint(bar, key);
     } finally { busy = false; mo.takeRecords(); }
   };
-  const mo = new MutationObserver(() => { clearTimeout(timer); timer = setTimeout(run, 30); });
+  const mo = new MutationObserver(() => { if (timer) return; timer = 1; queueMicrotask(() => { timer = 0; run(); }); }); // a microtask runs before the browser paints, so the screen never shows the untabbed layout first
   mo.observe(view, { childList: true });
   view.addEventListener('click', e => { const b = e.target.closest('.subtabs[data-auto] [role=tab]'); if (!b) return; SEL[setKey()] = b.dataset.st; paint(b.parentElement, setKey()); });
   view.addEventListener('keydown', e => {
@@ -173,6 +173,21 @@
   const LINK = [[/^Pending RFQs/, 'rfqs'], [/^Draft quotations/, 'rfqs'], [/^Quotations awaiting/, 'rfqs'], [/^Open orders/, 'orders'], [/^Unpaid orders/, 'orders'], [/^Invoiced to date/, 'orders'], [/^Customers$/, 'customers'], [/^Tickets past/, 'support'], [/^AMC renewals/, 'service'], [/^Products low/, 'stock']];
   const ATT = [[/^Pending RFQs/, 'rfqs', 'pending RFQ', 'waiting for a quotation', 'Review RFQs'], [/^Unpaid orders/, 'orders', 'unpaid order', 'not yet paid', 'View unpaid'], [/^AMC renewals/, 'service', 'AMC renewal', 'due within 30 days', 'Review renewals'], [/^Tickets past/, 'support', 'support ticket', 'past the first-reply target', 'Open tickets'], [/^Products low/, 'stock', 'product', 'low on stock', 'Check stock']];
   const has = k => !!nav.querySelector('button[data-tab="' + k + '"]');
+  // filtered deep links: "Pending RFQs" opens the RFQs already narrowed to the new ones, "Unpaid orders" the unpaid orders; a chip shows the filter and clears it
+  const QF = l => /^Pending RFQ/i.test(l) ? 'status=pending' : /^Unpaid order/i.test(l) ? 'status=unpaid' : '';
+  const QDEF = { rfqs: { 'status=pending': ['New RFQs waiting for a quotation', tr => /submitted/i.test(tr.cells[2]?.textContent || '')] }, orders: { 'status=unpaid': ['Unpaid orders', tr => /unpaid/i.test(tr.cells[4]?.textContent || '') && !/cancelled/i.test(tr.cells[3]?.textContent || '')] } };
+  let want = ''; // the filter asked for by the last link, applied once that screen has drawn
+  const applyQf = () => {
+    const tab = (act() || {}).dataset?.tab, def = want && QDEF[tab] && QDEF[tab][want]; kids('.fchip')[0]?.remove(); if (!def) return;
+    const t = view.querySelector('.tw table'); if (!t) return; let n = 0, all = 0;
+    t.querySelectorAll('tr').forEach(tr => { if (tr.querySelector('th') || tr.cells.length < 3) return; all++; const ok = def[1](tr); tr.hidden = !ok; if (ok) n++; });
+    const chip = document.createElement('div'); chip.className = 'fchip'; chip.innerHTML = `<span>Showing: <strong>${esc(def[0])}</strong> · ${n} of ${all}</span><button type="button" class="btn s o" data-fclear>Show all</button>`;
+    (view.querySelector('.pg-hd') || view.querySelector('h2'))?.after(chip);
+  };
+  view.addEventListener('click', e => { if (!e.target.closest('[data-fclear]')) return; want = ''; view.querySelectorAll('tr[hidden]').forEach(tr => { tr.hidden = false; }); kids('.fchip')[0]?.remove(); });
+  document.addEventListener('click', e => { const a = e.target.closest('a[data-go]'); want = a && a.dataset.q ? a.dataset.q : ''; }, true);
+  nav.addEventListener('click', e => { if (e.target.closest('button[data-tab]')) want = want && e.target.closest('button[data-tab]').dataset.tab in QDEF ? want : ''; }, true);
+  new MutationObserver(() => { queueMicrotask(applyQf); }).observe(view, { childList: true });
   let ovBusy = false;
   const overview = () => {
     if (ovBusy || (act() || {}).dataset?.tab !== 'overview') return; const g = kids('.grid.ov')[0]; if (!g) return; ovBusy = true;
@@ -181,18 +196,18 @@
       g.querySelectorAll('.tile').forEach(t => {
         const label = (t.querySelector('span') || {}).textContent?.trim() || '', val = (t.querySelector('b') || {}).textContent?.trim() || '', m = LINK.find(x => x[0].test(label));
         if (t.tagName === 'A' || !m || !has(m[1])) return;
-        const a = document.createElement('a'); a.className = t.className + ' tile-link'; a.href = '/admin/#' + m[1]; a.dataset.go = m[1];
+        const a = document.createElement('a'); a.className = t.className + ' tile-link'; a.href = '/admin/#' + m[1] + (QF(label) ? '?' + QF(label) : ''); a.dataset.go = m[1]; if (QF(label)) a.dataset.q = QF(label);
         a.setAttribute('aria-label', label + ': ' + val + '. Open ' + (nav.querySelector('button[data-tab="' + m[1] + '"]').textContent.trim())); a.append(...t.childNodes); t.replaceWith(a);
       });
       g.querySelectorAll('.tile').forEach(t => { const label = (t.querySelector('span') || {}).textContent?.trim() || '', n = parseInt((t.querySelector('b') || {}).textContent, 10), m = ATT.find(x => x[0].test(label)); if (m && n > 0 && has(m[1])) found.push([m, n]); });
       kids('#attn')[0]?.remove();
-      if (found.length) g.insertAdjacentHTML('beforebegin', `<section class="attn glass" id="attn" aria-label="Needs attention"><h3>Needs attention</h3><ul>${found.map(([m, n]) => `<li><span><b>${n}</b> ${m[2]}${n === 1 ? '' : 's'} ${m[3]}</span><a class="btn s" href="/admin/#${m[1]}" data-go="${m[1]}">${m[4]}</a></li>`).join('')}</ul></section>`);
+      if (found.length) g.insertAdjacentHTML('beforebegin', `<section class="attn glass" id="attn" aria-label="Needs attention"><header class="attn-hd"><span class="attn-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.2v.1"/></svg></span><div><h3>Needs attention</h3><p class="muted">${found.length} ${found.length === 1 ? 'area has' : 'areas have'} work waiting</p></div><span class="attn-ct" title="Items waiting">${found.reduce((a, [, n]) => a + n, 0)}</span></header><ul>${found.map(([m, n]) => `<li><b class="attn-n">${n}</b><span class="attn-t"><strong>${m[2]}${n === 1 ? '' : 's'}</strong><small>${m[3]}</small></span><a class="btn s o" href="/admin/#${m[1]}${QF(m[2]) ? '?' + QF(m[2]) : ''}" data-go="${m[1]}"${QF(m[2]) ? ` data-q="${QF(m[2])}"` : ''}>${m[4]}</a></li>`).join('')}</ul></section>`);
     } finally { ovBusy = false; ovMo.takeRecords(); }
   };
-  let ovT = 0; const ovMo = new MutationObserver(() => { clearTimeout(ovT); ovT = setTimeout(overview, 40); });
+  let ovT = 0; const ovMo = new MutationObserver(() => { if (ovT) return; ovT = 1; queueMicrotask(() => { ovT = 0; overview(); }); });
   ovMo.observe(view, { childList: true, subtree: true });
   document.addEventListener('click', e => { const a = e.target.closest('a[data-go]'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); const b = nav.querySelector('button[data-tab="' + a.dataset.go + '"]'); if (b) b.click(); });
-  const firstNav = new MutationObserver(() => { if (!nav.querySelector('button[data-tab]')) return; firstNav.disconnect(); const h = decodeURIComponent(location.hash.slice(1)); const b = /^[a-z_]+$/.test(h) && nav.querySelector('button[data-tab="' + h + '"]'); if (b && !b.classList.contains('on')) b.click(); });
+  const firstNav = new MutationObserver(() => { if (!nav.querySelector('button[data-tab]')) return; firstNav.disconnect(); const raw = decodeURIComponent(location.hash.slice(1)), h = raw.split('?')[0], q = raw.split('?')[1] || ''; const b = /^[a-z_]+$/.test(h) && nav.querySelector('button[data-tab="' + h + '"]'); if (b && QDEF[h] && QDEF[h][q]) want = q; if (b && !b.classList.contains('on')) b.click(); else if (b) applyQf(); });
   firstNav.observe(nav, { childList: true });
 
   // --- account menu: the avatar opens a small menu holding Sign out, so it is never next to a touch target by accident ---

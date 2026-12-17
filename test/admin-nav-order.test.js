@@ -14,7 +14,7 @@ test('overview answering after the RFQ tab was opened does not replace the RFQ s
     const d = dom.window.document, wait = async (fn, ms = 6000) => { for (let i = 0; i < ms / 25; i++) { const v = fn(); if (v) return v; await new Promise(r => setTimeout(r, 25)); } throw new Error('timeout: ' + fn); };
     await wait(() => !d.querySelector('#app').hidden); d.querySelector('[data-tab=rfqs]').click();
     await wait(() => /RFQs & quotations/.test(d.querySelector('#view').textContent)); await new Promise(r => setTimeout(r, 1200)); // long enough for the slow overview to have answered
-    assert.match(d.querySelector('#view').textContent, /RFQs & quotations/, 'the newest tab stays on screen'); assert.ok(d.querySelector('#detail'), 'the RFQ screen is intact'); assert.equal(d.querySelector('#nav .on').dataset.tab, 'rfqs');
+    assert.match(d.querySelector('#view').textContent, /RFQs & quotations/, 'the newest tab stays on screen'); assert.ok(d.querySelector('#view table'), 'the RFQ screen is intact'); assert.equal(d.querySelector('#nav .on').dataset.tab, 'rfqs');
     // rapid clicks: only the last tab's data is fetched once the first has finished
     const before = calls.length; d.querySelector('[data-tab=orders]').click(); d.querySelector('[data-tab=support]').click(); d.querySelector('[data-tab=rfqs]').click();
     await wait(() => /RFQs & quotations/.test(d.querySelector('#view').textContent)); await new Promise(r => setTimeout(r, 300));

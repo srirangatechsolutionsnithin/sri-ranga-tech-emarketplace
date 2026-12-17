@@ -45,11 +45,10 @@ test('quote basket on a phone: each step opens only after the one before it is a
   assert.deepEqual(errors, []);
 });
 
-test('quote basket on a wide screen is unchanged: list and form side by side, no steps', async () => {
-  const { d } = await page(false);
-  assert.equal(d.getElementById('v-quote').classList.contains('wz'), false); assert.equal(d.getElementById('v-quote').dataset.step, '1');
-  assert.ok(d.querySelector('#v-quote ol.steps'), 'the numbered list is still there for desktop');
-  const css = read('assets/store/store.css');
+test('quote basket: the three sub-tab steps apply on desktop as well as phones', async () => {
+  const css = read('assets/store/store.css'), js = read('assets/store/store-nav.js');
+  assert.match(js, /min-width:64rem/, 'step mode is not limited to narrow screens');
+  assert.doesNotMatch(css, /@media\(max-width:63\.99rem\)\{\s*#v-quote\.wz \.qsteps/, 'the step rules are not gated to narrow screens');
   assert.match(css, /\.qsteps,\.wz-nav\{display:none\}/, 'tabs and step buttons are hidden unless step mode is on');
   assert.match(css, /#v-quote\.wz\[data-step="1"\] \[data-p="2"\]/);
 });

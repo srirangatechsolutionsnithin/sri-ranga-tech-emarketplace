@@ -83,7 +83,7 @@
   'use strict';
   const view = document.getElementById('v-quote'), bar = document.getElementById('qsteps'), cart = document.getElementById('cart'), form = document.getElementById('rf');
   if (!view || !bar || !cart || !form || !window.matchMedia) return;
-  const mq = matchMedia('(max-width:63.99rem)'), tabs = [...bar.querySelectorAll('[role=tab]')], $ = id => document.getElementById(id);
+  const mq = matchMedia('(max-width:63.99rem), (min-width:64rem)'), tabs = [...bar.querySelectorAll('[role=tab]')], $ = id => document.getElementById(id);
   const ack1 = $('ack1'), ack2 = $('ack2'), go2 = $('go2'), go3 = $('go3'), wz1 = $('wz1'), msg = $('wz2m'), fields = form.querySelector('.fg');
   const GSTIN = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
   let step = 1, ok1 = false, ok2 = false, sig = '';

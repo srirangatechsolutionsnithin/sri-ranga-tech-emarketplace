@@ -70,7 +70,7 @@ test('stored XSS: customer-supplied HTML is shown as text in the admin dashboard
   const html = (await (await fetch(app.base + '/admin/')).text()).replace(/<link[^>]*fonts\.googleapis[^>]*>/, ''); const dom = new JSDOM(html, { url: app.base + '/admin/', runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w) { w.fetch = async (u, o = {}) => fetch(new URL(u, app.base), { ...o, headers: { ...(o.headers || {}), cookie: adm.cookie } }); } });
   try {
   const d = dom.window.document, wait = async fn => { for (let i = 0; i < 240; i++) { const v = fn(); if (v) return v; await new Promise(r => setTimeout(r, 25)); } throw new Error('timeout'); };
-  await wait(() => !d.querySelector('#app').hidden); d.querySelector('[data-tab=rfqs]').click(); await wait(() => d.querySelector('[data-open]')); d.querySelector('[data-open]').click(); await wait(() => d.querySelector('#detail').textContent.includes('Deliver to'));
+  await wait(() => !d.querySelector('#app').hidden); d.querySelector('[data-tab=rfqs]').click(); await wait(() => d.querySelector('[data-open]')); d.querySelector('[data-open]').click(); await wait(() => d.querySelector('#dlg').textContent.includes('Deliver to'));
   assert.equal(d.querySelectorAll('#view img').length, 0); assert.ok(d.querySelector('#view').textContent.includes('<img src=x')); assert.equal(dom.window.__pwned, undefined);
   } finally { dom.window.close(); } // a failed wait must not leave the page's timers running and hang the whole run
 });

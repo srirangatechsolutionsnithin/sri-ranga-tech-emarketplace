@@ -147,5 +147,17 @@
     inp.addEventListener('input', filter); new MutationObserver(filter).observe(nav, { childList: true });
     const wide = () => { if (!mq.matches && document.body.classList.contains('nav-open')) open(false); }; if (mq.addEventListener) mq.addEventListener('change', wide);
   }
+  // ---- phone: the action buttons join the header row (menu, "My account" badge at the right, then Request a quote, Storefront, theme and profile); the bar below it goes away ----
+  {
+    const sideEl = document.querySelector('aside.side'), topEl = document.querySelector('header.top'), ptag = sideEl && sideEl.querySelector('.ptag'), whoEl = document.querySelector('.who');
+    const mqp = window.matchMedia ? matchMedia('(max-width:47.99rem)') : { matches: false };
+    const sf = whoEl && whoEl.querySelector('a.btn'); if (sf) { sf.setAttribute('aria-label', 'Storefront'); sf.title = 'Storefront'; }
+    const place = () => {
+      if (!sideEl || !topEl || !whoEl || !ptag) return;
+      if (mqp.matches) { if (whoEl.parentElement !== sideEl) ptag.after(whoEl); topEl.classList.add('moved'); }
+      else { if (whoEl.parentElement !== topEl) topEl.appendChild(whoEl); topEl.classList.remove('moved'); }
+    };
+    place(); if (mqp.addEventListener) mqp.addEventListener('change', place);
+  }
   syncTop(); pageHead();
 })();
