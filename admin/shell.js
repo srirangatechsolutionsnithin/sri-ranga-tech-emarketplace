@@ -174,12 +174,12 @@
   const ATT = [[/^Pending RFQs/, 'rfqs', 'pending RFQ', 'waiting for a quotation', 'Review RFQs'], [/^Unpaid orders/, 'orders', 'unpaid order', 'not yet paid', 'View unpaid'], [/^AMC renewals/, 'service', 'AMC renewal', 'due within 30 days', 'Review renewals'], [/^Tickets past/, 'support', 'support ticket', 'past the first-reply target', 'Open tickets'], [/^Products low/, 'stock', 'product', 'low on stock', 'Check stock']];
   const has = k => !!nav.querySelector('button[data-tab="' + k + '"]');
   // filtered deep links: "Pending RFQs" opens the RFQs already narrowed to the new ones, "Unpaid orders" the unpaid orders; a chip shows the filter and clears it
-  const QF = l => /^Pending RFQ/i.test(l) ? 'status=pending' : /^Unpaid order/i.test(l) ? 'status=unpaid' : '';
-  const QDEF = { rfqs: { 'status=pending': ['New RFQs waiting for a quotation', tr => /submitted/i.test(tr.cells[2]?.textContent || '')] }, orders: { 'status=unpaid': ['Unpaid orders', tr => /unpaid/i.test(tr.cells[4]?.textContent || '') && !/cancelled/i.test(tr.cells[3]?.textContent || '')] } };
+  const QF = l => /^Pending RFQ/i.test(l) ? 'status=pending' : /^Unpaid order/i.test(l) ? 'status=unpaid' : /^AMC renewal/i.test(l) ? 'filter=due_30d' : '';
+  const QDEF = { rfqs: { 'status=pending': ['New RFQs waiting for a quotation', tr => /submitted/i.test(tr.cells[2]?.textContent || '')] }, service: { 'filter=due_30d': ['AMC contracts ending within 30 days', tr => { const m = (tr.cells[3]?.textContent || '').match(/to\s+(\d{4}-\d{2}-\d{2})/); if (!m) return false; const end = Date.parse(m[1]), now = Date.now(); return end >= now - 864e5 && end <= now + 30 * 864e5 && !/renewed|cancelled|lapsed/i.test(tr.cells[5]?.textContent || ''); }, 'AMC contracts'] }, orders: { 'status=unpaid': ['Unpaid orders', tr => /unpaid/i.test(tr.cells[4]?.textContent || '') && !/cancelled/i.test(tr.cells[3]?.textContent || '')] } };
   let want = ''; // the filter asked for by the last link, applied once that screen has drawn
   const applyQf = () => {
     const tab = (act() || {}).dataset?.tab, def = want && QDEF[tab] && QDEF[tab][want]; kids('.fchip')[0]?.remove(); if (!def) return;
-    const t = view.querySelector('.tw table'); if (!t) return; let n = 0, all = 0;
+    if (def[2]) { const tabBtn = [...view.querySelectorAll('.subtabs [role=tab]')].find(b => /^AMC/i.test(b.textContent.trim())); if (tabBtn && tabBtn.getAttribute('aria-selected') !== 'true') tabBtn.click(); } const hd = def[2] && [...view.querySelectorAll('h3')].find(h => h.textContent.trim() === def[2]), t = hd ? hd.parentElement.querySelector('table') : view.querySelector('.tw table'); if (!t) return; let n = 0, all = 0;
     t.querySelectorAll('tr').forEach(tr => { if (tr.querySelector('th') || tr.cells.length < 3) return; all++; const ok = def[1](tr); tr.hidden = !ok; if (ok) n++; });
     const chip = document.createElement('div'); chip.className = 'fchip'; chip.innerHTML = `<span>Showing: <strong>${esc(def[0])}</strong> · ${n} of ${all}</span><button type="button" class="btn s o" data-fclear>Show all</button>`;
     (view.querySelector('.pg-hd') || view.querySelector('h2'))?.after(chip);
