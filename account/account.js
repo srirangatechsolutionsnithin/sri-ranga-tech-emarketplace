@@ -198,7 +198,7 @@ async function api(method, path, body) {
   if (!r.ok) { if (r.status === 401 && !path.startsWith('/auth') && path !== '/me') { showAuth(); amsg('Your session has expired. Please sign in again.'); } throw Object.assign(new Error(j?.error || 'error_' + r.status), { detail: j?.detail }); }
   return j;
 }
-const openDlg = d => { const h = d.querySelector('h3'); if (h) { h.id = 'dlgt'; d.setAttribute('aria-labelledby', 'dlgt'); } d.showModal(); };
+const openDlg = d => { const h = d.querySelector('h3'); if (h) { h.id = 'dlgt'; d.setAttribute('aria-labelledby', 'dlgt'); } if (!d.open) d.showModal(); };
 // A modal <dialog> sits in the browser's top layer, above the fixed toast, so a message raised while a dialog is open would be invisible. While one is open, show the message inside it instead.
 const dlgMsg = (dlg, m) => { let n = dlg.querySelector('.dlg-msg'); if (!n) { n = document.createElement('p'); n.className = 'dlg-msg'; n.setAttribute('role', 'alert'); dlg.insertBefore(n, dlg.firstChild); } n.textContent = m; n.hidden = false; if (n.scrollIntoView) n.scrollIntoView({ block: 'nearest' }); clearTimeout(n.h); n.h = setTimeout(() => { n.hidden = true; }, 8000); };
 const toast = m => { const dlg = document.querySelector('dialog[open]'); if (dlg) return dlgMsg(dlg, m); const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2800); };

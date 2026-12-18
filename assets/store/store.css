@@ -902,7 +902,7 @@ footer .fcta .btn.o:hover{background:rgba(255,255,255,.5);color:var(--cta-ink);t
   #v-quote.wz[data-step="3"] [data-p="1"],#v-quote.wz[data-step="3"] [data-p="2"]{display:none!important}
   #v-quote.wz[data-step="2"] .qside,#v-quote.wz[data-step="3"] .qside{display:none}
   #v-quote.wz #wz1{margin-top:0}
-  #v-quote.wz .qwork{padding-bottom:4.5rem;grid-template-columns:minmax(0,1fr);max-width:52rem;margin-inline:auto}
+  #v-quote.wz .qwork{padding-bottom:4.5rem;grid-template-columns:minmax(0,1fr);max-width:72rem;margin-inline:0}
   #v-quote.wz .qside{position:static}
   #v-quote.wz #rf .row[data-p="3"]{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-2)}
   #v-quote.wz #rf .row[data-p="3"] .btn{width:100%;min-height:2.75rem;justify-content:center;text-align:center}

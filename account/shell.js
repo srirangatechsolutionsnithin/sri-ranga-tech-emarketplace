@@ -154,8 +154,9 @@
     const sf = whoEl && whoEl.querySelector('a.btn'); if (sf) { sf.setAttribute('aria-label', 'Storefront'); sf.title = 'Storefront'; }
     const place = () => {
       if (!sideEl || !topEl || !whoEl || !ptag) return;
-      if (mqp.matches) { if (whoEl.parentElement !== sideEl) ptag.after(whoEl); topEl.classList.add('moved'); }
-      else { if (whoEl.parentElement !== topEl) topEl.appendChild(whoEl); topEl.classList.remove('moved'); }
+      const sb = sideEl.querySelector('.subnav'), br = sideEl.querySelector('.brand');
+      if (mqp.matches) { if (whoEl.parentElement !== sideEl) sideEl.appendChild(whoEl); if (sb && ptag.parentElement !== sb) sb.prepend(ptag); topEl.classList.add('moved'); }
+      else { if (whoEl.parentElement !== topEl) topEl.appendChild(whoEl); if (br && ptag.parentElement !== sideEl) br.after(ptag); topEl.classList.remove('moved'); }
     };
     place(); if (mqp.addEventListener) mqp.addEventListener('change', place);
   }
