@@ -7,29 +7,31 @@
   for (const r of ['super_admin', 'sales_manager', 'quotation_manager', 'support_engineer', 'auditor']) ROLE_TABS[r] = [...new Set([...(ROLE_TABS[r] || ['overview']), 'assessments'])];
   if (typeof me !== 'undefined' && me) { const nv = $('#nav'); if (nv && (ROLE_TABS[me.role] || []).includes('assessments') && !nv.querySelector('[data-tab="assessments"]')) nv.insertAdjacentHTML('beforeend', '<button data-tab="assessments">Assessments</button>'); }
   const li = a => `<ul>${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
-  let cur = null, items = [];
+  let items = [];
   const NOTE = "The estimates are planning figures from the customer's own answers, not survey results.";
   const list = () => {
-    cur = null;
     $('#view').innerHTML = `<h2>Network assessments</h2><p class="muted">Assessments customers completed in their account. ${NOTE}</p>
       ${items.length ? `<div class="glass panel tw"><table><thead><tr><th scope="col">Reference</th><th scope="col">Organisation</th><th scope="col">Customer</th><th scope="col">Budget</th><th scope="col">Created</th><th scope="col" class="act"></th></tr></thead><tbody>${items.map(a => `<tr><td>${esc(a.number)}</td><td>${esc(a.org_name)}</td><td>${esc(a.customer_email)}</td><td>${esc(a.summary.budget.stated)}</td><td>${esc(when(a.created_at))}</td><td class="act"><button class="btn s o" type="button" data-asv="${esc(a.id)}">View</button></td></tr>`).join('')}</tbody></table></div>` : '<div class="glass panel mt-16"><p class="muted">No assessments yet.</p></div>'}`;
   };
+  // The details open in a popup, like Quotations and Requests, with the table kept behind it.
   const detail = a => {
-    cur = a.id; const s = a.summary;
-    $('#view').innerHTML = `<h2>${esc(a.number)} · ${esc(a.org_name)}</h2><p class="muted">${esc(a.customer_email)} · ${esc(when(a.created_at))}. ${NOTE}</p>
-      <div class="row nt-tools"><button class="btn s o" type="button" data-asb>Back to assessments</button></div>
-      <div class="glass panel"><h3>Customer's answers</h3><dl class="kv">${s.provided.map(p => `<div><dt>${esc(p.label)}</dt><dd>${esc(p.value)}</dd></div>`).join('')}</dl></div>
-      <div class="glass panel"><h3>Recommendations</h3>${li(s.recommendations)}</div>
-      <div class="glass panel"><h3>Equipment (planning estimate)</h3><div class="tw"><table><thead><tr><th scope="col">Item</th><th scope="col">Estimate</th><th scope="col">Based on</th></tr></thead><tbody>${s.equipment.map(e => `<tr><td>${esc(e.item)}</td><td>${esc(e.quantity)}</td><td>${esc(e.basis)}</td></tr>`).join('')}</tbody></table></div></div>
-      <div class="glass panel"><h3>Budget</h3><p>${esc(s.budget.stated)}</p></div>
-      <div class="glass panel"><h3>To confirm at a site survey</h3>${li(s.survey)}</div><i data-set="assessdetail" hidden></i>`;
+    const s = a.summary, d = $('#dlg'), sc = (t, body) => `<section class="dl-sec"><h4>${t}</h4>${body}</section>`;
+    d.innerHTML = `<h3>${esc(a.number)} · ${esc(a.org_name)}</h3><p class="muted">${esc(a.customer_email)} · ${esc(when(a.created_at))}. ${NOTE}</p>
+      <div class="as-view">
+      ${sc("Customer's answers", `<dl class="kv as-told">${s.provided.map(p => `<div><dt>${esc(p.label)}</dt><dd>${esc(p.value)}</dd></div>`).join('')}</dl>`)}
+      ${sc('Recommendations', li(s.recommendations))}
+      ${sc('Equipment (planning estimate)', `<div class="tw"><table><thead><tr><th scope="col">Item</th><th scope="col">Estimate</th><th scope="col">Based on</th></tr></thead><tbody>${s.equipment.map(e => `<tr><td>${esc(e.item)}</td><td>${esc(e.quantity)}</td><td>${esc(e.basis)}</td></tr>`).join('')}</tbody></table></div>`)}
+      ${sc('Budget', `<p>${esc(s.budget.stated)}</p>`)}
+      ${sc('To confirm at a site survey', li(s.survey))}
+      </div>
+      <div class="row"><button class="btn o" type="button" data-close>Close</button></div>`;
+    openDlg(d); d.scrollTop = 0;
   };
   VIEWS.assessments = async () => {
-    items = (await api('GET', '/admin/assessments')).items; const a = cur && items.find(x => x.id === cur);
-    if (a) detail(a); else list();
+    items = (await api('GET', '/admin/assessments')).items; list();
   };
   $('#view').addEventListener('click', e => {
-    const v = e.target.closest('[data-asv]'), back = e.target.closest('[data-asb]');
-    if (v) { const a = items.find(x => x.id === v.dataset.asv); if (a) { detail(a); window.scrollTo(0, 0); } } else if (back) list();
+    const v = e.target.closest('[data-asv]');
+    if (v) { const a = items.find(x => x.id === v.dataset.asv); if (a) detail(a); }
   });
 })();

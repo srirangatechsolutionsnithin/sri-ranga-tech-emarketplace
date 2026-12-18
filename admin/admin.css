@@ -1471,7 +1471,7 @@ dialog[data-pv]{max-width:min(64rem,calc(100% - 2rem))}
 .sol-st>div{display:flex;flex-direction:column;gap:.35rem;padding:.55rem .75rem;border:1px solid var(--lum-edge);border-radius:var(--r-sm);background:var(--lum-glass-2)}
 .sol-st dt{font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
 .sol-st dd{margin:0}
-dialog>.subtabs{margin:0 0 var(--sp-4)}
+dialog>.subtabs{margin:var(--sp-5) 0}
 dialog .st-panel>.dl-sec:first-child{margin-top:0}
 .subtabs[data-auto]{margin-top:var(--sp-5)}
 .rp-sec+.rp-sec{margin-top:var(--sp-4);padding-top:var(--sp-4);border-top:1px solid var(--lum-edge)}
@@ -1491,3 +1491,62 @@ dialog .st-panel>.dl-sec:first-child{margin-top:0}
 @media(max-width:40rem){.fw-top{grid-template-columns:1fr}.sol-st{grid-template-columns:1fr 1fr}.rp-per{grid-template-columns:1fr 1fr}.rp-per>.btn{grid-column:1/-1}.rp-dl{grid-template-columns:1fr}}
 #view>.grid.ov .tile .sub{grid-row:3;font-size:.74rem;font-weight:600;color:var(--ink-3);letter-spacing:.02em}
 .fchip{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-3);margin:0 0 var(--sp-4);padding:.55rem .8rem;border:1px solid var(--lum-edge-hi);border-radius:var(--r-sm);background:var(--lum-tint);font-size:.88rem}
+
+/* ======================================================================
+   Pop-up views (assessments, requirements), phone header and action buttons
+   ====================================================================== */
+/* a pop-up shows the customer's answers as tiles across, then every other card stacked underneath, one per row */
+.as-view{display:flex;flex-direction:column;gap:var(--sp-5);columns:auto;column-gap:0;margin-top:var(--sp-4)}
+.as-view>.dl-sec{margin:0;break-inside:auto}
+.as-view .as-told{display:grid;grid-template-columns:repeat(auto-fill,minmax(12.5rem,1fr));gap:.7rem}
+.as-view .as-told>div{display:flex;flex-direction:column;align-items:flex-start;gap:.3rem;margin:0;padding:.75rem .9rem;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--glass-inner)}
+.as-view .as-told dt{padding:0}
+.as-view .dl-sec ul{margin:0}
+.as-view .dl-sec li{margin:.35rem 0}
+.as-view .dl-sec .tw{margin:0}
+.as-view .dl-sec .row{margin-top:var(--sp-4)}
+.as-view .dl-sec p+p{margin-top:var(--sp-2)}
+.as-view .dl-sec .dv-item{padding:var(--sp-3) var(--sp-4);border:1px solid var(--line);border-radius:var(--r-sm);background:var(--glass-inner)}
+.as-view .dl-sec .dv-item+.dv-item{margin-top:var(--sp-3)}
+.as-view .dl-sec .dv-sub{margin:var(--sp-4) 0 var(--sp-2);font:700 .72rem/1.2 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
+.as-view .dl-sec .dv-list{list-style:none;padding:0}
+.as-view .dl-sec .dv-list li{padding:var(--sp-3) 0;border-top:1px solid var(--line)}
+.as-view .dl-sec .dv-list li:first-child{border-top:0;padding-top:0}
+.as-view .dl-sec .dv-list li>div{margin-top:var(--sp-2)}
+dialog>.as-view+.row,dialog>.row.dv-foot{margin-top:var(--sp-5);padding-top:var(--sp-4);border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:var(--sp-3);align-items:center}
+dialog>.row>.muted{flex:1 1 100%}
+dialog.dv{max-width:min(54rem,calc(100% - 2rem))}
+@media(max-width:40rem){
+  dialog>.as-view+.row>.btn,dialog>.row.dv-foot>.btn{flex:1 1 100%;min-height:2.75rem;justify-content:center}
+}
+
+/* every action cell of a stacked table (View, Open ...) gives its button the whole width of its card on phones */
+@media(max-width:700px){
+  .tw table[data-stack] td.act,.tw table[data-stack] td[data-label=""]{display:flex!important;grid-column:1/-1;width:100%!important;max-width:100%;white-space:normal;text-align:center}
+  .tw table[data-stack] td.act>.btn,.tw table[data-stack] td.act>a.btn,.tw table[data-stack] td[data-label=""]>.btn,.tw table[data-stack] td[data-label=""]>a.btn{flex:1 1 100%;width:100%;min-width:0;max-width:100%;min-height:2.75rem;justify-content:center;white-space:normal}
+}
+
+@media(max-width:47.99rem){
+  /* phone header: logo and title at the left, the menu button at the right, the action buttons on a second row; the portal badge now sits at the top of the menu */
+  .side .brand{order:0;flex:1 1 0;min-width:0}
+  .side .nav-toggle{order:1;margin-left:auto}
+  .side .who{order:3}
+  .side .subnav>.ptag{order:-3;align-self:stretch;margin:0 0 var(--sp-3);padding:.6rem .85rem;font-size:.72rem;letter-spacing:.12em;white-space:normal;position:relative}
+  .side .subnav>.ptag::after{content:'';position:absolute;left:0;right:0;bottom:calc(-1 * var(--sp-3) - 1px);height:1px;background:var(--deck-line)}
+  .side .subnav .nav-search{order:-2;margin-top:var(--sp-4)}
+  .side .who a.btn{display:inline-flex;align-items:center;justify-content:center;gap:0;padding:0}
+  .side .who a.btn::before{display:block;margin:0}
+  .side .who .um-wrap>.idc{justify-content:center;gap:.3rem;padding:0 .6rem 0 .25rem}
+  .side .who .um-wrap>.idc .caret{margin-left:0}
+}
+.as-view .dl-sec>p+.as-told{margin-top:var(--sp-4)}
+@media(max-width:40rem){.as-view .as-told{grid-template-columns:repeat(2,minmax(0,1fr))}.as-view .as-told>div{padding:.65rem .75rem}}
+
+/* framework: the version picker and its status tile line up as two equal cells; the status tile reads top to bottom */
+.fw-top{align-items:stretch}
+.fw-top>label{display:flex;flex-direction:column;justify-content:flex-end;gap:.4rem}
+.fw-state{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;align-content:center;gap:.4rem .65rem;min-height:0;padding:.65rem 1rem}
+.fw-state .muted{grid-column:1/-1;font-size:.82rem;line-height:1.35;overflow-wrap:anywhere}
+.fw-top>label{justify-content:flex-start}
+.fw-bar .fw-act{margin-top:var(--sp-1)}
+.fw-state .pill{justify-self:start}

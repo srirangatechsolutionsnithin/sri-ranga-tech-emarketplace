@@ -51,3 +51,28 @@ test('phone layout rules: headings in the menu, vertical sub-tabs under the page
   }
   assert.match(read('admin/admin.css'), /\.top\.moved\{display:none\}/); assert.match(read('account/account.css'), /\.who \.btn\.cta\{flex:1 1 100%;width:100%;min-height:2\.375rem/);
 });
+
+test('account requirements: Open shows the requirement in the same kind of pop-up as a quotation, and Close returns to the list', async () => {
+  const dom = new JSDOM('<body><main id="view"></main><dialog id="dlg"></dialog></body>', { runScripts: 'outside-only' }); const w = dom.window; const d = w.document;
+  w.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); }; w.HTMLDialogElement.prototype.close = function () { if (this.hasAttribute('open')) { this.removeAttribute('open'); this.dispatchEvent(new w.Event('close')); } };
+  const R = { id: 'r1', number: 'REQ-1', title: 'Slow internet', status: 'submitted', description: 'The internet is slow', site_count: 1, user_count: 10, updated_at: '2026-12-01T10:00:00Z' };
+  w.$ = s => d.querySelector(s); w.esc = x => String(x ?? ''); w.when = x => x; w.pill = x => `<i>${x}</i>`; w.toast = () => {}; w.TABS = { profile: 'Profile' }; w.VIEWS = {}; w.tab = 'requirements'; w.csrf = 'x';
+  w.openDlg = x => { if (!x.open) x.showModal(); };
+  w.api = async (m, p) => p === '/solution/requirements' ? { requirements: [R] } : { requirement: R, clarifications: [], specifications: [], survey: null, proposal: null, files: [] };
+  w.eval(read('account/requirements.js')); await w.VIEWS.requirements(); await wait(5);
+  assert.ok(d.querySelector('[data-rq=open]'), 'list shows an Open button');
+  click(w, d.querySelector('[data-rq=open]')); await wait(60);
+  const dlg = d.getElementById('dlg'); assert.ok(dlg.hasAttribute('open'), 'the requirement opens in the pop-up'); assert.ok(dlg.querySelector('.as-view .dl-sec'), 'stacked cards'); assert.ok(dlg.querySelector('.as-told'), 'details as tiles');
+  assert.match(dlg.textContent, /REQ-1 · Slow internet/); assert.equal(d.querySelector('#view').textContent.includes('REQ-1 · Slow internet'), false, 'not a separate page any more');
+  click(w, dlg.querySelector('[data-rq=close]')); await wait(60); assert.equal(dlg.hasAttribute('open'), false); assert.ok(d.querySelector('[data-rq=open]'), 'back on the list');
+  click(w, d.querySelector('[data-rq=open]')); await wait(60); dlg.close(); await wait(60); assert.ok(d.querySelector('[data-rq=open]'), 'Escape/close also leaves the list in place');
+});
+
+test('storefront quote steps are left aligned; the portal badge moves into the phone menu; layout rules exist', () => {
+  assert.match(read('assets/store/store.css'), /#v-quote\.wz \.qwork\{[^}]*max-width:72rem;margin-inline:0\}/);
+  for (const f of ['admin/shell.js', 'account/shell.js']) { const s = read(f); assert.match(s, /sb\.prepend\(ptag\)/); assert.match(s, /br\.after\(ptag\)/); }
+  for (const f of ['admin/admin.css', 'account/account.css']) { const css = read(f);
+    for (const re of [/\.side \.subnav>\.ptag\{order:-3/, /\.side \.nav-toggle\{order:1;margin-left:auto\}/, /\.as-view \.as-told\{display:grid/, /td\.act>\.btn[^{]*\{flex:1 1 100%;width:100%/, /\.side \.who a\.btn\{display:inline-flex;align-items:center;justify-content:center;gap:0/]) assert.match(css, re, f + ' ' + re); }
+  assert.match(read('admin/admin.css'), /\.fw-state\{display:grid/);
+  const a = read('admin/assessments.js'); assert.match(a, /openDlg\(d\)/); assert.doesNotMatch(a, /data-asb/);
+});

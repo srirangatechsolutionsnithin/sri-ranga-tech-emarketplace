@@ -12,8 +12,8 @@
     const s = a.summary, d = $('#dlg');
     d.innerHTML = `<h3>Network assessment ${esc(a.number)}</h3>
       <p class="muted" role="note">A preliminary summary built from the details you gave. It is a planning aid, not a survey result and not a quotation. Anything marked as an estimate is confirmed only after a site survey.</p>
-      <div class="cd-grid">
-      ${sc('What you told us', `<dl class="kv">${s.provided.map(p => `<div><dt>${esc(p.label)}</dt><dd>${esc(p.value)}</dd></div>`).join('')}</dl>`)}
+      <div class="cd-grid as-view">
+      ${sc('What you told us', `<dl class="kv as-told">${s.provided.map(p => `<div><dt>${esc(p.label)}</dt><dd>${esc(p.value)}</dd></div>`).join('')}</dl>`)}
       ${sc('Assumptions we made', li(s.assumptions))}
       ${sc('Recommendations', li(s.recommendations))}
       ${sc('Equipment (planning estimate)', `<div class="tw"><table><thead><tr><th scope="col">Item</th><th scope="col">Estimate</th><th scope="col">Based on</th></tr></thead><tbody>${s.equipment.map(e => `<tr><td>${esc(e.item)}</td><td>${esc(e.quantity)}</td><td>${esc(e.basis)}</td></tr>`).join('')}</tbody></table></div>`)}

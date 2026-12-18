@@ -18,10 +18,10 @@ test('portal: register, edit, delete a warranty; send and cancel an AMC request'
     await wait(() => /Register a warranty/.test(d.getElementById('dlg').textContent) && d.getElementById('ss-n')); set(d, 'ss-n', 'Aruba AP-515'); set(d, 'ss-r', 'AP-77'); set(d, 'ss-s', iso(-10)); set(d, 'ss-t', iso(355)); d.querySelector('[data-ss=savewar]').click();
     await wait(() => /Aruba AP-515/.test(d.querySelector('#view').textContent)); assert.match(d.querySelector('#view').textContent, /Registered by you · awaiting verification/); assert.ok(d.querySelector('[data-ss=editwar]') && d.querySelector('[data-ss=delwar]'));
     d.querySelector('[data-ss=editwar]').click(); await wait(() => /Edit warranty/.test(d.getElementById('dlg').textContent) && d.getElementById('ss-n')?.value === 'Aruba AP-515'); set(d, 'ss-r', 'AP-78'); d.querySelector('[data-ss=savewar]').click(); await wait(() => /AP-78/.test(d.querySelector('#view').textContent));
-    d.querySelector('[data-ss=newamc]').click(); await wait(() => d.getElementById('ss-q')); assert.match(d.getElementById('dlg').textContent, /not a contract/); set(d, 'ss-q', '3 access points'); set(d, 'ss-l', 'Head office'); d.querySelector('[data-ss=sendamc]').click();
+    d.querySelector('[data-st=amc]').click(); (await wait(() => d.querySelector('[data-ss=newamc]'))).click(); await wait(() => d.getElementById('ss-q')); assert.match(d.getElementById('dlg').textContent, /not a contract/); set(d, 'ss-q', '3 access points'); set(d, 'ss-l', 'Head office'); d.querySelector('[data-ss=sendamc]').click();
     await wait(() => /Your AMC requests/.test(d.querySelector('#view').textContent)); assert.match(d.querySelector('#view').textContent, /SRTS-AMCR-\d{4}-\d{5}/); assert.match(d.querySelector('#view').textContent, /3 access points/);
     d.querySelector('[data-ss=cancelreq]').click(); await wait(() => /cancelled/.test(d.querySelector('#view').textContent)); assert.ok(!d.querySelector('[data-ss=cancelreq]'));
-    d.querySelector('[data-ss=delwar]').click(); await wait(() => !/Aruba AP-515/.test(d.querySelector('#view').textContent)); assert.ok(calls.some(x => x[0] === 'DELETE') && calls.some(x => x[0] === 'PUT'));
+    d.querySelector('[data-st=warranty]').click(); (await wait(() => d.querySelector('[data-ss=delwar]'))).click(); await wait(() => !/Aruba AP-515/.test(d.querySelector('#view').textContent)); assert.ok(calls.some(x => x[0] === 'DELETE') && calls.some(x => x[0] === 'PUT'));
   } finally { dom.window.close(); }
 });
 

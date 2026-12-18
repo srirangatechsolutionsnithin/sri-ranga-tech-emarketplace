@@ -277,3 +277,12 @@ Members of an organisation whose role includes `rfq:read` (organisation admin, p
 - **Sub-tabs:** on phones they are a vertical list of full-width tabs placed straight under the page heading (above filters and cards); on every screen size they have clear space above and below.
 - **Scroll bars:** scrolling tables and lists keep a gap between their content and the scroll bar.
 - No API or database change. Tests: `test/mobile-nav.test.js`.
+
+## A38. Pop-ups for requirements and assessments, phone header, button widths
+- **Account, Requirements:** Open now shows the requirement in the same pop-up window as a quotation or request (cards for what you told us, questions, specification, survey, proposal and documents). Answering, reading the specification, approving and attaching a file swap the window's content and return to the requirement; Close (or Escape) returns to the list.
+- **Account, Network assessment pop-up:** "What you told us" is a row of tiles across; every other card is stacked below, one per row, with the buttons in a footer row.
+- **Admin, Assessments:** View opens the assessment in a pop-up with the same layout instead of a separate screen.
+- **Phone header (both portals):** logo and title at the left, the menu button at the right, the action buttons on a second row. The "Admin console" / "My account" badge moved to the top of the menu with a divider under it. The Storefront icon is centred in its button.
+- **Phone tables:** the View / Open button of a stacked table row takes the full width of its card, in the admin console as well as the account.
+- **Storefront quote steps** are left aligned. **Framework** status tile is a compact tile aligned with the version picker. Sub-tabs inside pop-ups have clearer space above and below.
+- No API or database change. Tests: `test/mobile-nav.test.js`, `test/admin-assessments.test.js`, `test/assessment-ui.test.js`.
