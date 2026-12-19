@@ -935,3 +935,9 @@ footer .fcta .btn.o:hover{background:rgba(255,255,255,.5);color:var(--cta-ink);t
 .dom .num,:root .dom .num{position:static;align-self:flex-end;margin:0 0 auto;font-size:2rem;line-height:1;pointer-events:none}
 .dom.lg .num{font-size:4rem;margin-bottom:auto}
 .dom h3{margin-top:var(--sp-2)}
+
+/* ---- Quote steps on desktop: a comfortable reading width, left-aligned under the step bar (phones/tablets unchanged) ---- */
+@media(min-width:64rem){
+  #v-quote.wz .qwork{max-width:56rem}
+  #v-quote.wz #cart .tw{max-width:100%}
+}

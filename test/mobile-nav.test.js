@@ -76,3 +76,18 @@ test('storefront quote steps are left aligned; the portal badge moves into the p
   assert.match(read('admin/admin.css'), /\.fw-state\{display:grid/);
   const a = read('admin/assessments.js'); assert.match(a, /openDlg\(d\)/); assert.doesNotMatch(a, /data-asb/);
 });
+
+test('layout polish: desktop quote width, button/text spacing, status tiles, framework tiles, org strip and framework gap on phones', () => {
+  const store = read('assets/store/store.css'), adm = read('admin/admin.css'), sol = read('admin/solution.js'), orgs = read('admin/orgs.js');
+  assert.match(store, /@media\(min-width:64rem\)\{\s*#v-quote\.wz \.qwork\{max-width:56rem\}/, 'desktop quote steps get a reading width');
+  assert.match(store, /#v-quote\.wz \.qwork\{[^}]*max-width:72rem;margin-inline:0\}/, 'phones/tablets keep their rule');
+  for (const re of [/\.dl-sec>\.row\{margin-top:var\(--sp-4\)\}/, /\.dl-sec>\.row\+p,\.dl-sec>\.row\+\.muted\{margin-top/, /\.sol-st::before\{content:'Status'/, /\.sol-st>div\{justify-content:space-between/,
+    /\.fw-top>label\.fw-ver\{/, /\.fw-state \.fw-src\{/, /\.stat-strip\.org-strip>div:not\(:first-child\)\{border-top:1px solid var\(--line\)\}/,
+    /#view:has\(>\.subtabs\)>:not\(\.subtabs\):not\(\.st-panel\):not\(\.pg-hd\):not\(h2\)~\.st-panel\{margin-top:var\(--sp-4\)\}/, /\.tw table\[data-stack\] tr\{margin:\.75rem \.6rem\}/, /\.panel p,\.dl-sec p\{overflow-wrap:anywhere\}/])
+    assert.match(adm, re, String(re));
+  assert.doesNotMatch(adm, /\.tw table\[data-stack\] tr\{margin:0\}/, 'stacked cards are never pushed together');
+  assert.match(sol, /<label class="fw-ver"><span class="fw-sh"><span class="fw-k">Framework version<\/span><\/span><select id="fv">/);
+  assert.match(sol, /<div class="fw-state"><div class="fw-sh">[^]*?<p class="fw-src muted">/);
+  assert.match(sol, /filter\(Boolean\)/, 'the customer line skips empty parts instead of printing a double dot');
+  assert.match(orgs, /<dl class="stat-strip org-strip">/);
+});

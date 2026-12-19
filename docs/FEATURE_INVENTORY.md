@@ -286,3 +286,11 @@ Members of an organisation whose role includes `rfq:read` (organisation admin, p
 - **Phone tables:** the View / Open button of a stacked table row takes the full width of its card, in the admin console as well as the account.
 - **Storefront quote steps** are left aligned. **Framework** status tile is a compact tile aligned with the version picker. Sub-tabs inside pop-ups have clearer space above and below.
 - No API or database change. Tests: `test/mobile-nav.test.js`, `test/admin-assessments.test.js`, `test/assessment-ui.test.js`.
+
+## A39. Layout polish: desktop quote width, spacing, status tiles
+- **Storefront quote steps (desktop only, 64rem and up):** the three steps use a 56rem reading width, left aligned, instead of stretching across the whole page. Phones and tablets keep their layout.
+- **Buttons and text:** inside the cards of a pop-up (Requirement, Analysis & survey, Specification and the rest) a button row always has space above it and below it. The customer line no longer prints a double dot when a contact name is missing.
+- **Solution status:** the four status tiles sit in one labelled "Status" card, equal in size, with the label on top and the status on the bottom line, so they line up. Four across on desktop, two across on phones.
+- **Framework:** the version picker and the status are two matching tiles (heading, divider, content).
+- **Phones, admin console:** buttons above a sub-tab panel (Record AMC / Record warranty) and the framework card above its panels keep a gap; stacked table cards have a clear gap between them; long text in a card wraps instead of running out; Organisations shows Created, Created by and Members as three divided rows.
+- No API or database change. Test: `test/mobile-nav.test.js`.
