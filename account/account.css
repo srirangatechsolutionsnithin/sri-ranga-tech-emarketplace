@@ -1534,3 +1534,11 @@ dialog.dv{max-width:min(54rem,calc(100% - 2rem))}
   .side .who .btn.who-bell{order:0;width:2.375rem}
 }
 @media(max-width:23rem){.side .who .btn.cta{padding:0 .65rem;font-size:.8rem}.side .who{gap:.35rem}}
+
+/* ---- Header: a Support shortcut beside the Notifications bell (icon button, same size) ---- */
+.who .btn.who-help{display:inline-flex;flex:none;width:2.375rem;height:2.375rem;min-height:0;padding:0;align-items:center;justify-content:center;font-size:0}
+.who .btn.who-help svg{width:1.15rem;height:1.15rem}
+@media(max-width:47.99rem){.side .who .btn.who-help{order:0;width:2.375rem}}
+/* narrow phones: no "+" glyph so the label fits; very narrow phones: the quote button takes its own row above the icons */
+@media(max-width:24rem){.side .who .btn.cta::before{content:none;margin:0}.side .who .btn.cta{padding:0 .7rem}}
+@media(max-width:21rem){.side .who{flex-wrap:wrap}.side .who .btn.cta{flex:1 1 100%;width:100%;margin-right:0}.side .who{justify-content:space-between}}
