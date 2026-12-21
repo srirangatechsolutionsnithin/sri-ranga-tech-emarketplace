@@ -188,6 +188,7 @@
   document.addEventListener('click', e => { const a = e.target.closest('a[data-go]'); want = a && a.dataset.q ? a.dataset.q : ''; }, true);
   nav.addEventListener('click', e => { if (e.target.closest('button[data-tab]')) want = want && e.target.closest('button[data-tab]').dataset.tab in QDEF ? want : ''; }, true);
   new MutationObserver(() => { queueMicrotask(applyQf); }).observe(view, { childList: true });
+  let attnN = 0, setBell = () => {}; // how many things wait for staff (read from the overview figures); the phone header bell shows it
   let ovBusy = false;
   const overview = () => {
     if (ovBusy || (act() || {}).dataset?.tab !== 'overview') return; const g = kids('.grid.ov')[0]; if (!g) return; ovBusy = true;
@@ -201,6 +202,7 @@
       });
       g.querySelectorAll('.tile').forEach(t => { const label = (t.querySelector('span') || {}).textContent?.trim() || '', n = parseInt((t.querySelector('b') || {}).textContent, 10), m = ATT.find(x => x[0].test(label)); if (m && n > 0 && has(m[1])) found.push([m, n]); });
       kids('#attn')[0]?.remove();
+      attnN = found.reduce((n, x) => n + x[1], 0); setBell();
       if (found.length) g.insertAdjacentHTML('beforebegin', `<section class="attn glass" id="attn" aria-label="Needs attention"><header class="attn-hd"><span class="attn-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.2v.1"/></svg></span><div><h3>Needs attention</h3><p class="muted">${found.length} ${found.length === 1 ? 'area has' : 'areas have'} work waiting</p></div><span class="attn-ct" title="Items waiting">${found.reduce((a, [, n]) => a + n, 0)}</span></header><ul>${found.map(([m, n]) => `<li><b class="attn-n">${n}</b><span class="attn-t"><strong>${m[2]}${n === 1 ? '' : 's'}</strong><small>${m[3]}</small></span><a class="btn s o" href="/admin/#${m[1]}${QF(m[2]) ? '?' + QF(m[2]) : ''}" data-go="${m[1]}"${QF(m[2]) ? ` data-q="${QF(m[2])}"` : ''}>${m[4]}</a></li>`).join('')}</ul></section>`);
     } finally { ovBusy = false; ovMo.takeRecords(); }
   };
@@ -236,6 +238,15 @@
       else { if (who.parentElement !== topEl) topEl.appendChild(who); if (br && ptag.parentElement !== sideEl) br.after(ptag); topEl.classList.remove('moved'); }
     };
     place(); if (mqp.addEventListener) mqp.addEventListener('change', place);
+    // phone only (hidden by CSS on wider screens): a section search that fills the free space beside the buttons, and a "Needs attention" bell with a count
+    if (who) {
+      const sq = document.createElement('button'); sq.type = 'button'; sq.className = 'who-q'; sq.setAttribute('aria-label', 'Search sections'); sq.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span>Search</span>';
+      const bell = document.createElement('button'); bell.type = 'button'; bell.className = 'btn s o who-bell'; bell.title = 'Needs attention'; bell.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/></svg><span class="who-n" hidden></span>';
+      who.prepend(sq, bell);
+      setBell = () => { const n = bell.querySelector('.who-n'); n.hidden = !attnN; n.textContent = attnN > 99 ? '99+' : String(attnN); bell.setAttribute('aria-label', attnN ? 'Needs attention: ' + attnN + ' waiting' : 'Needs attention: nothing waiting'); }; setBell();
+      sq.addEventListener('click', () => document.querySelector('.nav-toggle')?.click()); // opens the menu with its section filter focused
+      bell.addEventListener('click', () => { const ov = nav.querySelector('button[data-tab="overview"]'); if (ov) ov.click(); setTimeout(() => document.getElementById('attn')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 450); });
+    }
   }
 
   // --- phone: the section list becomes a slide-over drawer with a quick-jump filter (tablet and desktop keep their bars) ---

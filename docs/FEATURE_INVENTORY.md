@@ -294,3 +294,7 @@ Members of an organisation whose role includes `rfq:read` (organisation admin, p
 - **Framework:** the version picker and the status are two matching tiles (heading, divider, content).
 - **Phones, admin console:** buttons above a sub-tab panel (Record AMC / Record warranty) and the framework card above its panels keep a gap; stacked table cards have a clear gap between them; long text in a card wraps instead of running out; Organisations shows Created, Created by and Members as three divided rows.
 - No API or database change. Test: `test/mobile-nav.test.js`.
+
+## A40. Admin phone header: section search and Needs-attention bell
+- On phones the second header row (Storefront, theme, profile) now also holds a **Search** bar that fills the free space on the left (it opens the menu with its section filter ready to type in) and a **Needs attention** bell. The bell opens the Overview and scrolls to the "Needs attention" strip; its badge shows how many items wait (pending RFQs, unpaid orders, AMC renewals, late tickets, low stock), read from the Overview figures, and is hidden when nothing waits.
+- Both are hidden on tablet and desktop, where the top bar is unchanged. No API or database change. Test: `test/mobile-nav.test.js`.
