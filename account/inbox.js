@@ -6,7 +6,8 @@
   // Unread count on the nav button: a data attribute drawn by CSS, plus an accessible name (pseudo-element text is not announced).
   // Other scripts (trust.js, shell.js) rebuild or reorder the tab bar after start-up, which would drop the badge, so it is re-applied on every change of the bar.
   let last = null;
-  const badge = n => { last = n; const b = document.querySelector('#nav [data-tab=inbox]'); if (!b) return; if (n > 0) { b.dataset.unread = n > 99 ? '99+' : String(n); b.setAttribute('aria-label', `Notifications, ${n} unread`); } else { delete b.dataset.unread; b.removeAttribute('aria-label'); } };
+  const bell = n => { const w = document.querySelector('.who-bell'); if (!w) return; const c = w.querySelector('.who-n'); c.hidden = !(n > 0); c.textContent = n > 99 ? '99+' : String(n); w.setAttribute('aria-label', n > 0 ? `Notifications, ${n} unread` : 'Notifications'); };
+  const badge = n => { last = n; bell(n); const b = document.querySelector('#nav [data-tab=inbox]'); if (!b) return; if (n > 0) { b.dataset.unread = n > 99 ? '99+' : String(n); b.setAttribute('aria-label', `Notifications, ${n} unread`); } else { delete b.dataset.unread; b.removeAttribute('aria-label'); } };
   const refresh = () => api('GET', '/me/notifications').then(d => badge(d.unread)).catch(() => {});
   const nav = document.querySelector('#nav');
   if (nav) {

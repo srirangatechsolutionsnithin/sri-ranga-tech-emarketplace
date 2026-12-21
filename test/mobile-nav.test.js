@@ -43,15 +43,29 @@ test('admin console: only Sign out in the profile menu; on phones the buttons si
   assert.equal(wide.document.querySelector('.who').parentElement.matches('header.top'), true, 'desktop keeps them in the top bar'); assert.equal(wide.document.querySelector('header.top').classList.contains('moved'), false);
 });
 
-test('admin phone header: a section search and a Needs-attention bell fill the row; the search opens the menu with its filter focused', async () => {
+test('admin header: a Needs-attention bell on every screen size; on phones a quick button to the main work queue (role aware) fills the row', async () => {
   const body = '<a class="btn s o" href="/">Storefront</a><span class="idc"><span class="av" id="av">SS</span><span id="who">a</span></span><button class="theme-toggle"></button><button id="out" class="btn s o">Sign out</button>';
   const w = shell('admin/shell.js', body, true); await wait(80); const d = w.document, kids = [...d.querySelector('.who').children];
-  assert.deepEqual(kids.slice(0, 3).map(k => k.classList.contains('who-q') ? 'who-q' : k.classList.contains('who-bell') ? 'who-bell' : 'btn'), ['who-q', 'who-bell', 'btn'], 'search, bell, then the Storefront button');
-  assert.equal(d.querySelector('.who-q').getAttribute('aria-label'), 'Search sections'); assert.equal(d.querySelector('.who-bell').getAttribute('aria-label'), 'Needs attention: nothing waiting');
-  assert.equal(d.querySelector('.who-n').hidden, true, 'no count badge when nothing waits');
-  click(w, d.querySelector('.who-q')); await wait(30); assert.ok(d.body.classList.contains('nav-open'), 'the search opens the menu'); assert.equal(d.activeElement, d.querySelector('.nav-search input'));
-  const css = read('admin/admin.css'); assert.match(css, /\.who \.who-q,\.who \.who-bell\{display:none\}/, 'hidden on wider screens'); assert.match(css, /\.side \.who \.who-q\{display:inline-flex;flex:1 1 0/, 'the search takes the free space');
+  assert.deepEqual(kids.slice(0, 3).map(k => k.classList.contains('who-go') ? 'who-go' : k.classList.contains('who-bell') ? 'who-bell' : 'btn'), ['who-go', 'who-bell', 'btn'], 'quick button, bell, then the Storefront button');
+  assert.equal(d.querySelector('.who-bell').getAttribute('aria-label'), 'Needs attention: nothing waiting'); assert.equal(d.querySelector('.who-n').hidden, true, 'no count badge when nothing waits');
+  assert.equal(d.querySelector('.who-go').hidden, true, 'hidden while this role has no work queue');
+  assert.equal(d.querySelector('.who-search, .nav-search .who-q'), null, 'the search bar is gone from the header row');
+  const nav = d.getElementById('nav'); let hit = 0; nav.insertAdjacentHTML('beforeend', '<button data-tab="orders">Orders</button><button data-tab="rfqs">RFQs &amp; quotations</button>'); nav.querySelector('[data-tab=rfqs]').addEventListener('click', () => hit++); await wait(30);
+  const go = d.querySelector('.who-go'); assert.equal(go.hidden, false); assert.equal(go.querySelector('span').textContent, 'RFQs'); assert.equal(go.getAttribute('aria-label'), 'Open RFQs');
+  click(w, go); assert.equal(hit, 1, 'opens the RFQs tab');
+  nav.querySelector('[data-tab=rfqs]').remove(); await wait(30); assert.equal(go.querySelector('span').textContent, 'Orders', 'a role without RFQs gets Orders');
+  const css = read('admin/admin.css'); assert.match(css, /\.who \.who-go\{display:none\}/, 'quick button hidden on wider screens'); assert.match(css, /\.who \.btn\.who-bell\{display:inline-flex/, 'the bell shows on every size');
+  assert.match(css, /\.side \.who \.who-go\{display:inline-flex;flex:1 1 0/, 'the quick button takes the free space on phones');
   assert.match(read('admin/shell.js'), /attnN = found\.reduce/, 'the bell count comes from the overview figures');
+});
+
+test('account header: a Notifications bell with the unread count next to a compact Request a quote button', async () => {
+  assert.match(read('account/index.html'), /<button type="button" class="btn s cta" data-goto="new">Request a quote<\/button><button type="button" class="btn s o who-bell" data-goto="inbox" aria-label="Notifications"/);
+  const dom = new JSDOM('<body><div class="who"><button class="btn s o who-bell" data-goto="inbox" aria-label="Notifications"><span class="who-n" hidden></span></button></div><nav id="nav"><button data-tab="inbox">Notifications</button></nav><main id="view"></main></body>', { runScripts: 'outside-only' });
+  const w = dom.window; w.VIEWS = {}; w.TABS = {}; w.api = async () => ({ unread: 3, items: [] }); w.esc = String; w.$ = s => w.document.querySelector(s); w.toast = () => {}; w.go = () => {};
+  w.eval(read('account/inbox.js')); await wait(80);
+  const b = w.document.querySelector('.who-bell'); assert.equal(b.querySelector('.who-n').hidden, false); assert.equal(b.querySelector('.who-n').textContent, '3'); assert.equal(b.getAttribute('aria-label'), 'Notifications, 3 unread');
+  const css = read('account/account.css'); assert.match(css, /\.side \.who \.btn\.cta\{flex:0 1 auto;margin-right:auto/, 'the quote button no longer fills the phone row'); assert.match(css, /\.who \.btn\.who-bell\{display:inline-flex/);
 });
 
 test('phone layout rules: headings in the menu, vertical sub-tabs under the page heading, spaced bars, scroll bars not glued to content', () => {
