@@ -1539,6 +1539,21 @@ dialog.dv{max-width:min(54rem,calc(100% - 2rem))}
 .who .btn.who-help{display:inline-flex;flex:none;width:2.375rem;height:2.375rem;min-height:0;padding:0;align-items:center;justify-content:center;font-size:0}
 .who .btn.who-help svg{width:1.15rem;height:1.15rem}
 @media(max-width:47.99rem){.side .who .btn.who-help{order:0;width:2.375rem}}
-/* narrow phones: no "+" glyph so the label fits; very narrow phones: the quote button takes its own row above the icons */
+/* narrow phones: no "+" glyph so the label fits */
 @media(max-width:24rem){.side .who .btn.cta::before{content:none;margin:0}.side .who .btn.cta{padding:0 .7rem}}
-@media(max-width:21rem){.side .who{flex-wrap:wrap}.side .who .btn.cta{flex:1 1 100%;width:100%;margin-right:0}.side .who{justify-content:space-between}}
+
+/* ---- Header buttons: one height for the whole row (scaled with the screen width); the row never wraps ---- */
+.who{--hb:2.375rem;flex-wrap:nowrap}
+.who>.btn,.who>.who-go,.who>.theme-toggle,.who>.um-wrap>.idc{box-sizing:border-box;height:var(--hb);min-height:var(--hb);max-height:var(--hb);padding-block:0}
+.who>.theme-toggle,.who>.btn.who-bell,.who>.btn.who-help{width:var(--hb)}
+.who>.btn.who-bell svg,.who>.btn.who-help svg,.who>.theme-toggle svg{width:calc(var(--hb) * .48);height:calc(var(--hb) * .48)}
+.who>.um-wrap>.idc{align-items:center}
+.who>.um-wrap>.idc .av{width:calc(var(--hb) - .55rem);height:calc(var(--hb) - .55rem)}
+@media(max-width:47.99rem){
+  .side .who{--hb:clamp(1.75rem,8.9vw,2.375rem);flex-wrap:nowrap;gap:clamp(.25rem,1.7vw,.45rem)}
+  .side .who>.btn.cta{height:var(--hb);min-height:var(--hb);max-height:var(--hb);flex:0 1 auto;min-width:0;font-size:clamp(.7rem,3.3vw,.85rem);padding-inline:clamp(.45rem,2.6vw,.85rem)}
+  .side .who a.btn{width:var(--hb)}
+  .side .who>a.btn::before{width:calc(var(--hb) * .48);height:calc(var(--hb) * .48)}
+  .side .who .um-wrap>.idc{padding:0 clamp(.3rem,1.6vw,.6rem) 0 .2rem;gap:clamp(.15rem,1vw,.3rem)}
+  .side .who .um-wrap>.idc .caret{width:clamp(.7rem,3vw,.9rem);height:clamp(.7rem,3vw,.9rem)}
+}
