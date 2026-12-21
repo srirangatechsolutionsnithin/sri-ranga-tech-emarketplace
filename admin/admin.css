@@ -1550,3 +1550,42 @@ dialog.dv{max-width:min(54rem,calc(100% - 2rem))}
 .fw-top>label{justify-content:flex-start}
 .fw-bar .fw-act{margin-top:var(--sp-1)}
 .fw-state .pill{justify-self:start}
+
+/* ---- Spacing and alignment polish ---- */
+/* Buttons never sit on the text above or below them inside a card */
+.dl-sec>.row{margin-top:var(--sp-4)}
+.dl-sec>.row+.row{margin-top:var(--sp-3)}
+.dl-sec>.row+p,.dl-sec>.row+.muted{margin-top:var(--sp-3)}
+.dl-sec>.tw+.row,.dl-sec>.tw+.row.mt-12{margin-top:var(--sp-4)}
+.panel p,.dl-sec p{overflow-wrap:anywhere}
+
+/* Solution status tiles: one labelled card, equal tiles, labels on top and pills on the bottom line */
+.sol-st{align-items:stretch;gap:var(--sp-3);margin:0 0 var(--sp-5);padding:var(--sp-4);border:1px solid var(--line);border-radius:var(--r-md);background:var(--glass-inner)}
+.sol-st::before{content:'Status';grid-column:1/-1;margin-bottom:calc(var(--sp-1) * -1);padding-bottom:.55rem;border-bottom:1px solid var(--line);font:700 .68rem/1.2 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3)}
+.sol-st>div{justify-content:space-between;align-items:flex-start;gap:.5rem;min-width:0;padding:.65rem .8rem}
+.sol-st dt{line-height:1.3;overflow-wrap:anywhere}
+.sol-st dd{display:flex;align-items:center;max-width:100%}
+.sol-st dd .pill{max-width:100%;white-space:normal}
+
+/* Framework status: a tidy tile that lines up with the version picker beside it */
+.fw-top{grid-template-columns:minmax(0,1fr) minmax(15rem,24rem);gap:var(--sp-4);align-items:stretch}
+.fw-top>label.fw-ver{display:flex;flex-direction:column;gap:.6rem;margin:0;padding:.7rem 1rem;border:1px solid var(--lum-edge);border-radius:var(--r-sm);background:var(--lum-glass-2)}
+.fw-ver select{margin-top:auto;font-weight:500}
+.fw-state{grid-template-columns:minmax(0,1fr);align-content:space-between;align-items:start;gap:.6rem;padding:.7rem 1rem}
+.fw-sh{display:flex;min-height:1.9rem;align-items:center;justify-content:space-between;gap:var(--sp-3);padding-bottom:.55rem;border-bottom:1px solid var(--line)}
+.fw-state .fw-src{margin:0;font-size:.82rem;line-height:1.4;overflow-wrap:anywhere}
+.fw-state .fw-sh .pill{justify-self:auto;flex:none}
+@media(max-width:40rem){.fw-top{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:48rem){.sol-st{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+@media(max-width:47.99rem){
+  /* with the sub-tabs on top, whatever sits above a panel (buttons, the framework card) gets room before it */
+  #view:has(>.subtabs)>:not(.subtabs):not(.st-panel):not(.pg-hd):not(h2)~.st-panel{margin-top:var(--sp-4)}
+  /* stacked rows are separate cards: leave a clear gap between them */
+  .tw table[data-stack] tr{margin:.75rem .6rem}
+  /* Created / Created by / Members: one labelled row each, with dividers */
+  .stat-strip.org-strip{grid-template-columns:minmax(0,1fr)}
+  .stat-strip.org-strip>div{flex-direction:row;align-items:baseline;justify-content:space-between;gap:var(--sp-4);border-left:0;padding:.75rem var(--sp-5)}
+  .stat-strip.org-strip>div:not(:first-child){border-top:1px solid var(--line)}
+  .stat-strip.org-strip dd{text-align:right;min-width:0}
+}
