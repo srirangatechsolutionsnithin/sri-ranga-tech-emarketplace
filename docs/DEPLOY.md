@@ -73,3 +73,11 @@ sudo crontab -e     # add the cron line shown at the top of deploy/backup.sh
 - [ ] Privacy policy, terms, shipping, returns, warranty and refund pages reviewed by a lawyer and published
 - [ ] OWASP ZAP baseline scan run against staging (`./deploy/zap-baseline.sh https://staging.../marketplace/`); report kept; findings fixed or accepted in `docs/SECURITY.md`
 - [ ] Razorpay KYC done, test payment completed end to end, webhook delivered, then live keys set
+
+## Replacing the live catalogue (December 2026 research catalogue)
+`db/catalogue.json` holds 343 products (49 with an indicative price excluding GST, 294 "Request a quote") and the 22 services. The evidence behind it is in `db/evidence/` (internal, never served).
+1. Back up the database (`deploy/backup.sh`).
+2. Deploy the code, then run a **dry run** on the live database: `docker compose --env-file .env.production -f deploy/docker-compose.prod.yml exec api node scripts/catalogue-refresh.js`. It does everything in a transaction, prints what would change and rolls back.
+3. Read the report, then apply: `... exec api node scripts/catalogue-refresh.js --apply`. It copies the old table to `products_backup_<timestamp>`, upserts all 343 products, deactivates (never deletes) the 23 old combined Cisco rows listed in `db/catalogue-legacy-map.json`, and keeps any price you confirmed in the admin console (those have a verified date).
+4. Restart the API so the storefront picks up the new embedded copy, and check the shop, a product page and a quote request.
+To go back: restore from the backup table or the database backup. Prices marked indicative are public-market observations, not supplier quotes: confirm each with a distributor before relying on it, and set the verified date in the admin console.

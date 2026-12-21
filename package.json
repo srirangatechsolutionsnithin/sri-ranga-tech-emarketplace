@@ -10,6 +10,8 @@
     "migrate": "node scripts/migrate.js",
     "seed": "node scripts/seed.js",
     "seed:missing": "node scripts/seed.js --missing",
+    "catalogue:refresh": "node scripts/catalogue-refresh.js",
+    "catalogue:sync-store": "node scripts/sync-store-catalogue.js",
     "mail": "node scripts/send-mail.js",
     "staff": "node scripts/create-staff.js",
     "start": "node src/server.js",

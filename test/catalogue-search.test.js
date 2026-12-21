@@ -9,8 +9,8 @@ test('partial words match: fragments, several fragments in any order, model and 
   assert.ok((await find('swit')).some(i => i.section === 'Switches'));
   assert.ok((await find('ubiq')).every(i => /ubiquiti/i.test(i.brand + i.name)) && (await find('ubiq')).length > 5);
   const two = await find('pro 24'); assert.ok(two.length > 0 && two.every(i => /pro/i.test(JSON.stringify(i)) && /24/.test(JSON.stringify(i))));
-  assert.ok((await find('c9200 24p')).some(i => i.sku === 'SRTS-SW-CIS-017'));
-  assert.ok((await find('srts-sw-cis')).length >= 20); assert.ok((await find('cis-017')).some(i => i.sku === 'SRTS-SW-CIS-017'));
+  assert.ok((await find('c9200 24p')).some(i => i.sku === 'SRTS-SW-CIS-C9200-24P-A'));
+  assert.ok((await find('srts-sw-cis')).length >= 20); assert.ok((await find('c9200-24p-a')).some(i => i.sku === 'SRTS-SW-CIS-C9200-24P-A'));
   assert.ok((await find('backu')).some(i => i.kind === 'service')); assert.ok((await find('POE SWITCH')).length > 0); // case-insensitive, any word order
 });
 test('exact SKU ranks first, then SKU prefix, then name prefix', async () => {
