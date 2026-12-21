@@ -238,13 +238,18 @@
       else { if (who.parentElement !== topEl) topEl.appendChild(who); if (br && ptag.parentElement !== sideEl) br.after(ptag); topEl.classList.remove('moved'); }
     };
     place(); if (mqp.addEventListener) mqp.addEventListener('change', place);
-    // phone only (hidden by CSS on wider screens): a section search that fills the free space beside the buttons, and a "Needs attention" bell with a count
+    // a "Needs attention" bell with a count (all screen sizes), and on phones a quick button to the main work queue that fills the free space beside the buttons (hidden by CSS on wider screens)
     if (who) {
-      const sq = document.createElement('button'); sq.type = 'button'; sq.className = 'who-q'; sq.setAttribute('aria-label', 'Search sections'); sq.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span>Search</span>';
+      const go = document.createElement('button'); go.type = 'button'; go.className = 'who-go'; go.hidden = true;
+      go.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span></span>';
       const bell = document.createElement('button'); bell.type = 'button'; bell.className = 'btn s o who-bell'; bell.title = 'Needs attention'; bell.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/></svg><span class="who-n" hidden></span>';
-      who.prepend(sq, bell);
+      who.prepend(go, bell);
+      // the first work queue this role can open: quotation requests, else orders, else support
+      const QUEUES = [['rfqs', 'RFQs'], ['orders', 'Orders'], ['support', 'Support']];
+      const setGo = () => { const q = QUEUES.find(x => nav.querySelector('button[data-tab="' + x[0] + '"]')); go.hidden = !q; if (q) { go.dataset.tab = q[0]; go.querySelector('span').textContent = q[1]; go.setAttribute('aria-label', 'Open ' + q[1]); } };
+      setGo(); new MutationObserver(setGo).observe(nav, { childList: true });
       setBell = () => { const n = bell.querySelector('.who-n'); n.hidden = !attnN; n.textContent = attnN > 99 ? '99+' : String(attnN); bell.setAttribute('aria-label', attnN ? 'Needs attention: ' + attnN + ' waiting' : 'Needs attention: nothing waiting'); }; setBell();
-      sq.addEventListener('click', () => document.querySelector('.nav-toggle')?.click()); // opens the menu with its section filter focused
+      go.addEventListener('click', () => nav.querySelector('button[data-tab="' + go.dataset.tab + '"]')?.click());
       bell.addEventListener('click', () => { const ov = nav.querySelector('button[data-tab="overview"]'); if (ov) ov.click(); setTimeout(() => document.getElementById('attn')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 450); });
     }
   }

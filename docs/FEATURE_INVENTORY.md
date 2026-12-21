@@ -295,6 +295,8 @@ Members of an organisation whose role includes `rfq:read` (organisation admin, p
 - **Phones, admin console:** buttons above a sub-tab panel (Record AMC / Record warranty) and the framework card above its panels keep a gap; stacked table cards have a clear gap between them; long text in a card wraps instead of running out; Organisations shows Created, Created by and Members as three divided rows.
 - No API or database change. Test: `test/mobile-nav.test.js`.
 
-## A40. Admin phone header: section search and Needs-attention bell
-- On phones the second header row (Storefront, theme, profile) now also holds a **Search** bar that fills the free space on the left (it opens the menu with its section filter ready to type in) and a **Needs attention** bell. The bell opens the Overview and scrolls to the "Needs attention" strip; its badge shows how many items wait (pending RFQs, unpaid orders, AMC renewals, late tickets, low stock), read from the Overview figures, and is hidden when nothing waits.
-- Both are hidden on tablet and desktop, where the top bar is unchanged. No API or database change. Test: `test/mobile-nav.test.js`.
+## A40. Header buttons: Needs-attention bell (admin), Notifications bell (account), quick work-queue button
+- **Admin console:** a **Needs attention** bell sits in the top bar on every screen size (desktop and phone). Its badge counts what waits (pending RFQs, unpaid orders, AMC renewals, late tickets, low stock), read from the Overview figures, and is hidden when nothing waits. Tapping it opens the Overview and scrolls to the "Needs attention" strip.
+- **Admin phones:** the free space beside the buttons holds a quick button to the person's main work queue: **RFQs** for roles that can open quotations, otherwise **Orders**, otherwise **Support** (hidden if none). It replaces the section search added earlier, because the menu already has a section filter. Hidden on tablet and desktop.
+- **Customer account:** a **Notifications** bell next to Request a quote on every screen size, with the unread count (the same figure as the tab). It opens the Notifications tab. On phones Request a quote is compact instead of filling the whole row.
+- No API or database change. Test: `test/mobile-nav.test.js`.
