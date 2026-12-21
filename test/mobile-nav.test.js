@@ -60,12 +60,19 @@ test('admin header: a Needs-attention bell on every screen size; on phones a qui
 });
 
 test('account header: a Notifications bell with the unread count next to a compact Request a quote button', async () => {
-  assert.match(read('account/index.html'), /<button type="button" class="btn s cta" data-goto="new">Request a quote<\/button><button type="button" class="btn s o who-bell" data-goto="inbox" aria-label="Notifications"/);
+  assert.match(read('account/index.html'), /<button type="button" class="btn s cta" data-goto="new">Request a quote<\/button><button type="button" class="btn s o who-ic who-help" data-goto="support" aria-label="Support"[^>]*>[^]*?<\/button><button type="button" class="btn s o who-bell" data-goto="inbox" aria-label="Notifications"/, 'quote, Support, then the bell');
   const dom = new JSDOM('<body><div class="who"><button class="btn s o who-bell" data-goto="inbox" aria-label="Notifications"><span class="who-n" hidden></span></button></div><nav id="nav"><button data-tab="inbox">Notifications</button></nav><main id="view"></main></body>', { runScripts: 'outside-only' });
   const w = dom.window; w.VIEWS = {}; w.TABS = {}; w.api = async () => ({ unread: 3, items: [] }); w.esc = String; w.$ = s => w.document.querySelector(s); w.toast = () => {}; w.go = () => {};
   w.eval(read('account/inbox.js')); await wait(80);
   const b = w.document.querySelector('.who-bell'); assert.equal(b.querySelector('.who-n').hidden, false); assert.equal(b.querySelector('.who-n').textContent, '3'); assert.equal(b.getAttribute('aria-label'), 'Notifications, 3 unread');
-  const css = read('account/account.css'); assert.match(css, /\.side \.who \.btn\.cta\{flex:0 1 auto;margin-right:auto/, 'the quote button no longer fills the phone row'); assert.match(css, /\.who \.btn\.who-bell\{display:inline-flex/);
+  const css = read('account/account.css'); assert.match(css, /\.side \.who \.btn\.cta\{flex:0 1 auto;margin-right:auto/, 'the quote button no longer fills the phone row'); assert.match(css, /\.who \.btn\.who-bell\{display:inline-flex/); assert.match(css, /\.who \.btn\.who-help\{display:inline-flex;flex:none;width:2\.375rem/, 'Support is an icon button of the same size');
+  for (const f of ['account/account.css', 'admin/admin.css']) { const c = read(f);
+    assert.match(c, /\.who\{--hb:2\.375rem;flex-wrap:nowrap\}/, f + ': one shared button height, never wrapping');
+    assert.match(c, /\.who>\.btn,\.who>\.who-go,\.who>\.theme-toggle,\.who>\.um-wrap>\.idc\{box-sizing:border-box;height:var\(--hb\);min-height:var\(--hb\);max-height:var\(--hb\)/, f + ': every header control uses it');
+    assert.match(c, /\.side \.who\{--hb:clamp\(1\.75rem,8\.9vw,2\.375rem\);flex-wrap:nowrap;/, f + ': phones scale the buttons down instead of wrapping');
+    assert.doesNotMatch(c, /\.side \.who\{flex-wrap:wrap\}/, f + ': no wrapping rule'); }
+  assert.match(css, /\.side \.who>\.btn\.cta\{height:var\(--hb\)/, 'the quote button follows the shared height too');
+  const dom2 = new JSDOM(read('account/index.html')); const who = dom2.window.document.querySelector('.who'); assert.ok(who.querySelector('[data-goto=support]'), 'in the header'); assert.deepEqual([...who.querySelectorAll('[data-goto]')].map(x => x.dataset.goto), ['new', 'support', 'inbox', 'profile'].filter(x => who.querySelector(`[data-goto=${x}]`)));
 });
 
 test('phone layout rules: headings in the menu, vertical sub-tabs under the page heading, spaced bars, scroll bars not glued to content', () => {
