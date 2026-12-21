@@ -1,0 +1,257 @@
+{
+  "as_of": "2026-12-21",
+  "action": "Deactivation only after review; do not DELETE any product or rewrite historical SKU references.",
+  "records": [
+    {
+      "sku": "SRTS-SW-CIS-016",
+      "model": "C9200-24T-E / -A",
+      "action": "deactivate_after_review",
+      "reason": "Old combined E/A model is not one exact ordering PID; PB only appears as -A in Cisco ordering table.",
+      "replacement_skus": [
+        "SRTS-SW-CIS-C9200-24T-E",
+        "SRTS-SW-CIS-C9200-24T-A"
+      ],
+      "retain_database_row": true
+    },
+    {
+      "sku": "SRTS-SW-CIS-017",
+      "model": "C9200-24P-E / -A",
+      "action": "deactivate_after_review",
+      "reason": "Old combined E/A model is not one exact ordering PID; PB only appears as -A in Cisco ordering table.",
+      "replacement_skus": [
+        "SRTS-SW-CIS-C9200-24P-E",
+        "SRTS-SW-CIS-C9200-24P-A"
+      ],
+      "retain_database_row": true
+    },
+    {
+      "sku": "SRTS-SW-CIS-018",
+      "model": "C9200-24PB-E / -A",
+      "action": "deactivate_after_review",
+      "reason": "Old combined E/A model is not one exact ordering PID; PB only appears as -A in Cisco ordering table.",
+      "replacement_skus": [
+        "SRTS-SW-CIS-C9200-24PB-A"
+      ],
+      "retain_database_row": true
+    },
+    {
+      "sku": "SRTS-SW-CIS-019",
+      "model": "C9200-48T-E / -A",
+      "action": "deactivate_after_review",
+      "reason": "Old combined E/A model is not one exact ordering PID; PB only appears as -A in Cisco ordering table.",
+      "replacement_skus": [
+        "SRTS-SW-CIS-C9200-48T-E",
+        "SRTS-SW-CIS-C9200-48T-A"
+      ],
+      "retain_database_row": true
+    },
+    {
+      "sku": "SRTS-SW-CIS-020",
+      "model": "C9200-48P-E / -A",
+      "action": "deactivate_after_review",
+      "reason": "Old combined E/A model is not one exact ordering PID; PB only appears as -A in Cisco ordering table.",
+      "replacement_skus": [
+        "SRTS-SW-CIS-C9200-48P-E",
+        "SRTS-SW-CIS-C9200-48P-A"
+      ],
+      "retain_database_row": true
+    },
+    {
+      "sku": "SRTS-SW-CIS-021",
+      "model": "C9200-48PL-E / -A",
+      "action": "deactivate_after_review",
+      "reason": "Old combined E/A model is not one exact ordering PID; PB only appears as -A in Cisco ordering table.",
+      "replacement_skus": [
+        "SRTS-SW-CIS-C9200-48PL-E",
+        "SRTS-SW-CIS-C9200-48PL-A"
+      ],
+      "retain_database_row": true
+    },
+    {
+      "sku": "SRTS-SW-CIS-022",
+      "model": "C9200-48PB-E / -A",
+      "action": "deactivate_after_review",
+      "reason": "Old combined E/A model is not one exact ordering PID; PB only appears as -A in Cisco ordering table.",
+      "replacement_skus": [
+        "SRTS-SW-CIS-C9200-48PB-A"
+      ],
+      "retain_database_row": true
+    },
+    {
+      "sku": "SRTS-SW-CIS-023",
+      "model": "C9200-24PXG-E / -A",
+      "action": "deactivate_after_review",
+      "reason": "Old combined E/A model is not one exact ordering PID; PB only appears as -A in Cisco ordering table.",
+      "replacement_skus": [
+        "SRTS-SW-CIS-C9200-24PXG-E",
+        "SRTS-SW-CIS-C9200-24PXG-A"
+      ],
+      "retain_database_row": true
+    },
+    {
+      "sku": "SRTS-SW-CIS-024",
+      "model": "C9200-48PXG-E / -A",
+      "action": "deactivate_after_review",
+      "reason": "Old combined E/A model is not one exact ordering PID; PB only appears as -A in Cisco ordering table.",
+      "replacement_skus": [
+        "SRTS-SW-CIS-C9200-48PXG-E",
+        "SRTS-SW-CIS-C9200-48PXG-A"
+      ],
+      "retain_database_row": true
+    },
+    {
+      "sku": "SRTS-SW-CIS-025",
+      "model": "C9200L-24T-4G-E / -A",
+      "action": "deactivate_after_review",
+      "reason": "Old combined E/A model is not one exact ordering PID; PB only appears as -A in Cisco ordering table.",
+      "replacement_skus": [
+        "SRTS-SW-CIS-C9200L-24T-4G-E",
+        "SRTS-SW-CIS-C9200L-24T-4G-A"
+      ],
+      "retain_database_row": true
+    },
+    {
+      "sku": "SRTS-SW-CIS-026",
+      "model": "C9200L-24P-4G-E / -A",
+      "action": "deactivate_after_review",
+      "reason": "Old combined E/A model is not one exact ordering PID; PB only appears as -A in Cisco ordering table.",
+      "replacement_skus": [
+        "SRTS-SW-CIS-C9200L-24P-4G-E",
+        "SRTS-SW-CIS-C9200L-24P-4G-A"
+      ],
+      "retain_database_row": true
+    },
+    {
+      "sku": "SRTS-SW-CIS-027",
+      "model": "C9200L-48T-4G-E / -A",
+      "action": "deactivate_after_review",
+      "reason": "Old combined E/A model is not one exact ordering PID; PB only appears as -A in Cisco ordering table.",
+      "replacement_skus": [
+        "SRTS-SW-CIS-C9200L-48T-4G-E",
+        "SRTS-SW-CIS-C9200L-48T-4G-A"
+      ],
+      "retain_database_row": true
+    },
+    {
+      "sku": "SRTS-SW-CIS-028",
+      "model": "C9200L-48P-4G-E / -A",
+      "action": "deactivate_after_review",
+      "reason": "Old combined E/A model is not one exact ordering PID; PB only appears as -A in Cisco ordering table.",
+      "replacement_skus": [
+        "SRTS-SW-CIS-C9200L-48P-4G-E",
+        "SRTS-SW-CIS-C9200L-48P-4G-A"
+      ],
+      "retain_database_row": true
+    },
+    {
+      "sku": "SRTS-SW-CIS-029",
+      "model": "C9200L-48PL-4G-E / -A",
+      "action": "deactivate_after_review",
+      "reason": "Old combined E/A model is not one exact ordering PID; PB only appears as -A in Cisco ordering table.",
+      "replacement_skus": [
+        "SRTS-SW-CIS-C9200L-48PL-4G-E",
+        "SRTS-SW-CIS-C9200L-48PL-4G-A"
+      ],
+      "retain_database_row": true
+    },
+    {
+      "sku": "SRTS-SW-CIS-030",
+      "model": "C9200L-24T-4X-E / -A",
+      "action": "deactivate_after_review",
+      "reason": "Old combined E/A model is not one exact ordering PID; PB only appears as -A in Cisco ordering table.",
+      "replacement_skus": [
+        "SRTS-SW-CIS-C9200L-24T-4X-E",
+        "SRTS-SW-CIS-C9200L-24T-4X-A"
+      ],
+      "retain_database_row": true
+    },
+    {
+      "sku": "SRTS-SW-CIS-031",
+      "model": "C9200L-24P-4X-E / -A",
+      "action": "deactivate_after_review",
+      "reason": "Old combined E/A model is not one exact ordering PID; PB only appears as -A in Cisco ordering table.",
+      "replacement_skus": [
+        "SRTS-SW-CIS-C9200L-24P-4X-E",
+        "SRTS-SW-CIS-C9200L-24P-4X-A"
+      ],
+      "retain_database_row": true
+    },
+    {
+      "sku": "SRTS-SW-CIS-032",
+      "model": "C9200L-48T-4X-E / -A",
+      "action": "deactivate_after_review",
+      "reason": "Old combined E/A model is not one exact ordering PID; PB only appears as -A in Cisco ordering table.",
+      "replacement_skus": [
+        "SRTS-SW-CIS-C9200L-48T-4X-E",
+        "SRTS-SW-CIS-C9200L-48T-4X-A"
+      ],
+      "retain_database_row": true
+    },
+    {
+      "sku": "SRTS-SW-CIS-033",
+      "model": "C9200L-48P-4X-E / -A",
+      "action": "deactivate_after_review",
+      "reason": "Old combined E/A model is not one exact ordering PID; PB only appears as -A in Cisco ordering table.",
+      "replacement_skus": [
+        "SRTS-SW-CIS-C9200L-48P-4X-E",
+        "SRTS-SW-CIS-C9200L-48P-4X-A"
+      ],
+      "retain_database_row": true
+    },
+    {
+      "sku": "SRTS-SW-CIS-034",
+      "model": "C9200L-48PL-4X-E / -A",
+      "action": "deactivate_after_review",
+      "reason": "Old combined E/A model is not one exact ordering PID; PB only appears as -A in Cisco ordering table.",
+      "replacement_skus": [
+        "SRTS-SW-CIS-C9200L-48PL-4X-E",
+        "SRTS-SW-CIS-C9200L-48PL-4X-A"
+      ],
+      "retain_database_row": true
+    },
+    {
+      "sku": "SRTS-SW-CIS-035",
+      "model": "C9200L-24PXG-4X-E / -A",
+      "action": "deactivate_after_review",
+      "reason": "Old combined E/A model is not one exact ordering PID; PB only appears as -A in Cisco ordering table.",
+      "replacement_skus": [
+        "SRTS-SW-CIS-C9200L-24PXG-4X-E",
+        "SRTS-SW-CIS-C9200L-24PXG-4X-A"
+      ],
+      "retain_database_row": true
+    },
+    {
+      "sku": "SRTS-SW-CIS-036",
+      "model": "C9200L-48PXG-4X-E / -A",
+      "action": "deactivate_after_review",
+      "reason": "Old combined E/A model is not one exact ordering PID; PB only appears as -A in Cisco ordering table.",
+      "replacement_skus": [
+        "SRTS-SW-CIS-C9200L-48PXG-4X-E",
+        "SRTS-SW-CIS-C9200L-48PXG-4X-A"
+      ],
+      "retain_database_row": true
+    },
+    {
+      "sku": "SRTS-SW-CIS-037",
+      "model": "C9200L-24PXG-2Y-E / -A",
+      "action": "deactivate_after_review",
+      "reason": "Old combined E/A model is not one exact ordering PID; PB only appears as -A in Cisco ordering table.",
+      "replacement_skus": [
+        "SRTS-SW-CIS-C9200L-24PXG-2Y-E",
+        "SRTS-SW-CIS-C9200L-24PXG-2Y-A"
+      ],
+      "retain_database_row": true
+    },
+    {
+      "sku": "SRTS-SW-CIS-038",
+      "model": "C9200L-48PXG-2Y-E / -A",
+      "action": "deactivate_after_review",
+      "reason": "Old combined E/A model is not one exact ordering PID; PB only appears as -A in Cisco ordering table.",
+      "replacement_skus": [
+        "SRTS-SW-CIS-C9200L-48PXG-2Y-E",
+        "SRTS-SW-CIS-C9200L-48PXG-2Y-A"
+      ],
+      "retain_database_row": true
+    }
+  ]
+}
