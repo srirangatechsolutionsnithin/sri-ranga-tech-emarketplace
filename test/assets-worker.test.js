@@ -1,0 +1,167 @@
+// Assets worker: config, verification, processing, approval, atomic publish, rollback, lock, Drive client, server route. DB-free; needs python3 + Pillow for the image steps.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { loadConfig } from '../assets-worker/config.js';
+import { processAll, approve, publish, rollback, validateRelease, gc, checkOriginal } from '../assets-worker/pipeline.js';
+import { acquireLock, loadLedger } from '../assets-worker/state.js';
+import { safeJoin } from '../assets-worker/fsutil.js';
+import { DriveClient } from '../assets-worker/drive.js';
+import { syncDrive } from '../assets-worker/sync.js';
+import { mountProductImages } from '../src/storefront.js';
+import { productImage } from '../src/productPages.js';
+
+let hasPil = true; try { execFileSync('python3', ['-c', 'import PIL,numpy']); } catch { hasPil = false; }
+const sha = b => crypto.createHash('sha256').update(b).digest('hex');
+
+function world(over = {}) {
+  const t = fs.mkdtempSync(path.join(os.tmpdir(), 'aw-')), src = path.join(t, 'src'), bundled = path.join(t, 'bundled');
+  fs.mkdirSync(src); fs.mkdirSync(bundled);
+  execFileSync('python3', ['-c', `
+from PIL import Image, ImageDraw
+def mk(p, fmt, grey=(120,120,120)):
+    im = Image.new('RGB', (400, 300), 'white'); d = ImageDraw.Draw(im)
+    d.rectangle([100,80,299,219], fill=grey); d.rectangle([140,120,199,179], fill='white')   # a white face inside the product
+    im.save(p, fmt)
+mk('${src}/acme__one.png', 'PNG'); mk('${src}/acme__two.png', 'PNG', (60,60,60)); mk('${src}/acme__three.png', 'PNG', (30,90,30)); mk('${src}/acme__bad.png', 'PNG')
+open('${src}/acme__fake.png','wb').write(b'<html>not an image</html>')`]);
+  const rec = (sku, file, extra = {}) => { const b = fs.readFileSync(path.join(src, file)); return [sku, { file, w: 400, h: 300, sha256: sha(b), alt: sku, source_kind: 'test', flags: [], publish: true, ...extra }]; };
+  const cat = { schema: 1, base: '/assets/store/product-images/', items: Object.fromEntries([rec('SKU-ONE', 'acme__one.png'), rec('SKU-TWO', 'acme__two.png', { publish: false, hold_reason: 'held' }), rec('SKU-THREE', 'acme__three.png'),
+    ['SKU-BAD', { ...rec('x', 'acme__bad.png')[1], sha256: '0'.repeat(64) }], rec('SKU-FAKE', 'acme__fake.png')]) };
+  fs.writeFileSync(path.join(t, 'cat.json'), JSON.stringify(cat));
+  const { cfg, errors } = loadConfig({ ASSET_DATA_DIR: path.join(t, 'data'), ASSET_ORIGINALS_DIR: src, ASSET_CATALOGUE_FILE: path.join(t, 'cat.json'), ASSET_BUNDLED_DIR: bundled, ASSET_BG_PROVIDER: 'edge-flood', ASSET_MIN_FREE_MB: '16', ...over });
+  assert.deepEqual(errors, []);
+  return { t, src, cfg, cat };
+}
+
+test('config: safe defaults, nothing required, bad values are reported not trusted', () => {
+  const { cfg, errors } = loadConfig({});
+  assert.deepEqual(errors, []); assert.equal(cfg.sync.enabled, false); assert.equal(cfg.process.autoPublish, false); assert.equal(cfg.process.provider, 'none');
+  assert.ok(loadConfig({ ASSET_BG_PROVIDER: 'magic' }).errors.length);
+  assert.ok(loadConfig({ ASSET_SYNC_ENABLED: 'true' }).errors.length, 'sync on without Drive settings must be reported');
+  assert.equal(loadConfig({ ASSET_SYNC_CONCURRENCY: '9999' }).cfg.sync.concurrency, 16);
+  assert.ok(!JSON.stringify(cfg).includes('PRIVATE KEY'));
+});
+
+test('safeJoin refuses traversal, separators and symlinks', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'sj-')); fs.symlinkSync('/etc/passwd', path.join(d, 'link.png'));
+  for (const n of ['../x.png', 'a/b.png', '..', '', 'a\\b.png']) assert.throws(() => safeJoin(d, n), /unsafe|escapes/, n);
+  assert.throws(() => safeJoin(d, 'link.png'), /symlink/);
+  assert.ok(safeJoin(d, 'ok.png').endsWith('ok.png'));
+});
+
+test('lock: a live job blocks a second one; a stale lock is taken over', () => {
+  const { cfg } = loadConfig({ ASSET_DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'lk-')) });
+  const rel = acquireLock(cfg, 'x'); assert.throws(() => acquireLock(cfg, 'x'), e => e.code === 'LOCKED'); rel();
+  fs.writeFileSync(path.join(cfg.stateDir, 'y.lock'), JSON.stringify({ pid: 999999, at: Date.now() })); acquireLock(cfg, 'y')();
+});
+
+test('originals are checked against the catalogue: checksum, content type, size', { skip: !hasPil }, () => {
+  const { cfg, src, cat } = world();
+  assert.equal(checkOriginal(cfg, cat.items['SKU-ONE'], src).status, 'OK');
+  assert.equal(checkOriginal(cfg, cat.items['SKU-BAD'], src).status, 'CHECKSUM_MISMATCH');
+  assert.equal(checkOriginal(cfg, cat.items['SKU-FAKE'], src).status, 'QUARANTINED');
+  assert.equal(checkOriginal(cfg, { ...cat.items['SKU-ONE'], file: 'nope.png' }, src).status, 'SOURCE_MISSING');
+  assert.equal(checkOriginal(cfg, { ...cat.items['SKU-ONE'], file: '../x.png' }, src).status, 'FAILED');
+});
+
+test('process -> approve -> publish -> rollback: held photos stay out, white product faces stay opaque, originals untouched', { skip: !hasPil }, async () => {
+  const { cfg, src } = world();
+  const before = fs.readdirSync(src).map(f => [f, sha(fs.readFileSync(path.join(src, f)))]);
+  const c = await processAll(cfg, {});
+  assert.equal(c.skipped_held, 1); assert.equal(c.processed, 2); assert.equal(c.quarantined, 2);
+  const l = loadLedger(cfg);
+  assert.equal(l.items['SKU-BAD'].status, 'CHECKSUM_MISMATCH'); assert.equal(l.items['SKU-FAKE'].status, 'QUARANTINED'); assert.ok(!l.items['SKU-TWO'], 'held SKU is never processed');
+  const one = l.items['SKU-ONE']; assert.equal(one.approved, false, 'nothing is approved by default'); assert.ok(one.outputs.some(o => o.role === 'master') && one.outputs.some(o => o.role === 'webp'));
+  assert.ok(one.content[0] <= 210 && one.content[0] >= 195, `product trimmed to its own box, got ${one.content}`);
+  // second run: unchanged inputs do no work
+  const again = await processAll(cfg, {}); assert.equal(again.unchanged, 2); assert.equal(again.processed, 0);
+  // the white face inside the product was not removed (only background connected to the border is)
+  const px = execFileSync('python3', ['-c', `from PIL import Image
+im=Image.open('${path.join(cfg.stagingDir, 'SKU-ONE', 'sku-one.master.png')}').convert('RGBA'); w,h=im.size
+print(im.getpixel((2,2))[3], im.getpixel((w//2-20, h//2-10))[3])`]).toString().trim().split(' ').map(Number);
+  assert.equal(px[0], 0, 'corner background is transparent'); assert.equal(px[1], 255, 'white face of the product is kept');
+  // publish before approval: originals only
+  const p0 = await publish(cfg, {}); assert.equal(p0.derivatives, 0); assert.equal(p0.skus, 2);
+  const m0 = JSON.parse(fs.readFileSync(path.join(cfg.publishedDir, 'manifest.json'), 'utf8')); assert.equal(m0.v, 2); assert.ok(!('SKU-TWO' in m0.i)); assert.equal(m0.i['SKU-ONE'][0], 'acme__one.png');
+  // approve then publish: derivative with srcset sizes
+  assert.equal(approve(cfg, { sku: 'SKU-ONE' }), 1);
+  await new Promise(r => setTimeout(r, 1100));
+  const p1 = await publish(cfg, {}); assert.equal(p1.derivatives, 1);
+  const m1 = JSON.parse(fs.readFileSync(path.join(cfg.publishedDir, 'manifest.json'), 'utf8'));
+  assert.match(m1.i['SKU-ONE'][0], /^sku-one\.\d+\.[0-9a-f]{8}\.webp$/); assert.ok(m1.s['SKU-ONE'].length >= 1); assert.equal(m1.i['SKU-THREE'][0], 'acme__three.png');
+  assert.deepEqual(await validateRelease(cfg, m1), []);
+  // rollback restores release 1 exactly, no rebuild
+  const rb = await rollback(cfg, p0.release); assert.equal(rb.release, p0.release);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(cfg.publishedDir, 'manifest.json'), 'utf8')), m0);
+  await assert.rejects(rollback(cfg, '../../etc/passwd'), /release id/);
+  assert.deepEqual(gc(cfg, {}).unreferenced, [], 'nothing older than the retention period');
+  // originals never modified
+  assert.deepEqual(fs.readdirSync(src).map(f => [f, sha(fs.readFileSync(path.join(src, f)))]), before);
+});
+
+test('a bulk approval skips flagged images and auto-publish never approves them', { skip: !hasPil }, async () => {
+  const { cfg } = world({ ASSET_AUTO_PUBLISH: 'true', ASSET_BG_PROVIDER: 'none' });
+  await processAll(cfg, {});
+  const l = loadLedger(cfg); for (const k of ['SKU-ONE', 'SKU-THREE']) assert.equal(l.items[k].approved, !l.items[k].flags.length);
+  l.items['SKU-ONE'].flags = ['low_resolution']; l.items['SKU-ONE'].approved = false; l.items['SKU-ONE'].status = 'PENDING_APPROVAL';
+  fs.writeFileSync(path.join(cfg.stateDir, 'ledger.json'), JSON.stringify(l));
+  assert.equal(approve(cfg, { allReviewed: true }), 0, 'bulk approval must skip flagged items');
+});
+
+test('a failed publish keeps the previous release serving', { skip: !hasPil }, async () => {
+  const { cfg } = world(); await processAll(cfg, {}); await publish(cfg, {});
+  const good = fs.readFileSync(path.join(cfg.publishedDir, 'manifest.json'), 'utf8');
+  approve(cfg, { sku: 'SKU-ONE' }); fs.rmSync(path.join(cfg.stagingDir, 'SKU-ONE'), { recursive: true });   // staged bytes vanish
+  await new Promise(r => setTimeout(r, 1100));
+  await assert.rejects(publish(cfg, {}), /not published/);
+  assert.equal(fs.readFileSync(path.join(cfg.publishedDir, 'manifest.json'), 'utf8'), good);
+});
+
+test('Drive client: pagination, retry with backoff, md5 check, partial download removed', async () => {
+  const calls = []; const sleeps = [];
+  const mk = (handler) => new DriveClient({ token: async () => 't', sleep: async ms => sleeps.push(ms), fetchImpl: async (u, i) => { calls.push(String(u)); return handler(String(u), i); } });
+  const json = o => new Response(JSON.stringify(o), { status: 200 });
+  let n = 0;
+  const d = mk((u) => { if (u.includes('pageToken=P2')) return json({ files: [{ id: 'b', name: 'b.png', mimeType: 'image/png' }] }); if (n++ === 0) return new Response('', { status: 429 }); return json({ files: [{ id: 'a', name: 'a.png', mimeType: 'image/png' }, { id: 'f', name: 'sub', mimeType: 'application/vnd.google-apps.folder' }], nextPageToken: 'P2' }); });
+  const got = []; for await (const f of d.listFiles('FOLDER12345', { recursive: false })) got.push(f.id);
+  assert.deepEqual(got, ['a', 'b']); assert.equal(sleeps.length, 1, 'one backoff after HTTP 429');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-')), body = Buffer.from('hello');
+  const ok = mk(() => new Response(body)); const r = await ok.download({ id: 'x', md5Checksum: crypto.createHash('md5').update(body).digest('hex') }, path.join(dir, 'x.png'), { maxBytes: 100 });
+  assert.equal(r.sha256, sha(body)); assert.ok(fs.existsSync(path.join(dir, 'x.png')));
+  await assert.rejects(ok.download({ id: 'x', md5Checksum: 'deadbeef' }, path.join(dir, 'y.png'), { maxBytes: 100 }), /Drive checksum/);
+  assert.ok(!fs.existsSync(path.join(dir, 'y.png')) && !fs.existsSync(path.join(dir, 'y.png.part')));
+  await assert.rejects(ok.download({ id: 'x' }, path.join(dir, 'z.png'), { maxBytes: 2 }), /larger/);
+  await assert.rejects(mk(() => new Response('', { status: 403 })).request('https://x'), e => e.category === 'auth_or_access');
+});
+
+test('Drive sync: unchanged files are not downloaded again, mismatches go to quarantine, unmapped are not published, missing files are marked not deleted', { skip: !hasPil }, async () => {
+  const { cfg, src } = world({ ASSET_SYNC_ENABLED: 'true', ASSET_DRIVE_AUTH_MODE: 'metadata', ASSET_DRIVE_FOLDER_ID: 'FOLDER12345' });
+  cfg.originalsDir = path.join(cfg.root, 'orig'); cfg.stagingDir = path.join(cfg.root, 'stg'); cfg.stateDir = path.join(cfg.root, 'st'); cfg.quarantineDir = path.join(cfg.root, 'q');
+  const bytes = f => fs.readFileSync(path.join(src, f)), md5 = b => crypto.createHash('md5').update(b).digest('hex');
+  const list = [{ id: '1', name: 'acme__one.png', mimeType: 'image/png', md5Checksum: md5(bytes('acme__one.png')) }, { id: '2', name: 'acme__bad.png', mimeType: 'image/png', md5Checksum: md5(bytes('acme__bad.png')) },
+    { id: '3', name: 'brand-new.png', mimeType: 'image/png', md5Checksum: 'x' }, { id: '4', name: '../evil.png', mimeType: 'image/png' }, { id: '5', name: 'doc.pdf', mimeType: 'application/pdf' }];
+  let downloads = 0; const drive = { async *listFiles() { yield* list; }, async download(f, dest) { downloads++; const b = bytes(f.name); fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.writeFileSync(dest, b); return { sha256: sha(b), md5: md5(b), bytes: b.length }; } };
+  const r1 = await syncDrive(cfg, drive, {});
+  assert.equal(r1.downloaded, 1); assert.equal(r1.quarantined, 2); assert.equal(r1.unmapped, 1); assert.equal(downloads, 2);   // acme__bad downloaded, then quarantined by checksum
+  assert.ok(fs.existsSync(path.join(cfg.originalsDir, 'acme__one.png'))); assert.ok(!fs.existsSync(path.join(cfg.originalsDir, 'acme__bad.png')) && !fs.existsSync(path.join(cfg.originalsDir, 'brand-new.png')));
+  assert.equal(fs.readdirSync(cfg.quarantineDir).length, 1);
+  downloads = 0; list.shift(); const r2 = await syncDrive(cfg, drive, {});
+  assert.equal(r2.missing, 1, 'a vanished source is marked, not deleted'); assert.ok(fs.existsSync(path.join(cfg.originalsDir, 'acme__one.png')));
+  const r3 = await syncDrive(cfg, drive, { dryRun: true }); assert.ok(r3.discovered >= 3);
+});
+
+test('website image route and product pages read the published folder first and fall back to the bundled copy', () => {
+  const t = fs.mkdtempSync(path.join(os.tmpdir(), 'rt-')), pub = path.join(t, 'pub'), bun = path.join(t, 'bun');
+  fs.mkdirSync(path.join(pub, 'files'), { recursive: true }); fs.mkdirSync(bun);
+  fs.writeFileSync(path.join(bun, 'old.png'), Buffer.from('bundled')); fs.writeFileSync(path.join(bun, 'manifest.json'), '{"v":1,"i":{}}'); fs.writeFileSync(path.join(pub, 'files', 'new.webp'), Buffer.from('published')); fs.writeFileSync(path.join(pub, 'manifest.json'), '{"v":2,"i":{"S":["new.webp",640,640,"abcd1234"]},"base":"/assets/store/product-images/"}');
+  let h; mountProductImages({ get: (_p, fn) => { h = fn; } }, bun, () => pub);
+  const call = name => { const r = { set() { return this; }, send(b) { this.body = String(b); } }; let nx = false; h({ params: { name } }, r, () => { nx = true; }); return { r, nx }; };
+  assert.equal(call('new.webp').r.body, 'published'); assert.equal(call('old.png').r.body, 'bundled'); assert.match(call('manifest.json').r.body, /"v":2/); assert.equal(call('nope.webp').nx, true);
+  assert.equal(productImage('S', path.join(pub, 'manifest.json')).url.split('?')[0], '/assets/store/product-images/new.webp');
+  mountProductImages({ get: (_p, fn) => { h = fn; } }, bun, () => undefined); assert.match(call('manifest.json').r.body, /"v":1/, 'without the variable nothing changes');
+});

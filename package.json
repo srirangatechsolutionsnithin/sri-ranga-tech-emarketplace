@@ -22,7 +22,16 @@
     "check": "node scripts/check-files.js",
     "pretest": "node scripts/check-files.js",
     "staff:codes": "node scripts/staff-codes.js",
-    "lint": "eslint src scripts"
+    "lint": "eslint src scripts",
+    "assets:doctor": "node assets-worker/cli.js doctor",
+    "assets:sync": "node assets-worker/cli.js sync",
+    "assets:process": "node assets-worker/cli.js process",
+    "assets:status": "node assets-worker/cli.js status",
+    "assets:approve": "node assets-worker/cli.js approve",
+    "assets:publish": "node assets-worker/cli.js publish",
+    "assets:rollback": "node assets-worker/cli.js rollback",
+    "assets:gc": "node assets-worker/cli.js gc",
+    "assets:background-remove": "ASSET_BG_PROVIDER=${ASSET_BG_PROVIDER:-edge-flood} node assets-worker/cli.js process"
   },
   "dependencies": {
     "argon2": "^0.45.2",
