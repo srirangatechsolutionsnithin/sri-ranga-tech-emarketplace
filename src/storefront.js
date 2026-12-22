@@ -14,7 +14,7 @@ export const STORE_CSP = "default-src 'self'; script-src 'self'; style-src 'self
 
 // The page's own script and stylesheet. Only these names are served (no path from the URL reaches the filesystem).
 const STORE_ASSET_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'store');
-export const STORE_ASSETS = { 'store.css': 'text/css; charset=utf-8', 'store-theme.js': 'text/javascript; charset=utf-8', 'store.js': 'text/javascript; charset=utf-8', 'store-nav.js': 'text/javascript; charset=utf-8', 'store-live.js': 'text/javascript; charset=utf-8', 'logo.png': 'image/png' };
+export const STORE_ASSETS = { 'store.css': 'text/css; charset=utf-8', 'store-theme.js': 'text/javascript; charset=utf-8', 'store.js': 'text/javascript; charset=utf-8', 'store-nav.js': 'text/javascript; charset=utf-8', 'store-live.js': 'text/javascript; charset=utf-8', 'logo.png': 'image/png', 'solution-workspace.css': 'text/css; charset=utf-8', 'solution-engine.js': 'text/javascript; charset=utf-8', 'solution-export.js': 'text/javascript; charset=utf-8', 'solution-workspace.js': 'text/javascript; charset=utf-8' };
 export function mountStoreAssets(app, dir = STORE_ASSET_DIR) {
   app.get('/assets/store/:name', (req, res, next) => {
     const type = Object.hasOwn(STORE_ASSETS, req.params.name) ? STORE_ASSETS[req.params.name] : null; if (!type) return next();

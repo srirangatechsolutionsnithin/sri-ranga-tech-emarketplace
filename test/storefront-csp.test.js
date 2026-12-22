@@ -17,7 +17,7 @@ test('every referenced store asset exists and only the known names are reference
   for (const n of refs) assert.ok(read('assets/store/' + n).length > 50, n);
 });
 test('script and style code no longer assign inline style attributes or use eval', () => {
-  const js = ['store-theme.js', 'store.js', 'store-live.js', 'store-nav.js'].map(n => read('assets/store/' + n)).join('\n');
+  const js = ['store-theme.js', 'store.js', 'store-live.js', 'store-nav.js', 'solution-engine.js', 'solution-export.js', 'solution-workspace.js'].map(n => read('assets/store/' + n)).join('\n');
   assert.equal(/setAttribute\(\s*['"]style['"]/.test(js), false);
   assert.equal(/\beval\(|new Function\(/.test(js), false);
   assert.equal(/\sstyle\s*=\s*\\?["']/.test(js), false, 'markup built in script must not carry style attributes');
@@ -26,7 +26,7 @@ test('STORE_CSP has no unsafe-inline/unsafe-eval and keeps the other restriction
   assert.doesNotMatch(STORE_CSP, /unsafe-/); assert.match(STORE_CSP, /script-src 'self';/); assert.match(STORE_CSP, /style-src 'self' https:\/\/fonts\.googleapis\.com;/);
   assert.match(STORE_CSP, /frame-ancestors 'none'/); assert.match(STORE_CSP, /base-uri 'none'/);
 });
-test('the asset route serves only the four allow-listed names with the right type and nosniff', () => {
+test('the asset route serves only allow-listed names with the right type and nosniff', () => {
   const routes = []; mountStoreAssets({ get: (p, h) => routes.push({ p, h }) }); const h = routes[0].h;
   const call = name => { const res = { headers: {}, set(o) { Object.assign(this.headers, o); return this; }, send(b) { this.body = b; } }; let nexted = false; h({ params: { name } }, res, () => { nexted = true; }); return { res, nexted }; };
   for (const [n, type] of Object.entries(STORE_ASSETS)) { const { res, nexted } = call(n); assert.equal(nexted, false, n); assert.equal(res.headers['Content-Type'], type); assert.equal(res.headers['X-Content-Type-Options'], 'nosniff'); assert.ok(res.body.length > 50); }

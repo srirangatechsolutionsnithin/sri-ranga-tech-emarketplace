@@ -11,12 +11,28 @@
   const st = s => `<span class="pill ${esc(s)}">${esc(STATUS[s] || s)}</span>`;
   const q = (label, id, type, opts) => `<label>${esc(label)}${type === 'select' && opts ? `<select data-q="${esc(id)}"><option value="">Not sure</option>${opts.map(o => `<option>${esc(o)}</option>`).join('')}</select>` : `<input data-q="${esc(id)}" maxlength="500"${type === 'number' ? ' inputmode="numeric"' : ''}>`}</label>`;
   let cur = null;
+  // In-tab, customer-initiated draft from the public solution planner. Validate before showing;
+  // no automatic API call, no file transfer and no bypass of the existing approvals.
+  const PLAN_KEY = 'sr_solution_review_v1';
+  const plannerDraft = () => {
+    try {
+      const d = JSON.parse(sessionStorage.getItem(PLAN_KEY) || 'null');
+      if (!d || d.version !== 1 || !Number.isFinite(d.created) || d.created > Date.now() || Date.now() - d.created > 2 * 3600000
+          || typeof d.title !== 'string' || d.title.length < 3 || d.title.length > 200
+          || typeof d.description !== 'string' || d.description.length < 10 || d.description.length > 8000
+          || !Number.isInteger(d.site_count) || d.site_count < 1 || d.site_count > 500
+          || (d.user_count !== null && (!Number.isInteger(d.user_count) || d.user_count < 1 || d.user_count > 100000))) return null;
+      return { title: d.title, description: d.description, site_count: d.site_count, user_count: d.user_count, answers: {} };
+    } catch { return null; }
+  };
+  const clearPlannerDraft = () => { try { sessionStorage.removeItem(PLAN_KEY); } catch { /* private mode */ } };
 
   VIEWS.requirements = async () => { cur = null; await list(); };
   const list = async () => {
     cur = null; const l = (await api('GET', '/solution/requirements')).requirements;
     $('#view').innerHTML = `<h2>Requirements</h2><p class="muted">Tell us what you need to achieve. We assess it, agree a written specification with you, then propose a solution. Nothing is bought or installed until you approve in writing.</p>
       <div class="row"><button class="btn" data-rq="new">Describe a new requirement</button></div>
+      ${plannerDraft() ? '<div class="glass panel"><h3>Draft from Solution Planner</h3><p>Review the preliminary sizing and requirements, then submit them to Sri Ranga. Nothing has been sent yet. Attach your PDF separately after submitting.</p><div class="row"><button class="btn" data-rq="planner-new">Review imported requirement</button><button class="btn o" data-rq="planner-clear">Discard imported draft</button></div></div>' : ''}
       <div class="glass panel"><div class="tw"><table><tr><th>Reference</th><th>Title</th><th>Status</th><th>Updated</th><th class="act"></th></tr>${l.map(r => `<tr><td>${esc(r.number)}</td><td>${esc(r.title)}</td><td>${st(r.status)}</td><td>${when(r.updated_at)}</td><td class="act"><button class="btn s" data-rq="open" data-id="${esc(r.id)}">Open</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">No requirements yet.</td></tr>'}</table></div></div>`;
   };
 
@@ -56,13 +72,15 @@
     try {
       const P = '/solution/requirements/';
       if (x === 'open') await detail(id); else if (x === 'back') await detail(cur); else if (x === 'close') { cur = null; $('#dlg').close(); await list(); }
-      else if (x === 'new' || x === 'edit') {
-        const cur0 = x === 'edit' ? (await api('GET', P + cur)).requirement : { title: '', description: '', site_count: 1, answers: {} };
-        let qs = []; try { qs = (await api('GET', '/solution/discovery-questions?text=' + encodeURIComponent(cur0.description || ''))).questions; } catch { /* questions are optional help */ }
+      else if (x === 'planner-clear') { clearPlannerDraft(); await list(); }
+      else if (x === 'new' || x === 'planner-new' || x === 'edit') {
+        const cur0 = x === 'edit' ? (await api('GET', P + cur)).requirement : x === 'planner-new' ? plannerDraft() : { title: '', description: '', site_count: 1, answers: {} };
+        if (!cur0) { toast('The imported draft expired. Reopen the plan or describe your requirement manually.'); await list(); return; }
+        let qs = []; if (x !== 'planner-new') try { qs = (await api('GET', '/solution/discovery-questions?text=' + encodeURIComponent(cur0.description || ''))).questions; } catch { /* questions are optional help */ }
         const body = `<p class="muted">Describe the problem or goal in your own words. Answer what you know; “not sure” is fine, we will check on site.</p><div class="form"><label>Short title<input id="rq-t" maxlength="200" value="${esc(cur0.title)}"></label><label>What do you need? What is going wrong?<textarea id="rq-d" rows="5" maxlength="8000">${esc(cur0.description)}</textarea></label><label>Number of sites<input id="rq-s" inputmode="numeric" value="${esc(cur0.site_count)}"></label><label>Number of users<input id="rq-u" inputmode="numeric" value="${esc(cur0.user_count || '')}"></label>
           <div id="rq-qs" class="form col-all">${qs.map(z => q(z.label, z.key, z.type, z.options)).join('')}</div></div><div class="row mt-12"><button class="btn s o" id="rq-more">Show questions for my description</button></div>`;
-        const ok = async d => { const o = { title: v(d, '#rq-t'), description: v(d, '#rq-d'), site_count: Number(v(d, '#rq-s')) || 1, answers: answers(d) }; if (v(d, '#rq-u')) o.user_count = Number(v(d, '#rq-u')); if (o.title.length < 3 || o.description.length < 10) { toast('Add a title and describe your need.'); return false; } if (x === 'new') { const r = await api('POST', '/solution/requirements', { ...o, submit: true }); toast('Received as ' + r.number); cur = r.id; } else await api('PATCH', P + cur, o); };
-        const p = form(x === 'new' ? 'Describe your requirement' : 'Update your requirement', body, ok, x === 'new' ? 'Submit' : 'Save');
+        const ok = async d => { const o = { title: v(d, '#rq-t'), description: v(d, '#rq-d'), site_count: Number(v(d, '#rq-s')) || 1, answers: answers(d) }; if (v(d, '#rq-u')) o.user_count = Number(v(d, '#rq-u')); if (o.title.length < 3 || o.description.length < 10) { toast('Add a title and describe your need.'); return false; } if (x !== 'edit') { const r = await api('POST', '/solution/requirements', { ...o, submit: true }); if (x === 'planner-new') clearPlannerDraft(); toast('Received as ' + r.number); cur = r.id; } else await api('PATCH', P + cur, o); };
+        const p = form(x !== 'edit' ? 'Describe your requirement' : 'Update your requirement', body, ok, x !== 'edit' ? 'Submit' : 'Save');
         $('#dlg #rq-more').onclick = async () => { try { const t = v($('#dlg'), '#rq-d'); const r = await api('GET', '/solution/discovery-questions?text=' + encodeURIComponent(t)); const keep = answers($('#dlg')); $('#rq-qs').innerHTML = r.questions.map(z => q(z.label, z.key, z.type, z.options)).join(''); for (const [k, val] of Object.entries(keep)) { const el = $(`#rq-qs [data-q="${k}"]`); if (el) el.value = val; } } catch (er) { say(er); } };
         if (await p) await detail(cur);
       }
