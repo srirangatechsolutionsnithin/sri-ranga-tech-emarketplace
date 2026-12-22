@@ -72,6 +72,10 @@ publish_storefront_assets() {
   [[ "$DRY_RUN" == 1 ]] && { log "[dry-run] would publish storefront assets to $STOREFRONT_DIR/assets/store"; return 0; }
   run install -d -m 0755 "$STOREFRONT_DIR/assets/store"
   local f; for f in "$src"/*; do [[ -f "$f" ]] && install -m 0644 "$f" "$STOREFRONT_DIR/assets/store/$(basename "$f")"; done
+  if [[ -d "$src/product-images" ]]; then   # product photos + manifest.json (flat folder, fixed file names)
+    run install -d -m 0755 "$STOREFRONT_DIR/assets/store/product-images"
+    for f in "$src"/product-images/*; do [[ -f "$f" ]] && install -m 0644 "$f" "$STOREFRONT_DIR/assets/store/product-images/$(basename "$f")"; done
+  fi
   ok "storefront assets published to $STOREFRONT_DIR/assets/store"
 }
 

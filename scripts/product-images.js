@@ -1,0 +1,74 @@
+// Product photo pipeline. Source of truth: db/product-images.json (SKU -> file, size, sha256, alt, provenance, publish switch).
+//   node scripts/product-images.js check            verify the source file and every present image (size, type, sha256)
+//   node scripts/product-images.js import <folder>  copy matching, checksum-verified files from a downloaded images/ folder
+//   node scripts/product-images.js build            write assets/store/product-images/manifest.json (published + present + verified only)
+// The storefront and the server-rendered product pages read ONLY the manifest, so a missing or unverified file can never show a broken image.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const SRC = path.join(ROOT, 'db', 'product-images.json');
+export const DIR = path.join(ROOT, 'assets', 'store', 'product-images');
+export const NAME = /^[a-z0-9][a-z0-9._-]*\.(avif|webp|png|jpg)$/;
+export const MIME = { avif: 'image/avif', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg' };
+const sha = b => crypto.createHash('sha256').update(b).digest('hex');
+const magic = b => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? 'png' : b[0] === 0xff && b[1] === 0xd8 ? 'jpg' : b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP' ? 'webp' : b.subarray(4, 8).toString() === 'ftyp' ? 'avif' : null;
+
+export const readSource = (file = SRC) => JSON.parse(fs.readFileSync(file, 'utf8'));
+
+// Returns { problems: [...], ok: Map(sku -> item) } for the files actually present in dir.
+export function verify(src = readSource(), dir = DIR) {
+  const problems = [], ok = new Map();
+  for (const [sku, it] of Object.entries(src.items)) {
+    if (!/^[A-Za-z0-9._-]+$/.test(sku)) problems.push(`${sku}: bad SKU`);
+    if (!NAME.test(it.file)) { problems.push(`${sku}: bad file name ${it.file}`); continue; }
+    if (!(it.w > 0 && it.h > 0)) problems.push(`${sku}: missing size`);
+    if (!/^[0-9a-f]{64}$/.test(it.sha256 || '')) problems.push(`${sku}: bad sha256`);
+    if (!it.alt) problems.push(`${sku}: missing alt text`);
+    const f = path.join(dir, it.file);
+    if (!fs.existsSync(f)) continue;
+    const b = fs.readFileSync(f);
+    if (sha(b) !== it.sha256) { problems.push(`${sku}: ${it.file} checksum differs from the catalogue`); continue; }
+    if (magic(b) !== it.file.split('.').pop()) { problems.push(`${sku}: ${it.file} content type does not match its extension`); continue; }
+    ok.set(sku, it);
+  }
+  return { problems, ok };
+}
+
+export function buildManifest(src = readSource(), dir = DIR) {
+  const { problems, ok } = verify(src, dir);
+  const i = {};
+  for (const [sku, it] of [...ok].sort(([a], [b]) => a.localeCompare(b))) if (it.publish) i[sku] = [it.file, it.w, it.h, it.sha256.slice(0, 8)];
+  return { problems, manifest: { v: 1, base: src.base, i } };
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const [cmd, arg] = process.argv.slice(2);
+  const src = readSource();
+  if (cmd === 'import') {
+    if (!arg || !fs.existsSync(arg)) { console.error('usage: node scripts/product-images.js import <folder with the downloaded images>'); process.exit(2); }
+    fs.mkdirSync(DIR, { recursive: true });
+    let n = 0, bad = 0;
+    for (const it of Object.values(src.items)) {
+      const from = path.join(arg, it.file); if (!fs.existsSync(from)) continue;
+      const b = fs.readFileSync(from);
+      if (sha(b) !== it.sha256) { console.error('checksum mismatch, skipped:', it.file); bad++; continue; }
+      fs.writeFileSync(path.join(DIR, it.file), b); n++;
+    }
+    console.log(`imported ${n} file(s), skipped ${bad}`);
+  }
+  if (cmd === 'import' || cmd === 'build') {
+    const { problems, manifest } = buildManifest(src);
+    fs.mkdirSync(DIR, { recursive: true });
+    fs.writeFileSync(path.join(DIR, 'manifest.json'), JSON.stringify(manifest) + '\n');
+    console.log(`manifest: ${Object.keys(manifest.i).length} SKU(s) with a verified, published photo`);
+    if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
+  } else if (cmd === 'check') {
+    const { problems, ok } = verify(src);
+    const total = Object.keys(src.items).length;
+    console.log(`${ok.size}/${total} catalogue photos present and verified; ${Object.values(src.items).filter(i => !i.publish).length} held back`);
+    if (problems.length) { console.error(problems.join('\n')); process.exit(1); }
+  } else if (!cmd) console.error('usage: product-images.js check | import <folder> | build');
+}

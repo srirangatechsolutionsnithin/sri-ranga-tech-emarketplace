@@ -6,6 +6,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LEGAL_PAGES } from './storefront.js';
+const IMG_MANIFEST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'store', 'product-images', 'manifest.json');
+let imgCache = { t: -1, m: { i: {} } };
+// SKU -> { url, w, h } from the verified manifest (scripts/product-images.js); absent file or SKU means the page simply has no photo.
+export function productImage(sku, file = IMG_MANIFEST) {
+  try { const t = fs.statSync(file).mtimeMs; if (t !== imgCache.t) imgCache = { t, m: JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch { return null; }
+  const r = imgCache.m.i?.[sku]; return r ? { url: `${imgCache.m.base}${r[0]}?v=${r[3]}`, w: r[1], h: r[2] } : null;
+}
 const CSS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'store', 'product-page.css');
 
 export const PRODUCT_CSP = "default-src 'none'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -35,13 +42,13 @@ const shell = ({ title, description, body, robots = '' }) => `<!doctype html>
 <footer><p>${e(BUSINESS.name)}, ${e(BUSINESS.street)}, ${e(BUSINESS.locality)}, ${e(BUSINESS.region)} ${e(BUSINESS.postal)}. Phone ${e(BUSINESS.phone)}.</p><nav aria-label="Policies">${LEGAL_PAGES.map(n => `<a href="/legal/${n}">${e(LEGAL_LABEL[n] ?? n)}</a>`).join('')}</nav></footer>
 </body></html>`;
 
-export function renderProduct(p, related, base) {
+export function renderProduct(p, related, base, img = productImage(p.sku)) {
   const name = p.name, desc = p.description || [p.brand, p.model, p.section].filter(Boolean).join(' ');
   const meta = clip(`${name}${p.model && !name.includes(p.model) ? ' (' + p.model + ')' : ''}. ${desc}. Request a GST-ready quotation from ${BUSINESS.name}, ${BUSINESS.locality}.`, 158);
   const facts = [['Brand', p.brand], ['Model', p.model], ['Category', p.section], ['SKU', p.sku], ['HSN/SAC', p.hsn_sac], ['GST rate', p.gst_bps != null ? p.gst_bps / 100 + '%' : null], ['Warranty', /^not stated/i.test(p.warranty ?? '') ? null : p.warranty]].filter(([, v]) => v); // seed text meaning "unknown" is not shown as a fact
   const crumbs = [['Home', '/'], ['Products', '/products'], [p.section || 'Other', '/products#' + slug(p.section)], [name, `/products/${encodeURIComponent(p.sku)}`]];
   const body = `<nav class="crumbs" aria-label="Breadcrumb">${crumbs.slice(0, 3).map(([t, h]) => `<a href="${e(h)}">${e(t)}</a>`).join(' / ')} / <span aria-current="page">${e(name)}</span></nav>
-<article class="product"><h1>${e(name)}</h1>${p.brand ? `<p class="by">${e(p.brand)}${p.model ? ' · ' + e(p.model) : ''}</p>` : ''}<p class="desc">${e(desc)}</p>
+<article class="product"><h1>${e(name)}</h1>${p.brand ? `<p class="by">${e(p.brand)}${p.model ? ' · ' + e(p.model) : ''}</p>` : ''}${img ? `<figure class="shot"><img src="${e(img.url)}" width="${img.w}" height="${img.h}" alt="${e(name)} product photo" decoding="async"></figure>` : ''}<p class="desc">${e(desc)}</p>
 ${priceBlock(p)}${p.min_order_qty > 1 ? `<p class="fine">Minimum order: ${e(p.min_order_qty)} units.</p>` : ''}<p class="fine">Availability and delivery time are confirmed on your quotation.</p>
 <p class="cta"><a class="btn" href="/account/#new">Request a quotation</a> <a class="btn alt" href="/#products">Compare other products</a></p>
 <h2>Details</h2><dl class="facts">${facts.map(([k, v]) => `<dt>${e(k)}</dt><dd>${e(v)}</dd>`).join('')}</dl></article>
@@ -49,7 +56,7 @@ ${related.length ? `<section aria-labelledby="rel"><h2 id="rel">More in ${e(p.se
   let html = shell({ title: clip(`${name} | Sri Ranga Tech Emarketplace`, 70), description: meta, body });
   if (base) {
     const url = `${base}/products/${encodeURIComponent(p.sku)}`;
-    const ld = [{ '@context': 'https://schema.org', '@type': p.kind === 'service' ? 'Service' : 'Product', name, description: desc, url, ...(p.kind === 'service' ? { provider: { '@type': 'Organization', name: BUSINESS.name, url: base } } : { sku: p.sku, ...(p.brand ? { brand: { '@type': 'Brand', name: p.brand } } : {}), ...(p.model ? { mpn: p.model, model: p.model } : {}), ...(p.section ? { category: p.section } : {}) }) },
+    const ld = [{ '@context': 'https://schema.org', '@type': p.kind === 'service' ? 'Service' : 'Product', name, description: desc, url, ...(p.kind === 'service' ? { provider: { '@type': 'Organization', name: BUSINESS.name, url: base } } : { sku: p.sku, ...(img ? { image: base + img.url } : {}), ...(p.brand ? { brand: { '@type': 'Brand', name: p.brand } } : {}), ...(p.model ? { mpn: p.model, model: p.model } : {}), ...(p.section ? { category: p.section } : {}) }) },
       { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumbs.map(([t, h], i) => ({ '@type': 'ListItem', position: i + 1, name: t, item: base + h })) }];
     html = withSeo(html, { base, path: `/products/${encodeURIComponent(p.sku)}` }).replace('</head>', ld.map(ldScript).join('') + '</head>');
   }

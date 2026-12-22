@@ -677,6 +677,18 @@ form.card:hover,#audit:hover,.filters:hover,.empty:hover,.seg:hover,.why .card:h
 .pc-cat{position:relative;max-width:64%;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;line-height:1.35;font-size:.66rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
 .pc-flag{position:relative;flex:none;padding:.1rem .5rem;border-radius:var(--r-sm);border:1px solid var(--ok-line);background:var(--ok-bg);color:var(--ok);font-size:.68rem;font-weight:700}
 .pc-flag.q{border-color:var(--warn-line);background:var(--warn-bg);color:var(--warn)}
+/* product photo tile: a light neutral 4:3 stage (photos are shot on white), the photo contained and padded, never cropped; status row sits BELOW it so nothing overlaps */
+:root .pc-media{display:block;height:auto;padding:0;background:none;transition:none}
+.pc-img{position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;padding:.75rem;overflow:hidden;background:#f6f3ec;border-bottom:1px solid var(--line)}
+.pc-photo{display:block;width:100%;height:100%;object-fit:contain}
+.pc-ph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.45rem;text-align:center;color:#6f6454}
+.pc-ph .pc-ill{position:static;width:3.4rem;height:3.4rem}
+.pc-ph small{font-size:.7rem;font-weight:600;letter-spacing:.04em}
+.pc-img.sub .pc-ph b{font:700 1.15rem/1.2 var(--serif);color:#2c2418}
+.pc-img:has(.pc-photo) .pc-ph{display:none}
+.pc-strip{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);min-height:2.75rem;padding:.55rem .75rem}
+.pc-strip .pc-cat{flex:1 1 auto;min-width:0;max-width:none}
+.pc-strip .pc-flag{flex:none;white-space:nowrap}
 .pc-body{display:flex;flex-direction:column;gap:.3rem;flex:1 1 auto;padding:var(--sp-4) var(--sp-4) var(--sp-3)}
 .pc-body .kicker{margin:0}
 .pc-name{font-size:1.02rem;line-height:1.3;min-height:2.6em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -746,6 +758,10 @@ form.card:hover,#audit:hover,.filters:hover,.empty:hover,.seg:hover,.why .card:h
 .pd-vis{position:relative;display:flex;flex-direction:column;justify-content:flex-end;gap:var(--sp-2);min-height:11rem;padding:var(--sp-3);border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden;background:var(--pimg-bg),repeating-linear-gradient(0deg,transparent 0 .7rem,var(--line) .7rem calc(.7rem + 1px))}
 .pd-vis .pc-ill{width:5.5rem;height:5.5rem;top:.6rem;right:.9rem}
 .pd-vis .pc-cat{max-width:100%;white-space:normal}.pd-vis .pc-flag{align-self:flex-start}
+.pd-vis{min-height:0!important;padding:0;gap:0;justify-content:flex-start;background:var(--glass-inner)}
+.pd-vis .pc-img{aspect-ratio:1/1}.pd-vis .pc-ph .pc-ill{width:4.5rem;height:4.5rem}
+.pd-vis .pc-strip{flex-wrap:wrap;gap:var(--sp-2)}.pd-vis .pc-strip .pc-cat{flex-basis:100%}
+@media(max-width:63.99rem){.pd-vis .pc-img{aspect-ratio:4/3}}
 .pd-main{display:flex;flex-direction:column;gap:var(--sp-2);min-width:0}
 .pd-main h3{margin:0;font-size:clamp(1.3rem,1.1rem + .8vw,1.7rem)}
 .pd-d{color:var(--ink-2)}

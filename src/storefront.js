@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
 import { withSeo, robotsTxt, sitemapXml } from './seo.js';
+import { NAME as IMAGE_NAME, MIME as IMAGE_MIME } from '../scripts/product-images.js';
 
 const FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'sri-ranga-emarket.html');
 export const STORE_PATHS = ['/', '/marketplace', '/marketplace/']; // /marketplace/ is where earlier deployments published it
@@ -19,6 +20,17 @@ export function mountStoreAssets(app, dir = STORE_ASSET_DIR) {
     const type = Object.hasOwn(STORE_ASSETS, req.params.name) ? STORE_ASSETS[req.params.name] : null; if (!type) return next();
     let body; try { body = fs.readFileSync(path.join(dir, req.params.name)); } catch { return next(); }
     res.set({ 'Content-Type': type, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' }); res.send(body);
+  });
+}
+
+// Product photos: assets/store/product-images/<brand>__<model>.<ext> plus manifest.json (built by scripts/product-images.js).
+// Fixed, validated names only; the ?v=<sha8> in the URL changes whenever the file does, so images are cached for a year.
+export function mountProductImages(app, dir = path.join(STORE_ASSET_DIR, 'product-images')) {
+  app.get('/assets/store/product-images/:name', (req, res, next) => {
+    const n = String(req.params.name), isManifest = n === 'manifest.json';
+    if (!isManifest && !IMAGE_NAME.test(n)) return next();
+    let body; try { body = fs.readFileSync(path.join(dir, n)); } catch { return next(); }
+    res.set({ 'Content-Type': isManifest ? 'application/json; charset=utf-8' : IMAGE_MIME[n.split('.').pop()], 'Cache-Control': isManifest ? 'no-cache' : 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' }); res.send(body);
   });
 }
 
@@ -88,6 +100,7 @@ const seoHtml = (html, base) => { const k = base + '|' + html.length; if (!seoCa
 export function mountStorefront(app, file = FILE, wellKnown = null) {
   mountLegal(app, undefined, wellKnown?.base);
   mountStoreAssets(app);
+  mountProductImages(app);
   if (wellKnown) mountWellKnown(app, wellKnown);
   if (wellKnown?.base) mountSeo(app, { base: wellKnown.base, file });
   app.get(STORE_PATHS, (_q, res, next) => {
