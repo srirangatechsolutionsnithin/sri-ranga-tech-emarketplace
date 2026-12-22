@@ -25,11 +25,19 @@ export function mountStoreAssets(app, dir = STORE_ASSET_DIR) {
 
 // Product photos: assets/store/product-images/<brand>__<model>.<ext> plus manifest.json (built by scripts/product-images.js).
 // Fixed, validated names only; the ?v=<sha8> in the URL changes whenever the file does, so images are cached for a year.
-export function mountProductImages(app, dir = path.join(STORE_ASSET_DIR, 'product-images')) {
+export function mountProductImages(app, dir = path.join(STORE_ASSET_DIR, 'product-images'), pubDir = () => process.env.ASSET_PUBLISHED_DIR) {
+  // Photos come from the persistent published folder (written by the separate assets worker, mounted read-only here) when ASSET_PUBLISHED_DIR is set,
+  // otherwise or when a file is not there from the copy bundled in the image, so existing URLs keep working and a worker outage changes nothing.
+  const read = (n, isManifest) => {
+    const pub = pubDir();
+    const tries = pub ? [path.join(pub, isManifest ? 'manifest.json' : path.join('files', n)), path.join(dir, n)] : [path.join(dir, n)];
+    for (const f of tries) { try { return fs.readFileSync(f); } catch { /* next */ } }
+    return null;
+  };
   app.get('/assets/store/product-images/:name', (req, res, next) => {
     const n = String(req.params.name), isManifest = n === 'manifest.json';
     if (!isManifest && !IMAGE_NAME.test(n)) return next();
-    let body; try { body = fs.readFileSync(path.join(dir, n)); } catch { return next(); }
+    const body = read(n, isManifest); if (!body) return next();
     res.set({ 'Content-Type': isManifest ? 'application/json; charset=utf-8' : IMAGE_MIME[n.split('.').pop()], 'Cache-Control': isManifest ? 'no-cache' : 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' }); res.send(body);
   });
 }

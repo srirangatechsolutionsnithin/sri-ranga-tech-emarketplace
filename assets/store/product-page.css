@@ -27,5 +27,5 @@ footer{border-top:1px solid var(--line);background:var(--bg-alt);padding:20px;fo
 footer nav{display:flex;flex-wrap:wrap;gap:6px 16px}
 @media (max-width:520px){.facts{grid-template-columns:1fr}.facts dt{margin-top:.6em}}
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
-.shot{margin:1rem 0;padding:1rem;max-width:26rem;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;background:#f6f3ec;border:1px solid var(--line,#e6dcc8);border-radius:12px}
+.shot{margin:1rem 0;padding:.5rem;max-width:30rem;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;background:#fff;border:1px solid var(--line,#e6dcc8);border-radius:12px}
 .shot img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}

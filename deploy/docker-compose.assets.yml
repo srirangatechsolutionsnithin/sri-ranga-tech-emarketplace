@@ -1,0 +1,47 @@
+# ADD-ON for the production stack. It does not replace deploy/docker-compose.prod.yml; use both files together:
+#   docker compose --env-file .env.production -f deploy/docker-compose.prod.yml -f deploy/docker-compose.assets.yml up -d api     (api mounts the published photos read-only)
+#   docker compose --env-file .env.production -f deploy/docker-compose.prod.yml -f deploy/docker-compose.assets.yml run --rm assets-worker process
+# Host folders are created by deploy/assets-setup.sh (default /var/lib/sri-ranga-emarket/assets). The api container stays read_only.
+services:
+  api:
+    environment: { ASSET_PUBLISHED_DIR: /assets/published }
+    volumes:
+      - type: bind
+        source: ${ASSET_HOST_DIR:-/var/lib/sri-ranga-emarket/assets}/published
+        target: /assets/published
+        read_only: true
+  assets-worker:
+    profiles: ["assets"]                    # never started by "up"; only by "run --rm assets-worker <command>"
+    build: { context: .., dockerfile: assets-worker/Dockerfile, args: { ENABLE_AI: "${ASSET_ENABLE_AI:-0}" } }
+    entrypoint: ["node", "assets-worker/cli.js"]
+    environment:                            # values come from .env.production (via --env-file); every one is optional
+      ASSET_DATA_DIR: /assets
+      ASSET_ORIGINALS_DIR: /assets/originals
+      ASSET_PUBLISHED_DIR: /assets/published
+      ASSET_BG_PROVIDER: ${ASSET_BG_PROVIDER:-none}
+      ASSET_BG_MODEL: ${ASSET_BG_MODEL:-birefnet-general}
+      ASSET_AUTO_PUBLISH: ${ASSET_AUTO_PUBLISH:-false}
+      ASSET_PADDING_PERCENT: ${ASSET_PADDING_PERCENT:-8}
+      ASSET_VARIANT_SIZES: ${ASSET_VARIANT_SIZES:-320,640,960,1280}
+      ASSET_SYNC_ENABLED: ${ASSET_SYNC_ENABLED:-false}
+      ASSET_DRIVE_AUTH_MODE: ${ASSET_DRIVE_AUTH_MODE:-}
+      ASSET_DRIVE_CREDENTIALS_FILE: ${ASSET_DRIVE_CREDENTIALS_FILE:-}
+      ASSET_DRIVE_FOLDER_ID: ${ASSET_DRIVE_FOLDER_ID:-}
+      ASSET_RETAIN_RELEASES: ${ASSET_RETAIN_RELEASES:-10}
+    user: "1000:1000"
+    read_only: true
+    tmpfs: ["/tmp:size=512m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: ${ASSET_WORKER_MEMORY:-1536m}
+    cpus: ${ASSET_WORKER_CPUS:-1.0}
+    pids_limit: 256
+    volumes:
+      - { type: bind, source: "${ASSET_ORIGINALS_HOST_DIR:-/var/lib/sri-ranga-emarket/assets/originals}", target: /assets/originals, read_only: true }
+      - { type: bind, source: "${ASSET_HOST_DIR:-/var/lib/sri-ranga-emarket/assets}/staging", target: /assets/staging }
+      - { type: bind, source: "${ASSET_HOST_DIR:-/var/lib/sri-ranga-emarket/assets}/state", target: /assets/state }
+      - { type: bind, source: "${ASSET_HOST_DIR:-/var/lib/sri-ranga-emarket/assets}/quarantine", target: /assets/quarantine }
+      - { type: bind, source: "${ASSET_HOST_DIR:-/var/lib/sri-ranga-emarket/assets}/published", target: /assets/published }
+      - { type: bind, source: "${ASSET_HOST_DIR:-/var/lib/sri-ranga-emarket/assets}/models", target: /models }
+      # Drive credentials (only when syncing from Drive): mount the key file read-only, e.g.
+      #   - { type: bind, source: /etc/sri-ranga/drive-sync.json, target: /run/secrets/drive.json, read_only: true }

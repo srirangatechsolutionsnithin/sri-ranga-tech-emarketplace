@@ -9,8 +9,10 @@ import { LEGAL_PAGES } from './storefront.js';
 const IMG_MANIFEST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'store', 'product-images', 'manifest.json');
 let imgCache = { t: -1, m: { i: {} } };
 // SKU -> { url, w, h } from the verified manifest (scripts/product-images.js); absent file or SKU means the page simply has no photo.
-export function productImage(sku, file = IMG_MANIFEST) {
-  try { const t = fs.statSync(file).mtimeMs; if (t !== imgCache.t) imgCache = { t, m: JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch { return null; }
+export function productImage(sku, file) {
+  const pub = process.env.ASSET_PUBLISHED_DIR;
+  file ??= pub && fs.existsSync(path.join(pub, 'manifest.json')) ? path.join(pub, 'manifest.json') : IMG_MANIFEST;
+  try { const t = fs.statSync(file).mtimeMs; if (file !== imgCache.f || t !== imgCache.t) imgCache = { f: file, t, m: JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch { return null; }
   const r = imgCache.m.i?.[sku]; return r ? { url: `${imgCache.m.base}${r[0]}?v=${r[3]}`, w: r[1], h: r[2] } : null;
 }
 const CSS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'store', 'product-page.css');

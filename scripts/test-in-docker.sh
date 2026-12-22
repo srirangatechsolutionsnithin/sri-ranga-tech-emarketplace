@@ -14,4 +14,4 @@ docker run --rm --network "$NET" -v "$PWD":/app -w /app \
   -e DATABASE_URL="postgres://postgres:$PW@$DB:5432/emarket_test" \
   -e PGHOST="$DB" -e PGUSER=postgres -e PGPASSWORD="$PW" \
   -e PAYMENT_WEBHOOK_SECRET=test-webhook-secret-0123456789abcdef \
-  node:22 sh -c 'apt-get update -qq >/dev/null && apt-get install -y -qq postgresql-client >/dev/null && npm ci --no-audit --no-fund --loglevel=error && npm test'
+  node:22 sh -c 'apt-get update -qq >/dev/null && apt-get install -y -qq postgresql-client python3-pil python3-numpy >/dev/null && npm ci --no-audit --no-fund --loglevel=error && npm test'
