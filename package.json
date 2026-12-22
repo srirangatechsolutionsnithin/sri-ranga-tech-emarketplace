@@ -34,7 +34,7 @@
     "assets:background-remove": "ASSET_BG_PROVIDER=${ASSET_BG_PROVIDER:-edge-flood} node assets-worker/cli.js process"
   },
   "dependencies": {
-    "argon2": "^0.45.2",
+    "argon2": "^0.45.3",
     "cookie-parser": "^1.4.7",
     "dotenv": "^18.0.10",
     "express": "^4.21.2",
