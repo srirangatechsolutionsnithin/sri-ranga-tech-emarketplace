@@ -30,6 +30,7 @@ import { mountOrgRoutes } from './routes/orgs.js';
 import { mountEmailPrefRoutes } from './routes/emailprefs.js';
 import { mountInboxRoutes } from './routes/inbox.js';
 import { mountEnquiryRoutes } from './routes/enquiry.js';
+import { websiteEnquiryCors, mountWebsiteEnquiryRoutes } from './routes/websiteEnquiry.js';
 import { mountAssessmentRoutes } from './routes/assessment.js';
 import { mountSelfServiceRoutes } from './routes/selfservice.js';
 import { mountPriceHistoryRoutes } from './routes/pricehistory.js';
@@ -119,8 +120,10 @@ export function createApp() {
   const ia = createIntegrations({ db: pool, cfg: config.integrations, env: config.env, files: { put: putFile, get: getFile, scan }, supportEmail: config.supportEmail });
   app.use(requestContext({ trustProxyHeaders: config.env === 'production' }));
   app.use(helmet({ contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } }, hsts: { maxAge: 31536000, includeSubDomains: true }, referrerPolicy: { policy: 'no-referrer' } }));
+  app.use(websiteEnquiryCors);
   app.use((req, res, next) => { // CORS allowlist; credentials only for listed origins
     const o = req.get('origin');
+    if (req.path.toLowerCase().replace(/\/$/, '') === '/api/v1/public/website-enquiry') return next();
     if (o && config.corsOrigins.includes(o)) { res.set({ 'Access-Control-Allow-Origin': o, 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': 'content-type,x-csrf-token', 'Access-Control-Allow-Methods': 'GET,POST,PATCH,PUT,DELETE', Vary: 'Origin' }); }
     if (req.method === 'OPTIONS') return res.sendStatus(204);
     next();
@@ -1355,6 +1358,7 @@ export function createApp() {
   mountAssessmentRoutes(app, { auth, fail, parse, ah, z, V, pool, tx, audit, nextNo, cy, config, need, scoped });
   mountSelfServiceRoutes(app, { auth, need, fail, parse, ah, z, V, pool, tx, audit, nextNo, cy, config, ymd });
   mountEnquiryRoutes(app, { fail, parse, ah, z, V, pool, config, rateLimit });
+  mountWebsiteEnquiryRoutes(app, { fail, parse, ah, z, pool, rateLimit });
   mountIntegrationRoutes(app, { ia, express, auth, need, fail, parse, ah, z, V, pool, config, sha256, randomToken, STAFF, SID, rateLimit, can, audit });
 
   app.use((_q, res) => fail(res, 404, 'not_found'));
