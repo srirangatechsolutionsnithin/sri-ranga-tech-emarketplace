@@ -52,8 +52,9 @@
   };
   const onDoc = e => { if (cur && !cur.pop.contains(e.target) && !cur.sel._sr.trig.contains(e.target)) closePop(); };
   let raf = 0;
-  const onMove = () => {
+  const onMove = e => {
     if (!cur) return;
+    if (e && e.target && e.target.nodeType === 1 && cur.pop.contains(e.target)) return;   // scrolling the list itself must not re-measure it (that reset it to the top)
     if (!cur.sel._sr.trig.isConnected) return closePop();
     cancelAnimationFrame(raf); raf = requestAnimationFrame(place);
   };
@@ -61,11 +62,12 @@
     if (!cur) return;
     const { sel, pop } = cur, r = sel._sr.trig.getBoundingClientRect(), vh = window.innerHeight, vw = window.innerWidth;
     pop.style.minWidth = r.width + 'px'; pop.style.maxWidth = Math.min(vw - 16, Math.max(r.width, 440)) + 'px';
+    const keep = pop.scrollTop;
     pop.style.maxHeight = 'none';
     const want = Math.min(pop.scrollHeight + 2, 300), below = vh - r.bottom - 10, above = r.top - 10;
     const up = below < Math.min(want, 200) && above > below;
     const mh = Math.max(110, Math.min(300, up ? above : below));
-    pop.style.maxHeight = mh + 'px';
+    pop.style.maxHeight = mh + 'px'; pop.scrollTop = keep;
     const h = Math.min(pop.scrollHeight + 2, mh);
     pop.style.left = Math.max(8, Math.min(r.left, vw - pop.offsetWidth - 8)) + 'px';
     pop.style.top = Math.max(8, up ? r.top - h - 6 : r.bottom + 6) + 'px';
@@ -106,7 +108,7 @@
       if (c.tagName === 'OPTGROUP') { const g = document.createElement('li'); g.className = 'sel-grp'; g.setAttribute('role', 'presentation'); g.textContent = c.label; pop.appendChild(g); [...c.children].forEach(o => add(o, pop)); }
       else if (c.tagName === 'OPTION') add(c, pop);
     });
-    pop.addEventListener('mousedown', e => e.preventDefault());           // keep focus on the control
+    pop.addEventListener('mousedown', e => { if (e.target.closest('.sel-opt')) e.preventDefault(); });           // keep focus on the control
     pop.addEventListener('click', e => { const li = e.target.closest('.sel-opt'); if (li) choose(+li.dataset.i); });
     pop.addEventListener('mousemove', e => { const li = e.target.closest('.sel-opt'); if (li && cur && cur.act !== +li.dataset.i) setActive(+li.dataset.i, false); });
     if (hasPopover) pop.setAttribute('popover', 'manual');                 // top layer: never clipped by cards/tables, sits above dialogs

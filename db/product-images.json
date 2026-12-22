@@ -1,0 +1,4026 @@
+{
+ "schema": 1,
+ "as_of": "2026-12-21",
+ "base": "/assets/store/product-images/",
+ "note": "Single source of truth for product photos, keyed by exact SKU. publish=false holds a photo back. Files live in assets/store/product-images/ and must match sha256. Photos are review candidates from the 2026-12-21 image catalogue: confirm OEM/distributor permission before relying on them.",
+ "items": {
+  "SRTS-AP-CIS-CW9162": {
+   "file": "cisco__cw9162.avif",
+   "w": 992,
+   "h": 992,
+   "sha256": "ca49c27f16a806648eb6ac55c1942a5007dca8cda46f414cc39e684595290821",
+   "alt": "Cisco Catalyst CW9162 \u2013 CW9162",
+   "source_kind": "third_party",
+   "source_page": "https://networkwarehouse.co.uk/products/cisco-cw9162i-row",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-AP-CIS-CW9163E": {
+   "file": "cisco__cw9163e.webp",
+   "w": 800,
+   "h": 800,
+   "sha256": "005ee67d1a5739eec8a47baf7fb064660a6d057f52793c76578248f35cc148f0",
+   "alt": "Cisco Catalyst CW9163E \u2013 CW9163E",
+   "source_kind": "third_party",
+   "source_page": "https://www.jacob.de/produkte/cisco-catalyst-9163e-cw9163e-e-artnr-100501278.html",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-AP-CIS-CW9164": {
+   "file": "cisco__cw9164.avif",
+   "w": 1000,
+   "h": 1000,
+   "sha256": "e22f9a16c3a4aa7fa6641dd6ca58547b03cd8cc65bb5798864e1847e368f21c6",
+   "alt": "Cisco Catalyst CW9164 \u2013 CW9164",
+   "source_kind": "third_party",
+   "source_page": "https://networkwarehouse.co.uk/products/cisco-cw9164i-row",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-AP-CIS-CW9166": {
+   "file": "cisco__cw9166.jpg",
+   "w": 640,
+   "h": 599,
+   "sha256": "c7ce2595e83296a4b6b49c0f5fee5328b869c30b4500aa76a5f6fbaa126d3d23",
+   "alt": "Cisco Catalyst CW9166 \u2013 CW9166",
+   "source_kind": "third_party",
+   "source_page": "https://www.barcodesinc.com/cisco/catalyst-9166.htm",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-AP-CIS-CW9166D1": {
+   "file": "cisco__cw9166d1.avif",
+   "w": 1000,
+   "h": 1000,
+   "sha256": "f50e6503139567b3af13ad1ebcd138576320c67e996f50e42736200ed0f449e7",
+   "alt": "Cisco Catalyst CW9166D1 \u2013 CW9166D1",
+   "source_kind": "third_party",
+   "source_page": "https://networkwarehouse.co.uk/products/meraki-cw9166d1-mr?srsltid=AfmBOorIK9C9fwUPAZjhnu-u1Uy9_1YZOQH4YiCCo2lfCjQDSfDJHTCM",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-AP-DLK-DAP-X2810": {
+   "file": "d-link__dap-x2810.png",
+   "w": 668,
+   "h": 667,
+   "sha256": "9e1ee6a3245c029630ddabb2ad10547819408ae0f81517c8ae66f89097e470df",
+   "alt": "D-Link DAP-X2810 \u2013 DAP-X2810",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.dlink.com/gr/el/products/dap-x2810-ax1800-wifi-6-dualband-poe-access-point",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-DLK-DAP-X2850": {
+   "file": "d-link__dap-x2850.png",
+   "w": 862,
+   "h": 859,
+   "sha256": "2e6e6aaa6620bb442db19c69ea468aeb89798ebb6864fbfc7994167e08198c1b",
+   "alt": "D-Link DAP-X2850 \u2013 DAP-X2850",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.dlink.com/en/products/dap-x2850-ax3600-wifi-6-dualband-poe-access-point",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-DLK-DAP-X3060OU": {
+   "file": "d-link__dap-x3060ou.png",
+   "w": 1200,
+   "h": 1200,
+   "sha256": "a53dbd23cb332158c57468249efeec79265c004aa755b75fc9dbfc02b758a525",
+   "alt": "D-Link DAP-X3060OU \u2013 DAP-X3060OU",
+   "source_kind": "manufacturer",
+   "source_page": "https://www2.dlink.com/uk/en/products/dap-x3060ou-ax3000-wi-fi-6-outdoor-poe-access-point",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-FTN-FORTIAP-231G": {
+   "file": "fortinet__fortiap-231g.jpg",
+   "w": 1680,
+   "h": 1000,
+   "sha256": "0a2761ddf65653d9352cb00fbc3bb3c5d4368d9b2f50f1c37ac4311da7230d42",
+   "alt": "Fortinet FortiAP-231G \u2013 FortiAP-231G",
+   "source_kind": "third_party",
+   "source_page": "https://saudi.whizzcart.com/product/21630456/fortinet-fortiap-231g-2x2-wi-fi-6e-indoor-access-point-tri-radio-internal-antenna-1-x-2-5ge-1-x-ge-rj45-ports-fap-231g-a/",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-AP-FTN-FORTIAP-23JF": {
+   "file": "fortinet__fortiap-23jf.jpg",
+   "w": 1200,
+   "h": 900,
+   "sha256": "be2c8bc7cff1789d1de1945ceea0a1de8d6548373a29b39d2647af7aa69af05a",
+   "alt": "Fortinet FortiAP-23JF \u2013 FortiAP-23JF",
+   "source_kind": "third_party",
+   "source_page": "https://www.shi.com/Product/48496816/Fortinet-FortiAP-23JF",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-AP-HPE-S0G23A": {
+   "file": "hpe-aruba-networking__s0g23a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "e01bb0567a70d4ade06bf00e35943531640224ecd18c7522b1955dfebe524905",
+   "alt": "HPE Networking Instant On AP22 (S0G23A) \u2013 S0G23A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/in/en/instant-on/access-points.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-HPE-S0G24A": {
+   "file": "hpe-aruba-networking__s0g24a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "295c32299e16d8328889d3ff2ef8388419dc5478877e766c460d6d20a3904ec0",
+   "alt": "HPE Networking Instant On AP25 (S0G24A) \u2013 S0G24A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/in/en/instant-on/access-points.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-HPE-S1T19A": {
+   "file": "hpe-aruba-networking__s1t19a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "1f65f38942042df90e7b697e2bdacb81e4b6636f54e39fbfe991a192733e1eea",
+   "alt": "HPE Networking Instant On AP21 (S1T19A) \u2013 S1T19A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/in/en/instant-on/access-points.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-HPE-S1T33A": {
+   "file": "hpe-aruba-networking__s1t33a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "86629f805058b8200ab64d2c3edcfad4f721d168c51d7b0f612ffa95a7cf0408",
+   "alt": "HPE Networking Instant On AP32 (S1T33A) \u2013 S1T33A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/in/en/instant-on/access-points.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-HPE-S1T35A": {
+   "file": "hpe-aruba-networking__s1t35a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "943c9097520929e1244200112d10fcc369395dfb1078388fbb695cdd83da4ef7",
+   "alt": "HPE Networking Instant On AP22D (S1T35A) \u2013 S1T35A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/in/en/instant-on/access-points.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-HPE-S3U62A": {
+   "file": "hpe-aruba-networking__s3u62a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "d283f99cc2b1315cf7c1744ae61b971cbd92cd5fd2c92fbd68dd3ffe9249c1e7",
+   "alt": "HPE Networking Instant On AP27 (S3U62A) \u2013 S3U62A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/in/en/instant-on/access-points.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-NET-WAX210": {
+   "file": "netgear__wax210.avif",
+   "w": 716,
+   "h": 716,
+   "sha256": "e9058058c69edb2d6578bd0576033e62b9b94e601c338495ed52ace69a4bf396",
+   "alt": "NETGEAR WAX210 \u2013 WAX210",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.netgear.com/in/business/wifi/access-points/wax210/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-NET-WAX620": {
+   "file": "netgear__wax620.jpg",
+   "w": 800,
+   "h": 500,
+   "sha256": "b7b9b6347907d7ed9dd6cfc907b68272dbd7ac2f8f95c12413f37a9fe74a195d",
+   "alt": "NETGEAR WAX620 \u2013 WAX620",
+   "source_kind": "third_party",
+   "source_page": "https://www.ldlc.pro/fr-be/fiche/PB00432870.html",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-AP-SOP-AP6-420": {
+   "file": "sophos__ap6-420.avif",
+   "w": 216,
+   "h": 251,
+   "sha256": "f372180bf281aa89ab1ad922d079f4ec94c9448c5034379ff7d9107a4c97d699",
+   "alt": "Sophos AP6 420 \u2013 AP6 420",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.sophos.com/en-us/products/secure-wifi/tech-specs",
+   "flags": [
+    "low_resolution"
+   ],
+   "publish": true
+  },
+  "SRTS-AP-SOP-AP6-420E": {
+   "file": "sophos__ap6-420e.jpg",
+   "w": 3051,
+   "h": 2367,
+   "sha256": "1657872013c16ecd4ae392db8b6c9e52cead99561c808e0f04016879e9c92e1d",
+   "alt": "Sophos AP6 420E \u2013 AP6 420E",
+   "source_kind": "third_party",
+   "source_page": "https://utm-shop.de/zubehoer/sophos-access-points/ap6/6839/sophos-ap6-420e-access-point",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-AP-SOP-AP6-840": {
+   "file": "sophos__ap6-840.png",
+   "w": 615,
+   "h": 650,
+   "sha256": "b964b7150d0814209bf2d890966b2f27b7f087fc617b08af82258843ae38ef02",
+   "alt": "Sophos AP6 840 \u2013 AP6 840",
+   "source_kind": "third_party",
+   "source_page": "https://www.virtualsecurity.nl/sophos-ap6-840.html",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-AP-SOP-AP6-840E": {
+   "file": "sophos__ap6-840e.png",
+   "w": 820,
+   "h": 640,
+   "sha256": "6edfacd09f871ce4e000ad85ec4c27f845012123b0db8492a82f04839975296d",
+   "alt": "Sophos AP6 840E \u2013 AP6 840E",
+   "source_kind": "third_party",
+   "source_page": "https://www.bechtle.com/de-en/shop/sophos-ap6-840e-access-point--4792170--p",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-AP-TP--014": {
+   "file": "tp-link-omada__eap610.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "d5d92fb0f6f72409d40cc97f7d5a97d85a15466fc08a90fff900880cad6dc2e4",
+   "alt": "TP-Link Omada EAP610 \u2013 EAP610",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-TPL-EAP215-BRIDGE-KIT": {
+   "file": "tp-link-omada__eap215-bridge-kit.jpg",
+   "w": 1000,
+   "h": 1000,
+   "sha256": "e636b52d6d8efb11090c96d107efe0286f73c049d40aefe05beff8778c1e33ce",
+   "alt": "TP-Link Omada EAP215-Bridge KIT \u2013 EAP215-Bridge KIT",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/business-networking/omada-wifi-outdoor/eap215-bridge-kit/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-TPL-EAP225": {
+   "file": "tp-link-omada__eap225.jpg",
+   "w": 590,
+   "h": 590,
+   "sha256": "6c80184d79ae58473c6f07cc89d575c5638b43d9e5183928290bca59f4a765b1",
+   "alt": "TP-Link Omada EAP225 \u2013 EAP225",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/business-networking/omada-wifi-ceiling-mount/eap225/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-TPL-EAP225-OUTDOOR": {
+   "file": "tp-link-omada__eap225-outdoor.jpg",
+   "w": 1000,
+   "h": 1000,
+   "sha256": "8d15ef7e28ef6a800f266d72126fc9c2311b580c9e1adc18881c118a59742771",
+   "alt": "TP-Link Omada EAP225-Outdoor \u2013 EAP225-Outdoor",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/business-networking/omada-wifi-outdoor/eap225-outdoor/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-TPL-EAP230-WALL": {
+   "file": "tp-link-omada__eap230-wall.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "8b68de865e6c50148a06aadc7694e9a059acc85a2f4966172da8c1a7fcdffb5f",
+   "alt": "TP-Link Omada EAP230-Wall \u2013 EAP230-Wall",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-TPL-EAP235-WALL": {
+   "file": "tp-link-omada__eap235-wall.jpg",
+   "w": 1000,
+   "h": 1000,
+   "sha256": "0e4ab98922912720d815f9bfdd9e9f3ae09dd3d57eafe8c2c11d426e44cd2945",
+   "alt": "TP-Link Omada EAP235-Wall \u2013 EAP235-Wall",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/business-networking/omada-wifi-wall-plate/eap235-wall/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-TPL-EAP245": {
+   "file": "tp-link-omada__eap245.jpg",
+   "w": 590,
+   "h": 590,
+   "sha256": "a778c4de6a4625b5e49a31fbb72ed5691f1e00f3871c74078f67271317261583",
+   "alt": "TP-Link Omada EAP245 \u2013 EAP245",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/business-networking/omada-wifi-ceiling-mount/eap245/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-TPL-EAP610-OUTDOOR": {
+   "file": "tp-link-omada__eap610-outdoor.jpg",
+   "w": 1000,
+   "h": 1000,
+   "sha256": "20f4e0638136b1fc72ef0ed8fff95eb507ccae27819331ec3c8543fae0533c5d",
+   "alt": "TP-Link Omada EAP610-Outdoor \u2013 EAP610-Outdoor",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/business-networking/omada-wifi-outdoor/eap610-outdoor/",
+   "flags": [
+    "identical_image_bytes_used_for_different_hardware_groups"
+   ],
+   "publish": false,
+   "hold_reason": "Same image bytes appear for different hardware models; held until the OEM confirms the exact photo"
+  },
+  "SRTS-AP-TPL-EAP615-WALL": {
+   "file": "tp-link-omada__eap615-wall.jpg",
+   "w": 1000,
+   "h": 1000,
+   "sha256": "746b29e9a0690fab148dc60e8f6855c2c0d26895d2729b6e4b4988fa8dc3c731",
+   "alt": "TP-Link Omada EAP615-Wall \u2013 EAP615-Wall",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/business-networking/omada-wifi-wall-plate/eap615-wall/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-TPL-EAP620-HD": {
+   "file": "tp-link-omada__eap620-hd.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "bf4bcb35e345536f411f10295dd2a9ce30209b2ecba794ec360144f5983c73e6",
+   "alt": "TP-Link Omada EAP620 HD \u2013 EAP620 HD",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-TPL-EAP650": {
+   "file": "tp-link-omada__eap650.jpg",
+   "w": 1000,
+   "h": 1000,
+   "sha256": "b995d6c8ddc8bc02825613fd58ef311e7b6bcaec12b9b169a6efe56fa258135b",
+   "alt": "TP-Link Omada EAP650 \u2013 EAP650",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/business-networking/omada-wifi-ceiling-mount/eap620-hd/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-TPL-EAP650-OUTDOOR": {
+   "file": "tp-link-omada__eap650-outdoor.jpg",
+   "w": 1000,
+   "h": 1000,
+   "sha256": "20f4e0638136b1fc72ef0ed8fff95eb507ccae27819331ec3c8543fae0533c5d",
+   "alt": "TP-Link Omada EAP650-Outdoor \u2013 EAP650-Outdoor",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/business-networking/omada-wifi-outdoor/eap650-outdoor/",
+   "flags": [
+    "identical_image_bytes_used_for_different_hardware_groups"
+   ],
+   "publish": false,
+   "hold_reason": "Same image bytes appear for different hardware models; held until the OEM confirms the exact photo"
+  },
+  "SRTS-AP-TPL-EAP650-WALL": {
+   "file": "tp-link-omada__eap650-wall.jpg",
+   "w": 1000,
+   "h": 1000,
+   "sha256": "6ac4975213dfffb35b95492c6afce1e5d4612115896bd76ff7dbe6586ee1f8f9",
+   "alt": "TP-Link Omada EAP650-Wall \u2013 EAP650-Wall",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/business-networking/omada-wifi-wall-plate/eap650-wall/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-TPL-EAP655-WALL": {
+   "file": "tp-link-omada__eap655-wall.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "6d945406a30d92ac161e545eec9c5aaebf40433e1270e520ce22db110cf89a7d",
+   "alt": "TP-Link Omada EAP655-Wall \u2013 EAP655-Wall",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-TPL-EAP660-HD": {
+   "file": "tp-link-omada__eap660-hd.jpg",
+   "w": 590,
+   "h": 590,
+   "sha256": "7e9d07484ce83d0d81977928dff062779a178555c26f55622ab310d39ce81121",
+   "alt": "TP-Link Omada EAP660 HD \u2013 EAP660 HD",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/business-networking/omada-wifi-ceiling-mount/eap660-hd/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-TPL-EAP670": {
+   "file": "tp-link-omada__eap670.jpg",
+   "w": 1000,
+   "h": 1000,
+   "sha256": "cd71729a14a3df54cb48abc3c7b6db166b9a818f301fe29d74f69c686d1f33dd",
+   "alt": "TP-Link Omada EAP670 \u2013 EAP670",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/business-networking/omada-wifi-ceiling-mount/eap670/",
+   "flags": [
+    "identical_image_bytes_used_for_different_hardware_groups"
+   ],
+   "publish": false,
+   "hold_reason": "Same image bytes appear for different hardware models; held until the OEM confirms the exact photo"
+  },
+  "SRTS-AP-TPL-EAP683-UR": {
+   "file": "tp-link-omada__eap683-ur.jpg",
+   "w": 1000,
+   "h": 1000,
+   "sha256": "cd71729a14a3df54cb48abc3c7b6db166b9a818f301fe29d74f69c686d1f33dd",
+   "alt": "TP-Link Omada EAP683 UR \u2013 EAP683 UR",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/business-networking/omada-wifi-ceiling-mount/eap683-ur/",
+   "flags": [
+    "identical_image_bytes_used_for_different_hardware_groups"
+   ],
+   "publish": false,
+   "hold_reason": "Same image bytes appear for different hardware models; held until the OEM confirms the exact photo"
+  },
+  "SRTS-AP-TPL-EAP725-WALL": {
+   "file": "tp-link-omada__eap725-wall.jpg",
+   "w": 1000,
+   "h": 1000,
+   "sha256": "043f8ddcfd186de98a811c81fc32767e60dde0244587947e5294f5dbf95e4efe",
+   "alt": "TP-Link Omada EAP725-Wall \u2013 EAP725-Wall",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/business-networking/omada-wifi-wall-plate/eap725-wall/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-TPL-EAP772-OUTDOOR": {
+   "file": "tp-link-omada__eap772-outdoor.jpg",
+   "w": 1000,
+   "h": 1000,
+   "sha256": "8ee8e7cf8f17acd7bb30015bafa1b162a01bddf7c05e0c0bc9315bfcd1a04a7a",
+   "alt": "TP-Link Omada EAP772-Outdoor \u2013 EAP772-Outdoor",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/business-networking/omada-wifi-outdoor/eap772-outdoor/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-TPL-EAP787": {
+   "file": "tp-link-omada__eap787.jpg",
+   "w": 1000,
+   "h": 1000,
+   "sha256": "28ca852437ff36728b8c5adbaebeef29e00de1c52f8ff4a5e305c90a785fc165",
+   "alt": "TP-Link Omada EAP787 \u2013 EAP787",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/business-networking/omada-wifi-ceiling-mount/eap787/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-UBI-001": {
+   "file": "ubiquiti__u6-enterprise.png",
+   "w": 1400,
+   "h": 1000,
+   "sha256": "c7c98840cd56245a3792821c6fe0a999ba2e60b83173d3c8894f746aec0a4f4c",
+   "alt": "Ubiquiti UniFi Access Point U6 Enterprise \u2013 U6-Enterprise",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/u6-enterprise",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-UBI-002": {
+   "file": "ubiquiti__u6-lr.png",
+   "w": 1400,
+   "h": 1000,
+   "sha256": "b7d096f17713663e8f40892cc587d5c096d541c804783633cc1e420c5d1b1bde",
+   "alt": "Ubiquiti UniFi Access Point U6 Long-Range \u2013 U6-LR",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/u6-lr",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-UBI-003": {
+   "file": "ubiquiti__u6-pro.png",
+   "w": 1400,
+   "h": 1000,
+   "sha256": "b37b1698e7b99925c8d4b175afc3e5e076a6e31f5ef46d79deb6915c7fbcdf36",
+   "alt": "Ubiquiti UniFi Access Point U6 Pro \u2013 U6-Pro",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/u6-pro",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-UBI-004": {
+   "file": "ubiquiti__u6.png",
+   "w": 1400,
+   "h": 1000,
+   "sha256": "de70c37d9cf8b0482d3b9ad1717fbb1aaaa4f2e65f28692d6911e13173a9ede7",
+   "alt": "Ubiquiti UniFi Access Point U6 Plus \u2013 U6+",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/u6-plus",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-UBI-005": {
+   "file": "ubiquiti__u6-mesh.png",
+   "w": 1400,
+   "h": 1114,
+   "sha256": "24148bcc5968edb09ad77b00de7869d9f20071385fbca9113dbe469915dce103",
+   "alt": "Ubiquiti UniFi Access Point U6 Mesh \u2013 U6-Mesh",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/u6-mesh",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-UBI-006": {
+   "file": "ubiquiti__uap-ac-m.png",
+   "w": 1500,
+   "h": 1500,
+   "sha256": "c2afa549d6911d4687b9394b85be61120f9aff0e37af1631b3073e4bc6eb8776",
+   "alt": "Ubiquiti UniFi Access Point AC Mesh \u2013 UAP-AC-M",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/category/all-wifi",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-UBI-007": {
+   "file": "ubiquiti__u6-iw.png",
+   "w": 1400,
+   "h": 1169,
+   "sha256": "0e9eb4aca260078af2c7bcf2619704c246c9f73071b70d7f66efa9f5b10da7ba",
+   "alt": "Ubiquiti UniFi Access Point U6 In-Wall \u2013 U6-IW",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/u6-iw",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-UBI-008": {
+   "file": "ubiquiti__uap-ac-pro.png",
+   "w": 1400,
+   "h": 1000,
+   "sha256": "8916156d6146db5986c3b47b45f27e27f84fae62543a3ca165ce79f79dd49599",
+   "alt": "Ubiquiti UniFi Access Point AC Pro \u2013 UAP-AC-PRO",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/uap-ac-pro",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-UBI-009": {
+   "file": "ubiquiti__uap-iw-hd.png",
+   "w": 1400,
+   "h": 1132,
+   "sha256": "7716cce523cb62eb4fd3fb9c2461e86532e65baa7db4ac382fe31a405f0befa5",
+   "alt": "Ubiquiti UniFi Access Point In-Wall HD \u2013 UAP-IW-HD",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/uap-iw-hd",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-UBI-010": {
+   "file": "ubiquiti__uap-ac-iw.png",
+   "w": 1400,
+   "h": 1126,
+   "sha256": "1d927dfe79de862ce556bfe867ce80390e58649dac131890ba838dd7bd415ab9",
+   "alt": "Ubiquiti UniFi Access Point AC In-Wall \u2013 UAP-AC-IW",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/uap-ac-iw",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-UBI-011": {
+   "file": "ubiquiti__uap-ac-hd.png",
+   "w": 1400,
+   "h": 1000,
+   "sha256": "b6ce6dc48105aac4bdcdec4d3b1fe70ca994e8343d4eaa6e6351e30871d95c1f",
+   "alt": "Ubiquiti UniFi Access Point AC HD \u2013 UAP-AC-HD",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/uap-ac-hd",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-UBI-012": {
+   "file": "ubiquiti__uap-nanohd.png",
+   "w": 1400,
+   "h": 1000,
+   "sha256": "8e10904fe1bd05fb7b6463a153daf09470fa1e1297d4d02dcf3b8541ccb02db6",
+   "alt": "Ubiquiti UniFi Access Point nanoHD \u2013 UAP-nanoHD",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/uap-nanohd",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-AP-UBI-013": {
+   "file": "ubiquiti__uap-flexhd.png",
+   "w": 1400,
+   "h": 1114,
+   "sha256": "bb012eaacedc5226a1fdfdf55e17775e0a57a488636ab6e67d370017cf727787",
+   "alt": "Ubiquiti UniFi Access Point FlexHD \u2013 UAP-FlexHD",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/uap-flexhd",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-CT-TPL-OC200": {
+   "file": "tp-link-omada__oc200.jpg",
+   "w": 1000,
+   "h": 1000,
+   "sha256": "f3c48e07237fac7de9a3f980cef525f4fef853a60199d4a2005c2761e4f0f153",
+   "alt": "TP-Link Omada OC200 \u2013 OC200",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/business-networking/omada-controller-hardware/oc200/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-CT-TPL-OC300": {
+   "file": "tp-link-omada__oc300.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "9e24d1b01aaf2ade44b8f1aa0853a253822c3a24d252dbde0f35ef210cd7462e",
+   "alt": "TP-Link Omada OC300 \u2013 OC300",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/business-networking/omada-controller-hardware/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-CT-TPL-OC400": {
+   "file": "tp-link-omada__oc400.jpg",
+   "w": 1000,
+   "h": 1000,
+   "sha256": "82f786feecae362f3fd97cb139ee7ea63db557580479ad4502266879fc54cd85",
+   "alt": "TP-Link Omada OC400 \u2013 OC400",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/business-networking/omada-controller-hardware/oc400/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-FW-CIS-SECURE-FIREWALL-1210CE": {
+   "file": "cisco__secure-firewall-1210ce.jpg",
+   "w": 754,
+   "h": 754,
+   "sha256": "098d05d50aa24cb476d2a3b1abd02780e55f850b2494448770743289ebfa803f",
+   "alt": "Cisco Secure Firewall 1210CE \u2013 Secure Firewall 1210CE",
+   "source_kind": "third_party",
+   "source_page": "https://shoukinet.com/Cisco-CSF1210CE-TD-K9",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-CIS-SECURE-FIREWALL-1210CP": {
+   "file": "cisco__secure-firewall-1210cp.jpg",
+   "w": 900,
+   "h": 900,
+   "sha256": "da7b62d40dab3a1c13a7215e13aba6adcd345dcff19c8749274633677efc49a8",
+   "alt": "Cisco Secure Firewall 1210CP \u2013 Secure Firewall 1210CP",
+   "source_kind": "third_party",
+   "source_page": "https://signalgroup.com.au/cisco-csf1210cp-td-k9-secure-firewall-1210-compact-security-appliance-with-poe-threat-defense-software/?srsltid=AfmBOopYL2wxrRoznRvWXp4DWgYFMEpuU2rnzJzpX0SvfuIUanNXSDeP",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-CIS-SECURE-FIREWALL-1220CX": {
+   "file": "cisco__secure-firewall-1220cx.avif",
+   "w": 1000,
+   "h": 1000,
+   "sha256": "f2dcf2a90f3925743394f7ac9cb3d275c7d8201abb548f49051c62c6b8abce3e",
+   "alt": "Cisco Secure Firewall 1220CX \u2013 Secure Firewall 1220CX",
+   "source_kind": "third_party",
+   "source_page": "https://networkwarehouse.co.uk/products/cisco-csf1220cx-asa-k9",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-CIS-SECURE-FIREWALL-1230": {
+   "file": "cisco__secure-firewall-1230.jpg",
+   "w": 900,
+   "h": 900,
+   "sha256": "ce4b2e863ad7e797b406b7a9f7d8ee9d551e8d3a224cebc6e3d2c352f6afbdee",
+   "alt": "Cisco Secure Firewall 1230 \u2013 Secure Firewall 1230",
+   "source_kind": "third_party",
+   "source_page": "https://signalgroup.com.au/cisco-csf1230-td-k9-secure-firewall-1230-security-appliance-with-threat-defense-software/",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-CIS-SECURE-FIREWALL-1240": {
+   "file": "cisco__secure-firewall-1240.avif",
+   "w": 1200,
+   "h": 900,
+   "sha256": "6002441a59a0f72de4d2e79d67bed5e2c3ebc2cd6dd70cc8176b70b3ef9a1252",
+   "alt": "Cisco Secure Firewall 1240 \u2013 Secure Firewall 1240",
+   "source_kind": "third_party",
+   "source_page": "https://www.connection.com/product/cisco-secure-firewall-1240-appliance/csf1240-asa-k9/42020959",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-CIS-SECURE-FIREWALL-1250": {
+   "file": "cisco__secure-firewall-1250.avif",
+   "w": 1200,
+   "h": 900,
+   "sha256": "ae1cbe6ee8ba665a4291a94909e13ef509e36303a0d32075aa60c60c74b371cd",
+   "alt": "Cisco Secure Firewall 1250 \u2013 Secure Firewall 1250",
+   "source_kind": "third_party",
+   "source_page": "https://www.tecisoft.com/products/secure-firewall-1250-appliance-asa-csf1250-asa-k9",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-CIS-SECURE-FIREWALL-3105": {
+   "file": "cisco__secure-firewall-3105.avif",
+   "w": 1920,
+   "h": 1920,
+   "sha256": "fc00ea08f3f0724d8fe7fe80574cb0fd1b22244ad9a6e3761cef6acdaecb740d",
+   "alt": "Cisco Secure Firewall 3105 \u2013 Secure Firewall 3105",
+   "source_kind": "third_party",
+   "source_page": "https://id.made-in-china.com/co_wisdomcloud-switch/product_Fpr3105-Ngfw-K9-Cisco-Secure-Firewall-3105-Ngfw-Appliance-1u-Network-Firewall_yshnuunhiy.html",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-CIS-SECURE-FIREWALL-3110": {
+   "file": "cisco__secure-firewall-3110.avif",
+   "w": 514,
+   "h": 514,
+   "sha256": "2c65b155ba49ef40db7f4d16c89dda6dd3dba60019c03c3aed0880c226fb00f2",
+   "alt": "Cisco Secure Firewall 3110 \u2013 Secure Firewall 3110",
+   "source_kind": "third_party",
+   "source_page": "https://www.jw.com.au/product/cisco-secure-firewall-3110-next-generation-firewall-appliance",
+   "flags": [
+    "low_resolution",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-CIS-SECURE-FIREWALL-3120": {
+   "file": "cisco__secure-firewall-3120.avif",
+   "w": 1000,
+   "h": 1000,
+   "sha256": "50edf7539f10956a4a0ce84da06409e0f42a3ecb4aaccd784f744d85937d587a",
+   "alt": "Cisco Secure Firewall 3120 \u2013 Secure Firewall 3120",
+   "source_kind": "third_party",
+   "source_page": "https://networkwarehouse.co.uk/products/cisco-fpr3120-asa-k9?srsltid=AfmBOoqZHRvX6HJrre4MSkADtBZU_iaJmZ2jltlxnfqAWGLUE11zwQsc",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-FTN-FG-120G": {
+   "file": "fortinet__fg-120g.avif",
+   "w": 2000,
+   "h": 2000,
+   "sha256": "49115e93d57ac8c3b108b57881fe3e0be3bf948a90e002bbd183f3f3f83d9ad5",
+   "alt": "Fortinet FortiGate 120G \u2013 FG-120G",
+   "source_kind": "third_party",
+   "source_page": "https://fireowls.com/products/fg-120g-bdl-809-12-fortinet-fortigate-fg-120g-network-securityfirewall-appliance",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-FTN-FG-120G-BDL-809-12": {
+   "file": "fortinet__fg-120g.avif",
+   "w": 2000,
+   "h": 2000,
+   "sha256": "49115e93d57ac8c3b108b57881fe3e0be3bf948a90e002bbd183f3f3f83d9ad5",
+   "alt": "Fortinet FG-120G + 1yr Enterprise Protection \u2013 FG-120G-BDL-809-12",
+   "source_kind": "third_party",
+   "source_page": "https://fireowls.com/products/fg-120g-bdl-809-12-fortinet-fortigate-fg-120g-network-securityfirewall-appliance",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-FTN-FG-120G-BDL-809-36": {
+   "file": "fortinet__fg-120g.avif",
+   "w": 2000,
+   "h": 2000,
+   "sha256": "49115e93d57ac8c3b108b57881fe3e0be3bf948a90e002bbd183f3f3f83d9ad5",
+   "alt": "Fortinet FG-120G + 3yr Enterprise Protection \u2013 FG-120G-BDL-809-36",
+   "source_kind": "third_party",
+   "source_page": "https://fireowls.com/products/fg-120g-bdl-809-12-fortinet-fortigate-fg-120g-network-securityfirewall-appliance",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-FTN-FG-120G-BDL-809-60": {
+   "file": "fortinet__fg-120g.avif",
+   "w": 2000,
+   "h": 2000,
+   "sha256": "49115e93d57ac8c3b108b57881fe3e0be3bf948a90e002bbd183f3f3f83d9ad5",
+   "alt": "Fortinet FG-120G + 5yr Enterprise Protection \u2013 FG-120G-BDL-809-60",
+   "source_kind": "third_party",
+   "source_page": "https://fireowls.com/products/fg-120g-bdl-809-12-fortinet-fortigate-fg-120g-network-securityfirewall-appliance",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-FTN-FG-120G-BDL-950-12": {
+   "file": "fortinet__fg-120g.avif",
+   "w": 2000,
+   "h": 2000,
+   "sha256": "49115e93d57ac8c3b108b57881fe3e0be3bf948a90e002bbd183f3f3f83d9ad5",
+   "alt": "Fortinet FG-120G + 1yr Unified Threat Protection \u2013 FG-120G-BDL-950-12",
+   "source_kind": "third_party",
+   "source_page": "https://fireowls.com/products/fg-120g-bdl-809-12-fortinet-fortigate-fg-120g-network-securityfirewall-appliance",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-FTN-FG-120G-BDL-950-36": {
+   "file": "fortinet__fg-120g.avif",
+   "w": 2000,
+   "h": 2000,
+   "sha256": "49115e93d57ac8c3b108b57881fe3e0be3bf948a90e002bbd183f3f3f83d9ad5",
+   "alt": "Fortinet FG-120G + 3yr Unified Threat Protection \u2013 FG-120G-BDL-950-36",
+   "source_kind": "third_party",
+   "source_page": "https://fireowls.com/products/fg-120g-bdl-809-12-fortinet-fortigate-fg-120g-network-securityfirewall-appliance",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-FTN-FG-120G-BDL-950-60": {
+   "file": "fortinet__fg-120g.avif",
+   "w": 2000,
+   "h": 2000,
+   "sha256": "49115e93d57ac8c3b108b57881fe3e0be3bf948a90e002bbd183f3f3f83d9ad5",
+   "alt": "Fortinet FG-120G + 5yr Unified Threat Protection \u2013 FG-120G-BDL-950-60",
+   "source_kind": "third_party",
+   "source_page": "https://fireowls.com/products/fg-120g-bdl-809-12-fortinet-fortigate-fg-120g-network-securityfirewall-appliance",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-FTN-FG-200G": {
+   "file": "fortinet__fg-200g.jpg",
+   "w": 1200,
+   "h": 1200,
+   "sha256": "3b81bef27930834a72ea90bec9ff61bc294a0a41fec176b328d60c8a4637a240",
+   "alt": "Fortinet FortiGate 200G \u2013 FG-200G",
+   "source_kind": "third_party",
+   "source_page": "https://www.firewalls.com/category/firewalls/fortinet-fortigate-200g-hardware-plus-1-year-forticare-premium-and-fortiguard-unified-threat-protection-utp-g-200g-bdl-950-12.html?srsltid=AfmBOoroAZxEBItgrB_PLF41kEgrna21yznMRxR241L5vmZxvmKTOmnE",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-FTN-FG-30G": {
+   "file": "fortinet__fg-30g.webp",
+   "w": 1440,
+   "h": 1440,
+   "sha256": "4ae618024032d05202bcc4ad9b0843f5a6cdc954b5b70798bb894ccc73136386",
+   "alt": "Fortinet FortiGate 30G \u2013 FG-30G",
+   "source_kind": "third_party",
+   "source_page": "https://www.e-lenovo.com/urun/fortinet-fortigate-fg-30g-3-yil-lisansli-firewall-cihazi",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-FTN-FG-40F": {
+   "file": "fortinet__fg-40f.jpg",
+   "w": 458,
+   "h": 458,
+   "sha256": "4e132ff4a9fead79e205ff974445d3e0d5939846734a894aafdfc7b565878395",
+   "alt": "Fortinet FortiGate 40F \u2013 FG-40F",
+   "source_kind": "third_party",
+   "source_page": "https://www.proxnet.mk/mk/securityfirewall/997-fortinet-fortigate-40f-firewall.html",
+   "flags": [
+    "low_resolution",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-FTN-FG-50G": {
+   "file": "fortinet__fg-50g.avif",
+   "w": 1200,
+   "h": 1200,
+   "sha256": "771501330c62ab4d4b29006d78056dea53f47b67449080886d336792d2177348",
+   "alt": "Fortinet FortiGate 50G \u2013 FG-50G",
+   "source_kind": "third_party",
+   "source_page": "https://www.perudataconsult.net/products/firewall-fortinet-fortigate-50g-5-rj45-1-ano-hardware-fg-50g",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-FTN-FG-60F": {
+   "file": "fortinet__fg-60f.jpg",
+   "w": 500,
+   "h": 500,
+   "sha256": "e5fb6496e8a0865150959e9da76a1aeed4aeb2058466755763901d6e4caf7f58",
+   "alt": "Fortinet FortiGate 60F \u2013 FG-60F",
+   "source_kind": "third_party",
+   "source_page": "https://fortifirewall.com.br/Firewall-Fortinet-Fortigate-60f-Fg-60f/p/6692/",
+   "flags": [
+    "low_resolution",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-FTN-FG-70G": {
+   "file": "fortinet__fg-70g.png",
+   "w": 1440,
+   "h": 1440,
+   "sha256": "980c6e40b2e9f628829a95bd8eda07bd6fbba1e6f7499d8a0462f67fe387aa6b",
+   "alt": "Fortinet FortiGate 70G \u2013 FG-70G",
+   "source_kind": "third_party",
+   "source_page": "https://itmag.md/ro/product/fortigate-70g",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-FTN-FG-80F": {
+   "file": "fortinet__fg-80f.jpg",
+   "w": 1200,
+   "h": 1200,
+   "sha256": "152730ae86eb7e02c300dbcd9291019f888e746f68c16dec8c8bd7add8733b87",
+   "alt": "Fortinet FortiGate 80F \u2013 FG-80F",
+   "source_kind": "third_party",
+   "source_page": "https://www.nessbilisim.com.tr/urun/fortinet-fortigate-80f-cihaz",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-FTN-FG-80F-BDL-809-12": {
+   "file": "fortinet__fg-80f.jpg",
+   "w": 1200,
+   "h": 1200,
+   "sha256": "152730ae86eb7e02c300dbcd9291019f888e746f68c16dec8c8bd7add8733b87",
+   "alt": "Fortinet FG-80F + 1yr Enterprise Protection \u2013 FG-80F-BDL-809-12",
+   "source_kind": "third_party",
+   "source_page": "https://www.nessbilisim.com.tr/urun/fortinet-fortigate-80f-cihaz",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-FTN-FG-80F-BDL-809-36": {
+   "file": "fortinet__fg-80f.jpg",
+   "w": 1200,
+   "h": 1200,
+   "sha256": "152730ae86eb7e02c300dbcd9291019f888e746f68c16dec8c8bd7add8733b87",
+   "alt": "Fortinet FG-80F + 3yr Enterprise Protection \u2013 FG-80F-BDL-809-36",
+   "source_kind": "third_party",
+   "source_page": "https://www.nessbilisim.com.tr/urun/fortinet-fortigate-80f-cihaz",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-FTN-FG-80F-BDL-809-60": {
+   "file": "fortinet__fg-80f.jpg",
+   "w": 1200,
+   "h": 1200,
+   "sha256": "152730ae86eb7e02c300dbcd9291019f888e746f68c16dec8c8bd7add8733b87",
+   "alt": "Fortinet FG-80F + 5yr Enterprise Protection \u2013 FG-80F-BDL-809-60",
+   "source_kind": "third_party",
+   "source_page": "https://www.nessbilisim.com.tr/urun/fortinet-fortigate-80f-cihaz",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-FTN-FG-80F-BDL-950-12": {
+   "file": "fortinet__fg-80f.jpg",
+   "w": 1200,
+   "h": 1200,
+   "sha256": "152730ae86eb7e02c300dbcd9291019f888e746f68c16dec8c8bd7add8733b87",
+   "alt": "Fortinet FG-80F + 1yr Unified Threat Protection \u2013 FG-80F-BDL-950-12",
+   "source_kind": "third_party",
+   "source_page": "https://www.nessbilisim.com.tr/urun/fortinet-fortigate-80f-cihaz",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-FTN-FG-80F-BDL-950-36": {
+   "file": "fortinet__fg-80f.jpg",
+   "w": 1200,
+   "h": 1200,
+   "sha256": "152730ae86eb7e02c300dbcd9291019f888e746f68c16dec8c8bd7add8733b87",
+   "alt": "Fortinet FG-80F + 3yr Unified Threat Protection \u2013 FG-80F-BDL-950-36",
+   "source_kind": "third_party",
+   "source_page": "https://www.nessbilisim.com.tr/urun/fortinet-fortigate-80f-cihaz",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-FTN-FG-80F-BDL-950-60": {
+   "file": "fortinet__fg-80f.jpg",
+   "w": 1200,
+   "h": 1200,
+   "sha256": "152730ae86eb7e02c300dbcd9291019f888e746f68c16dec8c8bd7add8733b87",
+   "alt": "Fortinet FG-80F + 5yr Unified Threat Protection \u2013 FG-80F-BDL-950-60",
+   "source_kind": "third_party",
+   "source_page": "https://www.nessbilisim.com.tr/urun/fortinet-fortigate-80f-cihaz",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-FTN-FG-90G": {
+   "file": "fortinet__fg-90g.jpg",
+   "w": 1200,
+   "h": 1200,
+   "sha256": "dfe4e2b4156dfc4811d271e727fafbae2836f2b95ad0be2b2f792973e5ccfe7d",
+   "alt": "Fortinet FortiGate 90G \u2013 FG-90G",
+   "source_kind": "third_party",
+   "source_page": "https://e-server.com.ua/mezsetevoi-ekran-fortinet-fortigate-90g-fg-90g",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-SON-TZ280": {
+   "file": "sonicwall__tz280.jpg",
+   "w": 3000,
+   "h": 3000,
+   "sha256": "ae920fb598fc7fee1e16b5e84cc0251d69255db65d6f1f416dcbe2515e4f2c61",
+   "alt": "SonicWall TZ280 \u2013 TZ280",
+   "source_kind": "third_party",
+   "source_page": "https://www.newegg.com/p/N82E16833947119",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-SON-TZ280W": {
+   "file": "sonicwall__tz280w.png",
+   "w": 4096,
+   "h": 2132,
+   "sha256": "70305eea97decdf7348f6b6f256d3fd2f15b0922ae7210e9537b168e8cba9fc2",
+   "alt": "SonicWall TZ280W \u2013 TZ280W",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.sonicwall.com/products/firewalls/entry-level",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-FW-SON-TZ380": {
+   "file": "sonicwall__tz380.png",
+   "w": 2310,
+   "h": 1306,
+   "sha256": "f93f034d2635210a9a62bb23bf99056166133ecdf131faca7d5b128bb3c9f760",
+   "alt": "SonicWall TZ380 \u2013 TZ380",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.sonicwall.com/products/firewalls/entry-level",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-FW-SON-TZ380W": {
+   "file": "sonicwall__tz380w.avif",
+   "w": 2000,
+   "h": 2000,
+   "sha256": "76bf796980a3176a6a7372ccd4cbbd4e0e649a93f97e568380c18dbbc770e0d7",
+   "alt": "SonicWall TZ380W \u2013 TZ380W",
+   "source_kind": "third_party",
+   "source_page": "https://shop.app/products/10152418869432/sonicwall-tz380w-network-security-firewall-appliance-03-ssc-1833",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-SON-TZ480": {
+   "file": "sonicwall__tz480.png",
+   "w": 2140,
+   "h": 1205,
+   "sha256": "f442342c770d58740ef15c9bd013cc47e8c7f1f90eb3958504f633e3268cfcb0",
+   "alt": "SonicWall TZ480 \u2013 TZ480",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.sonicwall.com/products/firewalls/entry-level",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-FW-SON-TZ580": {
+   "file": "sonicwall__tz580.png",
+   "w": 2465,
+   "h": 618,
+   "sha256": "7246653b0cf7221a8e91266051d129a42c835b90442e62e4aec25cd5574aa4bc",
+   "alt": "SonicWall TZ580 \u2013 TZ580",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.sonicwall.com/products/firewalls/entry-level",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-FW-SON-TZ680": {
+   "file": "sonicwall__tz680.png",
+   "w": 2016,
+   "h": 499,
+   "sha256": "45147cbeca417622c260e0ded9f2cda88bb0db8834da1ce40f9948334c91525c",
+   "alt": "SonicWall TZ680 \u2013 TZ680",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.sonicwall.com/products/firewalls/entry-level",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-FW-SON-TZ80": {
+   "file": "sonicwall__tz80.avif",
+   "w": 612,
+   "h": 612,
+   "sha256": "47f2e5f8036644172d3823f32b3a1987f07b78024656b054309998177540a3aa",
+   "alt": "SonicWall TZ80 \u2013 TZ80",
+   "source_kind": "third_party",
+   "source_page": "https://www.lider.cl/ip/f/dispositivo-de-seguridad-de-red-sonicwall-tz80-total-secure/00075847932840",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-SOP-XGS-108": {
+   "file": "sophos__xgs-108.avif",
+   "w": 500,
+   "h": 500,
+   "sha256": "80450714a65a764373ced6331c2eecb4c9d31c682ce4e3435244cfde75946feb",
+   "alt": "Sophos XGS 108 \u2013 XGS 108",
+   "source_kind": "third_party",
+   "source_page": "https://www.iptrading.com.au/products/sophos-xg108z00zzpcau-xgs-108-security-appliance-au",
+   "flags": [
+    "low_resolution",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-SOP-XGS-108W": {
+   "file": "sophos__xgs-108w.png",
+   "w": 425,
+   "h": 305,
+   "sha256": "2c8bbbab5570bf1eca7aa16e2ded10759340f617132953473d182aad0c6ffb3b",
+   "alt": "Sophos XGS 108w \u2013 XGS 108w",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-smb-branch-office-firewalls",
+   "flags": [
+    "low_resolution"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-SOP-XGS-118": {
+   "file": "sophos__xgs-118.png",
+   "w": 425,
+   "h": 305,
+   "sha256": "d8ae1b3dca4f6c86bb5685dc6e231a33355bd3269257d79b37466092046943c5",
+   "alt": "Sophos XGS 118 \u2013 XGS 118",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-smb-branch-office-firewalls",
+   "flags": [
+    "low_resolution"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-SOP-XGS-118W": {
+   "file": "sophos__xgs-118w.png",
+   "w": 425,
+   "h": 305,
+   "sha256": "b18bd82ae2e1ef626faa4f46d48d7136543553b6dad91845915a2cfbe5acf180",
+   "alt": "Sophos XGS 118w \u2013 XGS 118w",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-smb-branch-office-firewalls",
+   "flags": [
+    "low_resolution"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-SOP-XGS-128": {
+   "file": "sophos__xgs-128.png",
+   "w": 425,
+   "h": 305,
+   "sha256": "316a2bd97e37a264d6b91fdae3937c190edb4b53d4644d67a938f278e3c4dbb9",
+   "alt": "Sophos XGS 128 \u2013 XGS 128",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-smb-branch-office-firewalls",
+   "flags": [
+    "low_resolution"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-SOP-XGS-128W": {
+   "file": "sophos__xgs-128w.png",
+   "w": 425,
+   "h": 305,
+   "sha256": "07dafadbb5dc50b03797d92e353c2dde098abe8908eeb16e692e65bbcfd8ccb7",
+   "alt": "Sophos XGS 128w \u2013 XGS 128w",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-smb-branch-office-firewalls",
+   "flags": [
+    "low_resolution"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-SOP-XGS-138": {
+   "file": "sophos__xgs-138.jpg",
+   "w": 900,
+   "h": 600,
+   "sha256": "daf9dea5a31b36a55de90b8b58a5798397977a736a624f4d21b246ddb5a3ce8d",
+   "alt": "Sophos XGS 138 \u2013 XGS 138",
+   "source_kind": "third_party",
+   "source_page": "https://utm-shop.de/firewall/sophos/sophos-xg/xg-135/hardware-appliance/2260/sophos-xg-135-security-appliance-xg135",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-SOP-XGS-2100": {
+   "file": "sophos__xgs-2100.png",
+   "w": 1500,
+   "h": 1500,
+   "sha256": "787520cec256ec5db16424d7e8f1867180ed0a1c8f1c95e0485905f9a73ae8b4",
+   "alt": "Sophos XGS 2100 \u2013 XGS 2100",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-1u-distributed-edge-firewalls?=id0013Z00001qd4Bf",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-FW-SOP-XGS-2300": {
+   "file": "sophos__xgs-2300.png",
+   "w": 1500,
+   "h": 1500,
+   "sha256": "c2805700482ea2e4b1eae9d1c6f8458c24f58c3369ca5ae5b53cdaad7bbc74de",
+   "alt": "Sophos XGS 2300 \u2013 XGS 2300",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-1u-distributed-edge-firewalls?=id0013Z00001qd4Bf",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-FW-SOP-XGS-2380": {
+   "file": "sophos__xgs-2380.png",
+   "w": 1501,
+   "h": 1500,
+   "sha256": "84aa4ddc35b1846cbe2d7ed309a1fbc4bdd8446746fb41b6b11f0141f0ff07ab",
+   "alt": "Sophos XGS 2380 \u2013 XGS 2380",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-1u-distributed-edge-firewalls?=id0013Z00001qd4Bf",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-FW-SOP-XGS-3100": {
+   "file": "sophos__xgs-3100.png",
+   "w": 2880,
+   "h": 1051,
+   "sha256": "4b3f3b6e2e94af92548d1e6cb49639df86bea0bd3637bc0adcbc5b7144df79bd",
+   "alt": "Sophos XGS 3100 \u2013 XGS 3100",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-1u-distributed-edge-firewalls?=id0013Z00001qd4Bf",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-FW-SOP-XGS-3300": {
+   "file": "sophos__xgs-3300.png",
+   "w": 2880,
+   "h": 1057,
+   "sha256": "526c54783d8d294b426c5af5d8f36b835732ea20453da61a020a14ef351814b6",
+   "alt": "Sophos XGS 3300 \u2013 XGS 3300",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-1u-distributed-edge-firewalls?=id0013Z00001qd4Bf",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-FW-SOP-XGS-3380": {
+   "file": "sophos__xgs-3380.png",
+   "w": 1501,
+   "h": 1500,
+   "sha256": "91624c2df3c9583b04deea38bc0c7842f09fccba97b1286029ee67d60e951c86",
+   "alt": "Sophos XGS 3380 \u2013 XGS 3380",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-1u-distributed-edge-firewalls?=id0013Z00001qd4Bf",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-FW-SOP-XGS-4300": {
+   "file": "sophos__xgs-4300.png",
+   "w": 2880,
+   "h": 1057,
+   "sha256": "e4affbf20f4a3a7b8332effdc4d09d84c7d759fa3a10f200ef5e5dfe6608b499",
+   "alt": "Sophos XGS 4300 \u2013 XGS 4300",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-1u-distributed-edge-firewalls?=id0013Z00001qd4Bf",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-FW-SOP-XGS-4500": {
+   "file": "sophos__xgs-4500.png",
+   "w": 2880,
+   "h": 1057,
+   "sha256": "89a452b1a3a59ff6c4965b91afd543d51cb3db318866a2d8692deefb4c178354",
+   "alt": "Sophos XGS 4500 \u2013 XGS 4500",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-1u-distributed-edge-firewalls?=id0013Z00001qd4Bf",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-FW-SOP-XGS-4580": {
+   "file": "sophos__xgs-4580.png",
+   "w": 1501,
+   "h": 1500,
+   "sha256": "51618255be7cfbde5ce1e1bd27fd60453803db1f526683bf255452f1b1d27148",
+   "alt": "Sophos XGS 4580 \u2013 XGS 4580",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-1u-distributed-edge-firewalls?=id0013Z00001qd4Bf",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-FW-SOP-XGS-5500": {
+   "file": "sophos__xgs-5500.png",
+   "w": 850,
+   "h": 610,
+   "sha256": "e120b0ef233f7f5ddef6691e32bf3ad661e7e722f88cd9c173d2ea53ed9ef936",
+   "alt": "Sophos XGS 5500 \u2013 XGS 5500",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-2u-enterprise-campus-edge-firewalls",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-FW-SOP-XGS-5580": {
+   "file": "sophos__xgs-5580.png",
+   "w": 1501,
+   "h": 1500,
+   "sha256": "b07ac143810068516f8082cdf632ab4a6d3d23262a57d941ca76482a990b0785",
+   "alt": "Sophos XGS 5580 \u2013 XGS 5580",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-1u-distributed-edge-firewalls?=id0013Z00001qd4Bf",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-FW-SOP-XGS-6500": {
+   "file": "sophos__xgs-6500.png",
+   "w": 850,
+   "h": 610,
+   "sha256": "d3d3158f5f9779f8a995a12e748f31ad83a4f51df42a6746ec705af16bc7bc37",
+   "alt": "Sophos XGS 6500 \u2013 XGS 6500",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-2u-enterprise-campus-edge-firewalls",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-FW-SOP-XGS-7500": {
+   "file": "sophos__xgs-7500.png",
+   "w": 850,
+   "h": 610,
+   "sha256": "271563449e5d1c639a47542d257f5f11cb57965c99f34551c568e8a4095d592f",
+   "alt": "Sophos XGS 7500 \u2013 XGS 7500",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-2u-enterprise-campus-edge-firewalls",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-FW-SOP-XGS-8500": {
+   "file": "sophos__xgs-8500.png",
+   "w": 850,
+   "h": 610,
+   "sha256": "35cf76c21ebe0866510d852849c7cc2d5f5cc1f1224c8a30080ee9c31d9eeb29",
+   "alt": "Sophos XGS 8500 \u2013 XGS 8500",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-2u-enterprise-campus-edge-firewalls",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-FW-SOP-XGS-88": {
+   "file": "sophos__xgs-88.png",
+   "w": 425,
+   "h": 305,
+   "sha256": "0795f8c0c8dc72ec4795d1023c77ab2e5d1e01cd9a0808826014d75be88b166b",
+   "alt": "Sophos XGS 88 \u2013 XGS 88",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-smb-branch-office-firewalls",
+   "flags": [
+    "low_resolution"
+   ],
+   "publish": true
+  },
+  "SRTS-FW-SOP-XGS-88W": {
+   "file": "sophos__xgs-88w.png",
+   "w": 425,
+   "h": 305,
+   "sha256": "30911b1c889e0fe881196b34b2e99f8edddfda21fd815d0bc28269a73015b583",
+   "alt": "Sophos XGS 88w \u2013 XGS 88w",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-smb-branch-office-firewalls",
+   "flags": [
+    "low_resolution"
+   ],
+   "publish": true
+  },
+  "SRTS-RG-MIK-RB4011IGS-RM": {
+   "file": "mikrotik__rb4011igs-rm.webp",
+   "w": 768,
+   "h": 478,
+   "sha256": "b072a43f765940f4bd1ae76054d8819932a88206e35a6854544e732c03e7b329",
+   "alt": "MikroTik RB4011iGS+RM \u2013 RB4011iGS+RM",
+   "source_kind": "manufacturer",
+   "source_page": "https://mikrotik.com/product/rb4011igs_rm",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-RG-MIK-RB5009UG-S-IN": {
+   "file": "mikrotik__rb5009ug-s-in.webp",
+   "w": 768,
+   "h": 483,
+   "sha256": "c4d758fb646ce16e832dae6bcd590bebb05aa8243aa8ed8632111338fc35d438",
+   "alt": "MikroTik RB5009UG+S+IN \u2013 RB5009UG+S+IN",
+   "source_kind": "manufacturer",
+   "source_page": "https://mikrotik.com/product/rb5009ug_s_in",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-RG-MIK-RB5009UPR-S-IN": {
+   "file": "mikrotik__rb5009upr-s-in.webp",
+   "w": 1600,
+   "h": 1600,
+   "sha256": "85b77002b7adb6e008572414976465eab33fa465dbe2721f2de96b6a36d22d0a",
+   "alt": "MikroTik RB5009UPr+S+IN \u2013 RB5009UPr+S+IN",
+   "source_kind": "third_party",
+   "source_page": "https://iconicitstore.com/product/mikrotik-rb5009uprsin-1-4ghz-1gb-7xgb-1x2-5gb-1xsfp-router/",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-RG-MIK-RB760IGS": {
+   "file": "mikrotik__rb760igs.webp",
+   "w": 768,
+   "h": 478,
+   "sha256": "4985b1437bfe27faa55af17fbe873bb30a5e2a01a607e0fb80004487a8518a03",
+   "alt": "MikroTik RB760iGS \u2013 RB760iGS",
+   "source_kind": "manufacturer",
+   "source_page": "https://mikrotik.com/product/hex_s",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-RG-TEL-RUT906": {
+   "file": "teltonika__rut906.png",
+   "w": 916,
+   "h": 800,
+   "sha256": "a68125431e36c253a1c555039a8f54720629f2242dc61eceec9693bf07eaf9d2",
+   "alt": "Teltonika RUT906 \u2013 RUT906",
+   "source_kind": "third_party",
+   "source_page": "https://www.omg.de/wlan/access-points/teltonika-rut906-industrial-cellular-4g-lte-router/a-29666",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-RG-TEL-RUT956": {
+   "file": "teltonika__rut956.png",
+   "w": 600,
+   "h": 600,
+   "sha256": "e58852c3b058ae847826fd7fdbd5f655baf85b29591659a6103f73cc795d8a07",
+   "alt": "Teltonika RUT956 \u2013 RUT956",
+   "source_kind": "third_party",
+   "source_page": "https://net2world.se/teltonika-rut956-gsm-3g-4g-router-dual-sim-4g-upp-till-150-mbps-svart",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-RG-TEL-RUTX11": {
+   "file": "teltonika__rutx11.webp",
+   "w": 1200,
+   "h": 1200,
+   "sha256": "0a72ee5b6780ce1d607f915ead0230e83fd39e3c060e2b8d7758b85fc29cc2ac",
+   "alt": "Teltonika RUTX11 \u2013 RUTX11",
+   "source_kind": "third_party",
+   "source_page": "https://www.secomp.nl/nl/item/teltonika-rutx11-industriele-lte-4g-router/21222212",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-RG-TEL-RUTX50": {
+   "file": "teltonika__rutx50.avif",
+   "w": 1200,
+   "h": 1200,
+   "sha256": "83ad3e507eaeb655533448ef34e5d7d7ac4ff4961b7508e26df449d05206776a",
+   "alt": "Teltonika RUTX50 \u2013 RUTX50",
+   "source_kind": "third_party",
+   "source_page": "https://riverplus.com/products/teltonika-rutx50",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-RG-TP--006": {
+   "file": "tp-link-omada__er605.jpg",
+   "w": 1000,
+   "h": 1000,
+   "sha256": "9c997f65e0ec4aadf7d316586861f9a3e94d5dfe3d208cc394831ea73b6efa7e",
+   "alt": "TP-Link Omada ER605 \u2013 ER605",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/business-networking/omada-router-wired-router/er605/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-RG-TPL-ER707-M2": {
+   "file": "tp-link-omada__er707-m2.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "8f260809059ae5bdbadbc05fbbd59b9b947d5effef6e1a2f262efabcfdf551f3",
+   "alt": "TP-Link Omada ER707-M2 \u2013 ER707-M2",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.tp-link.com/tw/business-networking/all-omada-router/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-RG-TPL-ER7206": {
+   "file": "tp-link-omada__er7206.jpg",
+   "w": 1000,
+   "h": 1000,
+   "sha256": "d678a33a15d0cd81f8b83dd5557abea4404939925b2a802d2a608ee011102543",
+   "alt": "TP-Link Omada ER7206 \u2013 ER7206",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/business-networking/omada-router-wired-router/er7206/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-RG-TPL-ER7212PC": {
+   "file": "tp-link-omada__er7212pc.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "6aba225676b51591d09be7384d6e2df83defdc0c4471981dad655f83626a23bf",
+   "alt": "TP-Link Omada ER7212PC \u2013 ER7212PC",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-RG-TPL-ER8411": {
+   "file": "tp-link-omada__er8411.jpg",
+   "w": 1000,
+   "h": 1000,
+   "sha256": "c1e166f5e84caa28f580961b62bd3319edaa362ba5b302d60d51f157757f5837",
+   "alt": "TP-Link Omada ER8411 \u2013 ER8411",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/business-networking/omada-router-wired-router/er8411/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-RG-UBI-001": {
+   "file": "ubiquiti__udm-pro-max.png",
+   "w": 1400,
+   "h": 880,
+   "sha256": "a0cee8dbaaee2baf92d9308d811a9fc7daa7f86369e21095fd2c5cb45957b93e",
+   "alt": "Ubiquiti UniFi Dream Machine Pro Max \u2013 UDM-Pro-Max",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/category/cloud-gateways-large-scale/products/udm-pro-max",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-RG-UBI-002": {
+   "file": "ubiquiti__udm-pro.png",
+   "w": 1400,
+   "h": 880,
+   "sha256": "9cf14f2434d44a70dbbc475712ae27b1f6502de3d6129eabca640456abe6c257",
+   "alt": "Ubiquiti UniFi Dream Machine Pro \u2013 UDM-Pro",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/category/cloud-gateways-large-scale/products/udm-pro",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-RG-UBI-003": {
+   "file": "ubiquiti__udm-se.png",
+   "w": 2949,
+   "h": 2999,
+   "sha256": "9121559f86f058ea486742b449eac9168195894bb28e12263665f47c440f8d73",
+   "alt": "Ubiquiti UniFi Dream Machine Special Edition (180W) \u2013 UDM-SE",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/category/all-cloud-gateways/products/udm-se",
+   "flags": [
+    "3d_viewer_poster_ check_front_angle"
+   ],
+   "publish": true
+  },
+  "SRTS-RG-UBI-004": {
+   "file": "ubiquiti__ucg-ultra.png",
+   "w": 3000,
+   "h": 3000,
+   "sha256": "d7f64965d7149614a0a0c975d19af7cdafb926c7f8cb15f7f2f4e9507b0fad75",
+   "alt": "Ubiquiti UniFi Cloud Gateway Ultra \u2013 UCG-Ultra",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/category/cloud-gateways-compact/products/ucg-ultra",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-RG-UBI-005": {
+   "file": "ubiquiti__udm.png",
+   "w": 1400,
+   "h": 1040,
+   "sha256": "7e7d06d494310834641d2024677a931b7eeba92d84e8785c7149fa3e9dc0908f",
+   "alt": "Ubiquiti UniFi Dream Machine \u2013 UDM",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/udm",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SV-DEL-001": {
+   "file": "dell__poweredge-t160.png",
+   "w": 497,
+   "h": 402,
+   "sha256": "1c36da3d351eb2994cc6cee2b285c65f975b26e2d40d8099df24647aba7bcbfa",
+   "alt": "Dell PowerEdge T160 Tower Server \u2013 PowerEdge T160",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.dell.com/en-in/shop/ipovw/poweredge-t160",
+   "flags": [
+    "low_resolution"
+   ],
+   "publish": true
+  },
+  "SRTS-SV-DEL-002": {
+   "file": "dell__poweredge-r260.png",
+   "w": 685,
+   "h": 350,
+   "sha256": "c9aa0462c30f60284d09a596dd687551054f5227d9b2dc4da5bae7b78f04757e",
+   "alt": "Dell PowerEdge R260 Rack Server \u2013 PowerEdge R260",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.dell.com/en-in/shop/ipovw/poweredge-r260",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1200-16P-2G": {
+   "file": "cisco__c1200-16p-2g.jpg",
+   "w": 1500,
+   "h": 1200,
+   "sha256": "f3c5f24305fcd17fbd04bf0ee1a2bb7f9ab61749d6cb272f837544c81fa00617",
+   "alt": "Cisco Catalyst C1200-16P-2G \u2013 C1200-16P-2G",
+   "source_kind": "third_party",
+   "source_page": "https://www.senetic.it/product/C1200-16P-2G",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1200-16T-2G": {
+   "file": "cisco__c1200-16t-2g.jpg",
+   "w": 2600,
+   "h": 2600,
+   "sha256": "4fa38bf136c0a4246ae4d14920be0c3b2c2208ebba59fe4c040357339ae00e43",
+   "alt": "Cisco Catalyst C1200-16T-2G \u2013 C1200-16T-2G",
+   "source_kind": "third_party",
+   "source_page": "https://www.sys2u.online/P20241104-153702_Catalyst-C1200-16T-2G-Catalyst-1200-16-port-GE-2x1G-SFP-Rack-mountable.html",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1200-24FP-4G": {
+   "file": "cisco__c1200-24fp-4g.jpg",
+   "w": 900,
+   "h": 900,
+   "sha256": "208ea87f6c120f3e77d021058776e14c06a84bd98c23319529d7cdea51d4dadd",
+   "alt": "Cisco Catalyst C1200-24FP-4G \u2013 C1200-24FP-4G",
+   "source_kind": "third_party",
+   "source_page": "https://www.rackfinity.com/cisco-catalyst-c1200-24fp-4g-ethernet-switch/",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1200-24FP-4X": {
+   "file": "cisco__c1200-24fp-4x.png",
+   "w": 700,
+   "h": 700,
+   "sha256": "a7ad873123756293c590358129bf2201cd0f281532ac2cbe30f1fed05264c8b4",
+   "alt": "Cisco Catalyst C1200-24FP-4X \u2013 C1200-24FP-4X",
+   "source_kind": "third_party",
+   "source_page": "https://itk.co.th/network-switch/cisco-catalyst/cisco-catalyst-1200-switch-series/c1200-24fp-4x",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1200-24P-4G": {
+   "file": "cisco__c1200-24p-4g.jpg",
+   "w": 600,
+   "h": 590,
+   "sha256": "0c7d7db56c06ed0130212c6044297d341a3d730bbbed4efc1c193dacf8751675",
+   "alt": "Cisco Catalyst C1200-24P-4G \u2013 C1200-24P-4G",
+   "source_kind": "third_party",
+   "source_page": "https://www.opticaltransceiver-module.com/sale-52163544-c1200-24p-4g-cisco-c1200-24p-4g-24x-10-100-1000-poe-ports-with-195w-power-budget-4x-gigabit-sfp-rack.html",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1200-24P-4X": {
+   "file": "cisco__c1200-24p-4x.jpg",
+   "w": 600,
+   "h": 480,
+   "sha256": "24339acaf753a42734b9b31572ca6ac7ff4504193dd479ad0af35acda136d97a",
+   "alt": "Cisco Catalyst C1200-24P-4X \u2013 C1200-24P-4X",
+   "source_kind": "third_party",
+   "source_page": "https://intercompras.com/p/switch-cisco-c1200-24p-4x-gigabit-ethernet-puertos-poe-puertos-sfp-394119",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1200-24T-4G": {
+   "file": "cisco__c1200-24t-4g.jpg",
+   "w": 700,
+   "h": 700,
+   "sha256": "74242ff741b5726ba8390ddb6baaebd8c587592798871f61dfbee162e7700b6c",
+   "alt": "Cisco Catalyst C1200-24T-4G \u2013 C1200-24T-4G",
+   "source_kind": "third_party",
+   "source_page": "https://www.kai-com.com/product/47181-58982/switch-cisco-catalyst-1200-series-24g4sfpc1200-24t-4g",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1200-24T-4X": {
+   "file": "cisco__c1200-24t-4x.jpg",
+   "w": 1280,
+   "h": 720,
+   "sha256": "96b640b4516b3cbfdaca19c1983b0d92b093bf5981c4bb82e81033ab67d3bf38",
+   "alt": "Cisco Catalyst C1200-24T-4X \u2013 C1200-24T-4X",
+   "source_kind": "third_party",
+   "source_page": "https://viettuans.vn/switch-cisco-c1200-24t-4x",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1200-48P-4G": {
+   "file": "cisco__c1200-48p-4g.avif",
+   "w": 980,
+   "h": 980,
+   "sha256": "6eb66ad47c73cec88682f90553d1bc3c2a184d5ce915ec7e5d8a13425952dba8",
+   "alt": "Cisco Catalyst C1200-48P-4G \u2013 C1200-48P-4G",
+   "source_kind": "third_party",
+   "source_page": "https://wisdomcloud-switch.en.made-in-china.com/product/exqpSsBjLirW/China-C1200-48p-4G-Catalyst-1200-48-Port-Ge-Poe-4X1g-SFP-C1200-48p-4G.html",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1200-48P-4X": {
+   "file": "cisco__c1200-48p-4x.jpg",
+   "w": 570,
+   "h": 500,
+   "sha256": "1632ddf5ae5976865ee8859e5620c51522669f5f83fc13e68eb3f9c18de20e26",
+   "alt": "Cisco Catalyst C1200-48P-4X \u2013 C1200-48P-4X",
+   "source_kind": "third_party",
+   "source_page": "https://www.onlineshop.cz/wifi-routery/cisco-catalyst-c1200-48p-4x-1165218P.html",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1200-48T-4X": {
+   "file": "cisco__c1200-48t-4x.avif",
+   "w": 1500,
+   "h": 1500,
+   "sha256": "c922c812f00c6c20f3a21e9a7828d61c6b63bdbba518a4932ef7d3b0e7c288e1",
+   "alt": "Cisco Catalyst C1200-48T-4X \u2013 C1200-48T-4X",
+   "source_kind": "third_party",
+   "source_page": "https://network-switch.com/products/cisco-c1200-48t-4x",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1200-8FP-2G": {
+   "file": "cisco__c1200-8fp-2g.jpg",
+   "w": 800,
+   "h": 597,
+   "sha256": "e898ecfcb3e802ba9d36a8d6abc48333f9d2ec4553d15dbb68a589237018b276",
+   "alt": "Cisco Catalyst C1200-8FP-2G \u2013 C1200-8FP-2G",
+   "source_kind": "third_party",
+   "source_page": "https://staphone.com.vn/bo-chia-mang-switch-router/switch-cisco-c1200-8fp-2g",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1200-8P-E-2G": {
+   "file": "cisco__c1200-8p-e-2g.jpg",
+   "w": 2597,
+   "h": 2597,
+   "sha256": "edec219e80a21d1584b008f4aad9c08cbbb11e254c178b22eedc8faa4e4991da",
+   "alt": "Cisco Catalyst C1200-8P-E-2G \u2013 C1200-8P-E-2G",
+   "source_kind": "third_party",
+   "source_page": "https://www.sys2u.online/P20241104-150858_Catalyst-C1200-8P-E-2G-Catalyst-1200-8-port-GE-PoE-Ext-PSExternal-Power-Supply-2x1G-Combo-8-Port-PoE-Power-Budget-67-W-Rack-mountable.html",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1200-8T-D": {
+   "file": "cisco__c1200-8t-d.jpg",
+   "w": 1500,
+   "h": 1500,
+   "sha256": "1540c4a424dd0447f8e96b5f70c72839f5a381db044bd36fc1ab98d5db0b206c",
+   "alt": "Cisco Catalyst C1200-8T-D \u2013 C1200-8T-D",
+   "source_kind": "third_party",
+   "source_page": "https://m.rftown.com/product/cisco-c1200-8t-d-%EB%8D%B0%EC%8A%A4%ED%81%AC%ED%83%91-8%ED%8F%AC%ED%8A%B8-%EA%B8%B0%EA%B0%80-%EC%8A%A4%EC%9C%84%EC%B9%98/13842/",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1200-8T-E-2G": {
+   "file": "cisco__c1200-8t-e-2g.jpg",
+   "w": 1024,
+   "h": 1024,
+   "sha256": "9e00f1033099c7c4dfb1b5a298c9788c2f3008530c15c10724ae48fc5f6bdbd4",
+   "alt": "Cisco Catalyst C1200-8T-E-2G \u2013 C1200-8T-E-2G",
+   "source_kind": "third_party",
+   "source_page": "https://shopee.co.id/CISCO-Catalyst-1200-Smart-Managed-Switch-8-port-GE-Ext-PS-2x1G-Combo-C1200-8T-E-2G--i.123724375.42224410013",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300-12XS": {
+   "file": "cisco__c1300-12xs.jpg",
+   "w": 2600,
+   "h": 2600,
+   "sha256": "0da80c6c1679af0c5c25ebbc30c62a91cabba8c582026a92f5b76b19ab55626f",
+   "alt": "Cisco Catalyst C1300-12XS \u2013 C1300-12XS",
+   "source_kind": "third_party",
+   "source_page": "https://www.sys2u.online/P20241111-112448_Catalyst-C1300-12XS-10-port-SFP%2B-2x10G-Combo-RJ-45-SFP%2B-1xGE-OOB-Manage-port-1xFan-Rack-mountable.html",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300-16FP-2G": {
+   "file": "cisco__c1300-16fp-2g.png",
+   "w": 1024,
+   "h": 1024,
+   "sha256": "8281e0342c1feecab5cc9820193d4cca696a21a584a4154e1d494485b04a751f",
+   "alt": "Cisco Catalyst C1300-16FP-2G \u2013 C1300-16FP-2G",
+   "source_kind": "third_party",
+   "source_page": "https://www.mwave.com.au/product/cisco-catalyst-c130016fp2g-ethernet-switch-with-2x-1g-sfp-ac82349",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300-16P-2G": {
+   "file": "cisco__c1300-16p-2g.jpg",
+   "w": 2628,
+   "h": 2628,
+   "sha256": "d3fe3131db93c54d46bdfef216b58576bbb50ddc04710e42f0623efbf0aaf9f2",
+   "alt": "Cisco Catalyst C1300-16P-2G \u2013 C1300-16P-2G",
+   "source_kind": "third_party",
+   "source_page": "https://www.sys2u.online/P20241111-105537_Catalyst-C1300-16P-2G-16-port-GE-2x1G-SFP-16-Port-PoE-Power-Budget-120-W-Rack-mountable.html",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300-16P-4X": {
+   "file": "cisco__c1300-16p-4x.jpg",
+   "w": 1500,
+   "h": 1200,
+   "sha256": "42da8382e75ddb0ee58aabf8b23f23c3aed06402057b177cf68f2f3ad5e2d6f3",
+   "alt": "Cisco Catalyst C1300-16P-4X \u2013 C1300-16P-4X",
+   "source_kind": "third_party",
+   "source_page": "https://www.senetic.it/product/C1300-16P-4X",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300-16T-2G": {
+   "file": "cisco__c1300-16t-2g.jpg",
+   "w": 800,
+   "h": 600,
+   "sha256": "baa190399bbb905932da1fe87726edbdf87cc256fcea20a2d866055322d439ef",
+   "alt": "Cisco Catalyst C1300-16T-2G \u2013 C1300-16T-2G",
+   "source_kind": "third_party",
+   "source_page": "https://www.inmac-wstore.com/cisco-catalyst-switch-non-manageable-c1300-16t-2g/p7343590.htm",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300-16XTS": {
+   "file": "cisco__c1300-16xts.webp",
+   "w": 801,
+   "h": 451,
+   "sha256": "755ded4c979b429f042a1578122db9f99e5b03923aa600ae32582b49a46ddef7",
+   "alt": "Cisco Catalyst C1300-16XTS \u2013 C1300-16XTS",
+   "source_kind": "third_party",
+   "source_page": "https://www.senetic.it/product/C1300-16XTS",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300-24FP-4G": {
+   "file": "cisco__c1300-24fp-4g.jpg",
+   "w": 2708,
+   "h": 2708,
+   "sha256": "d2d6650d2f7d469fb7b8756b2a9c539372df733d697300d9431631896939e9ca",
+   "alt": "Cisco Catalyst C1300-24FP-4G \u2013 C1300-24FP-4G",
+   "source_kind": "third_party",
+   "source_page": "https://www.sys2u.online/P20241111-110343_Catalyst-C1300-24FP-4G-24-port-GE-Full-PoE-4x1G-SFP-PoE-Power-Budget-375-W-1xFan-Rack-mountable.html",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300-24FP-4X": {
+   "file": "cisco__c1300-24fp-4x.jpg",
+   "w": 1000,
+   "h": 750,
+   "sha256": "96d0bc86ced4e2f5074ee9b06048dc78198a5c76887223514e65449e8a25b052",
+   "alt": "Cisco Catalyst C1300-24FP-4X \u2013 C1300-24FP-4X",
+   "source_kind": "third_party",
+   "source_page": "https://www.routershop.nl/p/cisco-catalyst-c1300-24fp-4x-24-poorts-managed-poe-switch-4x-sfp-83887",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300-24MGP-4X": {
+   "file": "cisco__c1300-24mgp-4x.png",
+   "w": 1000,
+   "h": 1000,
+   "sha256": "03fd441c8aa25900bb873722f262dff00cfc0a7218aba657f7ccdb74afe72390",
+   "alt": "Cisco Catalyst C1300-24MGP-4X \u2013 C1300-24MGP-4X",
+   "source_kind": "third_party",
+   "source_page": "https://www.rebuyit.in/product/930/cisco-catalyst-c1300-24mgp-4x-24-port-multigigabit-poe-switch-with-4-10g-sfp-uplink-ports-managed-layer-3-switch?srsltid=AfmBOoqdkFTWIXIhIG6ZYaumfVF0gsj6E_7VpwsWatJqdQTPdpXqd4T5",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300-24P-4G": {
+   "file": "cisco__c1300-24p-4g.jpg",
+   "w": 1000,
+   "h": 750,
+   "sha256": "89d71172d80cf907128f581a6eb85c8f44c67da765c8bf7c930433a0f4634824",
+   "alt": "Cisco Catalyst C1300-24P-4G \u2013 C1300-24P-4G",
+   "source_kind": "third_party",
+   "source_page": "https://www.routershop.nl/p/cisco-catalyst-c1300-24p-4g-24-poorts-managed-poe-switch-4x-sfp-83888",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300-24P-4X": {
+   "file": "cisco__c1300-24p-4x.jpg",
+   "w": 800,
+   "h": 800,
+   "sha256": "09cc9c1429466a12d65bcac55ee5d2db409dfaee5e3162656ae2576242824d8b",
+   "alt": "Cisco Catalyst C1300-24P-4X \u2013 C1300-24P-4X",
+   "source_kind": "third_party",
+   "source_page": "https://viettuans.vn/switch-cisco-c1300-24p-4x",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300-24T-4G": {
+   "file": "cisco__c1300-24t-4g.png",
+   "w": 600,
+   "h": 600,
+   "sha256": "6da5e2bb1641e9f6c7e45fc33086ad577254de60fc6bc81288ec51ef310af165",
+   "alt": "Cisco Catalyst C1300-24T-4G \u2013 C1300-24T-4G",
+   "source_kind": "third_party",
+   "source_page": "https://www.tnc.com.vn/switch-cisco-28-port-gigabit-4sfp-c1300-24t-4g.html",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300-24T-4X": {
+   "file": "cisco__c1300-24t-4x.jpg",
+   "w": 1000,
+   "h": 600,
+   "sha256": "ea9e8583d34bcd743c2e75dec7e4815b845fbd6030b4d6418f80d8e97e859e1d",
+   "alt": "Cisco Catalyst C1300-24T-4X \u2013 C1300-24T-4X",
+   "source_kind": "third_party",
+   "source_page": "https://www.i4wifi.cz/cs/322236-cisco-catalyst-c1300-24t-4x",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300-24XS": {
+   "file": "cisco__c1300-24xs.jpg",
+   "w": 2696,
+   "h": 2696,
+   "sha256": "c7b05cc0af635c34ef3ef936bc59d8dc671076bf8eb392266733a91be5cc416d",
+   "alt": "Cisco Catalyst C1300-24XS \u2013 C1300-24XS",
+   "source_kind": "third_party",
+   "source_page": "https://www.sys2u.online/P20241111-112824_Catalyst-C1300-24XS-20-port-SFP%2B-4x10G-Combo-RJ-45-SFP%2B-1xGE-OOB-Manage-port-1xFan-Rack-mountable.html",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300-24XT": {
+   "file": "cisco__c1300-24xt.jpg",
+   "w": 2716,
+   "h": 2716,
+   "sha256": "84b0390f2f739ea36c0a6f1b8eafa7e0adf1bad4101ab5099793944121895787",
+   "alt": "Cisco Catalyst C1300-24XT \u2013 C1300-24XT",
+   "source_kind": "third_party",
+   "source_page": "https://www.sys2u.online/P20241111-113851_Catalyst-C1300-24XT-20-port-10GE%2C-4x10G-Combo-%28RJ-45-%2B-SFP%2B%29%2C-1xGE-OOB-Manage-port-1xFan%2C-Rack-mountable.html",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300-24XTS": {
+   "file": "cisco__c1300-24xts.jpg",
+   "w": 2687,
+   "h": 2687,
+   "sha256": "e948ff1274e2f0ecbb3c7897bb018fb023528ea2a5a4df71f896c89af6e8cc82",
+   "alt": "Cisco Catalyst C1300-24XTS \u2013 C1300-24XTS",
+   "source_kind": "third_party",
+   "source_page": "https://www.sys2u.online/P20241111-114223_Catalyst-C1300-24XTS-12-port-10GE-12-port-SFP%2B-1xGE-OOB-Manage-port-1xFan-Rack-mountable.html",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300-48FP-4G": {
+   "file": "cisco__c1300-48fp-4g.webp",
+   "w": 2000,
+   "h": 2000,
+   "sha256": "d579ca42ef9aee820a3758ca2a372d6ecbc979396a4ea789921d4d955669766b",
+   "alt": "Cisco Catalyst C1300-48FP-4G \u2013 C1300-48FP-4G",
+   "source_kind": "third_party",
+   "source_page": "https://www.aimgroup.co.th/product/65091-72041/c1300-48fp-4g",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300-48FP-4X": {
+   "file": "cisco__c1300-48fp-4x.jpg",
+   "w": 2500,
+   "h": 1313,
+   "sha256": "0a3dda111e589e1bd1e82620b8fa3779becf7edca414bacbede9c1be45b0ad6c",
+   "alt": "Cisco Catalyst C1300-48FP-4X \u2013 C1300-48FP-4X",
+   "source_kind": "third_party",
+   "source_page": "https://www.bhphotovideo.com/c/product/1833415-REG/cisco_c1300_48fp_4x_48_port_ge_full.html",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300-48MGP-4X": {
+   "file": "cisco__c1300-48mgp-4x.jpg",
+   "w": 1000,
+   "h": 750,
+   "sha256": "5516d5020b2af2258db94c55d063d4e8d129ea35dbae3a9701e0b01f76d3ba82",
+   "alt": "Cisco Catalyst C1300-48MGP-4X \u2013 C1300-48MGP-4X",
+   "source_kind": "third_party",
+   "source_page": "https://www.routershop.nl/p/cisco-catalyst-c1300-48mgp-4x-48-poorts-managed-l3-poe-switch-sfp-84773",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300-48P-4G": {
+   "file": "cisco__c1300-48p-4g.webp",
+   "w": 894,
+   "h": 894,
+   "sha256": "9a403121304f7c5110318e2a20ed2cd758b9a2c736ff38933ae2fd815066ecb0",
+   "alt": "Cisco Catalyst C1300-48P-4G \u2013 C1300-48P-4G",
+   "source_kind": "third_party",
+   "source_page": "https://www.fourserv.com.br/switch-cisco-catalyst-c1300-48p-4g-48-portas-gigabit-poe-370w-4x-sfp-layer-3-gerenciav/p",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300-48P-4X": {
+   "file": "cisco__c1300-48p-4x.jpg",
+   "w": 1080,
+   "h": 1080,
+   "sha256": "597817c7d23ecf070cc0a318853295d44a8d4881677626e826939c185a9b7f0a",
+   "alt": "Cisco Catalyst C1300-48P-4X \u2013 C1300-48P-4X",
+   "source_kind": "third_party",
+   "source_page": "https://www.networktigers.com/products/c1300-48p-4x-cisco-switch",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300-48T-4G": {
+   "file": "cisco__c1300-48t-4g.jpg",
+   "w": 500,
+   "h": 500,
+   "sha256": "1160aab6b668246e90f4ab479a8f1c7c391c81b663b78e5157e32c38c05b9d54",
+   "alt": "Cisco Catalyst C1300-48T-4G \u2013 C1300-48T-4G",
+   "source_kind": "third_party",
+   "source_page": "https://www.bhphotovideo.com/c/product/1833419-REG/cisco_c1300_48t_4g_48_port_ge_4x1g.html",
+   "flags": [
+    "low_resolution",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300-48T-4X": {
+   "file": "cisco__c1300-48t-4x.webp",
+   "w": 900,
+   "h": 900,
+   "sha256": "f9b190a9582d88e8b4744c04817ee1807ac65db2939e34fc8f054a7f222955c3",
+   "alt": "Cisco Catalyst C1300-48T-4X \u2013 C1300-48T-4X",
+   "source_kind": "third_party",
+   "source_page": "https://www.bestbuy.com/product/cisco-consumer-products-cisco-catalyst-c1300-48t-4x-ethernet-switch-48-ports-manageable-10-gigabit-ethernet-10-100-1000base-t-10gbase-x-unknown/J3ZKL37P3R",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300-8FP-2G": {
+   "file": "cisco__c1300-8fp-2g.jpg",
+   "w": 3000,
+   "h": 2400,
+   "sha256": "848fb85a7e7090bbe11c8d2cea12f3256b3724a321a278078b61a51f266a833d",
+   "alt": "Cisco Catalyst C1300-8FP-2G \u2013 C1300-8FP-2G",
+   "source_kind": "third_party",
+   "source_page": "https://www.dustin.be/nl/netwerk-switches/cisco/cisco-catalyst-1300-switch-art-c1300-8fp-2g-rf-num-179652197/",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300-8MGP-2X": {
+   "file": "cisco__c1300-8mgp-2x.jpg",
+   "w": 784,
+   "h": 477,
+   "sha256": "9641577f4d0ba58ab22c00c8afaef3776e904fe9b2b6eafb54b4530477d82b29",
+   "alt": "Cisco Catalyst C1300-8MGP-2X \u2013 C1300-8MGP-2X",
+   "source_kind": "third_party",
+   "source_page": "https://www.cdw.ca/product/cisco-catalyst-1300-8mgp-2x-switch-8-ports-managed-rack-mountable/7986310",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300-8P-E-2G": {
+   "file": "cisco__c1300-8p-e-2g.jpg",
+   "w": 1600,
+   "h": 1600,
+   "sha256": "59cb9433efd52bd471129ba25240f0c60ed84fa694224970771810e314fe9135",
+   "alt": "Cisco Catalyst C1300-8P-E-2G \u2013 C1300-8P-E-2G",
+   "source_kind": "third_party",
+   "source_page": "https://www.pbtech.com/product/NETCIS1300802/Cisco-Catalyst-1300-Switch-8-port-GE-PoE-Ext-PS-2x",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300-8T-E-2G": {
+   "file": "cisco__c1300-8t-e-2g.jpg",
+   "w": 800,
+   "h": 506,
+   "sha256": "97569507e73c9792439373c9dba3351b36195493e2a2a806428708d6c825672f",
+   "alt": "Cisco Catalyst C1300-8T-E-2G \u2013 C1300-8T-E-2G",
+   "source_kind": "third_party",
+   "source_page": "https://staphone.com.vn/bo-chia-mang-switch-router/switch-cisco-c1300-8t-e-2g",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300X-10NU-2X": {
+   "file": "cisco__c1300x-10nu-2x.png",
+   "w": 720,
+   "h": 405,
+   "sha256": "b37db0563b26d806158c4e9e39c13062999755a3229557215668d7c4b6661ffb",
+   "alt": "Cisco Catalyst C1300X-10NU-2X \u2013 C1300X-10NU-2X",
+   "source_kind": "third_party",
+   "source_page": "https://delkom.pl/p/switch-cisco-c1300x-10nu-2x-10-port-5g-mgig-poe-385w-2x25gb-sfp28-188289",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300X-24MU-4X": {
+   "file": "cisco__c1300x-24mu-4x.jpg",
+   "w": 960,
+   "h": 720,
+   "sha256": "aafa43c7ca4174bc2493d2c352d5fbfbc2938dfc9cb65b77844484f5ef062ee5",
+   "alt": "Cisco Catalyst C1300X-24MU-4X \u2013 C1300X-24MU-4X",
+   "source_kind": "third_party",
+   "source_page": "https://www.ebay.com/itm/336496496373",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300X-24NGU-4X": {
+   "file": "cisco__c1300x-24ngu-4x.jpg",
+   "w": 800,
+   "h": 490,
+   "sha256": "88f3fc001b2f0254b707e52891a1d5764a2756295227826ea7674679eccc8649",
+   "alt": "Cisco Catalyst C1300X-24NGU-4X \u2013 C1300X-24NGU-4X",
+   "source_kind": "third_party",
+   "source_page": "https://cnttshop.vn/switch-cisco-c1300x-24ngu-4x-16-x-1g-poe-8-x-5g-poe-4-x-10g-sfp28",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300X-24P-4X": {
+   "file": "cisco__c1300x-24p-4x.png",
+   "w": 720,
+   "h": 405,
+   "sha256": "466929f3d5fa54ed437a3a8b7ac2b608d4eba60d75810471cdb5946995a4f2b7",
+   "alt": "Cisco Catalyst C1300X-24P-4X \u2013 C1300X-24P-4X",
+   "source_kind": "third_party",
+   "source_page": "https://delkom.pl/p/switch-cisco-c1300x-24p-4x-24-port-ge-poe-385w-4x25gb-sfp28-188287",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C1300X-48T-4X": {
+   "file": "cisco__c1300x-48t-4x.jpg",
+   "w": 784,
+   "h": 477,
+   "sha256": "2152967f270da4c3d9807ee1301052414a5a3e288252c64d14916a85ebbe4016",
+   "alt": "Cisco Catalyst C1300X-48T-4X \u2013 C1300X-48T-4X",
+   "source_kind": "third_party",
+   "source_page": "https://www.cdw.com/product/cisco-catalyst-1300x-48t-4x-switch-48-ports-managed-rack-mountable/9031135",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200-24P-A": {
+   "file": "cisco__c9200-24p.jpg",
+   "w": 1200,
+   "h": 675,
+   "sha256": "61f8bf93de946cd993294eda5b513ca00fa70ee3f49c1a62f46c8d75ba0e4a54",
+   "alt": "Cisco Catalyst C9200-24P-A \u2013 C9200-24P-A",
+   "source_kind": "third_party",
+   "source_page": "https://viettuans.vn/switch-cisco-c9200-24p-e-catalyst-9200",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200-24P-E": {
+   "file": "cisco__c9200-24p.jpg",
+   "w": 1200,
+   "h": 675,
+   "sha256": "61f8bf93de946cd993294eda5b513ca00fa70ee3f49c1a62f46c8d75ba0e4a54",
+   "alt": "Cisco Catalyst C9200-24P-E \u2013 C9200-24P-E",
+   "source_kind": "third_party",
+   "source_page": "https://viettuans.vn/switch-cisco-c9200-24p-e-catalyst-9200",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200-24PB-A": {
+   "file": "cisco__c9200-24pb.png",
+   "w": 1600,
+   "h": 1280,
+   "sha256": "e8b059b16ea25b3a4563cdf6c586eb500852265aaef3aa5fe32eabbd54f9bf99",
+   "alt": "Cisco Catalyst C9200-24PB-A \u2013 C9200-24PB-A",
+   "source_kind": "third_party",
+   "source_page": "https://sklep.comel-it.com/en/products/c9200-24pb-a-24x-1ge-rj45-poe-370-740w-opr-network-advantage-warstwa-l3-vrf-cisco-catalyst-9200-switch-20798.html",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200-24T-A": {
+   "file": "cisco__c9200-24t.avif",
+   "w": 3000,
+   "h": 2400,
+   "sha256": "61bd3a13d799a2d82190b9f8013433b7ad282b45634f5d97e3c03219ef04b318",
+   "alt": "Cisco Catalyst C9200-24T-A \u2013 C9200-24T-A",
+   "source_kind": "third_party",
+   "source_page": "https://www.networksrevived.com/product-page/cisco-catalyst-1g-x-24-port-switch-c9200-24t-e",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200-24T-E": {
+   "file": "cisco__c9200-24t.avif",
+   "w": 3000,
+   "h": 2400,
+   "sha256": "61bd3a13d799a2d82190b9f8013433b7ad282b45634f5d97e3c03219ef04b318",
+   "alt": "Cisco Catalyst C9200-24T-E \u2013 C9200-24T-E",
+   "source_kind": "third_party",
+   "source_page": "https://www.networksrevived.com/product-page/cisco-catalyst-1g-x-24-port-switch-c9200-24t-e",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200-48P-A": {
+   "file": "cisco__c9200-48p.jpg",
+   "w": 1600,
+   "h": 1280,
+   "sha256": "2fb032f555063ccb30d9bb77fe6194bd29452c49ef4939550b891953f084d434",
+   "alt": "Cisco Catalyst C9200-48P-A \u2013 C9200-48P-A",
+   "source_kind": "third_party",
+   "source_page": "https://sieciowy.com.pl/pl/products/switch-cisco-catalyst-c9200-48p-e-14983.html",
+   "flags": [
+    "identical_image_bytes_used_for_different_hardware_groups",
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": false,
+   "hold_reason": "Same image bytes appear for different hardware models; held until the OEM confirms the exact photo"
+  },
+  "SRTS-SW-CIS-C9200-48P-E": {
+   "file": "cisco__c9200-48p.jpg",
+   "w": 1600,
+   "h": 1280,
+   "sha256": "2fb032f555063ccb30d9bb77fe6194bd29452c49ef4939550b891953f084d434",
+   "alt": "Cisco Catalyst C9200-48P-E \u2013 C9200-48P-E",
+   "source_kind": "third_party",
+   "source_page": "https://sieciowy.com.pl/pl/products/switch-cisco-catalyst-c9200-48p-e-14983.html",
+   "flags": [
+    "identical_image_bytes_used_for_different_hardware_groups",
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": false,
+   "hold_reason": "Same image bytes appear for different hardware models; held until the OEM confirms the exact photo"
+  },
+  "SRTS-SW-CIS-C9200-48PB-A": {
+   "file": "cisco__c9200-48pb.avif",
+   "w": 1000,
+   "h": 1000,
+   "sha256": "4e1eaf41777273ec3c336c61e2d0872d41044faeaa123cda3efcb7720664c73d",
+   "alt": "Cisco Catalyst C9200-48PB-A \u2013 C9200-48PB-A",
+   "source_kind": "third_party",
+   "source_page": "https://networkwarehouse.co.uk/products/cisco-c9200-48pb-a",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200-48PL-A": {
+   "file": "cisco__c9200-48pl.webp",
+   "w": 900,
+   "h": 600,
+   "sha256": "63460764de418d3c2ec326869baace9962bc0f4872a5068988b6d65a6c21e8ab",
+   "alt": "Cisco Catalyst C9200-48PL-A \u2013 C9200-48PL-A",
+   "source_kind": "third_party",
+   "source_page": "https://fgtechstore.com/product/cisco-catalyst-c9200-48pl/?srsltid=AfmBOorYOZyJXj_OpRKnFJEdmBR9zSuK8L2n09H2___bturM9xdk_f9g",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200-48PL-E": {
+   "file": "cisco__c9200-48pl.webp",
+   "w": 900,
+   "h": 600,
+   "sha256": "63460764de418d3c2ec326869baace9962bc0f4872a5068988b6d65a6c21e8ab",
+   "alt": "Cisco Catalyst C9200-48PL-E \u2013 C9200-48PL-E",
+   "source_kind": "third_party",
+   "source_page": "https://fgtechstore.com/product/cisco-catalyst-c9200-48pl/?srsltid=AfmBOorYOZyJXj_OpRKnFJEdmBR9zSuK8L2n09H2___bturM9xdk_f9g",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200-48PXG-A": {
+   "file": "cisco__c9200-48pxg.webp",
+   "w": 1000,
+   "h": 1000,
+   "sha256": "5b886d6965f62ec87397a30d70a1c9a8951a63789934818c20451b0a5d214505",
+   "alt": "Cisco Catalyst C9200-48PXG-A \u2013 C9200-48PXG-A",
+   "source_kind": "third_party",
+   "source_page": "https://www.rebuyit.in/product/1367/cisco-catalyst-c9200-48pxg-a-switch-48-port-multigigabit-poe-layer-3-access-switch",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200-48PXG-E": {
+   "file": "cisco__c9200-48pxg.webp",
+   "w": 1000,
+   "h": 1000,
+   "sha256": "5b886d6965f62ec87397a30d70a1c9a8951a63789934818c20451b0a5d214505",
+   "alt": "Cisco Catalyst C9200-48PXG-E \u2013 C9200-48PXG-E",
+   "source_kind": "third_party",
+   "source_page": "https://www.rebuyit.in/product/1367/cisco-catalyst-c9200-48pxg-a-switch-48-port-multigigabit-poe-layer-3-access-switch",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200-48T-A": {
+   "file": "cisco__c9200-48t.jpg",
+   "w": 1600,
+   "h": 1280,
+   "sha256": "2fb032f555063ccb30d9bb77fe6194bd29452c49ef4939550b891953f084d434",
+   "alt": "Cisco Catalyst C9200-48T-A \u2013 C9200-48T-A",
+   "source_kind": "third_party",
+   "source_page": "https://sieciowy.com.pl/pl/products/switch-cisco-catalyst-c9200-48t-a-14981.html",
+   "flags": [
+    "identical_image_bytes_used_for_different_hardware_groups",
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": false,
+   "hold_reason": "Same image bytes appear for different hardware models; held until the OEM confirms the exact photo"
+  },
+  "SRTS-SW-CIS-C9200-48T-E": {
+   "file": "cisco__c9200-48t.jpg",
+   "w": 1600,
+   "h": 1280,
+   "sha256": "2fb032f555063ccb30d9bb77fe6194bd29452c49ef4939550b891953f084d434",
+   "alt": "Cisco Catalyst C9200-48T-E \u2013 C9200-48T-E",
+   "source_kind": "third_party",
+   "source_page": "https://sieciowy.com.pl/pl/products/switch-cisco-catalyst-c9200-48t-a-14981.html",
+   "flags": [
+    "identical_image_bytes_used_for_different_hardware_groups",
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": false,
+   "hold_reason": "Same image bytes appear for different hardware models; held until the OEM confirms the exact photo"
+  },
+  "SRTS-SW-CIS-C9200L-24P-4G-A": {
+   "file": "cisco__c9200l-24p-4g.jpg",
+   "w": 720,
+   "h": 474,
+   "sha256": "f132d91c80cc984169faffda4071af426b1007c92dfe0d9b55205cd7f5b3ea06",
+   "alt": "Cisco Catalyst C9200L-24P-4G-A \u2013 C9200L-24P-4G-A",
+   "source_kind": "third_party",
+   "source_page": "https://cnttshop.vn/cisco-c9200l-24p-4g-a",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200L-24P-4G-E": {
+   "file": "cisco__c9200l-24p-4g.jpg",
+   "w": 720,
+   "h": 474,
+   "sha256": "f132d91c80cc984169faffda4071af426b1007c92dfe0d9b55205cd7f5b3ea06",
+   "alt": "Cisco Catalyst C9200L-24P-4G-E \u2013 C9200L-24P-4G-E",
+   "source_kind": "third_party",
+   "source_page": "https://cnttshop.vn/cisco-c9200l-24p-4g-a",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200L-24P-4X-A": {
+   "file": "cisco__c9200l-24p-4x.jpg",
+   "w": 600,
+   "h": 450,
+   "sha256": "a172e619e9be285fe8da6bbf1d829f2e4333a8d2518f37302aa39cc7c1417ab3",
+   "alt": "Cisco Catalyst C9200L-24P-4X-A \u2013 C9200L-24P-4X-A",
+   "source_kind": "third_party",
+   "source_page": "https://www.elektradata.com/en/urun/cisco-catalyst-c9200l-24p-4x-e-24-4-10g-poe-switch/",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200L-24P-4X-E": {
+   "file": "cisco__c9200l-24p-4x.jpg",
+   "w": 600,
+   "h": 450,
+   "sha256": "a172e619e9be285fe8da6bbf1d829f2e4333a8d2518f37302aa39cc7c1417ab3",
+   "alt": "Cisco Catalyst C9200L-24P-4X-E \u2013 C9200L-24P-4X-E",
+   "source_kind": "third_party",
+   "source_page": "https://www.elektradata.com/en/urun/cisco-catalyst-c9200l-24p-4x-e-24-4-10g-poe-switch/",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200L-24PXG-2Y-A": {
+   "file": "cisco__c9200l-24pxg-2y.webp",
+   "w": 1200,
+   "h": 960,
+   "sha256": "a36264d55c1fa7df2c2ec5fc8a4a9c28c65e1309b857e0da0027fb369d43e059",
+   "alt": "Cisco Catalyst C9200L-24PXG-2Y-A \u2013 C9200L-24PXG-2Y-A",
+   "source_kind": "third_party",
+   "source_page": "https://www.serverblink.com/c9200l-24pxg-2y-a-cisco-catalyst-network-switch/",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200L-24PXG-2Y-E": {
+   "file": "cisco__c9200l-24pxg-2y.webp",
+   "w": 1200,
+   "h": 960,
+   "sha256": "a36264d55c1fa7df2c2ec5fc8a4a9c28c65e1309b857e0da0027fb369d43e059",
+   "alt": "Cisco Catalyst C9200L-24PXG-2Y-E \u2013 C9200L-24PXG-2Y-E",
+   "source_kind": "third_party",
+   "source_page": "https://www.serverblink.com/c9200l-24pxg-2y-a-cisco-catalyst-network-switch/",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200L-24PXG-4X-A": {
+   "file": "cisco__c9200l-24pxg-4x.webp",
+   "w": 1200,
+   "h": 960,
+   "sha256": "60d053466890b329264da6fd71c9cebd35a04f2a9671f7a7ae435e9d934430c4",
+   "alt": "Cisco Catalyst C9200L-24PXG-4X-A \u2013 C9200L-24PXG-4X-A",
+   "source_kind": "third_party",
+   "source_page": "https://www.serverblink.com/c9200l-24pxg-4x-1e-cisco-catalyst-network-switch/",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200L-24PXG-4X-E": {
+   "file": "cisco__c9200l-24pxg-4x.webp",
+   "w": 1200,
+   "h": 960,
+   "sha256": "60d053466890b329264da6fd71c9cebd35a04f2a9671f7a7ae435e9d934430c4",
+   "alt": "Cisco Catalyst C9200L-24PXG-4X-E \u2013 C9200L-24PXG-4X-E",
+   "source_kind": "third_party",
+   "source_page": "https://www.serverblink.com/c9200l-24pxg-4x-1e-cisco-catalyst-network-switch/",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200L-24T-4G-A": {
+   "file": "cisco__c9200l-24t-4g.jpg",
+   "w": 800,
+   "h": 600,
+   "sha256": "1e992106e0f6533ffee3695ee3ef5304d8d5739927a3318d7e02c53eed7efe22",
+   "alt": "Cisco Catalyst C9200L-24T-4G-A \u2013 C9200L-24T-4G-A",
+   "source_kind": "third_party",
+   "source_page": "https://www.elektradata.com/urun/cisco-catalyst-c9200l-24t-4g-e-244-port-data-switch/",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200L-24T-4G-E": {
+   "file": "cisco__c9200l-24t-4g.jpg",
+   "w": 800,
+   "h": 600,
+   "sha256": "1e992106e0f6533ffee3695ee3ef5304d8d5739927a3318d7e02c53eed7efe22",
+   "alt": "Cisco Catalyst C9200L-24T-4G-E \u2013 C9200L-24T-4G-E",
+   "source_kind": "third_party",
+   "source_page": "https://www.elektradata.com/urun/cisco-catalyst-c9200l-24t-4g-e-244-port-data-switch/",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200L-24T-4X-A": {
+   "file": "cisco__c9200l-24t-4x.jpg",
+   "w": 1500,
+   "h": 1500,
+   "sha256": "db475e5109a41d34e09621827efda42824012e7e8f410c51b11280e77e392dc1",
+   "alt": "Cisco Catalyst C9200L-24T-4X-A \u2013 C9200L-24T-4X-A",
+   "source_kind": "third_party",
+   "source_page": "https://store.impresscomputers.com/products/cisco-1yr-offering-c9200l-24port-data-1403015",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200L-24T-4X-E": {
+   "file": "cisco__c9200l-24t-4x.jpg",
+   "w": 1500,
+   "h": 1500,
+   "sha256": "db475e5109a41d34e09621827efda42824012e7e8f410c51b11280e77e392dc1",
+   "alt": "Cisco Catalyst C9200L-24T-4X-E \u2013 C9200L-24T-4X-E",
+   "source_kind": "third_party",
+   "source_page": "https://store.impresscomputers.com/products/cisco-1yr-offering-c9200l-24port-data-1403015",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200L-48P-4G-A": {
+   "file": "cisco__c9200l-48p-4g.avif",
+   "w": 4470,
+   "h": 2980,
+   "sha256": "1276b82275061a6177d6b689329a1b20cf214a61691eac970e15df039148ed65",
+   "alt": "Cisco Catalyst C9200L-48P-4G-A \u2013 C9200L-48P-4G-A",
+   "source_kind": "third_party",
+   "source_page": "https://www.ntc-tech.com/products/cisco-catalyst-c9200l-48p-4g-e-poe-48-port-ethernet-network-switch-w-1x-psu",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200L-48P-4G-E": {
+   "file": "cisco__c9200l-48p-4g.avif",
+   "w": 4470,
+   "h": 2980,
+   "sha256": "1276b82275061a6177d6b689329a1b20cf214a61691eac970e15df039148ed65",
+   "alt": "Cisco Catalyst C9200L-48P-4G-E \u2013 C9200L-48P-4G-E",
+   "source_kind": "third_party",
+   "source_page": "https://www.ntc-tech.com/products/cisco-catalyst-c9200l-48p-4g-e-poe-48-port-ethernet-network-switch-w-1x-psu",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200L-48P-4X-A": {
+   "file": "cisco__c9200l-48p-4x.jpg",
+   "w": 1600,
+   "h": 1280,
+   "sha256": "21611fd1cec40e86d7ca0f9d17ed34835e033eaef2f6e673fb75eb755317b490",
+   "alt": "Cisco Catalyst C9200L-48P-4X-A \u2013 C9200L-48P-4X-A",
+   "source_kind": "third_party",
+   "source_page": "https://sieciowy.com.pl/pl/products/switch-cisco-catalyst-c9200l-48p-4x-m-18867.html",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200L-48P-4X-E": {
+   "file": "cisco__c9200l-48p-4x.jpg",
+   "w": 1600,
+   "h": 1280,
+   "sha256": "21611fd1cec40e86d7ca0f9d17ed34835e033eaef2f6e673fb75eb755317b490",
+   "alt": "Cisco Catalyst C9200L-48P-4X-E \u2013 C9200L-48P-4X-E",
+   "source_kind": "third_party",
+   "source_page": "https://sieciowy.com.pl/pl/products/switch-cisco-catalyst-c9200l-48p-4x-m-18867.html",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200L-48PL-4G-A": {
+   "file": "cisco__c9200l-48pl-4g.jpg",
+   "w": 1500,
+   "h": 1500,
+   "sha256": "0804feb4546d2183cb759cfccf13673654e049e3ee3a9425a69f3325c01f16a5",
+   "alt": "Cisco Catalyst C9200L-48PL-4G-A \u2013 C9200L-48PL-4G-A",
+   "source_kind": "third_party",
+   "source_page": "https://store.evernimble.com/products/cisco-c9200l-48pl-4g-a-catalyst-9200l-48-port-partial-poe-plus-4-x-1g-nw-advantage-2033758",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200L-48PL-4G-E": {
+   "file": "cisco__c9200l-48pl-4g.jpg",
+   "w": 1500,
+   "h": 1500,
+   "sha256": "0804feb4546d2183cb759cfccf13673654e049e3ee3a9425a69f3325c01f16a5",
+   "alt": "Cisco Catalyst C9200L-48PL-4G-E \u2013 C9200L-48PL-4G-E",
+   "source_kind": "third_party",
+   "source_page": "https://store.evernimble.com/products/cisco-c9200l-48pl-4g-a-catalyst-9200l-48-port-partial-poe-plus-4-x-1g-nw-advantage-2033758",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200L-48PXG-2Y-A": {
+   "file": "cisco__c9200l-48pxg-2y.jpg",
+   "w": 1080,
+   "h": 1080,
+   "sha256": "2f5e1c6b0e8b9161984acec6e0e8b4177b04167b0750d068713a1f4b54e3b827",
+   "alt": "Cisco Catalyst C9200L-48PXG-2Y-A \u2013 C9200L-48PXG-2Y-A",
+   "source_kind": "third_party",
+   "source_page": "https://netkur.com/aktif-network-urunleri/switchler-ag-anahtarlama-cihazlari/cisco-c9200l-48pxg-2y-catalyst-9200l-anahtarlama-cihaz-switch/",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200L-48PXG-2Y-E": {
+   "file": "cisco__c9200l-48pxg-2y.jpg",
+   "w": 1080,
+   "h": 1080,
+   "sha256": "2f5e1c6b0e8b9161984acec6e0e8b4177b04167b0750d068713a1f4b54e3b827",
+   "alt": "Cisco Catalyst C9200L-48PXG-2Y-E \u2013 C9200L-48PXG-2Y-E",
+   "source_kind": "third_party",
+   "source_page": "https://netkur.com/aktif-network-urunleri/switchler-ag-anahtarlama-cihazlari/cisco-c9200l-48pxg-2y-catalyst-9200l-anahtarlama-cihaz-switch/",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200L-48PXG-4X-A": {
+   "file": "cisco__c9200l-48pxg-4x.jpg",
+   "w": 480,
+   "h": 480,
+   "sha256": "4ae783a76b940b54fa73600d43c62b1332f96f59db6235acada9fe5a74046a4c",
+   "alt": "Cisco Catalyst C9200L-48PXG-4X-A \u2013 C9200L-48PXG-4X-A",
+   "source_kind": "third_party",
+   "source_page": "https://www.stasonline.ro/switch-cisco-catalyst-c9200l-48pxg-4x-e-48-porturi-idpn-c9200l-48pxg-4x-e",
+   "flags": [
+    "low_resolution",
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200L-48PXG-4X-E": {
+   "file": "cisco__c9200l-48pxg-4x.jpg",
+   "w": 480,
+   "h": 480,
+   "sha256": "4ae783a76b940b54fa73600d43c62b1332f96f59db6235acada9fe5a74046a4c",
+   "alt": "Cisco Catalyst C9200L-48PXG-4X-E \u2013 C9200L-48PXG-4X-E",
+   "source_kind": "third_party",
+   "source_page": "https://www.stasonline.ro/switch-cisco-catalyst-c9200l-48pxg-4x-e-48-porturi-idpn-c9200l-48pxg-4x-e",
+   "flags": [
+    "low_resolution",
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200L-48T-4G-A": {
+   "file": "cisco__c9200l-48t-4g.webp",
+   "w": 820,
+   "h": 656,
+   "sha256": "1dde2c9da47e49e97f1b0902b975105ca28fa2f908413ec2e4793415056e30ba",
+   "alt": "Cisco Catalyst C9200L-48T-4G-A \u2013 C9200L-48T-4G-A",
+   "source_kind": "third_party",
+   "source_page": "https://www.bechtle.com/ie/shop/cisco-catalyst-switch-c9200l-48t-4g-e--4320338-61--p",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200L-48T-4G-E": {
+   "file": "cisco__c9200l-48t-4g.webp",
+   "w": 820,
+   "h": 656,
+   "sha256": "1dde2c9da47e49e97f1b0902b975105ca28fa2f908413ec2e4793415056e30ba",
+   "alt": "Cisco Catalyst C9200L-48T-4G-E \u2013 C9200L-48T-4G-E",
+   "source_kind": "third_party",
+   "source_page": "https://www.bechtle.com/ie/shop/cisco-catalyst-switch-c9200l-48t-4g-e--4320338-61--p",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200L-48T-4X-A": {
+   "file": "cisco__c9200l-48t-4x.webp",
+   "w": 800,
+   "h": 800,
+   "sha256": "0a3b88299c177b7c86c19b8cc7218c485865274bc9c8d7383b843a970570c36e",
+   "alt": "Cisco Catalyst C9200L-48T-4X-A \u2013 C9200L-48T-4X-A",
+   "source_kind": "third_party",
+   "source_page": "https://www.mellanoxnetwork.com/sale-53777554-brand-new-original-network-switch-cisco-c9200-series-48-port-c9200l-48t-4x-a-uplink-data-sfp-switch-.html",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-CIS-C9200L-48T-4X-E": {
+   "file": "cisco__c9200l-48t-4x.webp",
+   "w": 800,
+   "h": 800,
+   "sha256": "0a3b88299c177b7c86c19b8cc7218c485865274bc9c8d7383b843a970570c36e",
+   "alt": "Cisco Catalyst C9200L-48T-4X-E \u2013 C9200L-48T-4X-E",
+   "source_kind": "third_party",
+   "source_page": "https://www.mellanoxnetwork.com/sale-53777554-brand-new-original-network-switch-cisco-c9200-series-48-port-c9200l-48t-4x-a-uplink-data-sfp-switch-.html",
+   "flags": [
+    "same_physical_hardware_for_license_or_bundle_variants",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-DLK-DGS-1005A": {
+   "file": "d-link__dgs-1005a.jpg",
+   "w": 1000,
+   "h": 1000,
+   "sha256": "40840dc91b2880bfdda0fa33bebc998fb807a5caf1ecc90ad6ffd97531333736",
+   "alt": "D-Link DGS-1005A \u2013 DGS-1005A",
+   "source_kind": "third_party",
+   "source_page": "https://www.tecnoglobal.cl/tiendaonline/webapp/detalle/dgs-1005a-5-port-10-100-1000mbps-unmanaged-switch/27008",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-DLK-DGS-1008A": {
+   "file": "d-link__dgs-1008a.png",
+   "w": 1000,
+   "h": 820,
+   "sha256": "e93f76b2b887345e6f24204a12148f37ae027bd3c0fc942d8b3f3a2531cebaf8",
+   "alt": "D-Link DGS-1008A \u2013 DGS-1008A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.dlink.com/in/en/products/dgs-1008a-8-port-gigabit-easy-desktop-switch",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-DLK-DGS-1016A": {
+   "file": "d-link__dgs-1016a.png",
+   "w": 1664,
+   "h": 936,
+   "sha256": "c4f8fdd78ecc05db6d2a7d653b3ec48a4485d069ef82205c6b62680f8dd713e6",
+   "alt": "D-Link DGS-1016A \u2013 DGS-1016A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.dlink.com/middle-east/en/products/dgs-1016a-16-port-unmanaged-gigabit-switch",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-DLK-DGS-1100-05PDV2": {
+   "file": "d-link__dgs-1100-05pdv2.jpg",
+   "w": 1000,
+   "h": 820,
+   "sha256": "3985605c82cd28d1e2d0a7387d5e5509079ace8855ceae680cbb5249b557bf67",
+   "alt": "D-Link DGS-1100-05PDV2 \u2013 DGS-1100-05PDV2",
+   "source_kind": "third_party",
+   "source_page": "https://szamtarhaz.hu/termek-reszletek/d-link-dgs-1100-05pdv2-5-port-gigabit-poe-smart-managed-switch-and-poe-extender-dgs-1100-05pdv2-154208",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-DLK-DGS-1100-05V2": {
+   "file": "d-link__dgs-1100-05v2.jpg",
+   "w": 1000,
+   "h": 820,
+   "sha256": "2205610738e89e86c5ac126f68f5ae5bdb3461292a78696a5bb0835271207247",
+   "alt": "D-Link DGS-1100-05V2 \u2013 DGS-1100-05V2",
+   "source_kind": "third_party",
+   "source_page": "https://www.topmarket.co.il/en/d-link-dgs-1100-05v2-network-switch-managed-gigabit-ethernet-10-100-1000-black-en/",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-DLK-DGS-1100-08PV2": {
+   "file": "d-link__dgs-1100-08pv2.avif",
+   "w": 1000,
+   "h": 820,
+   "sha256": "fd7187531b45d4b1c0ce554f3a773c5661bcf9a475bf6504aea0772d330f3ce2",
+   "alt": "D-Link DGS-1100-08PV2 \u2013 DGS-1100-08PV2",
+   "source_kind": "manufacturer",
+   "source_page": "https://shop.us.dlink.com/products/dgs-1100-08pv2-8-port-gigabit-poe-smart-managed-switch",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-DLK-DGS-1100-08V2": {
+   "file": "d-link__dgs-1100-08v2.png",
+   "w": 1000,
+   "h": 820,
+   "sha256": "e75d75e563aead2755341f1fb4228c942d9d06cb7ab4f448cd563732b9fee38e",
+   "alt": "D-Link DGS-1100-08V2 \u2013 DGS-1100-08V2",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.dlink.com/us/en/products/dgs-1100-08v2-8-port-gigabit-smart-managed-switch",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-DLK-DGS-1210-28P": {
+   "file": "d-link__dgs-1210-28p.png",
+   "w": 1000,
+   "h": 820,
+   "sha256": "6e198ec45e045e90d43705944c062426471641a09d3117b2ae8b5505f288bba3",
+   "alt": "D-Link DGS-1210-28P \u2013 DGS-1210-28P",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.dlink.com/in/en/products/dgs-1210-28p-28-port-gigabit-smart-managed-poe-switch",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-DLK-DGS-1250-28X": {
+   "file": "d-link__dgs-1250-28x.png",
+   "w": 1000,
+   "h": 820,
+   "sha256": "7876ef850c133b13dbc9e95b486b066ef5f508741ad7bf8036edf87d63bf5fb8",
+   "alt": "D-Link DGS-1250-28X \u2013 DGS-1250-28X",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.dlink.com/in/en/products/dgs-1250-28x-28-port-smart-managed-switch-with-10-gigabit-uplinks",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-DLK-DGS-F1210-28P": {
+   "file": "d-link__dgs-f1210-28p.png",
+   "w": 1000,
+   "h": 820,
+   "sha256": "5c736bf7d4aca90f35c1947f9ac3cbd4fe8e39846d808c8ee026f893804c7bcf",
+   "alt": "D-Link DGS-F1210-28P \u2013 DGS-F1210-28P",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.dlink.com/in/en/products/dgs-f1210-28p-lite-l3-poe-managed-switch",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-DLK-DGS-F2800-10P": {
+   "file": "d-link__dgs-f2800-10p.png",
+   "w": 1000,
+   "h": 820,
+   "sha256": "83f852eee62099572903d8f5fb8d392af08c4f90d58e170ce5cc197aed0a436c",
+   "alt": "D-Link DGS-F2800-10P \u2013 DGS-F2800-10P",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.dlink.com/in/en/products/dgs-f2800-10p-lite-l3-poe-managed-switch",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-FTN-FS-108F": {
+   "file": "fortinet__fs-108f.avif",
+   "w": 1430,
+   "h": 1430,
+   "sha256": "de6346538477e3fca82022feeb3cf1b9bfa1fe26229d9b220c276ce419d0ab6d",
+   "alt": "Fortinet FS-108F \u2013 FS-108F",
+   "source_kind": "third_party",
+   "source_page": "https://www.walmart.com/ip/2019997948",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-FTN-FS-148F": {
+   "file": "fortinet__fs-148f.jpg",
+   "w": 1280,
+   "h": 1280,
+   "sha256": "38360ed6f653cbfc0e3077b8e742791ac1be4fa493e238cb421530825f3f7cc1",
+   "alt": "Fortinet FS-148F \u2013 FS-148F",
+   "source_kind": "third_party",
+   "source_page": "https://www.hummingbirdnetworks.com/fortinet-fortiswitch-fs-148f-ethernet-switch-48-ports-manageable-gigabit-ethernet-10-gigabit-ethernet-10-100-1000base-t-10gbase-x-2-layer-supported-modular-57-w-power-fs-148f/",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-HPE-JL675A": {
+   "file": "hpe-aruba-networking__jl675a.jpg",
+   "w": 850,
+   "h": 850,
+   "sha256": "0b79a82c92cadc6b9877d06133fb17071e0d1f8978572e1cecb233676456eab2",
+   "alt": "HPE Aruba Networking CX 6100 48\u00d71G PoE+, 4 SFP+, 370W (JL675A) \u2013 JL675A",
+   "source_kind": "third_party",
+   "source_page": "https://www.ballicom.co.uk/hewlett-packard-enterprise-jl675a-hpe-aruba-6100-.p1515299.html",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-HPE-JL676A": {
+   "file": "hpe-aruba-networking__jl676a.webp",
+   "w": 1100,
+   "h": 1100,
+   "sha256": "280e9bcf8fe57dc8a494817fac67640883515dce25658ffc0028c37f118ebbdf",
+   "alt": "HPE Aruba Networking CX 6100 48\u00d71G, 4 SFP+ (JL676A) \u2013 JL676A",
+   "source_kind": "third_party",
+   "source_page": "https://www.lanworks.com.br/switch-hpe-aruba-6100-48g-4sfp-jl676a",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-HPE-JL678A": {
+   "file": "hpe-aruba-networking__jl678a.webp",
+   "w": 1100,
+   "h": 1100,
+   "sha256": "52570ba2e779332d8e5f480dd3f80368589169a6d7f9c8cb97ba861911c47e8b",
+   "alt": "HPE Aruba Networking CX 6100 24\u00d71G, 4 SFP+ (JL678A) \u2013 JL678A",
+   "source_kind": "third_party",
+   "source_page": "https://www.zipautomacao.com.br/switchs/switch-hpe-aruba-6100-24g-4sfp-jl678a",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-HPE-JL680A": {
+   "file": "hpe-aruba-networking__jl680a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "ae0818ea2f103497dfb784482c0f6eabeadd0691e1d78c106a401649e81416cc",
+   "alt": "HPE Instant On 1930 JL680A \u2013 JL680A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/int/en/instant-on/switches/1930-series.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-HPE-JL681A": {
+   "file": "hpe-aruba-networking__jl681a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "2fee603e264edd0a4030bc96d241d08f5c8f7d18e5cc33f874bf49b1f06e1d51",
+   "alt": "HPE Instant On 1930 JL681A \u2013 JL681A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/int/en/instant-on/switches/1930-series.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-HPE-JL682A": {
+   "file": "hpe-aruba-networking__jl682a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "0ba46cc0dc04f092ba9284b6131e8c27f958901fdc3183298059e2698c623f78",
+   "alt": "HPE Instant On 1930 JL682A \u2013 JL682A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/int/en/instant-on/switches/1930-series.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-HPE-JL683B": {
+   "file": "hpe-aruba-networking__jl683b.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "227560149b04ddd7ac532c4f390d74f8f1a8800928c4834937e8544870070056",
+   "alt": "HPE Instant On 1930 JL683B \u2013 JL683B",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/int/en/instant-on/switches/1930-series.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-HPE-JL684B": {
+   "file": "hpe-aruba-networking__jl684b.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "a4df3c856d8586ef3a078a4a721662e066282bc7008b2cee0671a4b7cff93c53",
+   "alt": "HPE Instant On 1930 JL684B \u2013 JL684B",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/int/en/instant-on/switches/1930-series.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-HPE-JL685A": {
+   "file": "hpe-aruba-networking__jl685a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "6b528cee30a44678ac7ce093576342f7766b72ed6e6d1d1b432d738a80592187",
+   "alt": "HPE Instant On 1930 JL685A \u2013 JL685A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/int/en/instant-on/switches/1930-series.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-HPE-JL686B": {
+   "file": "hpe-aruba-networking__jl686b.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "1b9de74c7acf8a639773ce755e193b4a57dc3027d4a0059ad3df4b4fd5a8e499",
+   "alt": "HPE Instant On 1930 JL686B \u2013 JL686B",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/int/en/instant-on/switches/1930-series.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-HPE-JL805A": {
+   "file": "hpe-aruba-networking__jl805a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "205db689b88685e20c307aa8d6c2628ecd2b26d6ad94c4bcaf3fb5d16df997df",
+   "alt": "HPE Instant On 1960 JL805A \u2013 JL805A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/int/en/instant-on/switches/1960-series.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-HPE-JL806A": {
+   "file": "hpe-aruba-networking__jl806a.png",
+   "w": 500,
+   "h": 500,
+   "sha256": "ca5bd726e83744823de7188dbff51a4f7eb8b36d66d97ae830b44da1519ebbf8",
+   "alt": "HPE Instant On 1960 JL806A \u2013 JL806A",
+   "source_kind": "third_party",
+   "source_page": "https://www.gamemar.com/hp-aruba-instant-on-jl806a-1960-24g-24-port-rack-mount-switch-pmu12599",
+   "flags": [
+    "low_resolution",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-HPE-JL807A": {
+   "file": "hpe-aruba-networking__jl807a.jpg",
+   "w": 800,
+   "h": 549,
+   "sha256": "7044675f02e8743abcc4206b454fa87c49e86bf5c5ad548fe06f8155e32c35c5",
+   "alt": "HPE Instant On 1960 JL807A \u2013 JL807A",
+   "source_kind": "third_party",
+   "source_page": "https://viettuans.vn/switch-aruba-instant-on-1960-24g-20p-cl4-4p-cl6-poe-2xgt-2sfp-370w-jl807a",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-HPE-JL808A": {
+   "file": "hpe-aruba-networking__jl808a.png",
+   "w": 500,
+   "h": 500,
+   "sha256": "ba6f25af492ddcd9b26c52cdc46ed42e56cb0bda5c289a14f2ac4ac920b989a0",
+   "alt": "HPE Instant On 1960 JL808A \u2013 JL808A",
+   "source_kind": "third_party",
+   "source_page": "https://jfcsystem.com/producto/switch-hpe-aruba-instant-on-1960-48g-jl808a/",
+   "flags": [
+    "low_resolution",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-HPE-JL809A": {
+   "file": "hpe-aruba-networking__jl809a.jpg",
+   "w": 800,
+   "h": 800,
+   "sha256": "d7f6e12959d6a1e89f08903b961aff5807ba3ea5d8fbedbc678d3bd9b583fa54",
+   "alt": "HPE Instant On 1960 JL809A \u2013 JL809A",
+   "source_kind": "third_party",
+   "source_page": "https://viettuans.vn/switch-aruba-instant-on-1960-48g-40p-cl4-8p-cl6-poe-2xgt-2sfp-600w-jl809a",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-HPE-JL810A": {
+   "file": "hpe-aruba-networking__jl810a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "29055adf9b504abb80341d93fe7854ec0c6c272448f25fbe8aa720e83f951767",
+   "alt": "HPE Instant On 1830 JL810A \u2013 JL810A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/int/en/instant-on/switches/1830-series.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-HPE-JL811A": {
+   "file": "hpe-aruba-networking__jl811a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "3b3929aa7ae3c0a46e1580eadf1188fcc0b43f5583bb96de2993e93f797597bd",
+   "alt": "HPE Instant On 1830 JL811A \u2013 JL811A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/int/en/instant-on/switches/1830-series.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-HPE-JL812A": {
+   "file": "hpe-aruba-networking__jl812a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "8c06c100860bf97117f08e70e5d6fe46f711009d39ad60595e0f5e65a34efdf5",
+   "alt": "HPE Instant On 1830 JL812A \u2013 JL812A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/int/en/instant-on/switches/1830-series.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-HPE-JL813A": {
+   "file": "hpe-aruba-networking__jl813a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "01232c3430e01581be11cb4897ae3170b06c9c9218977ffcd4e9f4de15dede92",
+   "alt": "HPE Instant On 1830 JL813A \u2013 JL813A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/int/en/instant-on/switches/1830-series.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-HPE-JL814A": {
+   "file": "hpe-aruba-networking__jl814a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "218531a2e154337d8f85b49db779e637b6e94b6e9ee83193f0579430a4c3b319",
+   "alt": "HPE Instant On 1830 JL814A \u2013 JL814A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/int/en/instant-on/switches/1830-series.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-HPE-JL815A": {
+   "file": "hpe-aruba-networking__jl815a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "c64c03142f5b3d64346ec3a02f67ff7b6fa6211b3ed457f6d5301490d8946553",
+   "alt": "HPE Instant On 1830 JL815A \u2013 JL815A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/int/en/instant-on/switches/1830-series.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-HPE-R8N87A": {
+   "file": "hpe-aruba-networking__r8n87a.jpg",
+   "w": 278,
+   "h": 278,
+   "sha256": "abd5a8cce79b5fe5195ba331959c98af77596566660f1646d910fec803ef6d97",
+   "alt": "HPE Aruba Networking CX 6000 24\u00d71G PoE+, 4 SFP, 370W (R8N87A) \u2013 R8N87A",
+   "source_kind": "third_party",
+   "source_page": "https://www.dcsupplies.net/ethernet-switch/5337-hpe-aruba-r8n87a-24-ports-ethernet-switch.html",
+   "flags": [
+    "low_resolution",
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-HPE-R8N88A": {
+   "file": "hpe-aruba-networking__r8n88a.jpg",
+   "w": 800,
+   "h": 600,
+   "sha256": "e86f5c48c9d773c561b48c95601dd9014b0c10c1fcfbd9cf3da16a4718a13f5d",
+   "alt": "HPE Aruba Networking CX 6000 24\u00d71G 4 SFP (R8N88A) \u2013 R8N88A",
+   "source_kind": "third_party",
+   "source_page": "https://aqua.hu/periferiak/hpe-aruba-6000-24g-4sfp-switch-r8n88a-t1247429",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-HPE-S4A29A": {
+   "file": "hpe-aruba-networking__s4a29a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "3469b8097b310faace6d5109a685284fdf807a75ee89eb5fb4f201986a495695",
+   "alt": "HPE Instant On 1940 S4A29A \u2013 S4A29A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/int/en/instant-on/switches/1940-series.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-HPE-S4A30A": {
+   "file": "hpe-aruba-networking__s4a30a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "2976d56804dc3ea4fd6da763130b89ff806e7d45aad1897e6b7847b5e65233c2",
+   "alt": "HPE Instant On 1940 S4A30A \u2013 S4A30A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/int/en/instant-on/switches/1940-series.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-HPE-S4A31A": {
+   "file": "hpe-aruba-networking__s4a31a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "d4b99fb3e0665ab033ed39ef9c05ada1b7f83c0b6e59bd4d6d27a857b06e8a28",
+   "alt": "HPE Instant On 1940 S4A31A \u2013 S4A31A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/int/en/instant-on/switches/1940-series.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-HPE-S4A32A": {
+   "file": "hpe-aruba-networking__s4a32a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "7ba2c551ffcd17a465362fba6ea2ac9105ff4513520a7d01e4d5a4dd68de8a1d",
+   "alt": "HPE Instant On 1940 S4A32A \u2013 S4A32A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/int/en/instant-on/switches/1940-series.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-HPE-S4A33A": {
+   "file": "hpe-aruba-networking__s4a33a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "e052927fbb7e99e2deb66e6b0f88c446bed5c580a0c80c8bad59ce42f1a965c3",
+   "alt": "HPE Instant On 1940 S4A33A \u2013 S4A33A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/int/en/instant-on/switches/1940-series.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-HPE-S4A34A": {
+   "file": "hpe-aruba-networking__s4a34a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "569ac40a4b58bd1543046096ea78052b7f1a5706a783d708444380f8876a85a5",
+   "alt": "HPE Instant On 1940 S4A34A \u2013 S4A34A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/int/en/instant-on/switches/1940-series.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-HPE-S4A35A": {
+   "file": "hpe-aruba-networking__s4a35a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "85c200890eba732b7a69a6ffc9d4749cb3e3725f3d70526c2807e0d1d48caf4c",
+   "alt": "HPE Instant On 1940 S4A35A \u2013 S4A35A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/int/en/instant-on/switches/1940-series.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-HPE-S5E25A": {
+   "file": "hpe-aruba-networking__s5e25a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "0be4c57eb24771fb6472d8b6bbce604b6acb3d7f468664373bd47a1d5285f836",
+   "alt": "HPE Instant On 1840 S5E25A \u2013 S5E25A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/int/en/instant-on/switches/1840-series.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-HPE-S5E26A": {
+   "file": "hpe-aruba-networking__s5e26a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "703428bbf501c3a51000e14e614c7c3cee533512a971774a969f6dfc597572e2",
+   "alt": "HPE Instant On 1840 S5E26A \u2013 S5E26A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/int/en/instant-on/switches/1840-series.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-HPE-S5E27A": {
+   "file": "hpe-aruba-networking__s5e27a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "2e2b8cc0204dc7e2f246f6e138b80ef003fa372808b36afa216bf41ab6a8b3c7",
+   "alt": "HPE Instant On 1840 S5E27A \u2013 S5E27A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/int/en/instant-on/switches/1840-series.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-HPE-S5E28A": {
+   "file": "hpe-aruba-networking__s5e28a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "38fea46282014670e0034e371f5c56ebbec26bf0189dfe7ff3cca8817b7285a2",
+   "alt": "HPE Instant On 1840 S5E28A \u2013 S5E28A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/int/en/instant-on/switches/1840-series.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-HPE-S5E29A": {
+   "file": "hpe-aruba-networking__s5e29a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "3eeff40b32877a77022cf58e930df469a1b3efc7eb0ed5f6a2779be50f437985",
+   "alt": "HPE Instant On 1840 S5E29A \u2013 S5E29A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/int/en/instant-on/switches/1840-series.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-HPE-S5E30A": {
+   "file": "hpe-aruba-networking__s5e30a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "dd26267941ae121434493d43fcec77e0b59175c8cc37359a765372739064becd",
+   "alt": "HPE Instant On 1840 S5E30A \u2013 S5E30A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/int/en/instant-on/switches/1840-series.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-HPE-S5E31A": {
+   "file": "hpe-aruba-networking__s5e31a.avif",
+   "w": 1600,
+   "h": 900,
+   "sha256": "3e70f936ce2bc605e3a92bf09a1df34609f22d7717784ab557f2a8b8ea975676",
+   "alt": "HPE Instant On 1840 S5E31A \u2013 S5E31A",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.hpe.com/int/en/instant-on/switches/1840-series.html",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-NET-GS308": {
+   "file": "netgear__gs308.avif",
+   "w": 779,
+   "h": 536,
+   "sha256": "4b189f95dc0253e0e3ae1976a4f63c729a8256e930caffe3aa5cfb0ff288eb0e",
+   "alt": "NETGEAR GS308 \u2013 GS308",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.netgear.com/in/business/wired/switches/unmanaged/gs308/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-NET-GS308P": {
+   "file": "netgear__gs308p.jpg",
+   "w": 1024,
+   "h": 768,
+   "sha256": "7ce3cea338b64144664c3d14c4afed978936b9ba2d18c8b438c14fccfac809d1",
+   "alt": "NETGEAR GS308P \u2013 GS308P",
+   "source_kind": "third_party",
+   "source_page": "https://www.netxl.com/network-switches/netgear-gs308p-100uks-8-port-gigabit-ethernet-switch/",
+   "flags": [
+    "reseller_listing_match_reconfirm_oem_photo"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-NET-GS724TP": {
+   "file": "netgear__gs724tp.avif",
+   "w": 603,
+   "h": 126,
+   "sha256": "8e35425aeaeb854b1c13cdd2efe71a3506636b6e49cdadd11d71b95caf56680e",
+   "alt": "NETGEAR GS724TP \u2013 GS724TP",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.netgear.com/in/business/wired/switches/smart-cloud/gs724tpv3/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-NET-GS724TPPV3": {
+   "file": "netgear__gs724tppv3.avif",
+   "w": 716,
+   "h": 571,
+   "sha256": "8d97943872e2354e310b06b259291d274a194ad9480532c34f48032be3180935",
+   "alt": "NETGEAR GS724TPPv3 \u2013 GS724TPPv3",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.netgear.com/in/business/wired/switches/smart-cloud/gs724tppv3/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-TPL-ES224G": {
+   "file": "tp-link-omada__es224g.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "c77ba301524ada98b252a03ebfae5e7ecdd902985523fd7c4f139c28a6b7160a",
+   "alt": "TP-Link Omada ES224G \u2013 ES224G",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-TPL-ES228GP": {
+   "file": "tp-link-omada__es228gp.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "7edf4743ed1b5c23c49e888d167cdced05b2d0d86f2019cb918328b935d67a9e",
+   "alt": "TP-Link Omada ES228GP \u2013 ES228GP",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-TPL-SG2008": {
+   "file": "tp-link-omada__sg2008.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "bde31acbf3fe01f178cacc9e3643bda24fa4baec535454a77fe81a6b567a7068",
+   "alt": "TP-Link Omada SG2008 \u2013 SG2008",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-TPL-SG2210MP": {
+   "file": "tp-link-omada__sg2210mp.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "80ae9436c5e34f6ce703aaeae196935c8d903ce36f559c73c34e06abe580145b",
+   "alt": "TP-Link Omada SG2210MP \u2013 SG2210MP",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-TPL-SG2210P": {
+   "file": "tp-link-omada__sg2210p.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "33e05d71c7e96b175150f87876c5182145a1be4e8734909e1d6549bdc043785c",
+   "alt": "TP-Link Omada SG2210P \u2013 SG2210P",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-TPL-SG2218": {
+   "file": "tp-link-omada__sg2218.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "6aaec4ccdc63f0242a8ba9a6c5f18ffd0b1cd908ae1dcdf5ab0a2721ad89a31d",
+   "alt": "TP-Link Omada SG2218 \u2013 SG2218",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-TPL-SG2428P": {
+   "file": "tp-link-omada__sg2428p.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "b4edd70d64ebfb67e4d8b1d93bc487456872fbd766ecd881f62a1bcd48bef70a",
+   "alt": "TP-Link Omada SG2428P \u2013 SG2428P",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-TPL-SG3210": {
+   "file": "tp-link-omada__sg3210.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "9637506236eff3e19d7f73d3f327497049436e1798aa0b1d4007fa1c241da15d",
+   "alt": "TP-Link Omada SG3210 \u2013 SG3210",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-TPL-SG3210X-M2": {
+   "file": "tp-link-omada__sg3210x-m2.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "fa37790b0068cb49a35e3b99f36c47f340024dfa241c0c6a3f3dc2b8277ee68b",
+   "alt": "TP-Link Omada SG3210X-M2 \u2013 SG3210X-M2",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-TPL-SG3210XHP-M2": {
+   "file": "tp-link-omada__sg3210xhp-m2.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "9975e770b4e176041f1d0b49d852f305cef30250cc845f1786467e8285a9c721",
+   "alt": "TP-Link Omada SG3210XHP-M2 \u2013 SG3210XHP-M2",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-TPL-SG3218XP-M2": {
+   "file": "tp-link-omada__sg3218xp-m2.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "2980cb56eca5e20c3d21bf805a2d72d26e8b5e5a83aa7ef8a65823e56413b12b",
+   "alt": "TP-Link Omada SG3218XP-M2 \u2013 SG3218XP-M2",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-TPL-SG3428": {
+   "file": "tp-link-omada__sg3428.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "87585b1711f6b8b137965bedff0468aa7eeb9b81a23fed727978dae91f34f92c",
+   "alt": "TP-Link Omada SG3428 \u2013 SG3428",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-TPL-SG3428MP": {
+   "file": "tp-link-omada__sg3428mp.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "c88b0837dddb72be1ee33d86e6ca61dceea21337be6221627e9e1aabd18c0dde",
+   "alt": "TP-Link Omada SG3428MP \u2013 SG3428MP",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-TPL-SG3428X": {
+   "file": "tp-link-omada__sg3428x.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "c083ff8f98a840b6ab7a0f47b6d8878b671eea068d0e29f305594819049a5374",
+   "alt": "TP-Link Omada SG3428X \u2013 SG3428X",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-TPL-SG3428X-M2": {
+   "file": "tp-link-omada__sg3428x-m2.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "ac418dc8dc181129822f0a52a78b24838e52dd38028075dff49f5ad27eea1d80",
+   "alt": "TP-Link Omada SG3428X-M2 \u2013 SG3428X-M2",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-TPL-SG3428XMP": {
+   "file": "tp-link-omada__sg3428xmp.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "4d7facf21d0c51d8b057c09594bec35f233774864cfab5bfdbc2430aa57494fe",
+   "alt": "TP-Link Omada SG3428XMP \u2013 SG3428XMP",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-TPL-SG3428XMPP": {
+   "file": "tp-link-omada__sg3428xmpp.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "b697b4599a3222ed2ace42cc080b1a0ee664da91e4d26afbf3e1fbe2258f2dca",
+   "alt": "TP-Link Omada SG3428XMPP \u2013 SG3428XMPP",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-TPL-SG3428XPP-M2": {
+   "file": "tp-link-omada__sg3428xpp-m2.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "4ac0a2804feda7bb1b27327374d97abc617a4e7aba021b92f06eee640e811f71",
+   "alt": "TP-Link Omada SG3428XPP-M2 \u2013 SG3428XPP-M2",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-TPL-SG3452": {
+   "file": "tp-link-omada__sg3452.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "3ccda0ea9aaefa5f4c22915214cc8d046560d2f2e0ffe096ef6c532778f95ef3",
+   "alt": "TP-Link Omada SG3452 \u2013 SG3452",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-TPL-SG3452P": {
+   "file": "tp-link-omada__sg3452p.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "a415484c347eb9398dc5227f10cc1ab6e97e2320da02f8889ddbb30a6c80f2a5",
+   "alt": "TP-Link Omada SG3452P \u2013 SG3452P",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-TPL-SG3452XP": {
+   "file": "tp-link-omada__sg3452xp.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "af83b61b82085fcd73cc928cb80c6f741accd4fde822ce02eb4c1a020d55a042",
+   "alt": "TP-Link Omada SG3452XP \u2013 SG3452XP",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-TPL-SG6428X": {
+   "file": "tp-link-omada__sg6428x.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "2cd23e48e3fb44054f64095d3b284fadc31ceaffab0532baeefce996d1cb0e25",
+   "alt": "TP-Link Omada SG6428X \u2013 SG6428X",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-TPL-SG6428XHP": {
+   "file": "tp-link-omada__sg6428xhp.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "b1eb3dbc5b1fd0493ad8d1ae1d76db44773b3bdc28a1c8bf115461bd964810f9",
+   "alt": "TP-Link Omada SG6428XHP \u2013 SG6428XHP",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-TPL-SG6654X": {
+   "file": "tp-link-omada__sg6654x.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "ae84b5c4f97dfed6318437ef2d3fe99da7b3e5890e5c701360309f36d62473f0",
+   "alt": "TP-Link Omada SG6654X \u2013 SG6654X",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-TPL-SG6654XHP": {
+   "file": "tp-link-omada__sg6654xhp.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "58d89a29facaa80d378cab6f8d1d17fb3a0fc80b58662c00c551aa251508d68f",
+   "alt": "TP-Link Omada SG6654XHP \u2013 SG6654XHP",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-TPL-SX3008F": {
+   "file": "tp-link-omada__sx3008f.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "4fde9d8253b64284aae68fdba2ffd9b5344def51b9caecb934cc72282ad1cb4b",
+   "alt": "TP-Link Omada SX3008F \u2013 SX3008F",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-TPL-SX3016F": {
+   "file": "tp-link-omada__sx3016f.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "8c3e6e3aeb40e6f100c50cdf195d9cd75b0c9257164e2c9887f343725bc75ec0",
+   "alt": "TP-Link Omada SX3016F \u2013 SX3016F",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-TPL-SX6632YF": {
+   "file": "tp-link-omada__sx6632yf.png",
+   "w": 590,
+   "h": 590,
+   "sha256": "f98354b62e11dc39e23b224f079c5463e6e8ea533c270e653975178e3bf6fde8",
+   "alt": "TP-Link Omada SX6632YF \u2013 SX6632YF",
+   "source_kind": "manufacturer",
+   "source_page": "https://www.omadanetworks.com/in/omada-sdn/product-list/",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-UBI-001": {
+   "file": "ubiquiti__usw-pro-48-poe.png",
+   "w": 2943,
+   "h": 3000,
+   "sha256": "6a74be6fe9b049f9a47f87694117063f8fcd5a45ed9538dcdebdbf3e0a74bfe5",
+   "alt": "Ubiquiti UniFi Switch Pro 48 PoE (600W) \u2013 USW-Pro-48-POE",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/usw-pro-48-poe",
+   "flags": [
+    "3d_viewer_poster_ check_front_angle"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-UBI-002": {
+   "file": "ubiquiti__usw-pro-24-poe.png",
+   "w": 2949,
+   "h": 2999,
+   "sha256": "faa040fb0dd3ae43f19439ca16e01e9a43cbfae712c3fe35e73f3e4b5d357c17",
+   "alt": "Ubiquiti UniFi Switch Pro 24 PoE (400W) \u2013 USW-Pro-24-POE",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/usw-pro-24-poe",
+   "flags": [
+    "3d_viewer_poster_ check_front_angle"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-UBI-003": {
+   "file": "ubiquiti__usw-48-poe.png",
+   "w": 2949,
+   "h": 3000,
+   "sha256": "26e27c3fd3af3998aa37b3176ccf4e728b4c7b61b74c01fc3ed08ca9637d2728",
+   "alt": "Ubiquiti UniFi Switch 48 PoE (195W) \u2013 USW-48-POE",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/usw-48-poe",
+   "flags": [
+    "3d_viewer_poster_ check_front_angle"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-UBI-004": {
+   "file": "ubiquiti__usw-24-poe.png",
+   "w": 2952,
+   "h": 3000,
+   "sha256": "31b0c62d1463b15cee250bb25c28d02341f8d6db8148937c139fe7807f4f5a89",
+   "alt": "Ubiquiti UniFi Switch 24 PoE (95W) \u2013 USW-24-POE",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/usw-24-poe",
+   "flags": [
+    "3d_viewer_poster_ check_front_angle"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-UBI-005": {
+   "file": "ubiquiti__usw-16-poe.png",
+   "w": 2952,
+   "h": 3000,
+   "sha256": "90601704c37db27310c11b4d54f538d1fed108aa0bdd0dc4be003fe9f21b6a5b",
+   "alt": "Ubiquiti UniFi Switch 16 PoE (42W) \u2013 USW-16-POE",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/usw-16-poe",
+   "flags": [
+    "3d_viewer_poster_ check_front_angle"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-UBI-006": {
+   "file": "ubiquiti__usw-aggregation.png",
+   "w": 1400,
+   "h": 800,
+   "sha256": "de0409bc19776e37d2604d7dc1bdcedd663d693c27707b26073bd6d4d5bf0c71",
+   "alt": "Ubiquiti UniFi Switch Aggregation \u2013 USW-Aggregation",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/usw-aggregation",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-UBI-007": {
+   "file": "ubiquiti__usw-lite-16-poe.png",
+   "w": 2974,
+   "h": 3000,
+   "sha256": "a1baa54ee8af410ff1424f429b13ee71f72e0d5a3f73e4ca86b69a1d472c5a95",
+   "alt": "Ubiquiti UniFi Switch Lite 16 PoE (45W) \u2013 USW-Lite-16-PoE",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/usw-lite-16-poe",
+   "flags": [
+    "3d_viewer_poster_ check_front_angle"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-UBI-008": {
+   "file": "ubiquiti__usw-lite-8-poe.png",
+   "w": 2972,
+   "h": 3000,
+   "sha256": "88ac7bc768b32c1f9f6cfca07af89c2dec9b22ebeba740e9e89ed18e04defcba",
+   "alt": "Ubiquiti UniFi Switch Lite 8 PoE (52W) \u2013 USW-Lite-8-PoE",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/usw-lite-8-poe",
+   "flags": [
+    "3d_viewer_poster_ check_front_angle"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-UBI-009": {
+   "file": "ubiquiti__usw-enterprise-8-poe.png",
+   "w": 2969,
+   "h": 3000,
+   "sha256": "99f4a67cb71d896791ea2dd41abc0869b82023168a3cc3de8414167e9e3e3bbd",
+   "alt": "Ubiquiti UniFi Switch Enterprise 8 PoE (120W) \u2013 USW-Enterprise-8-PoE",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/usw-enterprise-8-poe",
+   "flags": [
+    "3d_viewer_poster_ check_front_angle"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-UBI-010": {
+   "file": "ubiquiti__usw-flex-mini.png",
+   "w": 1400,
+   "h": 892,
+   "sha256": "bad39f9f38797ec4d32de9fb7044af58ce16cb2c7e6d667700e05ed723a0326a",
+   "alt": "Ubiquiti UniFi Switch Flex Mini \u2013 USW-Flex-Mini",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/usw-flex-mini",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-UBI-011": {
+   "file": "ubiquiti__usw-flex.png",
+   "w": 2979,
+   "h": 3000,
+   "sha256": "74f0343ac3cd8055bca9610160ec8c0b78640c1c0c3fcecb279c038a1920756e",
+   "alt": "Ubiquiti UniFi Switch Flex (46W) \u2013 USW-Flex",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/usw-flex",
+   "flags": [
+    "3d_viewer_poster_ check_front_angle"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-UBI-012": {
+   "file": "ubiquiti__usw-flex-xg.png",
+   "w": 1400,
+   "h": 960,
+   "sha256": "4b1f1298079fcf3f5613cb5b5bda174adaef5ea49b7dbeee720bf3af8f65cfbf",
+   "alt": "Ubiquiti UniFi Switch Flex XG \u2013 USW-Flex-XG",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/usw-flex-xg",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-UBI-013": {
+   "file": "ubiquiti__usw-48.png",
+   "w": 1400,
+   "h": 800,
+   "sha256": "55f6e30ea38f33ab75ccc9220a8a2ab5e4df47595d9a782b6741da9007405bfe",
+   "alt": "Ubiquiti UniFi Switch 48 \u2013 USW-48",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/usw-48",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-UBI-014": {
+   "file": "ubiquiti__usw-24.png",
+   "w": 1400,
+   "h": 800,
+   "sha256": "1c15a46a9d2a8d4e08325d9e7b3c1d13565ca79c33176b2322c4e4bbe291e445",
+   "alt": "Ubiquiti UniFi Switch 24 \u2013 USW-24",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/usw-24",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-UBI-015": {
+   "file": "ubiquiti__usw-pro-aggregation.png",
+   "w": 1400,
+   "h": 892,
+   "sha256": "d21678c7b508eeb92fcf60dab04a28710b313d48bf707314f3b991a1afcea16c",
+   "alt": "Ubiquiti UniFi Switch Hi-Capacity Aggregation \u2013 USW-Pro-Aggregation",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/usw-pro-aggregation",
+   "flags": [],
+   "publish": true
+  },
+  "SRTS-SW-UBI-USW-ULTRA": {
+   "file": "ubiquiti__usw-ultra.png",
+   "w": 2965,
+   "h": 3000,
+   "sha256": "cdf0b0be51aea36b11f6c18efdd7d28f1265ceba1ef4310ebc5805498093c54a",
+   "alt": "Ubiquiti USW-Ultra \u2013 USW-Ultra",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/usw-ultra",
+   "flags": [
+    "3d_viewer_poster_ check_front_angle"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-UBI-USW-ULTRA-210W": {
+   "file": "ubiquiti__usw-ultra-210w.png",
+   "w": 2965,
+   "h": 3000,
+   "sha256": "a7639b53bc1583f41fce20420e95cfc2993923c6e43df0fa07859bb70f374e96",
+   "alt": "Ubiquiti USW-Ultra-210W \u2013 USW-Ultra-210W",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/usw-ultra-210w",
+   "flags": [
+    "3d_viewer_poster_ check_front_angle"
+   ],
+   "publish": true
+  },
+  "SRTS-SW-UBI-USW-ULTRA-60W": {
+   "file": "ubiquiti__usw-ultra-60w.png",
+   "w": 2965,
+   "h": 3000,
+   "sha256": "ba8992f1f7c89242759e004e3e4fee7a092f83d8001fdf8199426e16897c9a34",
+   "alt": "Ubiquiti USW-Ultra-60W \u2013 USW-Ultra-60W",
+   "source_kind": "manufacturer",
+   "source_page": "https://in.store.ui.com/in/en/products/usw-ultra-60w",
+   "flags": [
+    "3d_viewer_poster_ check_front_angle"
+   ],
+   "publish": true
+  }
+ }
+}

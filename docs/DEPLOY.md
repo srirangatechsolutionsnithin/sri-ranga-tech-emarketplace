@@ -81,3 +81,13 @@ sudo crontab -e     # add the cron line shown at the top of deploy/backup.sh
 3. Read the report, then apply: `... exec api node scripts/catalogue-refresh.js --apply`. It copies the old table to `products_backup_<timestamp>`, upserts all 343 products, deactivates (never deletes) the 23 old combined Cisco rows listed in `db/catalogue-legacy-map.json`, and keeps any price you confirmed in the admin console (those have a verified date).
 4. Restart the API so the storefront picks up the new embedded copy, and check the shop, a product page and a quote request.
 To go back: restore from the backup table or the database backup. Prices marked indicative are public-market observations, not supplier quotes: confirm each with a distributor before relying on it, and set the verified date in the admin console.
+
+## Product photos
+Photos live in `assets/store/product-images/` as `<brand>__<model>.<avif|webp|png|jpg>`, plus a generated `manifest.json`. The single source of truth is `db/product-images.json` (SKU → file, size, SHA-256, alt text, provenance, `publish` switch, review flags). The storefront and the `/products/<sku>` pages read only the manifest, so a missing, unverified or held-back photo shows the neutral "Product image pending" tile (Microsoft subscriptions show a "Digital subscription" tile) and can never be a broken image.
+
+1. Download the Drive folder `Sri_Ranga_Tech_Solutions_Product_Image_Catalogue_2026-12-21/images` to your computer.
+2. In the repo run `node scripts/product-images.js import <path to that images folder>`. Each file is copied only if its SHA-256 matches the catalogue, and `manifest.json` is rebuilt. `node scripts/product-images.js check` reports how many photos are present and verified.
+3. Commit the images and the manifest, deploy (the installer publishes `assets/store/product-images/` too), done. URLs carry `?v=<checksum>`, so a changed photo is a new URL.
+- To hide a photo, set `"publish": false` (with a `hold_reason`) in `db/product-images.json` and run `node scripts/product-images.js build`.
+- Nginx must know `.avif` (`image/avif`, in `mime.types` since nginx 1.21); the Node app sets the type itself.
+- The 8 records whose photo bytes are shared by different hardware models are held back until the manufacturer confirms the exact photo. The photos are review candidates, not a licence: 153 came from reseller listings, so get the manufacturer's or distributor's permission before relying on them.
