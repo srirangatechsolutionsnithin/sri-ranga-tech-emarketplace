@@ -1,4 +1,5 @@
 // Runs the real storefront page (inline scripts included) in jsdom: cart integrity, planning -> quote notes, no script errors.
+// jsdom does not provide browser fetch; these offline tests intentionally simulate unavailable API/image requests.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { storefrontSource } from './support/storefront.js';
@@ -6,7 +7,7 @@ const html = storefrontSource().replace('name="emarket-account" content=""', 'na
 const wait = (ms = 30) => new Promise(r => setTimeout(r, ms));
 async function shop(cart) {
   const errors = [], vc = new VirtualConsole(); vc.on('jsdomError', e => errors.push(e.message)); vc.on('error', m => errors.push(String(m)));
-  const dom = new JSDOM(html, { url: 'https://shop.test/', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc, beforeParse(w) { if (cart) w.localStorage.setItem('sr_cart', JSON.stringify(cart)); w.scrollTo = () => {}; w.matchMedia = w.matchMedia || (() => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} })); w.IntersectionObserver = class { observe() {} disconnect() {} unobserve() {} }; } });
+  const dom = new JSDOM(html, { url: 'https://shop.test/', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc, beforeParse(w) { w.fetch = async () => ({ ok: false, status: 404, json: async () => ({}) }); if (cart) w.localStorage.setItem('sr_cart', JSON.stringify(cart)); w.scrollTo = () => {}; w.matchMedia = w.matchMedia || (() => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} })); w.IntersectionObserver = class { observe() {} disconnect() {} unobserve() {} }; } });
   await wait(100); return { w: dom.window, errors, cart: () => JSON.parse(dom.window.localStorage.getItem('sr_cart') || '{}') };
 }
 test('storefront loads without script errors and keeps a known list; unknown SKUs added from My Account are preserved, not deleted', async () => {

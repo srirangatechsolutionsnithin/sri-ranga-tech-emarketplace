@@ -20,29 +20,89 @@
       }lines.push(line);
     }return lines;
   }
-  function diagram(canvas,key,drawing,plan,blueprint,selected){
+  // Original line-art symbols: deliberately local (no icon fonts, remote assets or SVG uploads).
+  const symbolColor=t=>['Firewall','Camera','Recorder','Sensor'].includes(t)?'#8A321F':['Server','Backup','Storage','Cloud'].includes(t)?'#315A72':C.green;
+  function icon(ctx,type,x,y,size,color=symbolColor(type)){
+    ctx.save();ctx.translate(x-size/2,y-size/2);ctx.scale(size/32,size/32);
+    ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=1.8;ctx.lineCap='round';ctx.lineJoin='round';
+    const line=(...p)=>{ctx.beginPath();ctx.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1]);ctx.stroke();};
+    const box=(x,y,w,h,r=2)=>{ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.stroke();};
+    const circle=(x,y,r)=>{ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke();};
+    const dot=(x,y,r=1)=>{ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();};
+    const arc=(x,y,r,a,b)=>{ctx.beginPath();ctx.arc(x,y,r,a,b);ctx.stroke();};
+    switch(type){
+      case 'Internet':circle(16,16,12);arc(16,16,10,-Math.PI/2,Math.PI/2);arc(16,16,10,Math.PI/2,3*Math.PI/2);line(4,16,28,16);line(7,10,25,10);line(7,22,25,22);line(16,4,16,28);break;
+      case 'Cloud':ctx.beginPath();ctx.moveTo(8,24);ctx.bezierCurveTo(0,23,2,13,9,13);ctx.bezierCurveTo(9,3,24,3,24,14);ctx.bezierCurveTo(34,15,32,24,25,24);ctx.closePath();ctx.stroke();break;
+      case 'Firewall':line(16,3,27,7,26,18,22,24,16,29,10,24,6,18,5,7,16,3);line(11,15,15,19,22,11);break;
+      case 'Router':box(3,15,26,12);line(7,15,7,5);line(25,15,25,5);dot(8,21);dot(12,21);line(19,21,25,21);break;
+      case 'Switch':case 'Patch panel':box(2,9,28,14);for(let i=0;i<6;i++)box(5+i*4,13,2.5,5,.3);break;
+      case 'Access point':arc(16,22,8,Math.PI*1.18,Math.PI*1.82);arc(16,22,14,Math.PI*1.18,Math.PI*1.82);arc(16,22,3,Math.PI*1.18,Math.PI*1.82);dot(16,24,1.8);break;
+      case 'Server':case 'Recorder':case 'Storage':case 'Backup':box(4,5,24,9);box(4,18,24,9);dot(8,9.5);dot(8,22.5);line(15,9.5,24,9.5);line(15,22.5,24,22.5);if(type==='Backup'){arc(22,16,7,0,Math.PI*1.3);line(15,13,15,19,20,19);}break;
+      case 'Rack':box(6,2,20,28);for(let y=7;y<26;y+=6){line(9,y,23,y);dot(11,y+2);};break;
+      case 'UPS':box(5,4,22,24);line(18,8,11,17,18,17,14,24);break;
+      case 'Camera':box(3,8,21,13);line(24,12,29,9,29,20,24,17);line(13,21,13,25,8,25);circle(9,14.5,2);break;
+      case 'Desktop':case 'Client zone':box(3,4,26,18);line(16,22,16,27,9,27,23,27);break;
+      case 'Laptop':box(5,5,22,17);line(5,22,2,27,30,27,27,22);break;
+      case 'Printer':box(7,3,18,9);box(3,12,26,12);box(8,20,16,9);dot(24,16);break;
+      case 'Phone':box(9,2,14,28,3);line(13,6,19,6);dot(16,26);break;
+      case 'Sensor':circle(16,16,4);arc(16,16,9,0,Math.PI*2);arc(16,16,14,0,Math.PI*2);break;
+      case 'Room':box(4,4,24,24,0);line(17,28,17,19,28,19);break;
+      default:box(5,5,22,22,5);dot(16,16,3);break;
+    }
+    ctx.restore();
+  }
+  const nodeBounds=(key,n)=>key==='visual'?{w:n.type==='Room'?130:86,h:n.type==='Room'?56:54}:{w:146,h:72};
+  function diagram(canvas,key,drawing,plan,blueprint,selected,options={}){
     const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas is unavailable.');
     const W=1000,H=600;canvas.width=W;canvas.height=H;
-    ctx.fillStyle='#fffdf6';ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#fffdf8';ctx.fillRect(0,0,W,H);
     if(key==='visual'){
-      if(blueprint){const scale=Math.min(960/blueprint.width,540/blueprint.height),w=blueprint.width*scale,h=blueprint.height*scale;ctx.globalAlpha=.6;ctx.drawImage(blueprint,(W-w)/2,(H-h)/2,w,h);ctx.globalAlpha=1;}
-      else {ctx.strokeStyle='#b8860b';ctx.lineWidth=3;ctx.strokeRect(25,38,950,540);}
-      ctx.fillStyle=C.muted;ctx.font='15px Arial';ctx.fillText(blueprint?'Reference image • manually positioned, uncalibrated':'Concept arrangement • not to scale; room labels are placeholders',20,24);
-    }else{
-      ctx.strokeStyle='#ece5d2';ctx.lineWidth=1;for(let x=20;x<W;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}for(let y=20;y<H;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+      if(blueprint){const scale=Math.min(960/blueprint.width,540/blueprint.height),w=blueprint.width*scale,h=blueprint.height*scale;ctx.globalAlpha=.66;ctx.drawImage(blueprint,(W-w)/2,(H-h)/2,w,h);ctx.globalAlpha=1;}
+      else {ctx.strokeStyle='#a99564';ctx.lineWidth=2;ctx.strokeRect(30,44,940,512);}
     }
+    // Draw zones and drawing annotations behind the cables and device symbols.
+    const marks=[...(drawing.shapes||[]),...(options.preview?[options.preview]:[])];
+    for(const sh of marks){
+      const x=Math.min(sh.x1,sh.x2),y=Math.min(sh.y1,sh.y2),w=Math.abs(sh.x2-sh.x1),h=Math.abs(sh.y2-sh.y1);
+      ctx.strokeStyle=selected===sh.id?'#CC8700':'#8B7751';ctx.fillStyle=selected===sh.id?'rgba(233,184,47,.15)':'rgba(240,233,211,.36)';ctx.lineWidth=selected===sh.id?3:1.5;
+      if(sh.type==='Rectangle'){ctx.fillRect(x,y,w,h);ctx.strokeRect(x,y,w,h);}
+      if(sh.type==='Line'||sh.type==='Wall'){ctx.lineWidth=sh.type==='Wall'?5:2;ctx.beginPath();ctx.moveTo(sh.x1,sh.y1);ctx.lineTo(sh.x2,sh.y2);ctx.stroke();}
+      if(sh.label){ctx.font='bold 12px Arial';ctx.fillStyle=C.ink;ctx.textAlign='left';const limit=sh.type==='Rectangle'?Math.max(16,w-14):210;
+        const tx=sh.type==='Rectangle'?x+7:Math.max(10,Math.min(780,x+4)),ty=sh.type==='Rectangle'?y+16:Math.min(575,y-5);
+        ctx.fillText(wrap(ctx,sh.label,limit)[0],tx,Math.max(38,ty),limit);}
+    }
+    if(options.grid){ctx.fillStyle='rgba(106,91,63,.28)';for(let x=20;x<W;x+=20)for(let y=40;y<H;y+=20){ctx.beginPath();ctx.arc(x,y,1,0,Math.PI*2);ctx.fill();}}
+    const nodes=new Map(drawing.nodes.map(n=>[n.id,n]));
     for(const edge of drawing.links){
-      const a=drawing.nodes.find(n=>n.id===edge.from),b=drawing.nodes.find(n=>n.id===edge.to);if(!a||!b)continue;
-      ctx.strokeStyle=key==='visual'?'#ad985e':'#8b6d35';ctx.lineWidth=key==='visual'?1.4:2.5;ctx.setLineDash(key==='visual'?[6,4]:[]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.setLineDash([]);
-      if(edge.label){const x=(a.x+b.x)/2,y=(a.y+b.y)/2;ctx.font='13px Arial';const t=edge.label.slice(0,32),w=ctx.measureText(t).width;ctx.fillStyle='#fffdf6';ctx.fillRect(x-w/2-3,y-10,w+6,17);ctx.fillStyle=C.ink;ctx.textAlign='center';ctx.fillText(t,x,y+3);ctx.textAlign='left';}
+      const a=nodes.get(edge.from),b=nodes.get(edge.to);if(!a||!b)continue;
+      const ab=nodeBounds(key,a),bb=nodeBounds(key,b),dy=b.y-a.y,dx=b.x-a.x;
+      const horizontal=Math.abs(dy)<60&&Math.abs(dx)>0;
+      const start=horizontal?{x:a.x+Math.sign(dx)*ab.w/2,y:a.y}:{x:a.x,y:a.y+Math.sign(dy||1)*ab.h/2};
+      const end=horizontal?{x:b.x-Math.sign(dx)*bb.w/2,y:b.y}:{x:b.x,y:b.y-Math.sign(dy||1)*bb.h/2};
+      ctx.strokeStyle=edge.style==='Fibre'?'#386D91':edge.style==='VPN'?'#81528C':edge.style==='Wireless'?'#64814F':'#9D8756';
+      ctx.lineWidth=key==='visual'?1.4:2;ctx.setLineDash(edge.style==='Wireless'||edge.style==='VPN'||key==='visual'&&!edge.style?[6,4]:[]);
+      ctx.beginPath();ctx.moveTo(start.x,start.y);
+      if(key!=='visual'){if(horizontal){const m=(start.x+end.x)/2;ctx.lineTo(m,start.y);ctx.lineTo(m,end.y);}else{const m=(start.y+end.y)/2;ctx.lineTo(start.x,m);ctx.lineTo(end.x,m);}}
+      ctx.lineTo(end.x,end.y);ctx.stroke();ctx.setLineDash([]);
+      if(edge.label){const x=(start.x+end.x)/2,y=(start.y+end.y)/2;ctx.font='12px Arial';const t=edge.label.slice(0,40),w=Math.min(180,ctx.measureText(t).width);ctx.fillStyle='#fffdf8';ctx.fillRect(x-w/2-4,y-10,w+8,17);ctx.fillStyle=C.ink;ctx.textAlign='center';ctx.fillText(t,x,y+3,180);ctx.textAlign='left';}
     }
     for(const n of drawing.nodes){
-      const room=n.type==='Room', marker=key==='visual'&&['Access point','Camera','Rack'].includes(n.type),w=room?166:marker?104:154,h=room?64:marker?48:62;
-      ctx.fillStyle=room?'#f5e6a3':n.type==='Firewall'?'#6b1409':C.green;ctx.strokeStyle=selected===n.id?'#d98b00':C.goldD;ctx.lineWidth=selected===n.id?5:1.5;
-      ctx.beginPath();ctx.roundRect(n.x-w/2,n.y-h/2,w,h,8);ctx.fill();ctx.stroke();
-      ctx.textAlign='center';ctx.fillStyle=room?C.maroon:C.gold;ctx.font='bold 11px Arial';ctx.fillText(n.type.toUpperCase(),n.x,n.y-(marker?9:13));
-      ctx.font=marker?'bold 12px Arial':'bold 14px Arial';ctx.fillStyle=room?C.ink:C.white;const lines=wrap(ctx,n.label,w-14);lines.slice(0,2).forEach((line,i)=>ctx.fillText(i===1&&lines.length>2?line.slice(0,Math.max(1,line.length-2))+'…':line,n.x,n.y+5+i*(marker?12:16)));ctx.textAlign='left';
+      const {w,h}=nodeBounds(key,n),x=n.x-w/2,y=n.y-h/2,active=selected===n.id,color=symbolColor(n.type);
+      ctx.fillStyle=n.type==='Room'?'#F6EBCB':'#FFFFFF';ctx.strokeStyle=active?'#CC8700':'#CBB989';ctx.lineWidth=active?3:1.4;
+      ctx.beginPath();ctx.roundRect(x,y,w,h,8);ctx.fill();ctx.stroke();
+      if(key==='visual'){
+        icon(ctx,n.type,n.x,y+15,23,color);ctx.textAlign='center';ctx.fillStyle=C.ink;ctx.font='bold 11px Arial';
+        wrap(ctx,n.label,w-8).slice(0,2).forEach((l,i)=>ctx.fillText(l,n.x,y+34+i*12,w-8));
+      }else{
+        ctx.fillStyle=color;ctx.globalAlpha=.09;ctx.beginPath();ctx.roundRect(x+7,y+13,39,46,6);ctx.fill();ctx.globalAlpha=1;icon(ctx,n.type,x+26.5,y+h/2,31,color);
+        ctx.textAlign='left';ctx.fillStyle=color;ctx.font='bold 10px Arial';ctx.fillText(n.type.toUpperCase(),x+53,y+18,w-61);
+        ctx.font='bold 12px Arial';ctx.fillStyle=C.ink;const lines=wrap(ctx,n.label,w-61);lines.slice(0,3).forEach((l,i)=>ctx.fillText(i===2&&lines.length>3?l.slice(0,-1)+'…':l,x+53,y+34+i*13,w-61));
+      }
+      ctx.textAlign='left';
     }
+    ctx.fillStyle=C.muted;ctx.font='12px Arial';
+    ctx.fillText(key==='visual'?(blueprint?'Reference blueprint · manual device positions · not calibrated':'Illustrative zones · indicative placement · not to scale'):key==='logical'?'Logical topology · representative site':'Physical inventory and connectivity · representative site',20,20);
+    ctx.textAlign='right';ctx.fillText('Sri Ranga Tech Solutions · preliminary',980,20);ctx.textAlign='left';
   }
   function report(plan,drawings,notes){
     const {r}=plan, relevant=['site',...M.groupMap[plan.mode]];
@@ -56,7 +116,7 @@
       ['Validation and open risks',plan.risks.map((x,i)=>[String(i+1),x])],
       ['Deployment and acceptance plan',plan.actions.map((x,i)=>[String(i+1),x])],
       ['Customer / engineer notes',[['Notes',notes||'No additional notes.']]],
-      ['Diagram schedules',Object.entries(drawings).flatMap(([key,d])=>d.nodes.map(n=>[M.diagramNames[key]+' / '+n.type,n.label+' (X '+Math.round(n.x)+', Y '+Math.round(n.y)+')']).concat(d.links.map(l=>[M.diagramNames[key]+' / connection',d.nodes.find(n=>n.id===l.from).label+' ↔ '+d.nodes.find(n=>n.id===l.to).label+(l.label?' — '+l.label:'')])))],
+      ['Diagram schedules',Object.entries(drawings).flatMap(([key,d])=>d.nodes.map(n=>[M.diagramNames[key]+' / '+n.type,n.label+' (X '+Math.round(n.x)+', Y '+Math.round(n.y)+')']).concat(d.links.map(l=>[M.diagramNames[key]+' / connection',d.nodes.find(n=>n.id===l.from).label+' ↔ '+d.nodes.find(n=>n.id===l.to).label+(l.label?' — '+l.label:'')+(l.style?' ('+l.style+')':'')])).concat((d.shapes||[]).map(sh=>[M.diagramNames[key]+' / '+sh.type,sh.label||'Drawing annotation'])))],
     ];
     return {title:M.modes[plan.mode][0],date:new Date().toLocaleDateString('en-IN'),rows,disclaimer:plan.disclaimer};
   }
@@ -157,5 +217,5 @@
     else if(format==='html')download(new Blob([htmlDoc(rep,images,logo)],{type:'text/html;charset=utf-8'}),filename+'.html');
     else throw Error('Unknown document format.');
   }
-  root.SriRangaPlanExport=Object.freeze({diagram,report,exportFile,pdfBytes,docx,htmlDoc});
+  root.SriRangaPlanExport=Object.freeze({diagram,icon,nodeBounds,report,exportFile,pdfBytes,docx,htmlDoc});
 })(globalThis);
