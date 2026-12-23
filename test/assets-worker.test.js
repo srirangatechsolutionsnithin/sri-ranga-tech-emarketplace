@@ -7,8 +7,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { loadConfig } from '../assets-worker/config.js';
-import { processAll, approve, publish, rollback, validateRelease, gc, checkOriginal } from '../assets-worker/pipeline.js';
-import { acquireLock, loadLedger } from '../assets-worker/state.js';
+import { processAll, approve, publish, rollback, validateRelease, gc, checkOriginal, report } from '../assets-worker/pipeline.js';
+import { acquireLock, loadApprovals, loadLedger } from '../assets-worker/state.js';
 import { safeJoin } from '../assets-worker/fsutil.js';
 import { DriveClient } from '../assets-worker/drive.js';
 import { syncDrive } from '../assets-worker/sync.js';
@@ -78,6 +78,7 @@ test('process -> approve -> publish -> rollback: held photos stay out, white pro
   assert.equal(l.items['SKU-BAD'].status, 'CHECKSUM_MISMATCH'); assert.equal(l.items['SKU-FAKE'].status, 'QUARANTINED'); assert.ok(!l.items['SKU-TWO'], 'held SKU is never processed');
   const one = l.items['SKU-ONE']; assert.equal(one.approved, false, 'nothing is approved by default'); assert.ok(one.outputs.some(o => o.role === 'master') && one.outputs.some(o => o.role === 'webp'));
   assert.ok(one.content[0] <= 210 && one.content[0] >= 195, `product trimmed to its own box, got ${one.content}`);
+  const rp = report(cfg); const html = fs.readFileSync(rp.file, 'utf8'); assert.equal(rp.items, 2); assert.match(html, /approve --by .*--sku SKU-ONE/); assert.match(html, /data:image\/webp;base64,/); assert.ok(!html.includes(cfg.root), 'no server paths in the sheet');
   // second run: unchanged inputs do no work
   const again = await processAll(cfg, {}); assert.equal(again.unchanged, 2); assert.equal(again.processed, 0);
   // the white face inside the product was not removed (only background connected to the border is)
@@ -85,17 +86,29 @@ test('process -> approve -> publish -> rollback: held photos stay out, white pro
 im=Image.open('${path.join(cfg.stagingDir, 'SKU-ONE', 'sku-one.master.png')}').convert('RGBA'); w,h=im.size
 print(im.getpixel((2,2))[3], im.getpixel((w//2-20, h//2-10))[3])`]).toString().trim().split(' ').map(Number);
   assert.equal(px[0], 0, 'corner background is transparent'); assert.equal(px[1], 255, 'white face of the product is kept');
-  // publish before approval: originals only
-  const p0 = await publish(cfg, {}); assert.equal(p0.derivatives, 0); assert.equal(p0.skus, 2);
-  const m0 = JSON.parse(fs.readFileSync(path.join(cfg.publishedDir, 'manifest.json'), 'utf8')); assert.equal(m0.v, 2); assert.ok(!('SKU-TWO' in m0.i)); assert.equal(m0.i['SKU-ONE'][0], 'acme__one.png');
-  // approve then publish: derivative with srcset sizes
-  assert.equal(approve(cfg, { sku: 'SKU-ONE' }), 1);
+  // publish with nothing approved: no photo at all (category illustration), never the original
+  const p00 = await publish(cfg, {}); assert.equal(p00.skus, 0); assert.equal(p00.without_approved_photo, 4);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(cfg.publishedDir, 'manifest.json'), 'utf8')).i, {});
+  await new Promise(r => setTimeout(r, 1100));
+  // approving needs a named approver; approving the ORIGINAL of one SKU publishes exactly that file
+  assert.throws(() => approve(cfg, { sku: 'SKU-THREE', original: true }), /--by/);
+  assert.equal(approve(cfg, { sku: 'SKU-THREE', original: true, by: 'Test Reviewer' }), 1);
+  assert.equal(approve(cfg, { sku: 'SKU-TWO', original: true, by: 'Test Reviewer' }), 0, 'a held-back photo cannot be approved');
+  const p0 = await publish(cfg, {}); assert.equal(p0.derivatives, 0); assert.equal(p0.skus, 1);
+  const m0 = JSON.parse(fs.readFileSync(path.join(cfg.publishedDir, 'manifest.json'), 'utf8')); assert.equal(m0.v, 2); assert.ok(!('SKU-TWO' in m0.i) && !('SKU-ONE' in m0.i)); assert.equal(m0.i['SKU-THREE'][0], 'acme__three.png');
+  // processed SKU-ONE is still not approved, so it is not published even though processing succeeded
+  assert.equal(approve(cfg, { sku: 'SKU-ONE', by: 'Test Reviewer' }), 1);
   await new Promise(r => setTimeout(r, 1100));
   const p1 = await publish(cfg, {}); assert.equal(p1.derivatives, 1);
   const m1 = JSON.parse(fs.readFileSync(path.join(cfg.publishedDir, 'manifest.json'), 'utf8'));
   assert.match(m1.i['SKU-ONE'][0], /^sku-one\.\d+\.[0-9a-f]{8}\.webp$/); assert.ok(m1.s['SKU-ONE'].length >= 1); assert.equal(m1.i['SKU-THREE'][0], 'acme__three.png');
   assert.deepEqual(await validateRelease(cfg, m1), []);
-  // rollback restores release 1 exactly, no rebuild
+  // rejecting withdraws every approval of the SKU: the next release has no photo for it
+  assert.equal(approve(cfg, { sku: 'SKU-ONE', reject: true }), 1);
+  await new Promise(r => setTimeout(r, 1100));
+  const p2 = await publish(cfg, {}); assert.equal(p2.derivatives, 0); assert.ok(!('SKU-ONE' in JSON.parse(fs.readFileSync(path.join(cfg.publishedDir, 'manifest.json'), 'utf8')).i));
+  await rollback(cfg, p1.release);
+  // rollback restores an earlier release exactly, no rebuild
   const rb = await rollback(cfg, p0.release); assert.equal(rb.release, p0.release);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(cfg.publishedDir, 'manifest.json'), 'utf8')), m0);
   await assert.rejects(rollback(cfg, '../../etc/passwd'), /release id/);
@@ -108,15 +121,17 @@ test('a bulk approval skips flagged images and auto-publish never approves them'
   const { cfg } = world({ ASSET_AUTO_PUBLISH: 'true', ASSET_BG_PROVIDER: 'none' });
   await processAll(cfg, {});
   const l = loadLedger(cfg); for (const k of ['SKU-ONE', 'SKU-THREE']) assert.equal(l.items[k].approved, !l.items[k].flags.length);
+  assert.ok(Object.values(loadApprovals(cfg).items['SKU-ONE'] || {}).every(a => a.by === 'policy:ASSET_AUTO_PUBLISH'), 'auto-publish records who approved');
   l.items['SKU-ONE'].flags = ['low_resolution']; l.items['SKU-ONE'].approved = false; l.items['SKU-ONE'].status = 'PENDING_APPROVAL';
   fs.writeFileSync(path.join(cfg.stateDir, 'ledger.json'), JSON.stringify(l));
-  assert.equal(approve(cfg, { allReviewed: true }), 0, 'bulk approval must skip flagged items');
+  assert.equal(approve(cfg, { allReviewed: true, by: 'Test Reviewer' }), 0, 'bulk approval must skip flagged items');
+  const w = world({ ASSET_AUTO_PUBLISH: 'false' }); await processAll(w.cfg, {}); assert.deepEqual(loadApprovals(w.cfg).items, {}, 'without the policy nothing is approved by processing');
 });
 
 test('a failed publish keeps the previous release serving', { skip: !hasPil }, async () => {
-  const { cfg } = world(); await processAll(cfg, {}); await publish(cfg, {});
+  const { cfg } = world(); await processAll(cfg, {}); approve(cfg, { sku: 'SKU-THREE', original: true, by: 'Test Reviewer' }); await publish(cfg, {});
   const good = fs.readFileSync(path.join(cfg.publishedDir, 'manifest.json'), 'utf8');
-  approve(cfg, { sku: 'SKU-ONE' }); fs.rmSync(path.join(cfg.stagingDir, 'SKU-ONE'), { recursive: true });   // staged bytes vanish
+  approve(cfg, { sku: 'SKU-ONE', by: 'Test Reviewer' }); fs.rmSync(path.join(cfg.stagingDir, 'SKU-ONE'), { recursive: true });   // staged bytes vanish
   await new Promise(r => setTimeout(r, 1100));
   await assert.rejects(publish(cfg, {}), /not published/);
   assert.equal(fs.readFileSync(path.join(cfg.publishedDir, 'manifest.json'), 'utf8'), good);
@@ -158,10 +173,10 @@ test('Drive sync: unchanged files are not downloaded again, mismatches go to qua
 test('website image route and product pages read the published folder first and fall back to the bundled copy', () => {
   const t = fs.mkdtempSync(path.join(os.tmpdir(), 'rt-')), pub = path.join(t, 'pub'), bun = path.join(t, 'bun');
   fs.mkdirSync(path.join(pub, 'files'), { recursive: true }); fs.mkdirSync(bun);
-  fs.writeFileSync(path.join(bun, 'old.png'), Buffer.from('bundled')); fs.writeFileSync(path.join(bun, 'manifest.json'), '{"v":1,"i":{}}'); fs.writeFileSync(path.join(pub, 'files', 'new.webp'), Buffer.from('published')); fs.writeFileSync(path.join(pub, 'manifest.json'), '{"v":2,"i":{"S":["new.webp",640,640,"abcd1234"]},"base":"/assets/store/product-images/"}');
+  fs.writeFileSync(path.join(bun, 'old.png'), Buffer.from('bundled')); fs.writeFileSync(path.join(bun, 'manifest.json'), '{"v":1,"i":{"B":["old.png",1,1,"abcd1234"]}}'); fs.writeFileSync(path.join(pub, 'files', 'new.webp'), Buffer.from('published')); fs.writeFileSync(path.join(pub, 'manifest.json'), '{"v":2,"i":{"S":["new.webp",640,640,"abcd1234"],"T":["old.png",1,1,"abcd1234"]},"base":"/assets/store/product-images/"}');
   let h; mountProductImages({ get: (_p, fn) => { h = fn; } }, bun, () => pub);
   const call = name => { const r = { set() { return this; }, send(b) { this.body = String(b); } }; let nx = false; h({ params: { name } }, r, () => { nx = true; }); return { r, nx }; };
-  assert.equal(call('new.webp').r.body, 'published'); assert.equal(call('old.png').r.body, 'bundled'); assert.match(call('manifest.json').r.body, /"v":2/); assert.equal(call('nope.webp').nx, true);
+  assert.equal(call('new.webp').r.body, 'published'); assert.equal(call('old.png').r.body, 'bundled'); fs.writeFileSync(path.join(bun, 'unlisted.png'), 'z'); assert.equal(call('unlisted.png').nx, true, 'a bundled file the active manifest does not name is not served'); assert.match(call('manifest.json').r.body, /"v":2/); assert.equal(call('nope.webp').nx, true);
   assert.equal(productImage('S', path.join(pub, 'manifest.json')).url.split('?')[0], '/assets/store/product-images/new.webp');
   mountProductImages({ get: (_p, fn) => { h = fn; } }, bun, () => undefined); assert.match(call('manifest.json').r.body, /"v":1/, 'without the variable nothing changes');
 });

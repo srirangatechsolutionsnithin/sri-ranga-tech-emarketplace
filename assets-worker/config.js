@@ -16,6 +16,7 @@ export function loadConfig(env = process.env) {
     quarantineDir: dir('ASSET_QUARANTINE_DIR', 'quarantine'),
     stateDir: dir('ASSET_STATE_DIR', 'state'),
     publishedDir: dir('ASSET_PUBLISHED_DIR', 'published'),
+    approvalsFile: path.resolve(env.ASSET_APPROVALS_FILE || path.join(dir('ASSET_STATE_DIR', 'state'), 'approvals.json')),
     catalogueFile: path.resolve(env.ASSET_CATALOGUE_FILE || path.join(import.meta.dirname, '..', 'db', 'product-images.json')),
     bundledDir: path.resolve(env.ASSET_BUNDLED_DIR || path.join(import.meta.dirname, '..', 'assets', 'store', 'product-images')),
     sync: {

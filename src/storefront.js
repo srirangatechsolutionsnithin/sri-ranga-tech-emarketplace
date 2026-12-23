@@ -28,10 +28,21 @@ export function mountStoreAssets(app, dir = STORE_ASSET_DIR) {
 export function mountProductImages(app, dir = path.join(STORE_ASSET_DIR, 'product-images'), pubDir = () => process.env.ASSET_PUBLISHED_DIR) {
   // Photos come from the persistent published folder (written by the separate assets worker, mounted read-only here) when ASSET_PUBLISHED_DIR is set,
   // otherwise or when a file is not there from the copy bundled in the image, so existing URLs keep working and a worker outage changes nothing.
+  // Only files named by the ACTIVE manifest are served (the published one when present, else the bundled one), so a photo that has not been
+  // approved for storefront use cannot be fetched by URL either, even if the file is sitting in the folder.
+  const refCache = new Map();
+  const refs = (mf) => {
+    let t; try { t = fs.statSync(mf).mtimeMs; } catch { return null; }
+    const c = refCache.get(mf); if (c && c.t === t) return c.set;
+    const set = new Set(); try { const m = JSON.parse(fs.readFileSync(mf, 'utf8')); for (const r of Object.values(m.i || {})) set.add(r[0]); for (const l of Object.values(m.s || {})) for (const r of l) set.add(r[1]); } catch { /* unreadable manifest = nothing is served */ }
+    refCache.set(mf, { t, set }); return set;
+  };
   const read = (n, isManifest) => {
-    const pub = pubDir();
-    const tries = pub ? [path.join(pub, isManifest ? 'manifest.json' : path.join('files', n)), path.join(dir, n)] : [path.join(dir, n)];
-    for (const f of tries) { try { return fs.readFileSync(f); } catch { /* next */ } }
+    const pub = pubDir(), pm = pub && path.join(pub, 'manifest.json');
+    const active = pm && refs(pm) ? pm : path.join(dir, 'manifest.json');
+    if (isManifest) { try { return fs.readFileSync(active); } catch { return null; } }
+    if (!refs(active)?.has(n)) return null;
+    for (const f of pub ? [path.join(pub, 'files', n), path.join(dir, n)] : [path.join(dir, n)]) { try { return fs.readFileSync(f); } catch { /* next */ } }
     return null;
   };
   app.get('/assets/store/product-images/:name', (req, res, next) => {

@@ -30,6 +30,7 @@ try:
 except Image.DecompressionBombError: fail("too_many_pixels", "decompression bomb guard")
 except Exception as e: fail("undecodable", f"cannot decode image: {type(e).__name__}")
 im = ImageOps.exif_transpose(im).convert("RGBA")
+im0 = im.copy()
 W, H = im.size
 flags, model = [], ""
 TOL = 14
@@ -93,6 +94,8 @@ if max(cw, ch) < 300: flags.append("low_resolution")
 os.makedirs(a.out, exist_ok=True)
 master = os.path.join(a.out, f"{a.stem}.master.png")
 canvas.save(master, "PNG", optimize=True)
+# a small "before" thumbnail of the untouched original, for the review sheet only (never published, never in the manifest)
+bt = im0.copy(); bt.thumbnail((320, 320), Image.LANCZOS); bt.save(os.path.join(a.out, f"{a.stem}.before.webp"), "WEBP", quality=80)
 variants = []
 sizes = sorted({s for s in (int(x) for x in a.sizes.split(",") if x) if s <= side}) or [side]   # never upscale
 for s in sizes:

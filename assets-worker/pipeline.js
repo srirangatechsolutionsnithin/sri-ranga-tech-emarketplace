@@ -6,11 +6,12 @@ import { promisify } from 'node:util';
 import { NAME, magic, sha } from '../scripts/product-images.js';
 import { processFingerprint } from './config.js';
 import { atomicWrite, ensureDir, exists, freeBytes, log, readJson, safeJoin, sha256File } from './fsutil.js';
-import { acquireLock, loadLedger, recordJob, saveLedger } from './state.js';
+import { acquireLock, isApproved, loadApprovals, loadLedger, recordJob, saveApprovals, saveLedger } from './state.js';
 
 const run = promisify(execFile);
 const here = import.meta.dirname;
 const catalogue = cfg => readJson(cfg.catalogueFile);
+export const derivName = (sku, o) => `${sku.toLowerCase()}.${o.size}.${o.sha256.slice(0, 8)}.webp`;
 const q = (cfg, name) => { fs.mkdirSync(cfg.quarantineDir, { recursive: true, mode: 0o750 }); return path.join(cfg.quarantineDir, name); };
 
 // Verify an original against the catalogue (the existing guarantee) before anything is derived from it.
@@ -75,24 +76,43 @@ export async function processAll(cfg, { source = cfg.originalsDir, sku, dryRun =
       const review = r.flags.length > 0;
       if (review) c.review++;
       c.processed++;
-      const approved = cfg.process.autoPublish && !review;                       // flagged images always wait for a person
-      ledger.items[id] = { ...base, status: approved ? 'APPROVED' : 'PENDING_APPROVAL', approved, flags: r.flags, model: r.model, transparent: r.transparent, content: r.content, fg_ratio: r.foreground_ratio, outputs, original: { file: it.file, sha256: it.sha256 } };
+      const auto = cfg.process.autoPublish && !review;                           // flagged images always wait for a person
+      ledger.items[id] = { ...base, status: auto ? 'APPROVED' : 'PENDING_APPROVAL', approved: auto, flags: r.flags, model: r.model, transparent: r.transparent, content: r.content, fg_ratio: r.foreground_ratio, outputs, original: { file: it.file, sha256: it.sha256 } };
+      if (auto) { const ap = loadApprovals(cfg); ap.items[id] = Object.fromEntries(outputs.filter(o => o.role === 'webp').map(o => [derivName(id, o), { sha256: o.sha256, kind: 'processed', by: 'policy:ASSET_AUTO_PUBLISH', at: new Date().toISOString() }])); saveApprovals(cfg, ap); }
     });
     if (!dryRun) recordJob(cfg, ledger, { type: 'process', ms: Date.now() - started, ...c });
     return c;
   } finally { release(); }
 }
 
-export function approve(cfg, { sku, allReviewed = false, reject = false } = {}) {
-  const ledger = loadLedger(cfg); let n = 0;
-  for (const [id, e] of Object.entries(ledger.items)) {
-    if (!['PENDING_APPROVAL', 'APPROVED'].includes(e.status)) continue;
-    if (sku ? id !== sku : !allReviewed) continue;
-    if (!reject && !allReviewed && !e.outputs?.length) continue;
-    if (!reject && allReviewed && e.flags?.length) continue;                      // bulk approval skips anything that was flagged
-    e.approved = !reject; e.status = reject ? 'REJECTED' : 'APPROVED'; n++;
+// Explicit storefront-use approval. A person names the SKU and who is approving; the exact file names and SHA-256 are recorded.
+//   processed: approve the staged WebP variants of a SKU (flagged ones only when named with --sku; bulk skips flagged)
+//   original:  approve the verified original photo of a SKU (the file the catalogue lists, with its checksum)
+export function approve(cfg, { sku, allReviewed = false, reject = false, original = false, allOriginals = false, by = '', note = '', source = cfg.originalsDir } = {}) {
+  if (!reject && !/^[\w .@-]{2,64}$/.test(by)) throw new Error('approving needs --by "<your name>" (recorded as the approver)');
+  const ledger = loadLedger(cfg), ap = loadApprovals(cfg), cat = catalogue(cfg), at = new Date().toISOString(); let n = 0;
+  const stamp = (id, file, sha256, kind) => { (ap.items[id] ||= {})[file] = { sha256, kind, by, at, ...(note && { note: note.slice(0, 200) }) }; };
+  if (reject) {
+    for (const id of Object.keys(cat.items)) { if (!sku || id !== sku) continue; if (ap.items[id]) { delete ap.items[id]; n++; } if (ledger.items[id]) { ledger.items[id].approved = false; ledger.items[id].status = 'REJECTED'; } }
+  } else if (original || allOriginals) {
+    for (const [id, it] of Object.entries(cat.items)) {
+      if (allOriginals ? false : id !== sku) continue;
+      if (!it.publish) { log('warn', 'held-back photo cannot be approved', { sku: id }); continue; }
+      const chk = checkOriginal(cfg, it, source);
+      if (chk.status !== 'OK') { log('warn', 'original not approvable', { sku: id, status: chk.status }); continue; }
+      stamp(id, it.file, it.sha256, 'original'); n++;
+    }
+  } else {
+    for (const [id, e] of Object.entries(ledger.items)) {
+      if (!['PENDING_APPROVAL', 'APPROVED'].includes(e.status) || !e.outputs?.length) continue;
+      if (sku ? id !== sku : !allReviewed) continue;
+      if (!cat.items[id]?.publish) continue;                                     // held back stays held back
+      if (allReviewed && !sku && e.flags?.length) continue;                      // bulk approval skips anything that was flagged
+      for (const o of e.outputs.filter(x => x.role === 'webp')) stamp(id, derivName(id, o), o.sha256, 'processed');
+      e.approved = true; e.status = 'APPROVED'; n++;
+    }
   }
-  saveLedger(cfg, ledger); return n;
+  saveApprovals(cfg, ap); saveLedger(cfg, ledger); return n;
 }
 
 const bundledManifest = cfg => readJson(path.join(cfg.bundledDir, 'manifest.json'), { i: {} });
@@ -102,24 +122,34 @@ export async function publish(cfg, { dryRun = false, source = cfg.originalsDir }
   const cat = catalogue(cfg), ledger = loadLedger(cfg), id = new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '') + 'Z';
   const files = path.join(cfg.publishedDir, 'files'), manifest = { v: 2, release: id, base: cat.base || '/assets/store/product-images/', i: {}, s: {} };
   const copies = [];                                                                // [from, name, sha256]
+  const ap = loadApprovals(cfg), skippedUnapproved = [];
   for (const [skuId, it] of Object.entries(cat.items)) {
     if (!it.publish) continue;
     const e = ledger.items[skuId];
-    if (e?.approved && e.status === 'APPROVED' && e.outputs?.length) {
-      const webp = e.outputs.filter(o => o.role === 'webp').sort((a, b) => a.size - b.size); if (!webp.length) continue;
+    const webp = (e?.outputs || []).filter(o => o.role === 'webp').sort((a, b) => a.size - b.size);
+    // 1) processed images: every variant must be approved for this SKU by exact file name and checksum
+    if (webp.length && webp.every(o => isApproved(ap, skuId, derivName(skuId, o), o.sha256))) {
       const pick = webp.find(o => o.size >= 640) || webp[webp.length - 1];
-      const entries = webp.map(o => ({ o, name: `${skuId.toLowerCase()}.${o.size}.${o.sha256.slice(0, 8)}.webp`, from: path.join(cfg.stagingDir, skuId, o.file) }));
+      const entries = webp.map(o => ({ o, name: derivName(skuId, o), from: path.join(cfg.stagingDir, skuId, o.file) }));
       for (const x of entries) copies.push([x.from, x.name, x.o.sha256]);
       const p = entries.find(x => x.o === pick);
       manifest.i[skuId] = [p.name, pick.w, pick.h, pick.sha256.slice(0, 8)];
       manifest.s[skuId] = entries.map(x => [x.o.size, x.name]);
-    } else {
-      const chk = checkOriginal(cfg, it, source);
-      if (chk.status === 'OK') { copies.push([chk.file, it.file, it.sha256]); manifest.i[skuId] = [it.file, it.w, it.h, it.sha256.slice(0, 8)]; }
+      continue;
     }
+    // 2) the verified original, only when this exact file has been approved
+    if (isApproved(ap, skuId, it.file, it.sha256)) {
+      const chk = checkOriginal(cfg, it, source);
+      if (chk.status === 'OK') { copies.push([chk.file, it.file, it.sha256]); manifest.i[skuId] = [it.file, it.w, it.h, it.sha256.slice(0, 8)]; continue; }
+    }
+    skippedUnapproved.push(skuId);                                              // no approved photo: the storefront shows the category illustration
   }
-  for (const [skuId, r] of Object.entries(bundledManifest(cfg).i)) if (!manifest.i[skuId] && cat.items[skuId]?.publish) manifest.i[skuId] = r;   // photos only shipped inside the image keep working
-  const summary = { release: id, skus: Object.keys(manifest.i).length, derivatives: Object.keys(manifest.s).length, files: copies.length };
+  // 3) photos that only ship inside the image keep working only if that exact bundled file is approved too
+  for (const [skuId, r] of Object.entries(bundledManifest(cfg).i)) {
+    const it = cat.items[skuId], a = ap.items?.[skuId]?.[r[0]];
+    if (!manifest.i[skuId] && it?.publish && a && a.sha256.startsWith(r[3]) && it.file === r[0] && a.sha256 === it.sha256) manifest.i[skuId] = r;
+  }
+  const summary = { release: id, skus: Object.keys(manifest.i).length, derivatives: Object.keys(manifest.s).length, files: copies.length, without_approved_photo: skippedUnapproved.length };
   if (dryRun) return { ...summary, dryRun: true };
   const release = acquireLock(cfg, 'publish');
   try {
@@ -178,4 +208,21 @@ export function gc(cfg, { apply = false } = {}) {
     if (age >= cfg.retention.days) { out.push(n); if (apply) fs.unlinkSync(path.join(files, n)); }
   }
   return { unreferenced: out, applied: apply };
+}
+
+// One self-contained HTML file for human review: original vs processed on checkerboard / white / dark, the QA flags, approval state and the exact command to approve.
+export function report(cfg, { file = path.join(cfg.stagingDir, 'review.html') } = {}) {
+  const ledger = loadLedger(cfg), ap = loadApprovals(cfg), esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const b64 = f => { try { return 'data:image/webp;base64,' + fs.readFileSync(f).toString('base64'); } catch { return ''; } };
+  const rows = Object.entries(ledger.items).filter(([, e]) => e.outputs?.length).sort(([a, x], [b, y]) => (y.flags?.length || 0) - (x.flags?.length || 0) || a.localeCompare(b));
+  const card = ([id, e]) => {
+    const w = e.outputs.filter(o => o.role === 'webp'), small = w.find(o => o.size >= 320) || w[0];
+    const approved = w.length && w.every(o => isApproved(ap, id, derivName(id, o), o.sha256));
+    const before = b64(path.join(cfg.stagingDir, id, `${id.toLowerCase()}.before.webp`)), after = small ? b64(path.join(cfg.stagingDir, id, small.file)) : '';
+    return `<article class="${e.flags?.length ? 'flag' : ''}"><h3>${esc(id)}</h3><p>${approved ? '<b class="ok">approved for the storefront</b>' : 'not approved'}${e.flags?.length ? ` &middot; <b class="warn">${esc(e.flags.join(', '))}</b>` : ''} &middot; ${esc(e.provider)}${e.model ? ' ' + esc(e.model) : ''}</p>
+<div class="g"><figure><img src="${before}" alt="original"><figcaption>original</figcaption></figure>${['chk', 'wht', 'drk'].map(c => `<figure class="${c}"><img src="${after}" alt="processed"><figcaption>processed</figcaption></figure>`).join('')}</div>
+<code>approve --by "Your Name" --sku ${esc(id)}</code></article>`;
+  };
+  const html = `<!doctype html><meta charset="utf-8"><title>Photo review</title><style>body{font:14px system-ui;margin:1rem;background:#f4f1ea;color:#222}article{background:#fff;border:1px solid #ddd;border-radius:10px;padding:.8rem;margin:0 0 1rem}.flag{border-color:#c77}h3{margin:0 0 .3rem}.g{display:flex;gap:.5rem;flex-wrap:wrap}figure{margin:0;text-align:center}img{width:160px;height:160px;object-fit:contain;display:block}.chk img{background:repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/16px 16px}.wht img{background:#fff}.drk img{background:#1b1b1b}figure:first-child img{background:#fff}.ok{color:#176b2c}.warn{color:#a33}code{display:block;margin-top:.4rem;font-size:12px;color:#555}</style><h1>Photo review (${rows.length} processed, ${rows.filter(([, e]) => e.flags?.length).length} flagged first)</h1><p>Approve only what looks right. Run the shown command with the assets worker. Nothing is shown on the website until it is approved and published.</p>${rows.map(card).join('')}`;
+  atomicWrite(file, html); return { file, items: rows.length };
 }
