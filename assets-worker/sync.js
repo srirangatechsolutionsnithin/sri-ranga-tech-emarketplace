@@ -6,13 +6,29 @@ import { ensureDir, exists, freeBytes, log, safeJoin, sha256File } from './fsuti
 import { acquireLock, loadLedger, recordJob } from './state.js';
 import { readJson } from './fsutil.js';
 
-export async function syncDrive(cfg, drive, { dryRun = false } = {}) {
+export async function syncDrive(cfg, drive, { dryRun = false, full = false } = {}) {
   const release = dryRun ? () => {} : acquireLock(cfg, 'sync'), started = Date.now();
   const cat = readJson(cfg.catalogueFile), byName = new Map(Object.values(cat.items).map(i => [i.file, i]));
   const ledger = loadLedger(cfg), seenIds = new Set(), seenNames = new Map();
   const c = { discovered: 0, downloaded: 0, skipped: 0, unmapped: 0, quarantined: 0, failed: 0, missing: 0, duplicates: 0, bytes: 0 };
   try {
     ensureDir(cfg.originalsDir); ensureDir(cfg.stagingDir);
+    // Incremental: when the Drive changes feed reports nothing since the last clean full sync (and a full reconcile is not due), skip the listing.
+    // The new token is taken BEFORE listing so a change made while we list is seen next time; any error here just means "do the full listing".
+    let nextToken = null;
+    if (typeof drive.startPageToken === 'function') {
+      const due = full || !ledger.changeToken || !ledger.lastFullSync || Date.now() - ledger.lastFullSync > cfg.sync.fullReconcileHours * 3600e3;
+      try {
+        if (!due) {
+          const ch = await drive.changesSince(ledger.changeToken);
+          if (!ch.changed) {
+            if (!dryRun) { ledger.changeToken = ch.newToken; recordJob(cfg, ledger, { type: 'sync', mode: 'incremental_no_changes', ms: Date.now() - started, ...c }); }
+            return { ...c, unchanged: true };
+          }
+        }
+        nextToken = await drive.startPageToken();
+      } catch (e) { log('warn', 'Drive changes feed unavailable; doing a full listing', { category: e.category }); nextToken = null; }
+    }
     const files = [];
     for await (const f of drive.listFiles(cfg.sync.folderId, { recursive: cfg.sync.recursive })) {
       c.discovered++; seenIds.add(f.id);
@@ -43,7 +59,10 @@ export async function syncDrive(cfg, drive, { dryRun = false } = {}) {
       }
     }
     for (const [id, e] of Object.entries(ledger.drive)) if (!seenIds.has(id) && e.status === 'SYNCED') { e.status = 'SOURCE_MISSING'; c.missing++; }   // marked, never deleted
-    if (!dryRun) recordJob(cfg, ledger, { type: 'sync', ms: Date.now() - started, ...c });
+    if (!dryRun) {
+      if (c.failed === 0 && nextToken) { ledger.changeToken = nextToken; ledger.lastFullSync = Date.now(); }   // only a clean full pass moves the checkpoint
+      recordJob(cfg, ledger, { type: 'sync', mode: 'full', ms: Date.now() - started, ...c });
+    }
     return c;
   } finally { release(); }
 }

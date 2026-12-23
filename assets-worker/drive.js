@@ -63,6 +63,26 @@ export class DriveClient {
     }
   }
 
+  // Changes API: a cheap "has anything changed since last time?" check so an idle sync does not list the whole folder tree.
+  async startPageToken() {
+    const u = new URL(`${API}/changes/startPageToken`); u.search = new URLSearchParams({ supportsAllDrives: 'true' });
+    return (await (await this.request(u)).json()).startPageToken;
+  }
+  // Returns { changed, newToken }. Any change visible to the account counts (even outside the photo folder): the caller then does the full, correct listing.
+  async changesSince(token) {
+    let pageToken = token, changed = false;
+    for (let guard = 0; guard < 1000; guard++) {
+      const u = new URL(`${API}/changes`);
+      u.search = new URLSearchParams({ pageToken, fields: 'nextPageToken,newStartPageToken,changes(fileId)', pageSize: '1000', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true', includeRemoved: 'true' });
+      const j = await (await this.request(u)).json();
+      if ((j.changes || []).length) changed = true;
+      if (j.newStartPageToken) return { changed, newToken: j.newStartPageToken };
+      if (!j.nextPageToken) break;
+      pageToken = j.nextPageToken;
+    }
+    throw Object.assign(new Error('Drive changes feed did not finish'), { category: 'request' });
+  }
+
   // Streams to <dest>.part, returns { sha256, md5, bytes }, renames into place only after the size limit and the Drive md5 agree.
   async download(file, dest, { maxBytes }) {
     const res = await this.request(`${API}/files/${encodeURIComponent(file.id)}?alt=media&supportsAllDrives=true`);

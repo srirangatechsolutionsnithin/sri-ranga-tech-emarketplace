@@ -170,6 +170,37 @@ test('Drive sync: unchanged files are not downloaded again, mismatches go to qua
   const r3 = await syncDrive(cfg, drive, { dryRun: true }); assert.ok(r3.discovered >= 3);
 });
 
+test('Drive sync: an idle run asks the changes feed and skips the listing; changes, a due full reconcile, --full or a feed error trigger the full listing', { skip: !hasPil }, async () => {
+  const { cfg, src } = world({ ASSET_SYNC_ENABLED: 'true', ASSET_DRIVE_AUTH_MODE: 'metadata', ASSET_DRIVE_FOLDER_ID: 'FOLDER12345' });
+  cfg.originalsDir = path.join(cfg.root, 'orig'); cfg.stagingDir = path.join(cfg.root, 'stg'); cfg.stateDir = path.join(cfg.root, 'st'); cfg.quarantineDir = path.join(cfg.root, 'q');
+  const bytes = f => fs.readFileSync(path.join(src, f)), md5 = b => crypto.createHash('md5').update(b).digest('hex');
+  const list = [{ id: '1', name: 'acme__one.png', mimeType: 'image/png', md5Checksum: md5(bytes('acme__one.png')) }];
+  let listings = 0, changed = false, feedFails = false, tokenSeq = 0;
+  const drive = {
+    async *listFiles() { listings++; yield* list; },
+    async download(f, dest) { const b = bytes(f.name); fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.writeFileSync(dest, b); return { sha256: sha(b), md5: md5(b), bytes: b.length }; },
+    async startPageToken() { return `t${++tokenSeq}`; },
+    async changesSince() { if (feedFails) throw Object.assign(new Error('gone'), { category: 'request' }); return { changed, newToken: `t${++tokenSeq}` }; },
+  };
+  await syncDrive(cfg, drive, {}); assert.equal(listings, 1, 'first run lists');
+  const r2 = await syncDrive(cfg, drive, {}); assert.equal(listings, 1, 'nothing changed: no listing'); assert.equal(r2.unchanged, true);
+  changed = true; await syncDrive(cfg, drive, {}); assert.equal(listings, 2, 'a reported change lists again');
+  changed = false; await syncDrive(cfg, drive, { full: true }); assert.equal(listings, 3, '--full lists');
+  feedFails = true; await syncDrive(cfg, drive, {}); assert.equal(listings, 4, 'a feed error falls back to the listing');
+  feedFails = false;
+  const led = JSON.parse(fs.readFileSync(path.join(cfg.stateDir, 'ledger.json'), 'utf8')); led.lastFullSync = Date.now() - 48 * 3600e3; fs.writeFileSync(path.join(cfg.stateDir, 'ledger.json'), JSON.stringify(led));
+  await syncDrive(cfg, drive, {}); assert.equal(listings, 5, 'a due full reconcile lists even when the feed is quiet');
+  const dry = await syncDrive(cfg, drive, { dryRun: true }); assert.ok(dry.unchanged, 'dry run may skip but never stores a token');
+});
+
+test('Drive client changes feed: start token, pagination, change detection', async () => {
+  const urls = [], pages = [{ nextPageToken: 'p2', changes: [] }, { newStartPageToken: 'NEW', changes: [{ fileId: 'a' }] }];
+  const c = new DriveClient({ token: async () => 't', sleep: async () => {}, fetchImpl: async u => { urls.push(String(u)); return String(u).includes('startPageToken') ? Response.json({ startPageToken: 'S1' }) : Response.json(pages.shift()); } });
+  assert.equal(await c.startPageToken(), 'S1');
+  assert.deepEqual(await c.changesSince('S1'), { changed: true, newToken: 'NEW' });
+  assert.ok(urls.some(u => u.includes('pageToken=p2')) && urls.every(u => !u.includes('trashed')));
+});
+
 test('website image route and product pages read the published folder first and fall back to the bundled copy', () => {
   const t = fs.mkdtempSync(path.join(os.tmpdir(), 'rt-')), pub = path.join(t, 'pub'), bun = path.join(t, 'bun');
   fs.mkdirSync(path.join(pub, 'files'), { recursive: true }); fs.mkdirSync(bun);

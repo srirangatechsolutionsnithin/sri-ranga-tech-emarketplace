@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Operations CLI for the assets worker. Never starts the website, never runs migrations, never touches the originals.
 //   doctor [--online]                      check configuration, folders, tools, disk, the live manifest (and Drive when --online); changes nothing
-//   sync [--dry-run]                       Google Drive -> originals (needs ASSET_SYNC_ENABLED=true and Drive settings)
+//   sync [--dry-run] [--full]              Google Drive -> originals (needs ASSET_SYNC_ENABLED=true and Drive settings); skips the listing when Drive reports no changes, --full forces it
 //   process [--source DIR] [--sku SKU] [--dry-run] [--retry-failed]   verify originals, trim/normalise/convert (optionally remove background)
 //   status                                 counts, flagged images, current release
 //   approve --by NAME --sku SKU            approve the processed images of a SKU for storefront use (exact files + checksums are recorded)
@@ -52,7 +52,7 @@ try {
     case 'doctor': process.exit(await doctor());
     case 'sync':
       if (!cfg.sync.enabled) { console.error('Drive sync is disabled. Set ASSET_SYNC_ENABLED=true and the ASSET_DRIVE_* settings, or use: process --source <folder>'); process.exit(2); }
-      console.log(JSON.stringify(await syncDrive(cfg, new DriveClient({ token: makeAuth(cfg.sync) }), { dryRun: flag('dry-run') }))); break;
+      console.log(JSON.stringify(await syncDrive(cfg, new DriveClient({ token: makeAuth(cfg.sync) }), { dryRun: flag('dry-run'), full: flag('full') }))); break;
     case 'process': console.log(JSON.stringify(await processAll(cfg, { source: opt('source') ? path.resolve(opt('source')) : cfg.originalsDir, sku: opt('sku'), dryRun: flag('dry-run'), retryFailed: flag('retry-failed') }))); break;
     case 'status': {
       const l = loadLedger(cfg), by = {}; for (const e of Object.values(l.items)) by[e.status] = (by[e.status] || 0) + 1;

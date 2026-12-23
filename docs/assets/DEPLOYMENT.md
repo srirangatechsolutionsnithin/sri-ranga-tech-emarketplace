@@ -102,5 +102,14 @@ $C run --rm assets-worker sync                         # downloads only new/chan
 ## Safety properties
 Originals are read-only and never modified; each stage checks the previous one (SHA-256 of the original, content type, size and pixel limits, then SHA-256 of every derivative); a release is published only when every referenced file exists with a matching checksum; the manifest switch is one atomic rename; the website works without the worker, the folder or Drive (it falls back to the bundled photos); filenames are validated and symlinks refused; no secret is logged. The worker runs non-root, read-only root filesystem, all capabilities dropped, no-new-privileges, memory/CPU/process limits, no Docker socket.
 
+## Scheduled Drive sync (optional, VM)
+`sync` asks Drive's changes feed first and skips the folder listing when nothing changed (a complete listing still runs at least every `ASSET_SYNC_FULL_RECONCILE_HOURS`, default 24, and whenever the feed is unavailable; `sync --full` forces it). Only a clean full pass moves the checkpoint, so a failed download is retried next run.
+```bash
+sudo bash deploy/assets-schedule.sh install --every 15min   # systemd timer: sync -> process -> report
+sudo bash deploy/assets-schedule.sh status
+sudo bash deploy/assets-schedule.sh remove
+```
+The timer never approves and never publishes. You still open `review.html`, run `approve`, then `publish`.
+
 ## Not included yet (planned, separate changes)
-Admin-portal asset module (the downloadable `report` sheet covers review for now), database tables for assets and jobs (state is in `state/ledger.json` for now), Google Cloud Storage provider and Cloud CDN/asset domain, Drive Changes-API incremental token (listing with md5 comparison is used), multiple images per product, Terraform, scheduled Cloud Run job, AVIF with transparency. The first-class AI model (BiRefNet via rembg) is wired in but has **not** been run or benchmarked here; run the 10-product sample review above before bulk use.
+Admin-portal asset module (the downloadable `report` sheet covers review for now), database tables for assets and jobs (state is in `state/ledger.json` for now), Google Cloud Storage provider and Cloud CDN/asset domain, multiple images per product, Terraform, scheduled Cloud Run job, AVIF with transparency. The first-class AI model (BiRefNet via rembg) is wired in but has **not** been run or benchmarked here; run the 10-product sample review above before bulk use.
