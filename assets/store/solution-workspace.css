@@ -79,7 +79,7 @@
 #v-solutions .sp-drop-ready{outline:2px solid var(--saffron);outline-offset:-2px}
 #v-solutions #sp-grid-note{flex:none;margin:0;padding:.55rem .75rem;font-size:.8rem;border-top:1px solid var(--line)}
 #v-solutions .sp-editor{padding:.8rem;display:flex;flex-direction:column;height:var(--sp-editor-height);align-self:start;overflow:hidden;min-height:0}
-#v-solutions #sp-edit-controls{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent;padding:0 .15rem .25rem;scrollbar-gutter:stable}
+#v-solutions #sp-edit-controls{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:0 .15rem .25rem;scrollbar-gutter:stable}
 #v-solutions .sp-connection-live{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 #v-solutions .sp-editor h4{font-size:.98rem;margin:.8rem 0 .5rem}
 #v-solutions .sp-inspector-tabs{margin:0 0 .65rem;padding:.3rem;flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -176,3 +176,16 @@
 #v-solutions .sp-editor .fg .sp-engineering-toggle{flex-direction:row;align-items:center;justify-content:flex-start}
 #v-solutions .sp-editor .fg .sp-engineering-toggle input,#v-solutions .sp-candidate-list input{min-height:1.15rem;max-width:1.15rem;margin:0}
 @media(min-width:1100px){#v-solutions #sp-export-controls>.sp-export-grid:first-of-type{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Reuse store.css golden glass scrollbar (including Firefox fallback) instead of
+   setting scrollbar-width/color on the inspector, which suppresses WebKit styling. */
+#v-solutions .sp-cad-layers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.65rem;margin:.75rem 0;max-height:20rem;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+#v-solutions .sp-cad-layer{padding:.65rem;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--glass-inner);min-width:0;display:grid;gap:.45rem}
+#v-solutions .sp-cad-check,#v-solutions .sp-fields .sp-cad-check{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:.55rem;min-height:2.5rem;overflow-wrap:anywhere}
+#v-solutions .sp-cad-check input{width:1.15rem;height:1.15rem;min-height:1.15rem;flex:none;margin:0;accent-color:var(--accent)}
+#v-solutions .sp-cad-layer select{width:100%;min-width:0}
+#v-solutions #sp-cad-form .sp-reference-actions{margin:.75rem 0}
+
+#v-solutions .sp-history-tools{display:flex;align-items:center;gap:.35rem;flex:0 0 auto;max-width:100%}
+#v-solutions .sp-history-tools .btn{flex:1 1 auto}
+@media(max-width:760px){#v-solutions .sp-history-tools{flex:1 0 100%}}

@@ -224,3 +224,61 @@ test('CAD draft DXF metre units and line entities; reports distinguish estimate 
  assert.throws(()=>E.dxf(p,{...d,scaled:false}));
  d.shapes.push(mark('wall','Wall',10,0,10,20));assert.ok(E.report(p,drawings,'').rows.find(([title])=>title==='Draft floor engineering')[1].some(r=>r[1].includes('No clear grid route')));
 });
+
+const dxfText=(records,unit=4,blocks=[])=>[0,'SECTION',2,'HEADER',9,'$INSUNITS',70,unit,0,'ENDSEC',...(blocks.length?[0,'SECTION',2,'BLOCKS',...blocks,0,'ENDSEC']:[]),0,'SECTION',2,'ENTITIES',...records,0,'ENDSEC',0,'EOF',''].join('\n');
+test('ASCII CAD import preserves original units, layer choice, true coordinates, and block transforms',()=>{
+ const {p,f}=engineeringFixture(),records=[0,'LINE',8,'Walls',10,1000,20,2000,11,15000,21,2000,
+  0,'LWPOLYLINE',8,'Walls',90,3,70,0,10,15000,20,2000,10,15000,20,14000,10,1000,20,14000,
+  0,'ARC',8,'Details',10,6000,20,6000,40,500,50,0,51,90,
+  0,'TEXT',8,'Notes',10,3000,20,5000,1,'<img onerror=evil()>',
+  0,'INSERT',8,'Symbols',2,'Device',10,9000,20,9000,41,2,42,2,50,90,
+  0,'HATCH',8,'Details',0,'LINE',67,1,8,'Paper',10,0,20,0,11,100,21,100];
+ const blocks=[0,'BLOCK',2,'Device',10,100,20,100,0,'LINE',8,'0',10,100,20,100,11,600,21,100,0,'ENDBLK'];
+ const cad=M.parseDxf(dxfText(records,4,blocks));assert.equal(cad.units,'4');assert.equal(cad.layers.find(l=>l.name==='Walls').count,3);assert.ok(cad.skipped.some(v=>v.type==='HATCH'));assert.ok(cad.skipped.some(v=>v.type==='Paper space'));
+ const insert=cad.parts.find(v=>v.layer==='Symbols');assert.ok(Math.abs(insert.x2-9000)<1e-7);assert.equal(insert.y2,10000);
+ const placed=M.placeDxf(p,cad,{unit:'4',left:1,top:2,layers:{Walls:'Wall',Details:'Line',Notes:'Line',Symbols:'Line'}});
+ assert.equal(placed.fits,true);assert.equal(placed.width,14);assert.equal(placed.depth,12);const wall=placed.shapes[0];assert.equal(wall.type,'Wall');assert.equal(wall.cadLayer,'Walls');assert.ok(Math.abs((wall.x2-wall.x1)/f.scale-14)<1e-8);assert.ok(wall.y1>f.y);
+ assert.equal(M.placeDxf(p,cad,{unit:'6',left:0,top:0,layers:{Walls:'Wall'}}).fits,false);
+ assert.throws(()=>M.placeDxf(p,cad,{unit:'',left:0,top:0,layers:{Walls:'Wall'}}));
+ const d=M.diagrams(p);d.visual.shapes.push(...placed.shapes.map((v,i)=>({...v,id:'cad'+i})));assert.doesNotThrow(()=>M.validateDiagrams(d));
+});
+test('CAD parser rejects binary, malformed, missing coordinates and bounds nested block recursion',()=>{
+ assert.throws(()=>M.parseDxf('AutoCAD Binary DXF\0'));
+ assert.throws(()=>M.parseDxf('1\nabc\n7'));
+ assert.throws(()=>M.parseDxf(dxfText([0,'LINE',10,1,20,2,11,5])),/Missing required/);
+ const cad=M.parseDxf(dxfText([0,'LINE',8,'__proto__',10,0,20,0,11,1000,21,1000,0,'INSERT',2,'Loop',10,0,20,0],0,[0,'BLOCK',2,'Loop',10,0,20,0,0,'INSERT',2,'Loop',10,0,20,0,0,'ENDBLK']));
+ assert.equal(cad.units,'');assert.ok(cad.skipped.some(v=>v.type.includes('INSERT')));assert.equal(cad.parts[0].layer,'__proto__');
+ const {p}=engineeringFixture();assert.throws(()=>M.placeDxf(p,cad,{unit:'4',left:0,top:0,layers:{}}));const layers=Object.create(null);layers.__proto__='Line';assert.equal(M.placeDxf(p,cad,{unit:'4',left:0,top:0,layers}).shapes.length,1);
+});
+test('bulged polylines and legacy polyline geometry are editable bounded segments',()=>{
+ const parsed=M.parseDxf(dxfText([0,'LWPOLYLINE',8,'Arc',90,2,70,0,10,0,20,0,42,1,10,1000,20,0,0,'POLYLINE',8,'Outline',70,1,0,'VERTEX',10,0,20,0,0,'VERTEX',10,0,20,1000,0,'VERTEX',10,1000,20,1000,0,'SEQEND']));
+ const curved=parsed.parts.filter(x=>x.layer==='Arc');assert.ok(curved.length>2);assert.equal(curved[0].x1,0);assert.equal(curved.at(-1).x2,1000);assert.ok(curved.some(x=>Math.abs(x.y1)>100));assert.equal(parsed.parts.filter(x=>x.layer==='Outline').length,3);
+});
+test('routing avoids filled obstacle, adds vertical allowance and uses exact narrow passage waypoints',()=>{
+ const {p,d,mark}=engineeringFixture({riseDrop:2,slack:10,clearance:.05});d.shapes.push(mark('o','Obstacle',8,8,12,12));
+ let a=M.engineeringAnalysis(p,d);assert.equal(a.obstacleCount,1);assert.ok(a.routes[0].length>14);assert.ok(Math.abs(a.routes[0].allowance-(a.routes[0].length+2)*1.1)<1e-8);assert.ok(a.routes[0].bends>0);
+ d.shapes=[mark('wall','Wall',10,0,10,20),mark('pass','Passage',10,5.02,10,5.25)];a=M.engineeringAnalysis(p,d);assert.equal(a.routes[0].status,'Estimated');
+ d.shapes[0].wallThickness=.4;assert.equal(M.engineeringAnalysis(p,d).routes[0].status,'No clear grid route');
+});
+test('RF per-wall loss and AP EIRP, height, SNR and second-AP coverage are independently modelled',()=>{
+ const {p,d,at,mark}=engineeringFixture({routing:false,heatmap:true,wallLoss:5,noiseFloor:-95,snrTarget:25});
+ d.shapes.push({...mark('wall','Wall',10,0,10,20),wallLossDb:20});const a=M.engineeringAnalysis(p,d);const i=a.rf.cells.findIndex(c=>c.x>M.floorGeometry(p).x+M.floorGeometry(p).w*.75);
+ d.shapes[0].wallLossDb=5;const b=M.engineeringAnalysis(p,d);assert.ok(Math.abs(b.rf.cells[i].signal-a.rf.cells[i].signal-15)<1e-7);
+ d.nodes[0].rfEirp=30;const c=M.engineeringAnalysis(p,d);assert.ok(Math.abs(c.rf.cells[i].signal-b.rf.cells[i].signal-10)<1e-7);assert.equal(c.rf.redundancy,0);
+ d.nodes.push({id:'c',type:'Access point',label:'AP C',...at(17,10)});d.engineering.rfView='redundancy';const r=M.engineeringAnalysis(p,d);assert.ok(r.rf.redundancy>0);assert.ok(r.rf.cells.every(x=>x.second!==null));
+ d.engineering.heightDifference=5;const h=M.engineeringAnalysis(p,d);assert.ok(h.rf.cells[i].signal<r.rf.cells[i].signal);
+ d.engineering.noiseFloor=-70;assert.ok(M.engineeringAnalysis(p,d).rf.snrCoverage<=h.rf.snrCoverage);
+ assert.throws(()=>M.engineeringSettings({rfView:'bad'}));
+});
+test('raster scan recognizes angled strokes and inverted drawing without auto-accepting',()=>{
+ const width=180,height=180,pixels=new Uint8ClampedArray(width*height*4);pixels.fill(255);
+ for(let x=15;x<165;x++)for(let d=-1;d<=1;d++){const i=((x+d)*width+x)*4;pixels.fill(0,i,i+3);}
+ let lines=M.detectWallCandidates(pixels,width,height,{threshold:125,minFraction:.15});assert.ok(lines.some(l=>Math.abs(l.x2-l.x1)>.65&&Math.abs(l.y2-l.y1)>.65));
+ for(let i=0;i<pixels.length;i+=4){pixels[i]=255-pixels[i];pixels[i+1]=255-pixels[i+1];pixels[i+2]=255-pixels[i+2];}
+ lines=M.detectWallCandidates(pixels,width,height,{invert:true});assert.ok(lines.some(l=>Math.abs(l.x2-l.x1)>.65&&Math.abs(l.y2-l.y1)>.65));assert.throws(()=>M.detectWallCandidates(pixels,width,height,{threshold:0}));
+});
+
+test('planner inspector inherits the storefront scrollbar and the diagram remains a fixed hidden-overflow viewport',()=>{
+ const css=read('assets/store/solution-workspace.css'),store=read('assets/store/store.css'),rule=css.match(/#v-solutions #sp-edit-controls\{([^}]+)\}/)[1];
+ assert.match(store,/\*::-webkit-scrollbar-thumb\{/);assert.match(rule,/overflow-y:auto/);assert.doesNotMatch(rule,/scrollbar-(?:width|color):/);assert.match(css,/\.sp-diagram-wrap\{[^}]*overflow:hidden/);
+});

@@ -110,19 +110,21 @@
     for(const sh of marks){
       const x=Math.min(sh.x1,sh.x2),y=Math.min(sh.y1,sh.y2),w=Math.abs(sh.x2-sh.x1),h=Math.abs(sh.y2-sh.y1);
       ctx.strokeStyle=selected===sh.id?'#CC8700':'#8B7751';ctx.fillStyle=selected===sh.id?'rgba(233,184,47,.15)':'rgba(240,233,211,.36)';ctx.lineWidth=selected===sh.id?3:1.5;
-      const rect=sh.type==='Rectangle'||sh.type==='Room',scaled=key==='visual'&&drawing.scaled;
+      const rect=['Rectangle','Room','Obstacle'].includes(sh.type),scaled=key==='visual'&&drawing.scaled;
+      if(sh.type==='Obstacle'){ctx.fillStyle='rgba(155,66,45,.20)';ctx.strokeStyle=selected===sh.id?'#CC8700':'#9b422d';ctx.lineWidth=2;}
       if(rect){ctx.fillRect(x,y,w,h);ctx.strokeRect(x,y,w,h);if(sh.type==='Room'){ctx.lineWidth=2.5;ctx.strokeRect(x,y,w,h);}}
       if(sh.type==='Door'||sh.type==='Window'){const dx=sh.x2-sh.x1,dy=sh.y2-sh.y1,len=Math.hypot(dx,dy);if(len>0){ctx.save();ctx.translate(sh.x1,sh.y1);ctx.rotate(Math.atan2(dy,dx));ctx.strokeStyle=sh.type==='Door'?'#947043':'#487b97';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(len,0);if(sh.type==='Door'){ctx.moveTo(len,0);ctx.arc(0,0,len,0,-Math.PI/2,true);ctx.lineTo(0,0);}else{ctx.moveTo(0,4);ctx.lineTo(len,4);ctx.moveTo(0,-4);ctx.lineTo(len,-4);}ctx.stroke();ctx.restore();}}
       if(sh.type==='Dimension'){const dx=sh.x2-sh.x1,dy=sh.y2-sh.y1,len=Math.hypot(dx,dy);if(len){ctx.save();ctx.translate(sh.x1,sh.y1);ctx.rotate(Math.atan2(dy,dx));ctx.beginPath();ctx.moveTo(0,-6);ctx.lineTo(0,6);ctx.moveTo(0,0);ctx.lineTo(len,0);ctx.moveTo(len,-6);ctx.lineTo(len,6);ctx.stroke();ctx.restore();}if(scaled){ctx.fillStyle=C.ink;ctx.font='bold 12px Arial';ctx.textAlign='center';ctx.fillText((len/M.floorGeometry(plan).scale).toFixed(2)+' m',(sh.x1+sh.x2)/2,(sh.y1+sh.y2)/2-7);ctx.textAlign='left';}}
       if(rect&&scaled&&w>45&&h>35){const size=M.roomSize(plan,sh);ctx.font='11px Arial';ctx.fillStyle=C.muted;ctx.fillText((sh.type==='Rectangle'?'≈ ':'')+size.width.toFixed(2)+' × '+size.depth.toFixed(2)+' m',x+7,y+30,Math.max(12,w-14));}
       if(sh.type==='Passage'){ctx.strokeStyle='#27815d';ctx.lineWidth=5;ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(sh.x1,sh.y1);ctx.lineTo(sh.x2,sh.y2);ctx.stroke();ctx.setLineDash([]);}
-      if(sh.type==='Line'||sh.type==='Wall'){ctx.lineWidth=sh.type==='Wall'?5:2;ctx.beginPath();ctx.moveTo(sh.x1,sh.y1);ctx.lineTo(sh.x2,sh.y2);ctx.stroke();}
+      if(sh.type==='Line'||sh.type==='Wall'){ctx.lineWidth=sh.type==='Wall'?Math.max(5,Math.min(24,(sh.wallThickness||0)*(scaled?M.floorGeometry(plan).scale:1))):2;ctx.beginPath();ctx.moveTo(sh.x1,sh.y1);ctx.lineTo(sh.x2,sh.y2);ctx.stroke();}
       if(sh.label){ctx.font='bold 12px Arial';ctx.fillStyle=C.ink;ctx.textAlign='left';const limit=rect?Math.max(16,w-14):210;
         const tx=rect?x+7:Math.max(10,Math.min(780,x+4)),ty=rect?y+16:Math.min(575,y-5);
         ctx.fillText(wrap(ctx,sh.label,limit)[0],tx,Math.max(38,ty),limit);}
     }
     if(options.grid){ctx.fillStyle='rgba(106,91,63,.28)';for(let x=20;x<W;x+=20)for(let y=40;y<H;y+=20){ctx.beginPath();ctx.arc(x,y,1,0,Math.PI*2);ctx.fill();}}
     if(key==='visual'&&options.wallCandidates?.length){ctx.lineWidth=3;ctx.setLineDash([7,4]);for(const [i,c] of options.wallCandidates.entries()){ctx.strokeStyle=c.checked?'#27815d':'#a54d0b';ctx.beginPath();ctx.moveTo(c.x1,c.y1);ctx.lineTo(c.x2,c.y2);ctx.stroke();const x=(c.x1+c.x2)/2,y=(c.y1+c.y2)/2;ctx.font='bold 12px Arial';ctx.fillStyle='#fffdf8';ctx.fillRect(x-11,y-17,22,16);ctx.fillStyle='#703b15';ctx.textAlign='center';ctx.fillText(String(i+1),x,y-5);ctx.textAlign='left';}ctx.setLineDash([]);}
+    if(key==='visual'&&options.cadPreview?.length){ctx.save();ctx.strokeStyle='#bd6719';ctx.fillStyle='#9c510d';ctx.lineWidth=2.5;ctx.setLineDash([5,3]);ctx.font='11px Arial';for(const sh of options.cadPreview){if(sh.type==='Text'){ctx.fillText(sh.label,sh.x1,sh.y1,200);continue;}ctx.beginPath();ctx.moveTo(sh.x1,sh.y1);ctx.lineTo(sh.x2,sh.y2);ctx.stroke();}ctx.restore();}
     const nodes=new Map(drawing.nodes.map(n=>[n.id,n]));
     for(const [index,edge] of drawing.links.entries()){
       const a=nodes.get(edge.from),b=nodes.get(edge.to);if(!a||!b)continue;
@@ -150,7 +152,7 @@
       }
       ctx.textAlign='left';
     }
-    if(engineering?.rf?.cells.length){ctx.font='11px Arial';let x=24;const y=590;for(const [color,label] of [['#208f55','At / above '+engineering.settings.target+' dBm'],['#e7a824','Within 10 dB below'],['#c5373e','More than 10 dB below']]){ctx.fillStyle=color;ctx.fillRect(x,y-10,10,10);ctx.fillStyle=C.ink;ctx.fillText(label,x+15,y-1);x+=ctx.measureText(label).width+28;}}
+    if(engineering?.rf?.cells.length){ctx.font='11px Arial';let x=24;const y=590,v=engineering.settings,metric=v.rfView==='snr'?'SNR '+v.snrTarget+' dB':v.rfView==='redundancy'?'Second AP '+v.target+' dBm':'RSSI '+v.target+' dBm';for(const [color,label] of [['#208f55','At / above '+metric],['#e7a824','Within 10 dB below'],['#c5373e','More than 10 dB below']]){ctx.fillStyle=color;ctx.fillRect(x,y-10,10,10);ctx.fillStyle=C.ink;ctx.fillText(label,x+15,y-1);x+=ctx.measureText(label).width+28;}}
     ctx.fillStyle=C.muted;ctx.font='12px Arial';
     ctx.fillText(key==='visual'?(blueprint?(options.blueprintPlacement&&drawing.scaled?'User-aligned reference · verify measurements':'Reference image not calibrated · manual placement'):drawing.scaled?'Scaled geometry from supplied envelope · verify measurements':'Illustrative zones · indicative placement · not to scale'):key==='logical'?'Logical topology · representative site':'Physical inventory and connectivity · representative site',20,20);
     ctx.textAlign='right';ctx.fillText('Sri Ranga Tech Solutions · preliminary',980,20);ctx.textAlign='left';
@@ -264,7 +266,12 @@
   function dxf(plan,drawing){
     if(!drawing.scaled)throw Error('Enable the metre scale in Floor before exporting DXF.');
     const f=M.floorGeometry(plan),a=M.engineeringAnalysis(plan,drawing),parts=[],pair=(k,v)=>parts.push(String(k),String(v)),section=name=>{pair(0,'SECTION');pair(2,name);},end=()=>pair(0,'ENDSEC');
-    const layers={DRAFT_FLOOR:7,DRAFT_ROOM:8,DRAFT_WALL:7,DRAFT_PASSAGE:3,DRAFT_DOOR:30,DRAFT_WINDOW:4,DRAFT_ANNOTATION:8,DRAFT_DEVICE:5,DRAFT_CABLE:3,DRAFT_FIBRE:4,SCHEMATIC_LINK:9};
+    const layers={DRAFT_FLOOR:7,DRAFT_ROOM:8,DRAFT_WALL:7,DRAFT_PASSAGE:3,DRAFT_DOOR:30,DRAFT_WINDOW:4,DRAFT_OBSTACLE:1,DRAFT_ANNOTATION:8,DRAFT_DEVICE:5,DRAFT_CABLE:3,DRAFT_FIBRE:4,SCHEMATIC_LINK:9};
+    const cadLayers=new Map();for(const sh of drawing.shapes||[])if(sh.cadLayer){
+      const key=JSON.stringify([sh.type,sh.cadLayer]);if(cadLayers.has(key))continue;
+      const base='CAD_'+sh.type.toUpperCase()+'_'+sh.cadLayer.replace(/[^A-Za-z0-9_ -]/g,'_').slice(0,55),used=new Set(Object.keys(layers).map(x=>x.toUpperCase()));let name=base,index=2;while(used.has(name.toUpperCase()))name=base+'_'+index++;
+      layers[name]=sh.type==='Wall'?7:sh.type==='Passage'?3:8;cadLayers.set(key,name);
+    }
     // R2000 header, metre INSUNITS; conservative LINE and TEXT entities.
     section('HEADER');pair(9,'$ACADVER');pair(1,'AC1015');pair(9,'$INSUNITS');pair(70,6);pair(9,'$MEASUREMENT');pair(70,1);pair(9,'$LUNITS');pair(70,2);end();
     section('TABLES');pair(0,'TABLE');pair(2,'LAYER');pair(5,'200');pair(100,'AcDbSymbolTable');pair(70,Object.keys(layers).length);for(const [name,color] of Object.entries(layers)){pair(0,'LAYER');pair(100,'AcDbSymbolTableRecord');pair(100,'AcDbLayerTableRecord');pair(2,name);pair(70,0);pair(62,color);pair(6,'CONTINUOUS');}pair(0,'ENDTAB');end();
@@ -276,8 +283,8 @@
     const rect=(layer,p,q)=>{const r={x:q.x,y:p.y},s={x:p.x,y:q.y};line(layer,p,r);line(layer,r,q);line(layer,q,s);line(layer,s,p);};
     rect('DRAFT_FLOOR',{x:0,y:0},{x:f.width,y:f.depth});
     label('DRAFT_ANNOTATION',{x:0,y:f.depth+Math.max(.1,f.depth*.02)},'SRI RANGA TECH SOLUTIONS - Preliminary engineering draft; verify on site');
-    const map={Room:'DRAFT_ROOM',Rectangle:'DRAFT_ROOM',Wall:'DRAFT_WALL',Passage:'DRAFT_PASSAGE',Door:'DRAFT_DOOR',Window:'DRAFT_WINDOW'};
-    for(const sh of drawing.shapes||[]){const p=toM({x:sh.x1,y:sh.y1}),q=toM({x:sh.x2,y:sh.y2}),layer=map[sh.type]||'DRAFT_ANNOTATION';if(['Room','Rectangle'].includes(sh.type))rect(layer,p,q);else if(sh.type!=='Text')line(layer,p,q);label(layer,p,sh.label|| (sh.type==='Dimension'?distanceLabel(p,q):''));}
+    const map={Room:'DRAFT_ROOM',Rectangle:'DRAFT_ROOM',Wall:'DRAFT_WALL',Passage:'DRAFT_PASSAGE',Door:'DRAFT_DOOR',Window:'DRAFT_WINDOW',Obstacle:'DRAFT_OBSTACLE'};
+    for(const sh of drawing.shapes||[]){const p=toM({x:sh.x1,y:sh.y1}),q=toM({x:sh.x2,y:sh.y2}),layer=(sh.cadLayer&&cadLayers.get(JSON.stringify([sh.type,sh.cadLayer])))||map[sh.type]||'DRAFT_ANNOTATION';if(['Room','Rectangle','Obstacle'].includes(sh.type))rect(layer,p,q);else if(sh.type!=='Text')line(layer,p,q);label(layer,p,sh.label|| (sh.type==='Dimension'?distanceLabel(p,q):''));}
     const nodes=new Map(drawing.nodes.map(n=>[n.id,n]));
     for(const n of drawing.nodes){const p=toM(n),r=Math.max(.04,Math.min(.2,f.width/150,f.depth/150));rect('DRAFT_DEVICE',{x:p.x-r,y:p.y-r},{x:p.x+r,y:p.y+r});label('DRAFT_DEVICE',{x:p.x+r,y:p.y+r},n.label);}
     for(let i=0;i<drawing.links.length;i++){const l=drawing.links[i],route=a?.routes.find(r=>r.index===i);if(a?.settings.routing&&l.style!=='Wireless'&&l.style!=='VPN'){if(route?.path){const path=route.path.map(toM),layer=route.style==='Fibre'?'DRAFT_FIBRE':'DRAFT_CABLE';for(let j=1;j<path.length;j++)line(layer,path[j-1],path[j]);}}else line('SCHEMATIC_LINK',toM(nodes.get(l.from)),toM(nodes.get(l.to)));}
@@ -285,16 +292,20 @@
   }
   const distanceLabel=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y).toFixed(2)+' m';
   function engineeringRows(plan,drawing){
-    const a=M.engineeringAnalysis(plan,drawing);if(!a)return [];
-    const s=a.settings,rows=[['Scope','One representative floor; planning estimates only. Explicit Wall marks are barriers; only aligned user-approved Passage marks open walls. Rooms, doors, windows, obstacles, ceiling routes and other floors are not inferred.'],['Geometry',a.wallCount+' wall segment(s); '+a.matchedPassages+'/'+a.passageCount+' passage(s) aligned.']]; 
+    const a=M.engineeringAnalysis(plan,drawing),cad=(drawing.shapes||[]).filter(sh=>sh.cadLayer);if(!a)return cad.length?[['Imported CAD geometry',[['Scope',cad.length+' editable objects from '+new Set(cad.map(sh=>sh.cadLayer)).size+' source layer(s). Verify omitted entities, unit scale and converted curves against the original.']]]]:[];
+    const s=a.settings,rows=[['Scope','One representative floor; planning estimates only. Explicit Wall and Obstacle marks block cable routing; only aligned user-approved Passage marks open walls. Rooms, doors, windows, ceiling routes and other floors are not inferred.'],['Geometry',a.wallCount+' wall segment(s); '+a.matchedPassages+'/'+a.passageCount+' passage(s) aligned; '+a.obstacleCount+' no-cable zone(s).']];
+    if(a.warning)rows.push(['Review',a.warning]);
+    if(cad.length)rows.push(['CAD geometry',cad.length+' editable objects from '+new Set(cad.map(sh=>sh.cadLayer)).size+' source layer(s). Verify original units and omitted/approximated entities.']); 
     if(!a.wallCount)rows.push(['Review','No explicit wall segments: open-floor assumption only.']);
     if(a.passageCount!==a.matchedPassages)rows.push(['Review','Unmatched passage(s) do not create cable openings.']);
-    if(s.routing){rows.push(['Cable assumptions',s.clearance+' m wall clearance, '+s.slack+'% allowance, copper review threshold '+s.copperLimit+' m; bounded 2D grid, no elevation, containment, bend-radius or installation verification.']);
-      for(const r of a.routes)rows.push([r.style+' · '+r.from+' → '+r.to,r.path?r.length.toFixed(2)+' m route / '+r.allowance.toFixed(2)+' m with allowance'+(r.review?' — copper length review required':''):r.status+' — manual routing review required']);
+    if(s.routing){rows.push(['Cable assumptions',s.clearance+' m wall/obstacle clearance, '+s.riseDrop+' m rise/drop per link, '+s.slack+'% allowance, copper review threshold '+s.copperLimit+' m; distance-weighted grid and passage waypoints; no modeled elevation, containment, bend-radius or installation verification.']);
+      for(const r of a.routes)rows.push([r.style+' · '+r.from+' → '+r.to,r.path?r.length.toFixed(2)+' m planar, '+r.bends+' bends / '+r.allowance.toFixed(2)+' m with allowance'+(r.review?' — copper length review required':''):r.status+' — manual routing review required']);
       for(const style of ['Cable','Fibre']){const good=a.routes.filter(r=>r.style===style&&r.path);rows.push([style+' subtotal',good.length+' estimated link(s), '+good.reduce((n,r)=>n+r.allowance,0).toFixed(2)+' m with allowance; excludes unresolved links.']);}
     }
-    if(a.rf){rows.push(['RF assumptions',s.frequency+' MHz; '+s.eirp+' dBm assumed EIRP; indoor slope '+s.exponent+'; '+s.wallLoss+' dB per wall crossing; target '+s.target+' dBm. Strongest AP only, not interference, capacity, roaming, channel, antenna or measured performance.']);
-      rows.push(['Estimated coverage',a.rf.aps+' / '+a.rf.totalAPs+' AP markers inside envelope; '+(a.rf.coverage===null?'no eligible AP — no estimate':a.rf.coverage.toFixed(1)+'% sampled floor at or above target. Verify with predictive / on-site RF survey.')]);}
+    if(a.rf){rows.push(['RF assumptions',s.frequency+' MHz; '+s.eirp+' dBm assumed EIRP; indoor slope '+s.exponent+'; '+s.wallLoss+' dB per wall crossing; target '+s.target+' dBm; '+s.heightDifference+' m AP/client height difference, calibration '+s.calibration+' dB; assumed noise '+s.noiseFloor+' dBm and SNR target '+s.snrTarget+' dB. Heatmap '+s.rfView+'. Per-wall and AP overrides where supplied. No channel interference, capacity, roaming, antenna or measured performance.']);
+      rows.push(['Estimated coverage',a.rf.aps+' / '+a.rf.totalAPs+' AP markers inside envelope; '+(a.rf.coverage===null?'no eligible AP — no estimate':a.rf.coverage.toFixed(1)+'% sampled floor at or above RSSI target; '+a.rf.snrCoverage.toFixed(1)+'% meets assumed SNR; '+a.rf.redundancy.toFixed(1)+'% meets target from at least two APs. Verify with predictive / on-site RF survey.')]);}
+    for(const sh of drawing.shapes||[])if(sh.type==='Wall'&&(sh.wallLossDb!==undefined||sh.wallThickness!==undefined))rows.push(['Wall properties · '+(sh.label||sh.id),(sh.wallLossDb??s.wallLoss)+' dB loss; '+(sh.wallThickness??0)+' m thickness.']);
+    for(const n of drawing.nodes)if(n.type==='Access point'&&n.rfEirp!==undefined)rows.push(['AP override · '+n.label,n.rfEirp+' dBm EIRP assumption']);
     return [['Draft floor engineering',rows]];
   }
   function exportFile(format,plan,drawings,notes,blueprint,blueprintPlacement){

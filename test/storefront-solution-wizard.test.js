@@ -123,3 +123,19 @@ test('engineering is opt-in and visual-only; settings undo, redo and DXF export 
   assert.equal(JSON.stringify(plan.bom),JSON.stringify(a.w.SriRangaPlanner.calculate(plan.mode,plan.r).bom));
  }finally{a.dom.window.close();}
 });
+
+test('CAD import is explicit, unit-checked, editable in metres and undoable without changing the other views',async()=>{
+ const a=workspace('growing');const {$,w,click,set,submit}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('#sp-editor-toggle');click('[data-sp-view=visual]');
+  const dxf=[0,'SECTION',2,'HEADER',9,'$INSUNITS',70,4,0,'ENDSEC',0,'SECTION',2,'ENTITIES',0,'LINE',8,'A-WALL',10,1000,20,1000,11,11000,21,1000,0,'ENDSEC',0,'EOF',''].join('\n');
+  const input=$('#sp-cad-file');Object.defineProperty(input,'files',{value:[{name:'test.dxf',size:dxf.length,text:async()=>dxf}]});input.dispatchEvent(new w.Event('change',{bubbles:true}));await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal($('#sp-cad-add').disabled,true);assert.equal($('#sp-cad-form [name=unit]').value,'4');
+  click('#sp-cad-all');set('[data-cad-role="0"]','Wall');submit('#sp-cad-form');assert.match($('#sp-cad-preview-status').textContent,/10.000 × 0.000 m/);
+  assert.equal($('#sp-cad-add').disabled,false);click('#sp-cad-add');assert.match($('#sp-status').textContent,/1 CAD objects/);
+  click('[data-sp-side=inspector]');const wall=[...$('#sp-object').options].find(o=>o.textContent.includes('A-WALL'));assert.ok(wall);set('#sp-object',wall.value);set('[name=mx1]','1');set('[name=wallLossDb]','12');set('[name=wallThickness]','.2');submit('#sp-edit-item');
+  click('#sp-undo');click('#sp-redo');click('#sp-to-export');click('#sp-json');
+  const {plan,drawings}=a.downloads[0],sh=drawings.visual.shapes.find(v=>v.cadLayer==='A-WALL'),f=w.SriRangaPlanner.floorGeometry(plan);
+  assert.ok(Math.abs((sh.x1-f.x)/f.scale-1)<1e-6);assert.equal(sh.wallLossDb,12);assert.equal(sh.wallThickness,.2);assert.ok(!drawings.logical.shapes?.some(v=>v.cadLayer));assert.ok(!drawings.physical.shapes?.some(v=>v.cadLayer));assert.doesNotThrow(()=>w.SriRangaPlanner.validateDiagrams(drawings));
+ }finally{a.dom.window.close();}
+});

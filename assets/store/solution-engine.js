@@ -142,7 +142,7 @@
     return {mode,r,metrics,bom,assumptions,risks,actions,security,counts:{aps,apFloor,switches,swFloor,portsFloor,cameraFloor},disclaimer};
   }
   const nodeTypes=['Internet','Firewall','Switch','Access point','Client zone','Server','Backup','Camera','Recorder','Rack','Room','Other','Router','Cloud','UPS','Desktop','Laptop','Printer','Phone','Storage','Sensor','Patch panel'];
-  const shapeTypes=['Rectangle','Wall','Line','Text','Room','Door','Window','Dimension','Passage'];
+  const shapeTypes=['Rectangle','Wall','Line','Text','Room','Door','Window','Dimension','Passage','Obstacle'];
   const iconSide=48,iconLimit=12;
   // One uniform world-unit-to-metre ratio, fitted inside the drawing's safe area.
   // The geometry is based on customer-entered width and area, not image recognition.
@@ -177,12 +177,13 @@
   }
   // Optional draft engineering model. All calculations use one representative floor;
   // neither raster pixels nor suggested room rectangles are treated as surveyed walls.
-  const engineeringDefaults=Object.freeze({routing:false,heatmap:false,clearance:.15,slack:15,copperLimit:90,frequency:5000,eirp:20,exponent:3,wallLoss:5,target:-67});
+  const engineeringDefaults=Object.freeze({routing:false,heatmap:false,clearance:.15,slack:15,copperLimit:90,frequency:5000,eirp:20,exponent:3,wallLoss:5,target:-67,riseDrop:0,heightDifference:0,calibration:0,noiseFloor:-95,snrTarget:25,rfView:'signal'});
   function engineeringSettings(value={}){
     if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Invalid engineering settings.');
-    const out={...engineeringDefaults},ranges={clearance:[0,2],slack:[0,100],copperLimit:[1,1000],frequency:[2400,6000],eirp:[-10,40],exponent:[2,6],wallLoss:[0,40],target:[-100,-30]};
+    const out={...engineeringDefaults},ranges={clearance:[0,2],slack:[0,100],copperLimit:[1,1000],frequency:[2400,6000],eirp:[-10,40],exponent:[2,6],wallLoss:[0,40],target:[-100,-30],riseDrop:[0,50],heightDifference:[0,20],calibration:[-30,30],noiseFloor:[-120,-40],snrTarget:[0,60]};
     for(const k of ['routing','heatmap'])if(Object.hasOwn(value,k)){if(typeof value[k]!=='boolean')throw Error('Invalid '+k+' setting.');out[k]=value[k];}
     for(const [k,[min,max]] of Object.entries(ranges))if(Object.hasOwn(value,k)){const n=value[k];if(typeof n!=='number'||!Number.isFinite(n)||n<min||n>max)throw Error('Invalid engineering value: '+k);out[k]=n;}
+    if(Object.hasOwn(value,'rfView')){if(!['signal','snr','redundancy'].includes(value.rfView))throw Error('Invalid RF view.');out.rfView=value.rfView;}
     return out;
   }
   const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -194,98 +195,232 @@
     return Math.min(pointSegmentDistance(a,c,d),pointSegmentDistance(b,c,d),pointSegmentDistance(c,a,b),pointSegmentDistance(d,a,b));
   }
   function engineeringWalls(plan,drawing){
-    const f=floorGeometry(plan),toMetres=(x,y)=>({x:(x-f.x)/f.scale,y:(y-f.y)/f.scale}),segments=(type)=>(drawing.shapes||[]).filter(s=>s.type===type).map(s=>[toMetres(s.x1,s.y1),toMetres(s.x2,s.y2)]).filter(([a,b])=>distance(a,b)>1e-5);
-    const walls=segments('Wall'),passages=segments('Passage'),barriers=[];let matched=0;
-    const used=new Set();
-    for(const [a,b] of walls){
+    const f=floorGeometry(plan),toMetres=(x,y)=>({x:(x-f.x)/f.scale,y:(y-f.y)/f.scale}),segments=type=>(drawing.shapes||[]).filter(s=>s.type===type).map(s=>[toMetres(s.x1,s.y1),toMetres(s.x2,s.y2),s]).filter(([a,b])=>distance(a,b)>1e-5);
+    const walls=segments('Wall'),passages=segments('Passage'),barriers=[],openings=[],used=new Set(),obstacles=segments('Obstacle').map(([a,b])=>({x1:Math.min(a.x,b.x),x2:Math.max(a.x,b.x),y1:Math.min(a.y,b.y),y2:Math.max(a.y,b.y)}));
+    for(const [a,b,wall] of walls){
       const length=distance(a,b),dx=b.x-a.x,dy=b.y-a.y,at=t=>({x:a.x+t*dx,y:a.y+t*dy}),project=p=>((p.x-a.x)*dx+(p.y-a.y)*dy)/(length*length),cuts=[];
       passages.forEach(([p,q],i)=>{
-        const tolerance=.05; // both endpoints must be within 5 cm of the explicit wall line
-        if(Math.abs(cross(a,b,p))/length>tolerance||Math.abs(cross(a,b,q))/length>tolerance)return;
+        if(Math.abs(cross(a,b,p))/length>.05||Math.abs(cross(a,b,q))/length>.05)return;
         const lo=Math.max(0,Math.min(project(p),project(q))),hi=Math.min(1,Math.max(project(p),project(q)));
         if(hi-lo>1e-5){cuts.push([lo,hi]);used.add(i);}
       });
+      const add=(lo,hi)=>{const c=at(lo),d=at(hi);barriers.push([c,d,wall]);};
       cuts.sort((x,y)=>x[0]-y[0]);let end=0;
-      for(const [lo,hi] of cuts){if(lo>end+1e-7)barriers.push([at(end),at(lo)]);end=Math.max(end,hi);}
-      if(end<1-1e-7)barriers.push([at(end),b]);
+      for(const [lo,hi] of cuts){if(lo>end+1e-7)add(end,lo);end=Math.max(end,hi);openings.push(at((lo+hi)/2));}
+      if(end<1-1e-7)add(end,1);
     }
-    matched=used.size;return {walls,barriers,passages:passages.length,matched};
+    return {walls,barriers,openings,obstacles,passages:passages.length,matched:used.size};
+  }
+  const boxesOverlap=(a,b,c,d,pad=0)=>Math.max(a.x,b.x)+pad>=Math.min(c.x,d.x)&&Math.min(a.x,b.x)-pad<=Math.max(c.x,d.x)&&Math.max(a.y,b.y)+pad>=Math.min(c.y,d.y)&&Math.min(a.y,b.y)-pad<=Math.max(c.y,d.y);
+  function hitsRect(a,b,r,pad){
+    let lo=0,hi=1;
+    for(const [axis,min,max] of [['x',r.x1-pad,r.x2+pad],['y',r.y1-pad,r.y2+pad]]){
+      const delta=b[axis]-a[axis];if(Math.abs(delta)<1e-10){if(a[axis]<min||a[axis]>max)return false;continue;}
+      const t=(min-a[axis])/delta,u=(max-a[axis])/delta;lo=Math.max(lo,Math.min(t,u));hi=Math.min(hi,Math.max(t,u));if(lo>hi)return false;
+    }
+    return true;
   }
   function cableRoutes(plan,drawing,settings,wallData){
     const f=floorGeometry(plan),inside=p=>p.x>=-1e-7&&p.y>=-1e-7&&p.x<=f.width+1e-7&&p.y<=f.depth+1e-7,
-      clear=(a,b)=>inside(a)&&inside(b)&&wallData.barriers.every(([c,d])=>segmentDistance(a,b,c,d)>settings.clearance+1e-7),
+      clear=(a,b)=>inside(a)&&inside(b)&&wallData.barriers.every(([c,d,wall])=>{const pad=settings.clearance+(wall.wallThickness||0)/2+1e-7;return !boxesOverlap(a,b,c,d,pad)||segmentDistance(a,b,c,d)>pad;})&&wallData.obstacles.every(r=>!hitsRect(a,b,r,settings.clearance+1e-7)),
       nodes=new Map(drawing.nodes.map(n=>[n.id,{x:(n.x-f.x)/f.scale,y:(n.y-f.y)/f.scale,label:n.label}]));
-    // Uniform grid with an explicit resolution bound. Direct clear paths are exact;
-    // a failed search means no path found at this resolution, not physical impossibility.
-    const step=Math.max(f.width,f.depth)/40,nx=Math.max(1,Math.ceil(f.width/step)),ny=Math.max(1,Math.ceil(f.depth/step)),cells=[];
+    // Distance-weighted A* on a bounded eight-neighbour grid, augmented by exact
+    // passage midpoints (so small openings aren't necessarily lost to raster resolution).
+    const step=Math.max(f.width,f.depth)/48,nx=Math.max(1,Math.ceil(f.width/step)),ny=Math.max(1,Math.ceil(f.depth/step)),cells=[];
     for(let y=0;y<ny;y++)for(let x=0;x<nx;x++)cells.push({x:(x+.5)*f.width/nx,y:(y+.5)*f.depth/ny});
-    const open=cells.map(p=>clear(p,p)),adj=cells.map((p,i)=>{
-      if(!open[i])return [];const x=i%nx,y=Math.floor(i/nx),out=[];
-      for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]){const xx=x+dx,yy=y+dy,j=yy*nx+xx;if(xx>=0&&xx<nx&&yy>=0&&yy<ny&&open[j]&&clear(p,cells[j]))out.push(j);}
-      return out;
-    });
-    const terminals=new Map();
-    function nearest(id,p){if(!terminals.has(id)){const options=cells.map((c,i)=>({i,d:distance(p,c)})).filter(v=>open[v.i]&&v.d<=step*2).sort((a,b)=>a.d-b.d).filter(v=>clear(p,cells[v.i])).slice(0,4).map(v=>v.i);terminals.set(id,options);}return terminals.get(id);}
+    const gridSize=cells.length;
+    for(const p of wallData.openings)if(clear(p,p)&&!cells.slice(gridSize).some(q=>distance(p,q)<1e-6))cells.push(p);
+    const open=cells.map(p=>clear(p,p)),adj=cells.map(()=>[]);
+    const add=(i,j)=>{if(open[i]&&open[j]&&clear(cells[i],cells[j])){const cost=distance(cells[i],cells[j]);adj[i].push([j,cost]);adj[j].push([i,cost]);}};
+    for(let i=0;i<gridSize;i++){const x=i%nx,y=Math.floor(i/nx);for(const [dx,dy] of [[1,0],[0,1],[1,1],[-1,1]]){const xx=x+dx,yy=y+dy;if(xx>=0&&xx<nx&&yy>=0&&yy<ny)add(i,yy*nx+xx);}}
+    for(let i=gridSize;i<cells.length;i++)for(let j=0;j<i;j++)if(distance(cells[i],cells[j])<=step*3)add(i,j);
+    const terminalCache=new Map();
+    function nearest(id,p){if(!terminalCache.has(id)){const options=cells.map((c,i)=>({i,d:distance(p,c)})).filter(v=>open[v.i]&&v.d<=step*3).sort((a,b)=>a.d-b.d).filter(v=>clear(p,cells[v.i])).slice(0,12);terminalCache.set(id,options);}return terminalCache.get(id);}
     const world=p=>({x:f.x+p.x*f.scale,y:f.y+p.y*f.scale});
+    // Binary min heap with stale-distance skipping and Euclidean admissible heuristic.
+    function search(starts,ends,b){
+      const best=new Float64Array(cells.length);best.fill(Infinity);const prev=new Int32Array(cells.length);prev.fill(-2);const heap=[],endCost=new Map(ends.map(v=>[v.i,v.d]));
+      const push=(i,g)=>{const item={i,g,f:g+distance(cells[i],b)};let k=heap.length;heap.push(item);while(k){const parent=(k-1)>>1;if(heap[parent].f<=item.f)break;heap[k]=heap[parent];k=parent;}heap[k]=item;};
+      const pop=()=>{const out=heap[0],tail=heap.pop();if(heap.length){let k=0;while(k*2+1<heap.length){let child=k*2+1;if(child+1<heap.length&&heap[child+1].f<heap[child].f)child++;if(heap[child].f>=tail.f)break;heap[k]=heap[child];k=child;}heap[k]=tail;}return out;};
+      for(const {i,d} of starts)if(d<best[i]){best[i]=d;prev[i]=-1;push(i,d);}
+      let found=-1,cost=Infinity;
+      while(heap.length){const {i,g,f:rank}=pop();if(g!==best[i])continue;if(rank>=cost)break;
+        if(endCost.has(i)&&g+endCost.get(i)<cost){found=i;cost=g+endCost.get(i);}
+        for(const [j,d] of adj[i])if(g+d<best[j]-1e-9){best[j]=g+d;prev[j]=i;push(j,best[j]);}
+      }
+      if(found<0)return null;const points=[];for(let i=found;i>=0;i=prev[i])points.push(cells[i]);return points.reverse();
+    }
     return drawing.links.flatMap((l,index)=>{
       if(l.style==='Wireless'||l.style==='VPN')return [];
       const a=nodes.get(l.from),b=nodes.get(l.to),base={index,from:a.label,to:b.label,style:l.style||'Cable'};
       if(!inside(a)||!inside(b))return [{...base,status:'Outside floor'}];
-      if(!clear(a,a)||!clear(b,b))return [{...base,status:'Endpoint too near wall'}];
+      if(!clear(a,a)||!clear(b,b))return [{...base,status:'Endpoint too near wall or obstacle'}];
       let path;
       if(clear(a,b))path=[a,b];
       else{
-        const starts=nearest(l.from,a),ends=new Set(nearest(l.to,b)),prev=new Int32Array(cells.length);prev.fill(-2);const queue=[];
-        for(const i of starts){prev[i]=-1;queue.push(i);}let found=-1;
-        for(let k=0;k<queue.length;k++){const i=queue[k];if(ends.has(i)){found=i;break;}for(const j of adj[i])if(prev[j]===-2){prev[j]=i;queue.push(j);}}
-        if(found<0)return [{...base,status:'No clear grid route'}];
-        const points=[];for(let i=found;i>=0;i=prev[i])points.push(cells[i]);points.reverse();
+        const points=search(nearest(l.from,a),nearest(l.to,b),b);
+        if(!points)return [{...base,status:'No clear grid route'}];
         const raw=[a,...points,b];path=[a];
-        // Simplify grid bends without crossing walls; retain a continuous clearance check.
         for(let i=0;i<raw.length-1;){let j=raw.length-1;while(j>i+1&&!clear(raw[i],raw[j]))j--;path.push(raw[j]);i=j;}
       }
-      const length=path.slice(1).reduce((sum,p,i)=>sum+distance(p,path[i]),0),allowance=length*(1+settings.slack/100);
-      return [{...base,status:'Estimated',length,allowance,review:base.style==='Cable'&&allowance>settings.copperLimit,path:path.map(world)}];
+      const length=path.slice(1).reduce((sum,p,i)=>sum+distance(p,path[i]),0),total=length+settings.riseDrop,allowance=total*(1+settings.slack/100);
+      return [{...base,status:'Estimated',length,total,allowance,bends:Math.max(0,path.length-2),review:base.style==='Cable'&&allowance>settings.copperLimit,path:path.map(world)}];
     });
   }
   function rfCoverage(plan,drawing,settings,wallData){
-    const f=floorGeometry(plan),aps=drawing.nodes.filter(n=>n.type==='Access point').map(n=>({x:(n.x-f.x)/f.scale,y:(n.y-f.y)/f.scale})).filter(p=>p.x>=0&&p.x<=f.width&&p.y>=0&&p.y<=f.depth);
+    const f=floorGeometry(plan),aps=drawing.nodes.filter(n=>n.type==='Access point').map(n=>({x:(n.x-f.x)/f.scale,y:(n.y-f.y)/f.scale,eirp:n.rfEirp??settings.eirp})).filter(p=>p.x>=0&&p.x<=f.width&&p.y>=0&&p.y<=f.depth);
     const totalAPs=drawing.nodes.filter(n=>n.type==='Access point').length;
-    if(!aps.length)return {aps:0,totalAPs,cells:[],coverage:null};
-    // Free-space reference loss at one metre, then a user-supplied indoor log-distance slope.
-    const reference=32.4+20*Math.log10(settings.frequency)-60,step=Math.max(f.width,f.depth)/36,nx=Math.max(1,Math.ceil(f.width/step)),ny=Math.max(1,Math.ceil(f.depth/step)),w=f.width/nx,h=f.depth/ny,cells=[];let covered=0;
+    if(!aps.length)return {aps:0,totalAPs,cells:[],coverage:null,snrCoverage:null,redundancy:null};
+    const sampleAxis=Math.max(12,Math.min(36,Math.floor(Math.sqrt(12000000/Math.max(1,aps.length*wallData.barriers.length))))),reference=32.4+20*Math.log10(settings.frequency)-60,step=Math.max(f.width,f.depth)/sampleAxis,nx=Math.max(1,Math.ceil(f.width/step)),ny=Math.max(1,Math.ceil(f.depth/step)),w=f.width/nx,h=f.depth/ny,cells=[];let covered=0,snrCovered=0,redundant=0,min=Infinity,max=-Infinity;
     for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
-      const center={x:(x+.5)*w,y:(y+.5)*h};let signal=-Infinity;
-      for(const a of aps){let walls=0;for(const [c,d] of wallData.barriers)if(segmentDistance(a,center,c,d)<1e-7)walls++;signal=Math.max(signal,settings.eirp-reference-10*settings.exponent*Math.log10(Math.max(1,distance(a,center)))-walls*settings.wallLoss);}
-      if(signal>=settings.target)covered++;
-      cells.push({x:f.x+x*w*f.scale,y:f.y+y*h*f.scale,w:w*f.scale,h:h*f.scale,signal,level:signal>=settings.target?'target':signal>=settings.target-10?'marginal':'weak'});
+      const center={x:(x+.5)*w,y:(y+.5)*h};let signal=-Infinity,second=-Infinity;
+      for(const a of aps){
+        let loss=0;const crossed=new Set();
+        for(const [c,d,wall] of wallData.barriers)if(!crossed.has(wall)&&boxesOverlap(a,center,c,d,1e-7)&&segmentDistance(a,center,c,d)<1e-7){crossed.add(wall);loss+=wall.wallLossDb??settings.wallLoss;}
+        const dbm=a.eirp-reference-10*settings.exponent*Math.log10(Math.max(1,Math.hypot(distance(a,center),settings.heightDifference)))-loss+settings.calibration;
+        if(dbm>signal){second=signal;signal=dbm;}else second=Math.max(second,dbm);
+      }
+      const snr=signal-settings.noiseFloor;if(signal>=settings.target)covered++;if(snr>=settings.snrTarget)snrCovered++;if(second>=settings.target)redundant++;
+      min=Math.min(min,signal);max=Math.max(max,signal);
+      const val=settings.rfView==='snr'?snr:settings.rfView==='redundancy'?second:signal,threshold=settings.rfView==='snr'?settings.snrTarget:settings.target;
+      cells.push({x:f.x+x*w*f.scale,y:f.y+y*h*f.scale,w:w*f.scale,h:h*f.scale,signal,snr,second:Number.isFinite(second)?second:null,level:val>=threshold?'target':val>=threshold-10?'marginal':'weak'});
     }
-    return {aps:aps.length,totalAPs,cells,coverage:100*covered/cells.length};
+    return {aps:aps.length,totalAPs,cells,coverage:100*covered/cells.length,snrCoverage:100*snrCovered/cells.length,redundancy:100*redundant/cells.length,min,max};
   }
   const engineeringCache=new WeakMap();
   function engineeringAnalysis(plan,drawing){
     if(!drawing.scaled||!drawing.engineering)return null;
     const settings=engineeringSettings(drawing.engineering);if(!settings.routing&&!settings.heatmap)return null;
-    const signature=JSON.stringify([plan.r.width,plan.r.area,settings,drawing.nodes.map(({id,type,x,y,label})=>[id,type,x,y,label]),drawing.links,(drawing.shapes||[]).filter(s=>['Wall','Passage'].includes(s.type))]);
+    const signature=JSON.stringify([plan.r.width,plan.r.area,settings,drawing.nodes.map(({id,type,x,y,label,rfEirp})=>[id,type,x,y,label,rfEirp]),drawing.links,(drawing.shapes||[]).filter(s=>['Wall','Passage','Obstacle'].includes(s.type))]);
     const cached=engineeringCache.get(drawing);if(cached?.signature===signature)return cached.result;
-    const walls=engineeringWalls(plan,drawing),routes=settings.routing?cableRoutes(plan,drawing,settings,walls):[],rf=settings.heatmap?rfCoverage(plan,drawing,settings,walls):null;
-    const result={settings,wallCount:walls.walls.length,passageCount:walls.passages,matchedPassages:walls.matched,routes,rf};engineeringCache.set(drawing,{signature,result});return result;
+    const walls=engineeringWalls(plan,drawing),complex=walls.barriers.length>600||walls.openings.length>300||walls.obstacles.length>100,warning=complex?'Engineering geometry is too complex for a reliable bounded browser calculation. Split the floor or reduce reviewed geometry.':null;
+    const routes=settings.routing?(complex?drawing.links.flatMap((l,index)=>['Wireless','VPN'].includes(l.style)?[]:[{index,from:drawing.nodes.find(n=>n.id===l.from).label,to:drawing.nodes.find(n=>n.id===l.to).label,style:l.style||'Cable',status:'Geometry limit — review required'}]):cableRoutes(plan,drawing,settings,walls)):[],rf=settings.heatmap&&!complex?rfCoverage(plan,drawing,settings,walls):null;
+    const result={settings,wallCount:walls.walls.length,obstacleCount:walls.obstacles.length,passageCount:walls.passages,matchedPassages:walls.matched,routes,rf,warning};engineeringCache.set(drawing,{signature,result});return result;
   }
-  // Bounded local raster heuristic: long horizontal/vertical dark strokes only.
-  // Candidates never alter the drawing until explicitly accepted by a user.
-  function detectWallCandidates(rgba,width,height){
+  // Local multi-angle stroke tracing. User-selected sensitivity and polarity;
+  // no semantic inference. Merge adjacent parallel raster runs, rank longest,
+  // and leave all candidates unaccepted.
+  function detectWallCandidates(rgba,width,height,options={}){
     if(!Number.isInteger(width)||!Number.isInteger(height)||width<2||height<2||width>640||height>640||rgba.length!==width*height*4)throw Error('Invalid candidate image size.');
+    const threshold=options.threshold??125,minFraction=options.minFraction??.12,invert=options.invert??false;
+    if(!Number.isFinite(threshold)||threshold<30||threshold>225||!Number.isFinite(minFraction)||minFraction<.06||minFraction>.5||typeof invert!=='boolean')throw Error('Invalid candidate sensitivity.');
     const dark=new Uint8Array(width*height);
-    for(let i=0;i<dark.length;i++)dark[i]=rgba[i*4+3]>160&&(.2126*rgba[i*4]+.7152*rgba[i*4+1]+.0722*rgba[i*4+2])<125?1:0;
-    const lines=[];
-    for(const vertical of [false,true]){
-      const along=vertical?height:width,across=vertical?width:height,min=Math.max(12,Math.ceil(along*.12)),runs=[];
-      for(let r=0;r<across;r++){let start=-1,last=-1;for(let c=0;c<=along;c++){const on=c<along&&dark[vertical?c*width+r:r*width+c];if(on){if(start<0)start=c;last=c;}else if(start>=0&&(c-last>2||c===along)){if(last-start+1>=min)runs.push({r,start,end:last});start=last=-1;}}}
-      const merged=[];
-      for(const run of runs){const match=merged.find(m=>run.r-m.last<=2&&Math.abs(run.start-m.start)<=5&&Math.abs(run.end-m.end)<=5);if(match){match.last=run.r;match.count++;}else merged.push({first:run.r,last:run.r,start:run.start,end:run.end,count:1});}
-      for(const m of merged){const r=(m.first+m.last)/2,a=m.start/(along-1),b=m.end/(along-1),v=r/(across-1);lines.push({x1:vertical?v:a,y1:vertical?a:v,x2:vertical?v:b,y2:vertical?b:v,score:b-a});}
+    for(let i=0;i<dark.length;i++){const luminance=.2126*rgba[i*4]+.7152*rgba[i*4+1]+.0722*rgba[i*4+2];dark[i]=rgba[i*4+3]>160&&(invert?luminance>255-threshold:luminance<threshold)?1:0;}
+    const lines=[],clamp=(v,max)=>Math.max(0,Math.min(max,v));
+    for(const degrees of [0,90,15,30,45,60,75,105,120,135,150,165]){
+      const angle=degrees*Math.PI/180,cs=Math.abs(Math.cos(angle))<1e-9?0:Math.cos(angle),sn=Math.abs(Math.sin(angle))<1e-9?0:Math.sin(angle);
+      const corners=[[0,0],[width-1,0],[0,height-1],[width-1,height-1]],us=corners.map(([x,y])=>x*cs+y*sn),vs=corners.map(([x,y])=>-x*sn+y*cs),u0=Math.floor(Math.min(...us)),u1=Math.ceil(Math.max(...us)),v0=Math.floor(Math.min(...vs)),v1=Math.ceil(Math.max(...vs)),minimum=Math.max(12,Math.ceil((u1-u0+1)*minFraction)),merged=[];
+      for(let v=v0;v<=v1;v++){
+        let start=null,last=null,hits=0;
+        const accept=()=>{if(start!==null&&last-start+1>=minimum&&hits/(last-start+1)>=.78){
+          const match=merged.find(m=>v-m.last<=2&&Math.abs(start-m.start)<=5&&Math.abs(last-m.end)<=5);
+          if(match){match.last=v;match.count++;}else merged.push({first:v,last:v,start,end:last,count:1});
+        }start=last=null;hits=0;};
+        for(let u=u0;u<=u1+1;u++){const x=Math.round(u*cs-v*sn),y=Math.round(u*sn+v*cs),on=u<=u1&&x>=0&&x<width&&y>=0&&y<height&&dark[y*width+x];if(on){if(start===null)start=u;last=u;hits++;}else if(start!==null&&(u-last>2||u===u1+1))accept();}
+      }
+      for(const m of merged){const v=(m.first+m.last)/2,p=u=>({x:clamp(u*cs-v*sn,width-1),y:clamp(u*sn+v*cs,height-1)}),a=p(m.start),b=p(m.end);lines.push({a,b,score:distance(a,b),angle:degrees});}
     }
-    return lines.sort((a,b)=>b.score-a.score).slice(0,40).map(({score,...line})=>line);
+    const ordered=lines.sort((a,b)=>b.score-a.score),out=[];
+    for(const line of ordered){
+      // Suppress shorter duplicates from neighbouring angle scans of the same stroke.
+      if(out.some(q=>pointSegmentDistance(line.a,q.a,q.b)<=3&&pointSegmentDistance(line.b,q.a,q.b)<=3))continue;
+      out.push(line);if(out.length===60)break;
+    }
+    return out.map(({a,b})=>({x1:a.x/(width-1),y1:a.y/(height-1),x2:b.x/(width-1),y2:b.y/(height-1)}));
+  }
+  // Bounded ASCII DXF 2D model-space interchange. Never execute, fetch, or load
+  // external references. Curves are explicitly flattened to editable line segments.
+  const cadUnits=Object.freeze({'1':{label:'Inches',metres:.0254},'2':{label:'Feet',metres:.3048},'4':{label:'Millimetres',metres:.001},'5':{label:'Centimetres',metres:.01},'6':{label:'Metres',metres:1}});
+  const shapeLimit=300,cadLimit=3000;
+  function parseDxf(source){
+    if(typeof source!=='string'||source.length>2*1024*1024||source.includes('\0')||source.startsWith('AutoCAD Binary DXF'))throw Error('Use an ASCII DXF file under 2 MB (not binary DXF or DWG).');
+    const rows=source.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').split('\n');if(rows.at(-1)==='')rows.pop();
+    if(rows.length%2||rows.length>100000)throw Error('Invalid or too complex DXF group data.');
+    const pairs=[];for(let i=0;i<rows.length;i+=2){const code=rows[i].trim();if(!/^-?\d{1,4}$/.test(code))throw Error('Invalid DXF group code.');pairs.push([+code,rows[i+1].trim()]);}
+    const get=(record,k,def='')=>record.find(x=>x[0]===k)?.[1]??def;
+    const num=(r,k,def=0)=>{const raw=get(r,k,String(def)),v=Number(raw);if(!raw||!Number.isFinite(v)||Math.abs(v)>1e12)throw Error('Invalid DXF coordinate or numeric value.');return v;};
+    const point=(r,k)=>{if(get(r,k)===''||get(r,k+10)==='')throw Error('Missing required DXF point.');return {x:num(r,k),y:num(r,k+10)};};
+    const plain=s=>String(s).replace(/[\u0000-\u001f\u007f]/g,' ').slice(0,70);
+    let section='',units='',eof=false,entities=[],blocks=new Map(),block=null;
+    for(let i=0;i<pairs.length;){
+      const [code,type]=pairs[i++];
+      if(code===0&&type==='SECTION'){if(pairs[i]?.[0]!==2)throw Error('Invalid DXF section.');section=pairs[i++][1];continue;}
+      if(code===0&&type==='ENDSEC'){section='';block=null;continue;}
+      if(code===0&&type==='EOF'){eof=true;break;}
+      if(section==='HEADER'&&code===9&&type==='$INSUNITS'){if(pairs[i]?.[0]===70)units=pairs[i][1];continue;}
+      if(code!==0||!['ENTITIES','BLOCKS'].includes(section))continue;
+      const record=[];while(i<pairs.length&&pairs[i][0]!==0)record.push(pairs[i++]);const entity={type,record};
+      if(section==='ENTITIES')entities.push(entity);
+      else if(type==='BLOCK'){const name=get(record,2).toUpperCase();block={base:point(record,10),entities:[],external:!!(num(record,70)&(4|8|16))};if(name&&!blocks.has(name))blocks.set(name,block);else block=null;}
+      else if(type==='ENDBLK')block=null;else if(block)block.entities.push(entity);
+    }
+    if(!eof||!entities.length)throw Error('No readable DXF model-space entities.');
+    const parts=[],skipped=Object.create(null),layers=new Map();
+    let visits=0;
+    function skip(type){const name=plain(type)||'Unknown',key=Object.hasOwn(skipped,name)||Object.keys(skipped).length<60?name:'Other unsupported';skipped[key]=(skipped[key]||0)+1;}
+    function push(layer,kind,a,b,label=''){
+      if(parts.length>=cadLimit)throw Error('DXF expands beyond 3,000 editable segments. Export a simpler floor or selected layers.');
+      if(![a.x,a.y,b.x,b.y].every(v=>Number.isFinite(v)&&Math.abs(v)<=1e12))throw Error('Invalid transformed DXF coordinate.');
+      if(kind==='Line'&&distance(a,b)<1e-9)return;
+      if(!layers.has(layer)){if(layers.size>=80)throw Error('DXF has more than 80 layers. Export only the desired floor layers.');layers.set(layer,0);}
+      layers.set(layer,layers.get(layer)+1);parts.push({layer,kind,x1:a.x,y1:a.y,x2:b.x,y2:b.y,label:plain(label)});
+    }
+    const identity=p=>p;
+    function arcPoints(center,r,start,sweep){
+      if(!(r>0)||!Number.isFinite(sweep))throw Error('Invalid DXF arc.');
+      const n=Math.max(2,Math.min(36,Math.ceil(Math.abs(sweep)/(Math.PI/12))));
+      return Array.from({length:n+1},(_,i)=>({x:center.x+r*Math.cos(start+sweep*i/n),y:center.y+r*Math.sin(start+sweep*i/n)}));
+    }
+    function polySegment(a,b,bulge){
+      if(!bulge||distance(a,b)<1e-9)return [a,b];
+      const chord=distance(a,b),theta=4*Math.atan(bulge),offset=chord*(1-bulge*bulge)/(4*bulge),
+        center={x:(a.x+b.x)/2-(b.y-a.y)/chord*offset,y:(a.y+b.y)/2+(b.x-a.x)/chord*offset};
+      const points=arcPoints(center,distance(center,a),Math.atan2(a.y-center.y,a.x-center.x),theta);points[0]=a;points[points.length-1]=b;return points;
+    }
+    function emitList(list,transform=identity,inherited='0',stack=[]){
+      for(let i=0;i<list.length;i++){
+        if(++visits>10000)throw Error('DXF entity expansion limit exceeded.');
+        const {type,record:r}=list[i];if(num(r,67)!==0||get(r,410,'Model').toLowerCase()!=='model'){skip('Paper space');continue;}
+        const rawLayer=get(r,8,'0')==='0'?inherited:get(r,8,'0');if(rawLayer.length>70||/[\u0000-\u001f\u007f]/.test(rawLayer)){skip('Layer name unsupported');continue;}const layer=rawLayer||'0';
+        if(num(r,210)!==0||num(r,220)!==0||num(r,230,1)!==1){skip(type+' (non-planar)');continue;}
+        const segment=(a,b)=>push(layer,'Line',transform(a),transform(b));
+        const path=(ps,closed)=>{for(let j=0;j<ps.length-(closed?0:1);j++){const curve=polySegment(ps[j],ps[(j+1)%ps.length],ps[j].bulge||0);for(let k=1;k<curve.length;k++)segment(curve[k-1],curve[k]);}};
+        if(type==='LINE'){if(Math.abs(num(r,30)-num(r,31))>1e-7){skip('LINE (3D)');continue;}segment(point(r,10),point(r,11));}
+        else if(type==='LWPOLYLINE'){
+          const ps=[];let p=null;for(const [k,v] of r){if(k===10){p={x:num([[k,v]],10),y:null,bulge:0};ps.push(p);}else if(p&&k===20)p.y=num([[k,v]],20);else if(p&&k===42)p.bulge=num([[k,v]],42);}
+          if(ps.length<2||ps.some(v=>v.y===null))throw Error('Invalid DXF polyline.');path(ps,!!(num(r,70)&1));
+        }else if(type==='POLYLINE'){
+          const ps=[],flags=num(r,70);while(i+1<list.length&&list[i+1].type==='VERTEX'){const v=list[++i].record;if(++visits>10000)throw Error('DXF entity limit exceeded.');ps.push({...point(v,10),bulge:num(v,42)});}if(list[i+1]?.type==='SEQEND')i++;
+          if(flags&(8|16|64)){skip('POLYLINE (3D/mesh)');continue;}if(ps.length>=2)path(ps,!!(flags&1));
+        }else if(type==='ARC'||type==='CIRCLE'){
+          const start=type==='CIRCLE'?0:num(r,50)*Math.PI/180,end=num(r,51)*Math.PI/180,sweep=type==='CIRCLE'?2*Math.PI:((end-start)%(2*Math.PI)+2*Math.PI)%(2*Math.PI);
+          if(!sweep){skip(type+' (empty)');continue;}const ps=arcPoints(point(r,10),num(r,40),start,sweep);for(let j=1;j<ps.length;j++)segment(ps[j-1],ps[j]);
+        }else if(type==='TEXT'||type==='MTEXT'){
+          const label=r.filter(x=>x[0]===1||x[0]===3).map(x=>x[1]).join(' ').replace(/\\P/g,' ').replace(/[{}]/g,'');const p=transform(point(r,10));if(label)push(layer,'Text',p,p,label);
+        }else if(type==='INSERT'){
+          const name=get(r,2).toUpperCase(),b=blocks.get(name);if(!b||b.external||stack.includes(name)||stack.length>=4||num(r,70,1)!==1||num(r,71,1)!==1){skip('INSERT (unresolved/array/depth)');continue;}
+          const p=point(r,10),sx=num(r,41,1),sy=num(r,42,1),theta=num(r,50)*Math.PI/180;if(!sx||!sy){skip('INSERT (zero scale)');continue;}
+          emitList(b.entities,q=>{const x=(q.x-b.base.x)*sx,y=(q.y-b.base.y)*sy;return transform({x:p.x+x*Math.cos(theta)-y*Math.sin(theta),y:p.y+x*Math.sin(theta)+y*Math.cos(theta)});},layer,[...stack,name]);
+        }else if(!['SEQEND','ATTRIB','VERTEX'].includes(type))skip(type);
+      }
+    }
+    emitList(entities);
+    if(!parts.length)throw Error('No supported 2D DXF geometry. Export model-space lines, polylines, curves or text.');
+    return {units:Object.hasOwn(cadUnits,units)?units:'',parts,layers:[...layers].map(([name,count])=>({name,count})),skipped:Object.entries(skipped).map(([type,count])=>({type,count}))};
+  }
+  function placeDxf(plan,parsed,options){
+    const unit=cadUnits[options.unit];if(!Object.hasOwn(cadUnits,options.unit)||!unit)throw Error('Select the original DXF units.');
+    const selected=options.layers;if(!selected||typeof selected!=='object')throw Error('Select DXF layers.');
+    const allowed=['Line','Wall','Passage','Window','Door'];
+    const chosen=parsed.parts.filter(p=>Object.hasOwn(selected,p.layer)&&allowed.includes(selected[p.layer]));
+    if(!chosen.length)throw Error('Select at least one layer.');
+    const minX=Math.min(...chosen.flatMap(p=>[p.x1,p.x2])),maxX=Math.max(...chosen.flatMap(p=>[p.x1,p.x2])),minY=Math.min(...chosen.flatMap(p=>[p.y1,p.y2])),maxY=Math.max(...chosen.flatMap(p=>[p.y1,p.y2]));
+    const width=(maxX-minX)*unit.metres,depth=(maxY-minY)*unit.metres,left=options.left,top=options.top,f=floorGeometry(plan);
+    if(![left,top,width,depth].every(Number.isFinite)||left<0||top<0)throw Error('Invalid DXF placement.');
+    const fits=left+width<=f.width+1e-6&&top+depth<=f.depth+1e-6;
+    if(!fits)return {width,depth,fits,shapes:[]};
+    const x=v=>f.x+(left+(v-minX)*unit.metres)*f.scale,y=v=>f.y+(top+(maxY-v)*unit.metres)*f.scale;
+    return {width,depth,fits,shapes:chosen.map(p=>({type:p.kind==='Text'?'Text':selected[p.layer],label:p.label,x1:x(p.x1),y1:y(p.y1),x2:x(p.x2),y2:y(p.y2),cadLayer:p.layer}))};
   }
   const validIconPixels=v=>typeof v==='string'&&v.length===iconSide*iconSide*4/3*4&&/^[A-Za-z0-9+/]+$/.test(v);
   const linkStyles=['Cable','Fibre','Wireless','VPN'];
@@ -357,18 +492,21 @@
       const nodes=d.nodes.map(v=>{
         if(!v||!idOK(v.id)||ids.has(v.id)||!nodeTypes.includes(v.type)||typeof v.label!=='string'||!v.label.trim()||v.label.length>70||typeof v.x!=='number'||typeof v.y!=='number'||!Number.isFinite(v.x)||!Number.isFinite(v.y)||v.x<85||v.x>915||v.y<45||v.y>555)throw Error('Invalid diagram node.');
         if(v.iconId!==undefined&&!iconIds.has(v.iconId))throw Error('Unknown custom icon.');
-        ids.add(v.id);return {id:v.id,type:v.type,label:v.label,x:v.x,y:v.y,...(v.iconId?{iconId:v.iconId}:{})};
+        if(v.rfEirp!==undefined&&(key!=='visual'||v.type!=='Access point'||typeof v.rfEirp!=='number'||!Number.isFinite(v.rfEirp)||v.rfEirp< -10||v.rfEirp>40))throw Error('Invalid access point EIRP.');
+        ids.add(v.id);return {id:v.id,type:v.type,label:v.label,x:v.x,y:v.y,...(v.rfEirp!==undefined?{rfEirp:v.rfEirp}:{}),...(v.iconId?{iconId:v.iconId}:{})};
       });
       const seen=new Set();
       const links=d.links.map(v=>{if(!v||!ids.has(v.from)||!ids.has(v.to)||v.from===v.to||typeof v.label!=='string'||v.label.length>40)throw Error('Invalid diagram connection.');
         const k=linkKey(v);if(seen.has(k))throw Error('Duplicate connection.');seen.add(k);if(v.style!==undefined&&!linkStyles.includes(v.style))throw Error('Invalid connection style.');if([v.fromPort,v.toPort].some(port=>port!==undefined&&!portIds.includes(port)))throw Error('Invalid connection anchor.');return {from:v.from,to:v.to,label:v.label,...(v.style?{style:v.style}:{}),...(v.fromPort?{fromPort:v.fromPort}:{}),...(v.toPort?{toPort:v.toPort}:{})};});
       const shapes=d.shapes===undefined?undefined:d.shapes;
-      if(shapes!==undefined&&(!Array.isArray(shapes)||shapes.length>100))throw Error('Invalid drawing size.');
+      if(shapes!==undefined&&(!Array.isArray(shapes)||shapes.length>(key==='visual'?shapeLimit:100)))throw Error('Invalid drawing size.');
       const marks=shapes?.map(v=>{
         if(!v||!idOK(v.id)||ids.has(v.id)||!shapeTypes.includes(v.type)||typeof v.label!=='string'||v.label.length>70||
           !['x1','x2','y1','y2'].every(k=>typeof v[k]==='number'&&Number.isFinite(v[k])&&v[k]>=(k[0]==='x'?10:35)&&v[k]<=(k[0]==='x'?990:580)))throw Error('Invalid drawing shape.');
-        if(['Room','Dimension','Passage'].includes(v.type)&&(key!=='visual'||!d.scaled))throw Error('Measured drawings require a scaled floor.');
-        ids.add(v.id);return {id:v.id,type:v.type,label:v.label,x1:v.x1,y1:v.y1,x2:v.x2,y2:v.y2};
+        if(['Room','Dimension','Passage','Obstacle'].includes(v.type)&&(key!=='visual'||!d.scaled))throw Error('Measured drawings require a scaled floor.');
+        if(v.cadLayer!==undefined&&(key!=='visual'||!d.scaled||typeof v.cadLayer!=='string'||!v.cadLayer.trim()||v.cadLayer.length>70||/[\u0000-\u001f\u007f]/.test(v.cadLayer)))throw Error('Invalid CAD layer.');
+        for(const [k,max] of [['wallLossDb',40],['wallThickness',2]])if(v[k]!==undefined&&(key!=='visual'||v.type!=='Wall'||typeof v[k]!=='number'||!Number.isFinite(v[k])||v[k]<0||v[k]>max))throw Error('Invalid wall properties.');
+        ids.add(v.id);return {id:v.id,type:v.type,label:v.label,x1:v.x1,y1:v.y1,x2:v.x2,y2:v.y2,...(v.cadLayer!==undefined?{cadLayer:v.cadLayer}:{}),...(v.wallLossDb!==undefined?{wallLossDb:v.wallLossDb}:{}),...(v.wallThickness!==undefined?{wallThickness:v.wallThickness}:{})};
       });
       if(d.engineering!==undefined&&(key!=='visual'||!d.scaled))throw Error('Engineering tools require a scaled floor.');
       result[key]={nodes,links,...(d.engineering!==undefined?{engineering:engineeringSettings(d.engineering)}:{}),...(marks?{shapes:marks}:{}),...(d.scaled?{scaled:true}:{}),...(custom?{icons:custom}:{})};
@@ -378,10 +516,10 @@
   function importProject(v){
     if(!v||v.version!==1||!Object.hasOwn(modes,v.mode))throw Error('Unsupported project format.');
     const plan=calculate(v.mode,v.requirements), drawings=validateDiagrams(v.diagrams);
-    const floor=drawings.visual;if(floor.scaled){for(const sh of floor.shapes||[])if(sh.type==='Room'&&!insideFloor(plan,sh))throw Error('Room is outside the scaled floor or has no area.');}
+    const floor=drawings.visual;if(floor.scaled){for(const sh of floor.shapes||[])if(['Room','Obstacle'].includes(sh.type)&&!insideFloor(plan,sh))throw Error('Room is outside the scaled floor or has no area.');}
     const notes=v.notes??'';if(typeof notes!=='string'||notes.length>4000)throw Error('Invalid notes.');
     // Private blueprints are omitted. Custom icons are bounded raw RGBA pixels, never URLs or executable image markup.
     return {plan,drawings,notes};
   }
-  root.SriRangaPlanner=Object.freeze({modes,fields,groups,groupMap,defaults,normalize,calculate,diagrams,validateDiagrams,importProject,nodeTypes,shapeTypes,linkStyles,portIds,linkKey,diagramNames,disclaimer,floorGeometry,insideFloor,roomSize,measuredRoom,blueprintGeometry,roomOverlaps,iconSide,iconLimit,validIconPixels,engineeringSettings,engineeringAnalysis,detectWallCandidates});
+  root.SriRangaPlanner=Object.freeze({modes,fields,groups,groupMap,defaults,normalize,calculate,diagrams,validateDiagrams,importProject,nodeTypes,shapeTypes,linkStyles,portIds,linkKey,diagramNames,disclaimer,floorGeometry,insideFloor,roomSize,measuredRoom,blueprintGeometry,roomOverlaps,iconSide,iconLimit,validIconPixels,engineeringSettings,engineeringAnalysis,detectWallCandidates,parseDxf,placeDxf,cadUnits,shapeLimit});
 })(globalThis);
