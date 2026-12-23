@@ -156,8 +156,29 @@
     const f=floorGeometry(plan);if(![left,top,width,depth].every(Number.isFinite)||left<0||top<0||width<=0||depth<=0||left+width>f.width+1e-5||top+depth>f.depth+1e-5)throw Error('Room must fit inside the floor envelope and have positive dimensions.');
     return {x1:f.x+left*f.scale,y1:f.y+top*f.scale,x2:Math.min(f.x+f.w,f.x+(left+width)*f.scale),y2:Math.min(f.y+f.h,f.y+(top+depth)*f.scale)};
   }
+  // A raster can be manually placed using a known full-image width; its
+  // aspect is preserved. No geometry or scale is inferred from its pixels.
+  function blueprintGeometry(plan,imageWidth,imageHeight,placement){
+    if(![imageWidth,imageHeight].every(v=>Number.isFinite(v)&&v>0))throw Error('Invalid reference image dimensions.');
+    const f=floorGeometry(plan),aspect=imageHeight/imageWidth;
+    const width=placement?placement.width:Math.min(f.width,f.depth/aspect),depth=width*aspect;
+    const left=placement?placement.left:(f.width-width)/2,top=placement?placement.top:(f.depth-depth)/2,opacity=placement?placement.opacity:.66;
+    if(!Number.isFinite(opacity)||opacity<.1||opacity>1)throw Error('Image opacity must be between 10% and 100%.');
+    const r=measuredRoom(plan,{left:Math.max(0,left),top:Math.max(0,top),width,depth});
+    if(left< -1e-7||top< -1e-7)throw Error('Image must be inside the floor envelope.');
+    return {x:r.x1,y:r.y1,w:r.x2-r.x1,h:r.y2-r.y1,left:Math.max(0,left),top:Math.max(0,top),width,depth,opacity};
+  }
+  function roomOverlaps(drawing){
+    const rooms=(drawing.shapes||[]).filter(sh=>sh.type==='Room'),pairs=[];
+    for(let i=0;i<rooms.length;i++)for(let j=i+1;j<rooms.length;j++){
+      const a=rooms[i],b=rooms[j],w=Math.min(Math.max(a.x1,a.x2),Math.max(b.x1,b.x2))-Math.max(Math.min(a.x1,a.x2),Math.min(b.x1,b.x2)),h=Math.min(Math.max(a.y1,a.y2),Math.max(b.y1,b.y2))-Math.max(Math.min(a.y1,a.y2),Math.min(b.y1,b.y2));
+      if(w>1e-6&&h>1e-6)pairs.push([a.label||a.id,b.label||b.id]);
+    }return pairs;
+  }
   const validIconPixels=v=>typeof v==='string'&&v.length===iconSide*iconSide*4/3*4&&/^[A-Za-z0-9+/]+$/.test(v);
   const linkStyles=['Cable','Fibre','Wireless','VPN'];
+  const portIds=Object.freeze(['nw','n','ne','e','se','s','sw','w']);
+  const linkKey=l=>l.from<l.to?l.from+':'+(l.fromPort||'auto')+'|'+l.to+':'+(l.toPort||'auto'):l.to+':'+(l.toPort||'auto')+'|'+l.from+':'+(l.fromPort||'auto');
   const diagramNames={logical:'Logical network and security',physical:'Physical infrastructure',visual:'Illustrative floor layout'};
   function diagrams(p){
     const {r,counts:c}=p, g=groupMap[p.mode], n=(id,type,label,x,y)=>({id,type,label,x,y}), l=(from,to,label='')=>({from,to,label});
@@ -228,7 +249,7 @@
       });
       const seen=new Set();
       const links=d.links.map(v=>{if(!v||!ids.has(v.from)||!ids.has(v.to)||v.from===v.to||typeof v.label!=='string'||v.label.length>40)throw Error('Invalid diagram connection.');
-        const k=[v.from,v.to].sort().join(':');if(seen.has(k))throw Error('Duplicate connection.');seen.add(k);if(v.style!==undefined&&!linkStyles.includes(v.style))throw Error('Invalid connection style.');return {from:v.from,to:v.to,label:v.label,...(v.style?{style:v.style}:{})};});
+        const k=linkKey(v);if(seen.has(k))throw Error('Duplicate connection.');seen.add(k);if(v.style!==undefined&&!linkStyles.includes(v.style))throw Error('Invalid connection style.');if([v.fromPort,v.toPort].some(port=>port!==undefined&&!portIds.includes(port)))throw Error('Invalid connection anchor.');return {from:v.from,to:v.to,label:v.label,...(v.style?{style:v.style}:{}),...(v.fromPort?{fromPort:v.fromPort}:{}),...(v.toPort?{toPort:v.toPort}:{})};});
       const shapes=d.shapes===undefined?undefined:d.shapes;
       if(shapes!==undefined&&(!Array.isArray(shapes)||shapes.length>100))throw Error('Invalid drawing size.');
       const marks=shapes?.map(v=>{
@@ -249,5 +270,5 @@
     // Private blueprints are omitted. Custom icons are bounded raw RGBA pixels, never URLs or executable image markup.
     return {plan,drawings,notes};
   }
-  root.SriRangaPlanner=Object.freeze({modes,fields,groups,groupMap,defaults,normalize,calculate,diagrams,validateDiagrams,importProject,nodeTypes,shapeTypes,linkStyles,diagramNames,disclaimer,floorGeometry,insideFloor,roomSize,measuredRoom,iconSide,iconLimit,validIconPixels});
+  root.SriRangaPlanner=Object.freeze({modes,fields,groups,groupMap,defaults,normalize,calculate,diagrams,validateDiagrams,importProject,nodeTypes,shapeTypes,linkStyles,portIds,linkKey,diagramNames,disclaimer,floorGeometry,insideFloor,roomSize,measuredRoom,blueprintGeometry,roomOverlaps,iconSide,iconLimit,validIconPixels});
 })(globalThis);

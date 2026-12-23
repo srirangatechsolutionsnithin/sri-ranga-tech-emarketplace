@@ -57,14 +57,49 @@
     let c=iconCache.get(asset);if(!c){c=document.createElement('canvas');c.width=c.height=M.iconSide;const g=c.getContext('2d'),image=g.createImageData(c.width,c.height);image.data.set(bytesFromURL(','+asset.pixels));g.putImageData(image,0,0);iconCache.set(asset,c);}
     ctx.drawImage(c,x-size/2,y-size/2,size,size);return true;
   }
+  const editorBackground='#f6efdf';
   const nodeBounds=(key,n)=>key==='visual'?{w:n.type==='Room'?130:86,h:n.type==='Room'?56:54}:{w:146,h:72};
+  // Eight perimeter anchors, with the corners sitting on the rounded outline.
+  const normals={nw:[-1,-1],n:[0,-1],ne:[1,-1],e:[1,0],se:[1,1],s:[0,1],sw:[-1,1],w:[-1,0]};
+  function nodePort(key,n,id){
+    const [dx,dy]=normals[id]||[0,0],{w,h}=nodeBounds(key,n),inset=dx&&dy?2.4:0;
+    return {x:n.x+dx*(w/2-inset),y:n.y+dy*(h/2-inset),dx,dy};
+  }
+  function nearestPort(key,n,p){return M.portIds.reduce((best,id)=>{const a=nodePort(key,n,id),distance=(a.x-p.x)**2+(a.y-p.y)**2;return !best||distance<best.distance?{id,distance}:best;},null).id;}
+  // Explicit endpoints remain attached when either node moves. Route out of the
+  // selected edges before joining; choose an inexpensive orthogonal detour
+  // around the endpoint boxes rather than cutting straight through them.
+  function edgeRoute(key,a,b,edge){
+    const ab=nodeBounds(key,a),bb=nodeBounds(key,b),dy=b.y-a.y,dx=b.x-a.x,horizontal=Math.abs(dy)<60&&Math.abs(dx)>0;
+    if(!edge.fromPort&&!edge.toPort){
+      const start=horizontal?{x:a.x+Math.sign(dx)*ab.w/2,y:a.y}:{x:a.x,y:a.y+Math.sign(dy||1)*ab.h/2},end=horizontal?{x:b.x-Math.sign(dx)*bb.w/2,y:b.y}:{x:b.x,y:b.y-Math.sign(dy||1)*bb.h/2};
+      if(key==='visual')return [start,end];
+      if(horizontal){const m=(start.x+end.x)/2;return [start,{x:m,y:start.y},{x:m,y:end.y},end];}
+      const m=(start.y+end.y)/2;return [start,{x:start.x,y:m},{x:end.x,y:m},end];
+    }
+    const start=nodePort(key,a,edge.fromPort||nearestPort(key,a,b)),end=nodePort(key,b,edge.toPort||nearestPort(key,b,a));
+    const limitX=x=>Math.max(2,Math.min(998,x)),limitY=y=>Math.max(2,Math.min(598,y));
+    const stub=p=>({x:limitX(p.x+p.dx*14),y:limitY(p.y+p.dy*14)}),u=stub(start),v=stub(end);
+    const boxes=[{x1:a.x-ab.w/2-2,x2:a.x+ab.w/2+2,y1:a.y-ab.h/2-2,y2:a.y+ab.h/2+2},{x1:b.x-bb.w/2-2,x2:b.x+bb.w/2+2,y1:b.y-bb.h/2-2,y2:b.y+bb.h/2+2}];
+    const xs=[(u.x+v.x)/2,Math.min(...boxes.map(r=>r.x1))-12,Math.max(...boxes.map(r=>r.x2))+12].map(limitX),ys=[(u.y+v.y)/2,Math.min(...boxes.map(r=>r.y1))-12,Math.max(...boxes.map(r=>r.y2))+12].map(limitY);
+    const candidates=[[u,{x:v.x,y:u.y},v],[u,{x:u.x,y:v.y},v],...xs.map(x=>[u,{x,y:u.y},{x,y:v.y},v]),...ys.map(y=>[u,{x:u.x,y},{x:v.x,y},v])];
+    const crosses=(p,q,r)=>p.x===q.x?p.x>r.x1&&p.x<r.x2&&Math.max(p.y,q.y)>r.y1&&Math.min(p.y,q.y)<r.y2:p.y>r.y1&&p.y<r.y2&&Math.max(p.x,q.x)>r.x1&&Math.min(p.x,q.x)<r.x2;
+    const cost=path=>path.slice(1).reduce((v,p,i)=>v+Math.hypot(p.x-path[i].x,p.y-path[i].y)+boxes.filter(r=>crosses(path[i],p,r)).length*10000,0);
+    const best=candidates.reduce((x,y)=>cost(y)<cost(x)?y:x);
+    return [start,...best,end];
+  }
+  function routeMidpoint(route){
+    const lengths=route.slice(1).map((p,i)=>Math.hypot(p.x-route[i].x,p.y-route[i].y)),total=lengths.reduce((a,b)=>a+b,0);let at=total/2;
+    for(let i=0;i<lengths.length;i++){if(lengths[i]&&at<=lengths[i]){const a=route[i],b=route[i+1],t=at/lengths[i];return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};}at-=lengths[i];}
+    return route[0];
+  }
   function diagram(canvas,key,drawing,plan,blueprint,selected,options={}){
     const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas is unavailable.');
     const W=1000,H=600,res=options.resolution===2?2:1;canvas.width=W*res;canvas.height=H*res;ctx.scale(res,res);
-    ctx.fillStyle='#fffdf8';ctx.fillRect(0,0,W,H);
+    if(!options.transparent){ctx.fillStyle='#fffdf8';ctx.fillRect(0,0,W,H);}
     if(key==='visual'){
       const f=drawing.scaled?M.floorGeometry(plan):{x:30,y:44,w:940,h:512};
-      if(blueprint){const scale=Math.min(f.w/blueprint.width,f.h/blueprint.height),w=blueprint.width*scale,h=blueprint.height*scale;ctx.globalAlpha=.66;ctx.drawImage(blueprint,f.x+(f.w-w)/2,f.y+(f.h-h)/2,w,h);ctx.globalAlpha=1;}
+      if(blueprint){const scale=Math.min(f.w/blueprint.width,f.h/blueprint.height),w=blueprint.width*scale,h=blueprint.height*scale,b=drawing.scaled?M.blueprintGeometry(plan,blueprint.width,blueprint.height,options.blueprintPlacement):{x:f.x+(f.w-w)/2,y:f.y+(f.h-h)/2,w,h,opacity:.66};ctx.globalAlpha=b.opacity;ctx.drawImage(blueprint,b.x,b.y,b.w,b.h);ctx.globalAlpha=1;}
       ctx.strokeStyle='#a99564';ctx.lineWidth=2;ctx.strokeRect(f.x,f.y,f.w,f.h);
       if(drawing.scaled){ctx.font='bold 12px Arial';ctx.fillStyle=C.ink;ctx.textAlign='center';ctx.fillText(f.width+' m × '+Number(f.depth.toFixed(2))+' m',500,Math.max(35,f.y-7));ctx.textAlign='left';}
     }
@@ -87,16 +122,11 @@
     const nodes=new Map(drawing.nodes.map(n=>[n.id,n]));
     for(const edge of drawing.links){
       const a=nodes.get(edge.from),b=nodes.get(edge.to);if(!a||!b)continue;
-      const ab=nodeBounds(key,a),bb=nodeBounds(key,b),dy=b.y-a.y,dx=b.x-a.x;
-      const horizontal=Math.abs(dy)<60&&Math.abs(dx)>0;
-      const start=horizontal?{x:a.x+Math.sign(dx)*ab.w/2,y:a.y}:{x:a.x,y:a.y+Math.sign(dy||1)*ab.h/2};
-      const end=horizontal?{x:b.x-Math.sign(dx)*bb.w/2,y:b.y}:{x:b.x,y:b.y-Math.sign(dy||1)*bb.h/2};
+      const route=edgeRoute(key,a,b,edge);
       ctx.strokeStyle=edge.style==='Fibre'?'#386D91':edge.style==='VPN'?'#81528C':edge.style==='Wireless'?'#64814F':'#9D8756';
       ctx.lineWidth=key==='visual'?1.4:2;ctx.setLineDash(edge.style==='Wireless'||edge.style==='VPN'||key==='visual'&&!edge.style?[6,4]:[]);
-      ctx.beginPath();ctx.moveTo(start.x,start.y);
-      if(key!=='visual'){if(horizontal){const m=(start.x+end.x)/2;ctx.lineTo(m,start.y);ctx.lineTo(m,end.y);}else{const m=(start.y+end.y)/2;ctx.lineTo(start.x,m);ctx.lineTo(end.x,m);}}
-      ctx.lineTo(end.x,end.y);ctx.stroke();ctx.setLineDash([]);
-      if(edge.label){const x=(start.x+end.x)/2,y=(start.y+end.y)/2;ctx.font='12px Arial';const t=edge.label.slice(0,40),w=Math.min(180,ctx.measureText(t).width);ctx.fillStyle='#fffdf8';ctx.fillRect(x-w/2-4,y-10,w+8,17);ctx.fillStyle=C.ink;ctx.textAlign='center';ctx.fillText(t,x,y+3,180);ctx.textAlign='left';}
+      ctx.beginPath();ctx.moveTo(route[0].x,route[0].y);for(const pt of route.slice(1))ctx.lineTo(pt.x,pt.y);ctx.stroke();ctx.setLineDash([]);
+      if(edge.label){const {x,y}=routeMidpoint(route);ctx.font='12px Arial';const t=edge.label.slice(0,40),w=Math.min(180,ctx.measureText(t).width);ctx.fillStyle=options.transparent?editorBackground:'#fffdf8';ctx.fillRect(x-w/2-4,y-10,w+8,17);ctx.fillStyle=C.ink;ctx.textAlign='center';ctx.fillText(t,x,y+3,180);ctx.textAlign='left';}
     }
     for(const n of drawing.nodes){
       const {w,h}=nodeBounds(key,n),x=n.x-w/2,y=n.y-h/2,active=selected===n.id,color=symbolColor(n.type);
@@ -115,10 +145,10 @@
       ctx.textAlign='left';
     }
     ctx.fillStyle=C.muted;ctx.font='12px Arial';
-    ctx.fillText(key==='visual'?(blueprint?'Reference image not calibrated · manual placement':drawing.scaled?'Scaled geometry from supplied envelope · verify measurements':'Illustrative zones · indicative placement · not to scale'):key==='logical'?'Logical topology · representative site':'Physical inventory and connectivity · representative site',20,20);
+    ctx.fillText(key==='visual'?(blueprint?(options.blueprintPlacement&&drawing.scaled?'User-aligned reference · verify measurements':'Reference image not calibrated · manual placement'):drawing.scaled?'Scaled geometry from supplied envelope · verify measurements':'Illustrative zones · indicative placement · not to scale'):key==='logical'?'Logical topology · representative site':'Physical inventory and connectivity · representative site',20,20);
     ctx.textAlign='right';ctx.fillText('Sri Ranga Tech Solutions · preliminary',980,20);ctx.textAlign='left';
   }
-  function report(plan,drawings,notes){
+  function report(plan,drawings,notes,blueprintPlacement){
     const {r}=plan, relevant=['site',...M.groupMap[plan.mode]];
     const requirements=M.fields.filter(f=>relevant.includes(f[6])).map(([k,label])=>[label,String(r[k])]);
     const rows=[
@@ -129,8 +159,8 @@
       ['Assumptions',plan.assumptions.map((x,i)=>[String(i+1),x])],
       ['Validation and open risks',plan.risks.map((x,i)=>[String(i+1),x])],
       ['Deployment and acceptance plan',plan.actions.map((x,i)=>[String(i+1),x])],
-      ['Customer / engineer notes',[['Notes',notes||'No additional notes.']]],
-      ['Diagram schedules',Object.entries(drawings).flatMap(([key,d])=>d.nodes.map(n=>[M.diagramNames[key]+' / '+n.type,n.label+' (X '+Math.round(n.x)+', Y '+Math.round(n.y)+')'+(n.iconId?' — custom icon: '+(d.icons||[]).find(a=>a.id===n.iconId)?.name:'')]).concat(d.links.map(l=>[M.diagramNames[key]+' / connection',d.nodes.find(n=>n.id===l.from).label+' ↔ '+d.nodes.find(n=>n.id===l.to).label+(l.label?' — '+l.label:'')+(l.style?' ('+l.style+')':'')])).concat((d.shapes||[]).map(sh=>[M.diagramNames[key]+' / '+sh.type,(sh.label||'Drawing annotation')+(key==='visual'&&d.scaled&&['Room','Rectangle'].includes(sh.type)?' — '+(sh.type==='Rectangle'?'estimated ':'')+M.roomSize(plan,sh).width.toFixed(2)+' × '+M.roomSize(plan,sh).depth.toFixed(2)+' m':key==='visual'&&d.scaled&&sh.type==='Dimension'?' — '+(Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)/M.floorGeometry(plan).scale).toFixed(2)+' m':'')])))],
+      ['Customer / engineer notes',[['Notes',notes||'No additional notes.'],...(blueprintPlacement&&drawings.visual.scaled?[['Reference image alignment','User-supplied width '+blueprintPlacement.width+' m; offsets '+blueprintPlacement.left+' m, '+blueprintPlacement.top+' m; not surveyed.']]:[]),...M.roomOverlaps(drawings.visual).map(([a,b])=>['Room overlap to review',a+' / '+b])]],
+      ['Diagram schedules',Object.entries(drawings).flatMap(([key,d])=>d.nodes.map(n=>[M.diagramNames[key]+' / '+n.type,n.label+' (X '+Math.round(n.x)+', Y '+Math.round(n.y)+')'+(n.iconId?' — custom icon: '+(d.icons||[]).find(a=>a.id===n.iconId)?.name:'')]).concat(d.links.map(l=>[M.diagramNames[key]+' / connection',d.nodes.find(n=>n.id===l.from).label+' ↔ '+d.nodes.find(n=>n.id===l.to).label+(l.label?' — '+l.label:'')+(l.style?' ('+l.style+')':'')+(l.fromPort||l.toPort?' · '+(l.fromPort||'auto').toUpperCase()+' → '+(l.toPort||'auto').toUpperCase():'')])).concat((d.shapes||[]).map(sh=>[M.diagramNames[key]+' / '+sh.type,(sh.label||'Drawing annotation')+(key==='visual'&&d.scaled&&['Room','Rectangle'].includes(sh.type)?' — '+(sh.type==='Rectangle'?'estimated ':'')+M.roomSize(plan,sh).width.toFixed(2)+' × '+M.roomSize(plan,sh).depth.toFixed(2)+' m':key==='visual'&&d.scaled&&sh.type==='Dimension'?' — '+(Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)/M.floorGeometry(plan).scale).toFixed(2)+' m':'')])))],
     ];
     return {title:M.modes[plan.mode][0],date:new Date().toLocaleDateString('en-IN'),rows,disclaimer:plan.disclaimer};
   }
@@ -142,8 +172,8 @@
     const img=document.querySelector('.brand img');if(!img||!img.complete||!img.naturalWidth)return '';
     try{const c=document.createElement('canvas');c.width=180;c.height=180;c.getContext('2d').drawImage(img,0,0,180,180);return c.toDataURL('image/png');}catch{return '';}
   }
-  function diagramImages(plan,drawings,blueprint){
-    return Object.keys(M.diagramNames).map(k=>{const c=document.createElement('canvas');diagram(c,k,drawings[k],plan,k==='visual'?blueprint:null);return {key:k,canvas:c,url:c.toDataURL('image/png')};});
+  function diagramImages(plan,drawings,blueprint,blueprintPlacement){
+    return Object.keys(M.diagramNames).map(k=>{const c=document.createElement('canvas');diagram(c,k,drawings[k],plan,k==='visual'?blueprint:null,null,{blueprintPlacement});return {key:k,canvas:c,url:c.toDataURL('image/png')};});
   }
   function htmlDoc(rep,images,logo){
     return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; img-src data:; style-src &apos;unsafe-inline&apos;; base-uri &apos;none&apos;"><title>'+esc(rep.title)+'</title><style>body{font:14px Calibri,Carlito,Arial,sans-serif;color:#1f2a22;margin:24px auto;max-width:900px;padding:0 18px}header,footer{background:#103d27;color:#fbf3d5;padding:18px;border-bottom:4px solid #e9b82f}header img{width:55px;float:left;margin-right:14px}h1,h2{font-family:Cambria,Caladea,Georgia,serif;color:#6b1409}header strong{font-size:19px}header small{display:block;color:#e9b82f}table{width:100%;border-collapse:collapse}td,th{border:1px solid #e2d4a0;padding:8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{width:30%;background:#fbf3d5;color:#6b1409}section{margin:22px 0}img{max-width:100%}figure{margin:20px 0;break-inside:avoid}@media print{body{margin:0}header,footer,th{print-color-adjust:exact;-webkit-print-color-adjust:exact}tr{break-inside:avoid}}</style></head><body><header>'+(logo?'<img alt="Sri Ranga logo" src="'+logo+'">':'')+'<strong>SRI RANGA TECH SOLUTIONS</strong><small>NETWORKING &amp; SECURITY SOLUTIONS</small><p>PRELIMINARY SOLUTION PLAN | '+esc(rep.date)+'</p></header><main contenteditable="true"><h1>'+esc(rep.title)+'</h1><p>'+esc(rep.disclaimer)+'</p>'+rep.rows.slice(0,-1).map(([section,rows])=>'<section><h2>'+esc(section)+'</h2><table>'+rows.map(([a,b])=>'<tr><th>'+esc(a)+'</th><td>'+esc(b).replace(/\n/g,'<br>')+'</td></tr>').join('')+'</table></section>').join('')+images.map(im=>'<figure><h2>'+esc(M.diagramNames[im.key])+'</h2><img alt="'+esc(M.diagramNames[im.key])+'" src="'+im.url+'"><figcaption>Concept only; validate placement and connections.</figcaption></figure>').join('')+'<section><h2>Diagram schedules</h2><table>'+rep.rows.at(-1)[1].map(([a,b])=>'<tr><th>'+esc(a)+'</th><td>'+esc(b)+'</td></tr>').join('')+'</table></section></main><footer>'+footer+'</footer></body></html>';
@@ -222,14 +252,14 @@
       'word/document.xml':doc,'word/_rels/document.xml.rels':declaration+'<Relationships xmlns="'+ns+'package/2006/relationships">'+imgs.map((_,i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+ns+'officeDocument/2006/relationships/image" Target="media/image'+(i+1)+'.png"/>').join('')+'</Relationships>'};
     imgs.forEach((url,i)=>files['word/media/image'+(i+1)+'.png']=bytesFromURL(url));return zip(files);
   }
-  function exportFile(format,plan,drawings,notes,blueprint){
+  function exportFile(format,plan,drawings,notes,blueprint,blueprintPlacement){
     const filename='Sri-Ranga-'+plan.mode+'-draft-plan';
     if(format==='json'){download(new Blob([JSON.stringify({version:1,mode:plan.mode,requirements:plan.r,diagrams:drawings,notes},null,2)],{type:'application/json'}),filename+'.json');return;}
-    const rep=report(plan,drawings,notes),images=diagramImages(plan,drawings,blueprint),logo=logoData();
+    const rep=report(plan,drawings,notes,blueprint?blueprintPlacement:null),images=diagramImages(plan,drawings,blueprint,blueprintPlacement),logo=logoData();
     if(format==='pdf')download(new Blob([pdfBytes(pdfPages(rep,images,document.querySelector('.brand img')))],{type:'application/pdf'}),filename+'.pdf');
     else if(format==='docx')download(new Blob([docx(rep,images,logo)],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}),filename+'.docx');
     else if(format==='html')download(new Blob([htmlDoc(rep,images,logo)],{type:'text/html;charset=utf-8'}),filename+'.html');
     else throw Error('Unknown document format.');
   }
-  root.SriRangaPlanExport=Object.freeze({diagram,icon,customIcon,nodeBounds,report,exportFile,pdfBytes,docx,htmlDoc});
+  root.SriRangaPlanExport=Object.freeze({diagram,icon,customIcon,nodeBounds,nodePort,nearestPort,edgeRoute,editorBackground,report,exportFile,pdfBytes,docx,htmlDoc});
 })(globalThis);

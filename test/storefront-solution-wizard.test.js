@@ -40,7 +40,7 @@ test('icons, shape drawing, label edits, undo and redo persist independently of 
   submit('#sp-form');click('#sp-to-design');click('#sp-editor-toggle');
   click('[data-sp-add="Router"]');set('#sp-edit-item [name="label"]','Custom router');submit('#sp-edit-item');
   click('#sp-undo');click('#sp-redo');
-  click('[data-sp-view="visual"]');click('[data-sp-side="components"]');submit('#sp-add-shape');
+  click('[data-sp-view="visual"]');click('[data-sp-side="components"]');click('#sp-insert-drawing');submit('#sp-add-shape');
   set('#sp-edit-item [name="label"]','New zone');submit('#sp-edit-item');
   click('#sp-to-export');assert.deepEqual(visible(),['3']);click('#sp-json');
   const d=a.downloads[0].drawings;assert.ok(d.logical.nodes.some(n=>n.label==='Custom router'));assert.ok(d.visual.shapes.some(n=>n.label==='New zone'));
@@ -86,5 +86,24 @@ test('editor camera zoom is bounded, resets with Fit, and has no scroll-dependen
   submit('#sp-form');click('#sp-to-design');click('#sp-editor-toggle');click('#sp-zoom-in');assert.equal($('#sp-zoom').textContent,'125%');
   for(let i=0;i<20;i++)click('#sp-zoom-in');assert.equal($('#sp-zoom').textContent,'800%');assert.equal($('#sp-zoom-in').disabled,true);
   for(let i=0;i<20;i++)click('#sp-zoom-out');assert.equal($('#sp-zoom').textContent,'75%');click('#sp-fit');assert.equal($('#sp-zoom').textContent,'100%');
+ }finally{a.dom.window.close();}
+});
+
+test('blank canvas drag pans without changing nodes; two anchor gestures create and attach links',()=>{
+ const a=workspace('growing');const {$,w,click,submit}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('#sp-editor-toggle');
+  const M=w.SriRangaPlanner,E=w.SriRangaPlanExport,plan=M.calculate('growing',M.defaults('growing')),logical=M.diagrams(plan).logical,n=id=>logical.nodes.find(n=>n.id===id),canvas=$('#sp-canvas');
+  const pointer=(type,x,y)=>{const ev=new w.MouseEvent(type,{clientX:x,clientY:y,bubbles:true,cancelable:true,button:0});Object.defineProperties(ev,{pointerId:{value:1},pointerType:{value:'mouse'}});canvas.dispatchEvent(ev);};
+  const press=(p)=>{pointer('pointerdown',p.x,p.y);pointer('pointerup',p.x,p.y);};
+  pointer('pointerdown',20,60);pointer('pointermove',120,100);pointer('pointerup',120,100);
+  press({x:n('wan').x+100,y:n('wan').y+40});assert.equal($('#sp-object').value,'wan');click('#sp-fit');
+  const from=E.nodePort('logical',n('wan'),'e'),to=E.nodePort('logical',n('fw'),'w');
+  pointer('pointerdown',from.x,from.y);pointer('pointermove',to.x,to.y);pointer('pointerup',to.x,to.y);
+  assert.equal($('#sp-edit-link [name=fromPort]').value,'e');assert.equal($('#sp-edit-link [name=toPort]').value,'w');
+  press(E.nodePort('logical',n('wan'),'nw'));press(E.nodePort('logical',n('core'),'ne'));
+  assert.equal($('#sp-edit-link [name=fromPort]').value,'nw');click('#sp-undo');click('#sp-redo');
+  click('#sp-to-export');click('#sp-json');const drawn=a.downloads[0].drawings.logical;
+  assert.equal(drawn.nodes.find(n=>n.id==='wan').x,n('wan').x);assert.ok(drawn.links.some(l=>l.from==='wan'&&l.to==='fw'&&l.fromPort==='e'&&l.toPort==='w'));assert.ok(drawn.links.some(l=>l.from==='wan'&&l.to==='core'&&l.fromPort==='nw'&&l.toPort==='ne'));
  }finally{a.dom.window.close();}
 });
