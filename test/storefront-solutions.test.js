@@ -353,3 +353,37 @@ test('AP placement suggests bounded individual positions, retains count and does
  assert.equal(proposal.assignments.length,2);assert.equal(new Set(proposal.assignments.map(n=>n.x+':'+n.y)).size,2);assert.ok(proposal.assignments.every(n=>n.x>=f.x&&n.x<=f.x+f.w&&n.y>=f.y&&n.y<=f.y+f.h));assert.equal(JSON.stringify(d),original);
  assert.ok(proposal.after>=0&&proposal.after<=100);assert.ok(proposal.assignments.every(n=>!(n.metres.x>=8&&n.metres.x<=12&&n.metres.y>=8&&n.metres.y<=12)));
 });
+
+test('linked floor grid propagates a shared wall and room boundary atomically, preserves the envelope, and revokes moved approvals',()=>{
+ const {p,d,mark,at,f}=engineeringFixture();
+ const room=(id,x,w)=>({id,type:'Room',label:id,roomUse:'office',...M.measuredRoom(p,{left:x,top:0,width:w,depth:20})});
+ d.shapes=[room('left',0,10),room('right',10,10),mark('wall','Wall',10,0,10,20),mark('door','Door',10,4,10,5),mark('pass','Passage',10,8,10,9),mark('table','Furniture',2,2,3,3)];
+ d.parametric=true;const before=JSON.stringify(d),q=M.linkedGeometry(p,d,'left',{...d.shapes[0],x2:at(12,0).x});
+ assert.equal(JSON.stringify(d),before);assert.equal(q.passages,1);assert.equal(q.shapes.find(s=>s.id==='right').x1,at(12,0).x);assert.equal(q.shapes.find(s=>s.id==='wall').x1,at(12,0).x);assert.equal(q.shapes.find(s=>s.id==='wall').proposed,true);assert.equal(q.shapes.find(s=>s.id==='door').x1,at(12,0).x);assert.equal(q.shapes.find(s=>s.id==='pass').type,'Line');
+ assert.equal(q.shapes.find(s=>s.id==='table').x1,d.shapes.at(-1).x1);assert.equal(q.shapes.find(s=>s.id==='right').x2,f.x+f.w);
+ assert.throws(()=>M.linkedGeometry(p,d,'left',{...d.shapes[0],x1:at(1,0).x}),/locked/);
+ assert.throws(()=>M.linkedGeometry(p,d,'left',{...d.shapes[0],x2:f.x+f.w}),/cross|collapse/);
+ assert.throws(()=>M.linkedGeometry(p,d,'wall',{...d.shapes[2],x1:at(12,0).x}),/orthogonal/);
+ const wall=M.linkedGeometry(p,d,'wall',{...d.shapes[2],x1:at(11,0).x,x2:at(11,0).x});assert.equal(wall.shapes.find(s=>s.id==='left').x2,at(11,0).x);
+ const original=M.diagrams(p);original.visual={...d,shapes:q.shapes};assert.equal(M.importProject({version:1,mode:p.mode,requirements:p.r,diagrams:original}).drawings.visual.parametric,true);
+});
+test('local OCR TSV groups recognised words, checks original image size and suggests room semantics without modifying measurements',()=>{
+ const {p,d,f}=engineeringFixture();d.shapes=[{id:'room',type:'Room',label:'Unknown',...M.measuredRoom(p,{left:0,top:0,width:10,depth:10})}];
+ const header='level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext';
+ const tsv=[header,'1\t1\t0\t0\t0\t0\t0\t0\t1000\t1000\t-1\t','5\t1\t1\t1\t1\t1\t100\t100\t100\t30\t95\tMEETING','5\t1\t1\t1\t1\t2\t210\t100\t60\t30\t96\tROOM','5\t1\t1\t1\t2\t1\t600\t100\t120\t30\t88\t3000 mm','5\t1\t1\t1\t3\t1\t600\t400\t80\t40\t85\tCamera'].join('\n');
+ const src=M.parseOcrTsv(tsv,1000,1000),before=JSON.stringify(d),labels=M.semanticOcr(src,{x:f.x,y:f.y,w:f.w,h:f.h},1000,1000,d);
+ assert.equal(src[0].text,'MEETING ROOM');assert.equal(src[0].confidence,95.5);assert.equal(labels[0].roomId,'room');assert.equal(labels[0].use,'meeting');assert.equal(labels[1].kind,'Dimension text');assert.equal(labels[1].roomId,undefined);assert.equal(labels[2].kind,'Equipment label');assert.equal(JSON.stringify(d),before);
+ assert.throws(()=>M.parseOcrTsv(tsv,800,1000),/size/);assert.throws(()=>M.parseOcrTsv(tsv.replace('5\t1\t1','5\t2\t1'),1000,1000),/single image/);
+});
+test('multi-floor routes use explicit adjacent approved risers, count vertical length and reject blocked, missing and overlapping floors',()=>{
+ const {p,d,at,mark}=engineeringFixture({route3d:true,slack:10,clearance:.1});
+ const floor=(id,label,elevation,nodes)=>({id,label,elevation,drawing:M.captureStorey({...d,nodes,links:[],shapes:[]})});
+ const base={floors:[floor('g','Ground',0,[{id:'a',label:'Rack A',type:'Rack',...at(3,10),mountHeight:1}]),floor('m','First',3.5,[]),floor('t','Second',7,[{id:'b',label:'Switch B',type:'Switch',...at(17,10),mountHeight:1}])],risers:[{id:'r1',label:'West',from:'g',to:'m',x:7,y:10,approved:true},{id:'r2',label:'East',from:'m',to:'t',x:13,y:10,approved:true}],links:[{id:'l',style:'Fibre',from:{floor:'g',node:'a'},to:{floor:'t',node:'b'}}]};
+ const before=JSON.stringify(base),a=M.buildingRoutes(p,base),r=a.routes[0];assert.equal(r.status,'Estimated');assert.ok(Math.abs(r.horizontal-14)<1e-7);assert.ok(Math.abs(r.vertical-10.4)<1e-7);assert.ok(Math.abs(r.allowance-26.84)<1e-7);assert.ok(r.path.some(v=>v.floor==='m'));assert.equal(JSON.stringify(base),before);assert.strictEqual(M.buildingRoutes(p,base),a);
+ const bad=JSON.parse(before);bad.risers.pop();assert.equal(M.buildingRoutes(p,bad).routes[0].path,undefined);
+ const blocked=JSON.parse(before);blocked.floors[1].drawing.shapes=[mark('wall','Wall',7,0,7,20)];assert.equal(M.buildingRoutes(p,blocked).routes[0].path,undefined);
+ const obstacle=JSON.parse(before);obstacle.floors[1].drawing.shapes=[mark('o','Obstacle',9,0,11,20)];assert.equal(M.buildingRoutes(p,obstacle).routes[0].path,undefined);
+ const improper=JSON.parse(before);improper.risers[0].to='t';assert.throws(()=>M.buildingSettings(improper),/adjacent/);improper.risers[0].to='m';improper.risers[0].approved=false;assert.throws(()=>M.buildingSettings(improper),/unapproved/);
+ const overlap=JSON.parse(before);overlap.floors[1].elevation=2;assert.throws(()=>M.buildingSettings(overlap),/overlap/);
+ const all=M.diagrams(p);all.visual.building=base;const round=M.importProject({version:1,mode:p.mode,requirements:p.r,diagrams:all});assert.equal(round.drawings.visual.building.floors.length,3);assert.equal(M.buildingRoutes(p,round.drawings.visual.building).routes[0].status,'Estimated');
+});

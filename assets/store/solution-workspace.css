@@ -221,3 +221,11 @@
 #v-solutions .sp-angle span{display:flex;justify-content:space-between}
 #v-solutions .sp-angle input{accent-color:var(--saffron)}
 @media(max-width:640px){#v-solutions .sp-tool-cluster{flex:0 1 auto;gap:.25rem;padding:.25rem}#v-solutions .sp-toolbar .sp-icon-tool{flex:0 0 44px}#v-solutions .sp-icon-tool::after{max-width:128px}}
+/* Advanced floor engineering uses the existing inspector surfaces and tokens. */
+#v-solutions .sp-advanced-section{padding:.8rem 0;border-top:1px solid var(--line);margin-top:.8rem;min-width:0}
+#v-solutions .sp-advanced-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem}
+#v-solutions .sp-advanced-head h4{margin:0}
+#v-solutions .sp-ocr-list{display:grid;gap:.35rem;max-height:23rem;overflow:auto;scrollbar-color:var(--lum-edge) var(--lum-glass-2)}
+#v-solutions .sp-candidate-panel code{overflow-wrap:anywhere;font-size:.8em}
+#v-solutions .sp-building-canvas{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--lum-glass-2)}
+#v-solutions #sp-building-results .sp-warning{overflow-wrap:anywhere}
