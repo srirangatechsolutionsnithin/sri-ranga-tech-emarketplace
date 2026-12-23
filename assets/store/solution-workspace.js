@@ -60,8 +60,11 @@
   function bindForm(){
     const f=$('#sp-form'),s=current;
     const updateRequirements=()=>{
-      for(const [k,v] of new FormData(f))s.values[k]=v;
-      if(s.plan){s.dirty=true;s.unlocked=0;setStep(0,false);$('#sp-status').textContent='Requirements updated. Generate the analysis again to unlock the next steps.';}
+      // A browser may dispatch a late change when replacing a focused form on import.
+      // Old/detached forms must never relock or navigate the newly imported project.
+      if(current!==s||!f.isConnected)return;
+      let changed=false;for(const [k,v] of new FormData(f)){if(String(s.values[k]??'')!==v)changed=true;s.values[k]=v;}
+      if(changed&&s.plan){s.dirty=true;s.unlocked=0;setStep(0,false);$('#sp-status').textContent='Requirements updated. Generate the analysis again to unlock the next steps.';}
     };
     f.addEventListener('input',updateRequirements);f.addEventListener('change',updateRequirements);
     const revealInvalid=(only=false)=>{
@@ -93,7 +96,7 @@
         const mode=data.plan.mode, previous=projects.get(mode);
         if(previous&&(previous.plan||previous.values.description)&&!confirm('Replace the existing '+M.modes[mode][0]+' project with this saved draft?'))return;
         projects.set(mode,makeState(mode,{values:{...data.plan.r},plan:data.plan,drawings:data.drawings,notes:data.notes,edited:true,step:1,unlocked:1}));
-        current=null;location.hash='solution-'+mode;renderRoute();status('Project opened. Re-select any private blueprint image to restore its background.');
+        current=null;location.hash='solution-'+mode;renderRoute();setStep(1,false);status('Project opened. Re-select any private blueprint image to restore its background.');
       }catch(err){if(token===loadToken)status('Could not open project: '+err.message);}
       finally{ev.target.value='';}
     });
