@@ -4,8 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { readSource, verify, buildManifest, NAME, DIR } from '../scripts/product-images.js';
+import { readSource, verify, buildManifest, readApprovals, isApproved, NAME, DIR } from '../scripts/product-images.js';
 import { mountProductImages } from '../src/storefront.js';
+import os from 'node:os';
 import { productImage, renderProduct } from '../src/productPages.js';
 
 const read = f => fs.readFileSync(path.join(import.meta.dirname, '..', f), 'utf8');
@@ -40,20 +41,47 @@ test('files on disk match their checksums and content types; the committed manif
   for (const f of fs.readdirSync(DIR)) assert.ok(f === 'manifest.json' || NAME.test(f), `unexpected file ${f}`);
 });
 
-test('product page: a published SKU gets a photo with size and alt text; an unknown SKU gets none', () => {
-  const [sku] = Object.keys(buildManifest().manifest.i);
-  const im = productImage(sku); assert.ok(im && im.w > 0 && im.url.includes('?v='));
-  assert.equal(productImage('NO-SUCH-SKU'), null);
+const present = () => { const f = fs.readdirSync(DIR).find(x => x !== 'manifest.json'); const sku = Object.keys(src.items).find(k => src.items[k].file === f); return { f, sku, it: src.items[sku] }; };
+const approvalFor = (sku, it, over = {}) => ({ schema: 1, approvals: { [sku]: { file: it.file, sha256: it.sha256, by: 'Test Reviewer', at: '2026-12-23T00:00:00Z', ...over } } });
+
+test('a photo is published only when its exact SKU, file and checksum are approved', () => {
+  const { sku, it } = present();
+  assert.deepEqual(buildManifest(src, DIR, { approvals: {} }).manifest.i, {}, 'no approval, no photo');
+  assert.ok(sku in buildManifest(src, DIR, approvalFor(sku, it)).manifest.i);
+  assert.ok(!(sku in buildManifest(src, DIR, approvalFor(sku, it, { sha256: '0'.repeat(64) })).manifest.i), 'approval of a different checksum does not count');
+  assert.ok(!(sku in buildManifest(src, DIR, approvalFor(sku, it, { file: 'other.png' })).manifest.i), 'approval of a different file does not count');
+  assert.ok(!(sku in buildManifest(src, DIR, approvalFor(sku, it, { by: '' })).manifest.i), 'an approval needs an approver');
+  const other = Object.keys(src.items).find(k => k !== sku);
+  assert.ok(!(sku in buildManifest(src, DIR, approvalFor(other, it)).manifest.i), 'approving one SKU does not approve another');
+  assert.equal(isApproved(readApprovals('/nonexistent/x.json'), sku, it.file, it.sha256), false);
+  const bad = buildManifest(src, DIR, approvalFor(sku, it, { sha256: '1'.repeat(64) })).problems;
+  assert.ok(bad.some(p => /approval is for a different file/.test(p)), 'stale approvals are reported');
+});
+
+test('the committed manifest lists only approved photos', () => {
+  const m = JSON.parse(read('assets/store/product-images/manifest.json')), appr = readApprovals();
+  for (const [sku, r] of Object.entries(m.i)) assert.ok(isApproved(appr, sku, r[0], src.items[sku].sha256), `${sku} is in the manifest without an approval`);
+});
+
+test('product page: an approved SKU gets a photo with size and alt text; an unapproved or unknown SKU gets none', () => {
+  const { sku, it } = present(), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-')), mf = path.join(tmp, 'manifest.json');
+  fs.writeFileSync(mf, JSON.stringify(buildManifest(src, DIR, approvalFor(sku, it)).manifest));
+  const im = productImage(sku, mf); assert.ok(im && im.w > 0 && im.url.includes('?v='));
+  assert.equal(productImage('NO-SUCH-SKU', mf), null);
+  fs.writeFileSync(mf, JSON.stringify(buildManifest(src, DIR, { approvals: {} }).manifest)); assert.equal(productImage(sku, mf), null);
   const p = { sku, name: 'Name', brand: 'B', model: 'M', section: 'S', gst_bps: 1800, price_type: 'quote' };
   assert.match(renderProduct(p, [], '', im), /<figure class="shot"><img src="\/assets\/store\/product-images\//);
   assert.doesNotMatch(renderProduct(p, [], '', null), /class="shot"/);
 });
 
-test('image route: fixed names only, right content type, nosniff, long cache for photos and no-cache for the manifest', () => {
-  let h; mountProductImages({ get: (_p, fn) => { h = fn; } });
+test('image route serves only files the active manifest names: fixed names, right type, nosniff, cache rules', () => {
+  const t = fs.mkdtempSync(path.join(os.tmpdir(), 'rt2-')), bun = path.join(t, 'bun'); fs.mkdirSync(bun);
+  fs.writeFileSync(path.join(bun, 'ok.png'), Buffer.from('x')); fs.writeFileSync(path.join(bun, 'unapproved.png'), Buffer.from('y'));
+  fs.writeFileSync(path.join(bun, 'manifest.json'), JSON.stringify({ v: 1, i: { S: ['ok.png', 1, 1, 'abcd1234'] } }));
+  let h; mountProductImages({ get: (_p, fn) => { h = fn; } }, bun, () => undefined);
   const call = name => { const r = { h: {}, set(x) { this.h = x; return this; }, send(b) { this.body = b; } }; let nexted = false; h({ params: { name } }, r, () => { nexted = true; }); return { r, nexted }; };
-  const file = fs.readdirSync(DIR).find(f => f !== 'manifest.json');
-  const a = call(file); assert.equal(a.nexted, false); assert.match(a.r.h['Cache-Control'], /immutable/); assert.equal(a.r.h['X-Content-Type-Options'], 'nosniff'); assert.match(a.r.h['Content-Type'], /^image\//);
+  const a = call('ok.png'); assert.equal(a.nexted, false); assert.match(a.r.h['Cache-Control'], /immutable/); assert.equal(a.r.h['X-Content-Type-Options'], 'nosniff'); assert.equal(a.r.h['Content-Type'], 'image/png');
+  assert.equal(call('unapproved.png').nexted, true, 'a file the manifest does not name is not served');
   const m = call('manifest.json'); assert.equal(m.r.h['Cache-Control'], 'no-cache'); assert.match(m.r.h['Content-Type'], /json/);
   for (const bad of ['..%2Fstore.js', '../store.js', 'a.svg', 'x.html', 'UPPER.png', '.png']) assert.equal(call(bad).nexted, true, bad);
 });

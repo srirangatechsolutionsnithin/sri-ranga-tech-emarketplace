@@ -4,7 +4,10 @@
 //   sync [--dry-run]                       Google Drive -> originals (needs ASSET_SYNC_ENABLED=true and Drive settings)
 //   process [--source DIR] [--sku SKU] [--dry-run] [--retry-failed]   verify originals, trim/normalise/convert (optionally remove background)
 //   status                                 counts, flagged images, current release
-//   approve --sku SKU | --all-reviewed     approve processed images (bulk skips flagged ones);  reject --sku SKU
+//   approve --by NAME --sku SKU            approve the processed images of a SKU for storefront use (exact files + checksums are recorded)
+//   approve --by NAME --all-reviewed       same for every unflagged processed image;  add --original to approve the verified ORIGINAL of --sku, or --all-originals --confirm
+//   report                                 write staging/review.html: original vs processed (checkerboard/white/dark), flags, approve commands
+//   reject --sku SKU                       withdraw every approval of a SKU (the storefront then shows the category illustration)
 //   publish [--dry-run] [--source DIR]     build and atomically switch to a new release
 //   rollback --release ID                  restore an earlier release (no rebuild, no restart)
 //   gc [--apply]                           list (or remove) published files no retained release uses
@@ -15,7 +18,7 @@ import { promisify } from 'node:util';
 import { loadConfig } from './config.js';
 import { exists, freeBytes, log, readJson } from './fsutil.js';
 import { loadLedger } from './state.js';
-import { approve, gc, processAll, publish, rollback, validateRelease } from './pipeline.js';
+import { approve, gc, processAll, publish, report, rollback, validateRelease } from './pipeline.js';
 import { syncDrive } from './sync.js';
 import { DriveClient, makeAuth } from './drive.js';
 
@@ -56,10 +59,13 @@ try {
       const flagged = Object.entries(l.items).filter(([, e]) => e.flags?.length).map(([k, e]) => `${k}: ${e.flags.join(', ')}`);
       console.log(JSON.stringify({ current_release: l.current_release || null, items: by, drive: Object.values(l.drive).reduce((a, e) => (a[e.status] = (a[e.status] || 0) + 1, a), {}), last_jobs: l.jobs.slice(-5), flagged }, null, 1)); break;
     }
-    case 'approve': console.log(`approved ${approve(cfg, { sku: opt('sku'), allReviewed: flag('all-reviewed') })}`); break;
+    case 'approve':
+      if (flag('all-originals') && !flag('confirm')) { console.error('--all-originals approves every verified original for storefront use; review them first, then add --confirm'); process.exit(2); }
+      console.log(`approved ${approve(cfg, { sku: opt('sku'), by: opt('by') || '', note: opt('note') || '', allReviewed: flag('all-reviewed'), original: flag('original'), allOriginals: flag('all-originals'), source: opt('source') ? path.resolve(opt('source')) : cfg.originalsDir })}`); break;
     case 'reject': console.log(`rejected ${approve(cfg, { sku: opt('sku'), reject: true })}`); break;
     case 'publish': console.log(JSON.stringify(await publish(cfg, { dryRun: flag('dry-run'), source: opt('source') ? path.resolve(opt('source')) : cfg.originalsDir }))); break;
     case 'rollback': console.log(JSON.stringify(await rollback(cfg, opt('release')))); break;
+    case 'report': console.log(JSON.stringify(report(cfg))); break;
     case 'gc': console.log(JSON.stringify(gc(cfg, { apply: flag('apply') }))); break;
     default: console.log(fs.readFileSync(import.meta.filename, 'utf8').split('\n').filter(l => l.startsWith('//')).map(l => l.slice(3)).join('\n'));
   }

@@ -22,17 +22,23 @@ $C run --rm assets-worker doctor                       # every line should say O
 ```
 The worker (uid 1000) must be able to read the originals folder: `ls -ld /var/www/sri-ranga-emarket-assets/images` should be world-readable (755), the files 644.
 
-## First run: process, review, publish
+## First run: process, review, approve, publish
+**Nothing reaches the storefront without an explicit approval** that names the exact SKU, the exact file and its SHA-256, and who approved it. That applies to originals, processed images and the photos bundled in the website image. A SKU without an approved photo shows its category illustration. Processing success, a publish run or a rollback never approves anything; if a file changes, its old approval no longer applies.
 ```bash
 $C run --rm assets-worker process --dry-run            # what would be done; no files written
 $C run --rm assets-worker process                      # verifies every original against db/product-images.json, trims, makes 320/640/960/1280 WebP + a PNG master
-$C run --rm assets-worker status                       # counts; "flagged" lists images that need a human look
-$C run --rm assets-worker approve --all-reviewed       # approves everything NOT flagged. Flagged ones: look at them, then: approve --sku <SKU>   (or reject --sku <SKU>)
-$C run --rm assets-worker publish --dry-run
+$C run --rm assets-worker report                       # writes staging/review.html: original vs processed on checkerboard/white/dark, flags first
+#   download /var/lib/sri-ranga-emarket/assets/staging/review.html and open it in a browser
+$C run --rm assets-worker approve --by "Your Name" --sku <SKU>            # processed images of one SKU (exact files + checksums are recorded)
+$C run --rm assets-worker approve --by "Your Name" --all-reviewed         # every UNFLAGGED processed image (flagged ones are skipped; approve those one by one)
+$C run --rm assets-worker approve --by "Your Name" --original --sku <SKU> # the verified ORIGINAL of a SKU, if you want it shown instead of a processed copy
+$C run --rm assets-worker approve --by "Your Name" --all-originals --confirm   # every verified original; only after you have looked at them
+$C run --rm assets-worker reject --sku <SKU>           # withdraws every approval of the SKU (next release shows the illustration)
+$C run --rm assets-worker publish --dry-run            # shows how many SKUs have no approved photo
 $C run --rm assets-worker publish                      # builds the release and switches manifest.json atomically
 $C up -d --no-deps api                                 # first time only: recreates ONLY the api so it gets the read-only mount; later publishes need no restart
 ```
-Review the staged images in `/var/lib/sri-ranga-emarket/assets/staging/<SKU>/` (`*.master.png`, `*.640.webp`) before approving. Held-back photos (`publish: false` in `db/product-images.json`) are never processed or published, whatever the worker does.
+Approvals are stored in the worker's `state/approvals.json`. The website also refuses to serve any image file the active manifest does not name, so an unapproved photo cannot be fetched by URL. For the photos bundled in the repository, use `node scripts/product-images.js approve --by "Your Name" --sku <SKU>` (or `--all-verified --confirm`), which records the approval in `db/product-image-approvals.json` and rebuilds the bundled manifest. Held-back photos (`publish: false` in `db/product-images.json`) can never be approved.
 
 **Closer photos.** The default provider (`ASSET_BG_PROVIDER=none`) only trims the empty margin and centres the product on a square with 8 % padding, so the product fills the tile. `edge-flood` also makes the border-connected background transparent (white product surfaces that are not connected to the border are kept). `rembg` (AI, e.g. BiRefNet) needs the AI image: set `ASSET_ENABLE_AI=1`, rebuild the worker, set `ASSET_BG_PROVIDER=rembg`, and benchmark on a sample first; check the model's licence for commercial use before enabling it. Changing provider, sizes, padding or quality re-processes images; nothing else does. A failed or flagged image keeps serving its verified original.
 
@@ -60,4 +66,4 @@ $C run --rm assets-worker sync                         # downloads only new/chan
 Originals are read-only and never modified; each stage checks the previous one (SHA-256 of the original, content type, size and pixel limits, then SHA-256 of every derivative); a release is published only when every referenced file exists with a matching checksum; the manifest switch is one atomic rename; the website works without the worker, the folder or Drive (it falls back to the bundled photos); filenames are validated and symlinks refused; no secret is logged. The worker runs non-root, read-only root filesystem, all capabilities dropped, no-new-privileges, memory/CPU/process limits, no Docker socket.
 
 ## Not included yet (planned, separate changes)
-Admin-portal asset module (library, approvals, side-by-side/slider review), database tables for assets and jobs (state is in `state/ledger.json` for now), Google Cloud Storage provider and Cloud CDN/asset domain, Drive Changes-API incremental token (listing with md5 comparison is used), multiple images per product, Terraform, scheduled Cloud Run job, AVIF with transparency. The first-class AI model (BiRefNet via rembg) is wired in but has **not** been run or benchmarked here; run the 10-product sample review above before bulk use.
+Admin-portal asset module (the downloadable `report` sheet covers review for now), database tables for assets and jobs (state is in `state/ledger.json` for now), Google Cloud Storage provider and Cloud CDN/asset domain, Drive Changes-API incremental token (listing with md5 comparison is used), multiple images per product, Terraform, scheduled Cloud Run job, AVIF with transparency. The first-class AI model (BiRefNet via rembg) is wired in but has **not** been run or benchmarked here; run the 10-product sample review above before bulk use.

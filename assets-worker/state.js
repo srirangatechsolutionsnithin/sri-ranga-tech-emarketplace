@@ -26,3 +26,9 @@ export function acquireLock(cfg, name = 'worker', ttlMs = 2 * 3600e3) {
 }
 
 export function recordJob(cfg, ledger, job) { ledger.jobs.push({ ...job, finished: new Date().toISOString() }); saveLedger(cfg, ledger); }
+
+// Storefront-use approvals: { items: { SKU: { "<exact file name>": { sha256, kind: original|processed, by, at } } } }.
+// A file is publishable only when this exact SKU + file name + SHA-256 is listed. Approvals are never inferred from processing success.
+export const loadApprovals = cfg => readJson(cfg.approvalsFile, { v: 1, items: {} });
+export const saveApprovals = (cfg, a) => atomicWrite(cfg.approvalsFile, JSON.stringify(a, null, 1) + '\n');
+export const isApproved = (a, sku, file, sha256) => { const e = a.items?.[sku]?.[file]; return !!e && e.sha256 === sha256 && !!e.by; };
