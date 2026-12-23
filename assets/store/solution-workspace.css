@@ -189,3 +189,12 @@
 #v-solutions .sp-history-tools{display:flex;align-items:center;gap:.35rem;flex:0 0 auto;max-width:100%}
 #v-solutions .sp-history-tools .btn{flex:1 1 auto}
 @media(max-width:760px){#v-solutions .sp-history-tools{flex:1 0 100%}}
+
+/* Original Sri Ranga floor workspace tools; inherit brand typography and state tokens. */
+#v-solutions .sp-toolbar [data-sp-tool],#v-solutions .sp-draw-choices [data-sp-draw]{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;min-width:0}
+#v-solutions .sp-toolbar [data-sp-tool][hidden]{display:none}
+#v-solutions .sp-toolbar svg,#v-solutions .sp-draw-choices svg{flex:none;pointer-events:none}
+#v-solutions .sp-3d canvas{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:var(--r-md);background:#fffdf8}
+#v-solutions .sp-candidate-panel #sp-detect-layout{margin-inline-start:.5rem}
+@media(max-width:640px){#v-solutions .sp-toolbar [data-sp-tool]{flex:1 1 30%;min-height:44px}#v-solutions .sp-candidate-panel #sp-detect-layout{margin-inline-start:0;margin-top:.5rem}}
+@media(min-width:1400px){#v-solutions #sp-export-controls>.sp-export-grid:first-of-type{grid-template-columns:repeat(5,minmax(0,1fr))}}
