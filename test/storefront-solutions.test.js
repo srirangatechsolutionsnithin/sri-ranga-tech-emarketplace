@@ -146,3 +146,27 @@ test('custom artwork is bounded inert RGBA data with validated references and no
   v=>v.diagrams.logical.icons=Array.from({length:13},(_,i)=>({id:'asset'+i,name:'Icon',pixels})),
  ]){const bad=JSON.parse(JSON.stringify(rec));mutate(bad);assert.throws(()=>M.importProject(bad));}
 });
+
+test('eight perimeter anchors stay attached after moving nodes and roundtrip in project v1',()=>{
+ const c=vm.createContext({TextEncoder,atob});vm.runInContext(read('assets/store/solution-engine.js'),c);vm.runInContext(read('assets/store/solution-export.js'),c);
+ const P=c.SriRangaPlanner,E=c.SriRangaPlanExport,p=P.calculate('growing',P.defaults('growing')),d=P.diagrams(p),a=d.logical.nodes.find(n=>n.id==='wan'),b=d.logical.nodes.find(n=>n.id==='fw'),edge=d.logical.links[0];
+ assert.equal(P.portIds.length,8);assert.equal(new Set(P.portIds.map(id=>{const pt=E.nodePort('logical',a,id);return pt.x+':'+pt.y;})).size,8);
+ edge.fromPort='ne';edge.toPort='sw';const route=E.edgeRoute('logical',a,b,edge);assert.equal(route[0].x,E.nodePort('logical',a,'ne').x);assert.equal(route.at(-1).y,E.nodePort('logical',b,'sw').y);
+ a.x+=75;const moved=E.edgeRoute('logical',a,b,edge);assert.equal(moved[0].x,route[0].x+75);assert.equal(moved.at(-1).x,route.at(-1).x);
+ assert.ok(moved.every(pt=>pt.x>=0&&pt.x<=1000&&pt.y>=0&&pt.y<=600));
+ const rec={version:1,mode:p.mode,requirements:p.r,diagrams:d,notes:''};
+ assert.equal(P.importProject(rec).drawings.logical.links[0].fromPort,'ne');
+ // Distinct physical connections may share a pair of nodes; exact duplicates, even reversed, may not.
+ d.logical.links.push({...edge,fromPort:'e',toPort:'w'});assert.doesNotThrow(()=>P.importProject(rec));
+ d.logical.links.push({...edge,from:edge.to,to:edge.from,fromPort:edge.toPort,toPort:edge.fromPort});assert.throws(()=>P.importProject(rec),/Duplicate/);d.logical.links.pop();
+ edge.fromPort='center';assert.throws(()=>P.importProject(rec),/anchor/);delete edge.fromPort;delete edge.toPort;assert.doesNotThrow(()=>P.importProject(rec));
+});
+
+test('reference image alignment preserves aspect ratio and rejects overflow; measured room overlap is reported',()=>{
+ const p=M.calculate('growing',M.defaults('growing')),d=M.diagrams(p),b=M.blueprintGeometry(p,1000,500,{width:8,left:1,top:2,opacity:.4});
+ assert.equal(b.width,8);assert.equal(b.depth,4);assert.ok(Math.abs(b.w/b.h-2)<1e-10);assert.equal(b.opacity,.4);
+ assert.throws(()=>M.blueprintGeometry(p,1000,500,{width:80,left:0,top:0,opacity:.4}),/fit inside/);
+ assert.throws(()=>M.blueprintGeometry(p,1000,500,{width:5,left:0,top:0,opacity:2}),/opacity/);
+ d.visual.shapes.push({id:'r1',type:'Room',label:'Office',...M.measuredRoom(p,{left:0,top:0,width:5,depth:5})},{id:'r2',type:'Room',label:'Meeting',...M.measuredRoom(p,{left:2,top:2,width:5,depth:5})});
+ assert.equal(JSON.stringify(M.roomOverlaps(d.visual)),JSON.stringify([['Office','Meeting']]));
+});
