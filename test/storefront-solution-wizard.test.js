@@ -50,3 +50,19 @@ test('icons, shape drawing, label edits, undo and redo persist independently of 
   click('#sp-to-export');click('#sp-json');assert.ok(a.downloads[1].drawings.logical.nodes.some(n=>n.label==='Custom router'));
  }finally{a.dom.window.close();}
 });
+
+test('reopening a saved project enters analysis and detached requirement changes cannot reset the imported wizard',async()=>{
+ const a=workspace('enterprise');const {$,click,set,submit,visible}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('#sp-to-export');click('#sp-json');
+  const saved=a.downloads[0];click('#sp-tab-0');set('[name="users"]','151');
+  const oldForm=$('#sp-form'),input=$('#sp-import'),data=JSON.stringify({version:1,mode:saved.plan.mode,requirements:saved.plan.r,diagrams:saved.drawings,notes:saved.notes});
+  Object.defineProperty(input,'files',{value:[{size:data.length,text:async()=>data}]});
+  input.dispatchEvent(new a.w.Event('change',{bubbles:true}));
+  await new Promise(resolve=>setTimeout(resolve,0));
+  oldForm.dispatchEvent(new a.w.Event('change',{bubbles:true}));
+  assert.deepEqual(visible(),['1']);assert.equal($('#sp-tab-2').disabled,true);
+  assert.match($('#sp-status').textContent,/Project opened/);
+  assert.equal($('#sp-form [name="users"]').value,'150');
+ }finally{a.dom.window.close();}
+});
