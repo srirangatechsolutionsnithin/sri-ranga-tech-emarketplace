@@ -139,3 +139,16 @@ test('CAD import is explicit, unit-checked, editable in metres and undoable with
   assert.ok(Math.abs((sh.x1-f.x)/f.scale-1)<1e-6);assert.equal(sh.wallLossDb,12);assert.equal(sh.wallThickness,.2);assert.ok(!drawings.logical.shapes?.some(v=>v.cadLayer));assert.ok(!drawings.physical.shapes?.some(v=>v.cadLayer));assert.doesNotThrow(()=>w.SriRangaPlanner.validateDiagrams(drawings));
  }finally{a.dom.window.close();}
 });
+
+test('floor toolbar icons, 3D review and SINR settings preserve existing design and export wizard',()=>{
+ const a=workspace('growing');const {$,click,submit,set}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('#sp-editor-toggle');click('[data-sp-view=visual]');
+  assert.ok($('[data-sp-tool=Select] svg'));assert.ok($('[data-sp-tool=Pan] svg'));assert.ok($('[data-sp-tool=Connect] svg'));
+  click('[data-sp-side=engineering]');click('[name=routing]');click('[name=route3d]');click('[name=heatmap]');click('[name=interference]');set('[name=rfView]','sinr');submit('#sp-engineering-form');
+  assert.equal($('#sp-3d').hidden,false);assert.match($('.sp-engineering-results').textContent,/SINR/);
+  click('#sp-undo');assert.equal($('#sp-3d').hidden,true);click('#sp-redo');assert.equal($('#sp-3d').hidden,false);
+  click('[data-sp-view=logical]');assert.equal($('#sp-3d').hidden,true);click('#sp-to-export');click('#sp-ifc');click('#sp-json');
+  assert.equal(a.downloads[0].format,'ifc');assert.equal(a.downloads[1].drawings.visual.engineering.rfView,'sinr');assert.equal(a.downloads[1].drawings.logical.engineering,undefined);
+ }finally{a.dom.window.close();}
+});

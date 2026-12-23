@@ -282,3 +282,37 @@ test('planner inspector inherits the storefront scrollbar and the diagram remain
  const css=read('assets/store/solution-workspace.css'),store=read('assets/store/store.css'),rule=css.match(/#v-solutions #sp-edit-controls\{([^}]+)\}/)[1];
  assert.match(store,/\*::-webkit-scrollbar-thumb\{/);assert.match(rule,/overflow-y:auto/);assert.doesNotMatch(rule,/scrollbar-(?:width|color):/);assert.match(css,/\.sp-diagram-wrap\{[^}]*overflow:hidden/);
 });
+
+test('height-aware tray routing crosses a low partition, validates vertical approaches and persists heights',()=>{
+ const {p,d,mark}=engineeringFixture({route3d:true,ceilingHeight:3,trayHeight:2.7,deviceHeight:1,slack:0});
+ d.nodes[0].mountHeight=2.5;d.nodes[1].mountHeight=1.2;
+ d.shapes.push({...mark('wall','Wall',10,0,10,20),height:2});
+ let r=M.engineeringAnalysis(p,d).routes[0];assert.equal(r.status,'Estimated');assert.ok(Math.abs(r.length-14)<1e-8);assert.ok(Math.abs(r.vertical-1.7)<1e-8);assert.ok(Math.abs(r.total-15.7)<1e-8);assert.equal(r.path3d[0].z,2.5);assert.equal(r.path3d[1].z,2.7);assert.equal(r.path3d.at(-1).z,1.2);
+ d.shapes[0].height=3;assert.equal(M.engineeringAnalysis(p,d).routes[0].path,undefined);
+ d.shapes[0].height=2;d.nodes[0].mountHeight=4;assert.match(M.engineeringAnalysis(p,d).routes[0].status,/above ceiling/);
+ d.nodes[0].mountHeight=1;d.shapes.push({...mark('ob','Obstacle',2,9,4,11),height:2});assert.match(M.engineeringAnalysis(p,d).routes[0].status,/Vertical approach blocked/);
+ const drawings=M.diagrams(p);drawings.visual=d;assert.equal(M.validateDiagrams(drawings).visual.shapes[0].height,2);assert.throws(()=>M.engineeringSettings({route3d:true,trayHeight:5}),/ceiling/);
+});
+test('RF overlap is accumulated in linear power, activity and separation change SINR, and old SNR is retained',()=>{
+ const {p,d,at}=engineeringFixture({routing:false,heatmap:true,interference:true,rfView:'sinr',frequency:5180,bandwidth:20,activity:100});
+ d.nodes=[{id:'a',type:'Access point',label:'AP1',...at(10,10)},{id:'b',type:'Access point',label:'AP2',...at(10,10)}];d.links=[];
+ const same=M.engineeringAnalysis(p,d).rf;assert.ok(same.cells.every(c=>c.sinr<=0));assert.equal(same.sinrCoverage,0);
+ d.nodes[1].rfFrequency=5220;const separated=M.engineeringAnalysis(p,d).rf;assert.ok(separated.cells.every(c=>Math.abs(c.sinr-c.snr)<1e-8));assert.ok(separated.sinrCoverage>0);
+ d.nodes[1].rfFrequency=5180;d.nodes[1].rfActivity=0;assert.equal(M.engineeringAnalysis(p,d).rf.sinrCoverage,separated.sinrCoverage);
+ const drawings=M.diagrams(p);drawings.visual=d;assert.equal(M.validateDiagrams(drawings).visual.nodes[1].rfActivity,0);d.nodes[1].rfBandwidth=30;assert.throws(()=>M.validateDiagrams(drawings),/engineering property/);assert.throws(()=>M.engineeringSettings({rfView:'sinr'}),/Enable interference/);
+});
+test('semantic raster candidates recognise rectangular enclosed space without naming or approving an opening',()=>{
+ const w=120,h=120,data=new Uint8ClampedArray(w*h*4);data.fill(255);const dot=(x,y)=>data.fill(0,(y*w+x)*4,(y*w+x)*4+3);
+ for(let x=20;x<=90;x++){dot(x,20);dot(x,90);}for(let y=20;y<=90;y++){dot(20,y);dot(90,y);}
+ const candidates=M.recognizeLayout(data,w,h);assert.ok(candidates.some(c=>c.type==='Room'));assert.ok(candidates.some(c=>c.type==='Wall'));assert.ok(candidates.every(c=>c.type!=='Passage'&&!c.checked));
+ data.fill(255);assert.equal(M.recognizeLayout(data,w,h).length,0);assert.throws(()=>M.recognizeLayout(data,641,h));
+});
+test('IFC4 coordination exports and imports editable rectangular elements with metre units, explicit single-storey and malformed data rejection',()=>{
+ const ctx=vm.createContext({TextEncoder,atob});vm.runInContext(read('assets/store/solution-engine.js'),ctx);vm.runInContext(read('assets/store/solution-export.js'),ctx);const E=ctx.SriRangaPlanExport;
+ const {p,d,mark}=engineeringFixture({route3d:true});d.shapes.push({...mark('wall','Wall',5,2,10,2),height:2,wallThickness:.2}, {...mark('room','Room',2,3,7,7),height:3});
+ const file=E.ifc(p,d);assert.match(file,/FILE_SCHEMA\(\('IFC4'\)\)/);assert.match(file,/IFCCABLESEGMENT/);
+ const parsed=M.parseIfc(file);assert.equal(parsed.units,'6');assert.equal(parsed.parts.length,2);assert.equal(parsed.parts.find(v=>v.kind==='Wall').height,2);assert.ok(parsed.skipped.some(v=>v.type==='IFCCABLESEGMENT'));
+ const layers=Object.fromEntries(parsed.layers.map(l=>[l.name,l.role])),placed=M.placeDxf(p,parsed,{unit:'6',left:1,top:1,layers});assert.equal(placed.fits,true);assert.equal(placed.shapes.length,2);assert.equal(placed.shapes.find(v=>v.type==='Wall').wallThickness,.2);assert.throws(()=>M.placeDxf(p,parsed,{unit:'4',left:0,top:0,layers}),/metres/);
+ const other={...parsed,parts:parsed.parts.map((v,i)=>({...v,storey:i?'other':v.storey}))};assert.throws(()=>M.placeDxf(p,other,{unit:'6',left:0,top:0,layers}),/one storey/);
+ assert.throws(()=>M.parseIfc(file.replace("'IFC4'","'IFC2X3'")));assert.throws(()=>M.parseIfc(file.replace('.METRE.','.FOOT.')));assert.throws(()=>M.parseIfc('AC1027\u0000'));
+});

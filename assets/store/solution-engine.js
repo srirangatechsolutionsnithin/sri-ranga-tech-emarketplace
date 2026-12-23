@@ -177,13 +177,15 @@
   }
   // Optional draft engineering model. All calculations use one representative floor;
   // neither raster pixels nor suggested room rectangles are treated as surveyed walls.
-  const engineeringDefaults=Object.freeze({routing:false,heatmap:false,clearance:.15,slack:15,copperLimit:90,frequency:5000,eirp:20,exponent:3,wallLoss:5,target:-67,riseDrop:0,heightDifference:0,calibration:0,noiseFloor:-95,snrTarget:25,rfView:'signal'});
+  const engineeringDefaults=Object.freeze({routing:false,heatmap:false,clearance:.15,slack:15,copperLimit:90,frequency:5000,eirp:20,exponent:3,wallLoss:5,target:-67,riseDrop:0,heightDifference:0,calibration:0,noiseFloor:-95,snrTarget:25,interference:false,bandwidth:20,activity:50,sinrTarget:20,route3d:false,ceilingHeight:3,trayHeight:2.7,deviceHeight:1,rfView:'signal'});
   function engineeringSettings(value={}){
     if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Invalid engineering settings.');
-    const out={...engineeringDefaults},ranges={clearance:[0,2],slack:[0,100],copperLimit:[1,1000],frequency:[2400,6000],eirp:[-10,40],exponent:[2,6],wallLoss:[0,40],target:[-100,-30],riseDrop:[0,50],heightDifference:[0,20],calibration:[-30,30],noiseFloor:[-120,-40],snrTarget:[0,60]};
-    for(const k of ['routing','heatmap'])if(Object.hasOwn(value,k)){if(typeof value[k]!=='boolean')throw Error('Invalid '+k+' setting.');out[k]=value[k];}
+    const out={...engineeringDefaults},ranges={clearance:[0,2],slack:[0,100],copperLimit:[1,1000],frequency:[2400,7125],eirp:[-10,40],exponent:[2,6],wallLoss:[0,40],target:[-100,-30],riseDrop:[0,50],heightDifference:[0,20],calibration:[-30,30],noiseFloor:[-120,-40],snrTarget:[0,60],activity:[0,100],sinrTarget:[-20,60],ceilingHeight:[.5,20],trayHeight:[0,20],deviceHeight:[0,20]};
+    for(const k of ['routing','heatmap','interference','route3d'])if(Object.hasOwn(value,k)){if(typeof value[k]!=='boolean')throw Error('Invalid '+k+' setting.');out[k]=value[k];}
     for(const [k,[min,max]] of Object.entries(ranges))if(Object.hasOwn(value,k)){const n=value[k];if(typeof n!=='number'||!Number.isFinite(n)||n<min||n>max)throw Error('Invalid engineering value: '+k);out[k]=n;}
-    if(Object.hasOwn(value,'rfView')){if(!['signal','snr','redundancy'].includes(value.rfView))throw Error('Invalid RF view.');out.rfView=value.rfView;}
+    if(Object.hasOwn(value,'bandwidth')){if(![20,40,80,160,320].includes(value.bandwidth))throw Error('Invalid channel bandwidth.');out.bandwidth=value.bandwidth;}
+    if(out.route3d&&(out.trayHeight>out.ceilingHeight||out.deviceHeight>out.ceilingHeight))throw Error('Tray and default device height must not exceed the ceiling.');
+    if(Object.hasOwn(value,'rfView')){if(!['signal','snr','redundancy','sinr'].includes(value.rfView))throw Error('Invalid RF view.');out.rfView=value.rfView;}if(out.rfView==='sinr'&&!out.interference)throw Error('Enable interference to select the SINR heatmap.');
     return out;
   }
   const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -196,7 +198,7 @@
   }
   function engineeringWalls(plan,drawing){
     const f=floorGeometry(plan),toMetres=(x,y)=>({x:(x-f.x)/f.scale,y:(y-f.y)/f.scale}),segments=type=>(drawing.shapes||[]).filter(s=>s.type===type).map(s=>[toMetres(s.x1,s.y1),toMetres(s.x2,s.y2),s]).filter(([a,b])=>distance(a,b)>1e-5);
-    const walls=segments('Wall'),passages=segments('Passage'),barriers=[],openings=[],used=new Set(),obstacles=segments('Obstacle').map(([a,b])=>({x1:Math.min(a.x,b.x),x2:Math.max(a.x,b.x),y1:Math.min(a.y,b.y),y2:Math.max(a.y,b.y)}));
+    const walls=segments('Wall'),passages=segments('Passage'),barriers=[],openings=[],used=new Set(),obstacles=segments('Obstacle').map(([a,b,shape])=>({x1:Math.min(a.x,b.x),x2:Math.max(a.x,b.x),y1:Math.min(a.y,b.y),y2:Math.max(a.y,b.y),height:shape.height}));
     for(const [a,b,wall] of walls){
       const length=distance(a,b),dx=b.x-a.x,dy=b.y-a.y,at=t=>({x:a.x+t*dx,y:a.y+t*dy}),project=p=>((p.x-a.x)*dx+(p.y-a.y)*dy)/(length*length),cuts=[];
       passages.forEach(([p,q],i)=>{
@@ -222,8 +224,8 @@
   }
   function cableRoutes(plan,drawing,settings,wallData){
     const f=floorGeometry(plan),inside=p=>p.x>=-1e-7&&p.y>=-1e-7&&p.x<=f.width+1e-7&&p.y<=f.depth+1e-7,
-      clear=(a,b)=>inside(a)&&inside(b)&&wallData.barriers.every(([c,d,wall])=>{const pad=settings.clearance+(wall.wallThickness||0)/2+1e-7;return !boxesOverlap(a,b,c,d,pad)||segmentDistance(a,b,c,d)>pad;})&&wallData.obstacles.every(r=>!hitsRect(a,b,r,settings.clearance+1e-7)),
-      nodes=new Map(drawing.nodes.map(n=>[n.id,{x:(n.x-f.x)/f.scale,y:(n.y-f.y)/f.scale,label:n.label}]));
+      wallAt=z=>settings.route3d?wallData.barriers.filter(([, ,w])=>z<=(w.height??settings.ceilingHeight)+settings.clearance):wallData.barriers,obstacleAt=z=>settings.route3d?wallData.obstacles.filter(r=>z<=(r.height??settings.ceilingHeight)+settings.clearance):wallData.obstacles,trayWalls=wallAt(settings.trayHeight),trayObstacles=obstacleAt(settings.trayHeight),clearAt=(a,b,z=settings.trayHeight)=>inside(a)&&inside(b)&&(z===settings.trayHeight?trayWalls:wallAt(z)).every(([c,d,wall])=>{const pad=settings.clearance+(wall.wallThickness||0)/2+1e-7;return !boxesOverlap(a,b,c,d,pad)||segmentDistance(a,b,c,d)>pad;})&&(z===settings.trayHeight?trayObstacles:obstacleAt(z)).every(r=>!hitsRect(a,b,r,settings.clearance+1e-7)),
+      clear=(a,b)=>clearAt(a,b,settings.trayHeight),nodes=new Map(drawing.nodes.map(n=>[n.id,{x:(n.x-f.x)/f.scale,y:(n.y-f.y)/f.scale,label:n.label,z:n.mountHeight??settings.deviceHeight}]));
     // Distance-weighted A* on a bounded eight-neighbour grid, augmented by exact
     // passage midpoints (so small openings aren't necessarily lost to raster resolution).
     const step=Math.max(f.width,f.depth)/48,nx=Math.max(1,Math.ceil(f.width/step)),ny=Math.max(1,Math.ceil(f.depth/step)),cells=[];
@@ -254,6 +256,7 @@
       if(l.style==='Wireless'||l.style==='VPN')return [];
       const a=nodes.get(l.from),b=nodes.get(l.to),base={index,from:a.label,to:b.label,style:l.style||'Cable'};
       if(!inside(a)||!inside(b))return [{...base,status:'Outside floor'}];
+      if(settings.route3d&&[a,b].some(p=>p.z>settings.ceilingHeight||!clearAt(p,p,Math.min(p.z,settings.trayHeight))))return [{...base,status:'Vertical approach blocked or above ceiling'}];
       if(!clear(a,a)||!clear(b,b))return [{...base,status:'Endpoint too near wall or obstacle'}];
       let path;
       if(clear(a,b))path=[a,b];
@@ -263,35 +266,38 @@
         const raw=[a,...points,b];path=[a];
         for(let i=0;i<raw.length-1;){let j=raw.length-1;while(j>i+1&&!clear(raw[i],raw[j]))j--;path.push(raw[j]);i=j;}
       }
-      const length=path.slice(1).reduce((sum,p,i)=>sum+distance(p,path[i]),0),total=length+settings.riseDrop,allowance=total*(1+settings.slack/100);
-      return [{...base,status:'Estimated',length,total,allowance,bends:Math.max(0,path.length-2),review:base.style==='Cable'&&allowance>settings.copperLimit,path:path.map(world)}];
+      const length=path.slice(1).reduce((sum,p,i)=>sum+distance(p,path[i]),0),vertical=settings.route3d?Math.abs(a.z-settings.trayHeight)+Math.abs(b.z-settings.trayHeight):0,total=length+vertical+settings.riseDrop,allowance=total*(1+settings.slack/100);
+      return [{...base,status:'Estimated',length,total,allowance,bends:Math.max(0,path.length-2),review:base.style==='Cable'&&allowance>settings.copperLimit,path:path.map(world),...(settings.route3d?{vertical,path3d:[{...world(a),z:a.z},...path.map(p=>({...world(p),z:settings.trayHeight})),{...world(b),z:b.z}]}:{})}];
     });
   }
   function rfCoverage(plan,drawing,settings,wallData){
-    const f=floorGeometry(plan),aps=drawing.nodes.filter(n=>n.type==='Access point').map(n=>({x:(n.x-f.x)/f.scale,y:(n.y-f.y)/f.scale,eirp:n.rfEirp??settings.eirp})).filter(p=>p.x>=0&&p.x<=f.width&&p.y>=0&&p.y<=f.depth);
+    const f=floorGeometry(plan),aps=drawing.nodes.filter(n=>n.type==='Access point').map(n=>({x:(n.x-f.x)/f.scale,y:(n.y-f.y)/f.scale,eirp:n.rfEirp??settings.eirp,frequency:n.rfFrequency??settings.frequency,bandwidth:n.rfBandwidth??settings.bandwidth,activity:n.rfActivity??settings.activity})).filter(p=>p.x>=0&&p.x<=f.width&&p.y>=0&&p.y<=f.depth);
     const totalAPs=drawing.nodes.filter(n=>n.type==='Access point').length;
-    if(!aps.length)return {aps:0,totalAPs,cells:[],coverage:null,snrCoverage:null,redundancy:null};
-    const sampleAxis=Math.max(12,Math.min(36,Math.floor(Math.sqrt(12000000/Math.max(1,aps.length*wallData.barriers.length))))),reference=32.4+20*Math.log10(settings.frequency)-60,step=Math.max(f.width,f.depth)/sampleAxis,nx=Math.max(1,Math.ceil(f.width/step)),ny=Math.max(1,Math.ceil(f.depth/step)),w=f.width/nx,h=f.depth/ny,cells=[];let covered=0,snrCovered=0,redundant=0,min=Infinity,max=-Infinity;
+    if(!aps.length)return {aps:0,totalAPs,cells:[],coverage:null,snrCoverage:null,sinrCoverage:null,redundancy:null};
+    const sampleAxis=Math.max(12,Math.min(36,Math.floor(Math.sqrt(12000000/Math.max(1,aps.length*wallData.barriers.length))))),step=Math.max(f.width,f.depth)/sampleAxis,nx=Math.max(1,Math.ceil(f.width/step)),ny=Math.max(1,Math.ceil(f.depth/step)),w=f.width/nx,h=f.depth/ny,cells=[];let covered=0,snrCovered=0,sinrCovered=0,redundant=0,min=Infinity,max=-Infinity;
     for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
-      const center={x:(x+.5)*w,y:(y+.5)*h};let signal=-Infinity,second=-Infinity;
+      const center={x:(x+.5)*w,y:(y+.5)*h};let signal=-Infinity,second=-Infinity,serving=null;const powers=[];
       for(const a of aps){
         let loss=0;const crossed=new Set();
         for(const [c,d,wall] of wallData.barriers)if(!crossed.has(wall)&&boxesOverlap(a,center,c,d,1e-7)&&segmentDistance(a,center,c,d)<1e-7){crossed.add(wall);loss+=wall.wallLossDb??settings.wallLoss;}
-        const dbm=a.eirp-reference-10*settings.exponent*Math.log10(Math.max(1,Math.hypot(distance(a,center),settings.heightDifference)))-loss+settings.calibration;
-        if(dbm>signal){second=signal;signal=dbm;}else second=Math.max(second,dbm);
+        const dbm=a.eirp-(32.4+20*Math.log10(settings.interference?a.frequency:settings.frequency)-60)-10*settings.exponent*Math.log10(Math.max(1,Math.hypot(distance(a,center),settings.heightDifference)))-loss+settings.calibration;
+        powers.push({a,dbm});if(dbm>signal){second=signal;signal=dbm;serving=a;}else second=Math.max(second,dbm);
       }
-      const snr=signal-settings.noiseFloor;if(signal>=settings.target)covered++;if(snr>=settings.snrTarget)snrCovered++;if(second>=settings.target)redundant++;
+      const snr=signal-settings.noiseFloor;
+      let sinr=null;
+      if(settings.interference){let interference=10**(settings.noiseFloor/10);for(const {a,dbm} of powers){if(a===serving)continue;const overlap=Math.max(0,Math.min(a.frequency+a.bandwidth/2,serving.frequency+serving.bandwidth/2)-Math.max(a.frequency-a.bandwidth/2,serving.frequency-serving.bandwidth/2));interference+=10**(dbm/10)*overlap/a.bandwidth*a.activity/100;}sinr=signal-10*Math.log10(interference);if(sinr>=settings.sinrTarget)sinrCovered++;}
+      if(signal>=settings.target)covered++;if(snr>=settings.snrTarget)snrCovered++;if(second>=settings.target)redundant++;
       min=Math.min(min,signal);max=Math.max(max,signal);
-      const val=settings.rfView==='snr'?snr:settings.rfView==='redundancy'?second:signal,threshold=settings.rfView==='snr'?settings.snrTarget:settings.target;
-      cells.push({x:f.x+x*w*f.scale,y:f.y+y*h*f.scale,w:w*f.scale,h:h*f.scale,signal,snr,second:Number.isFinite(second)?second:null,level:val>=threshold?'target':val>=threshold-10?'marginal':'weak'});
+      const val=settings.rfView==='sinr'&&settings.interference?sinr:settings.rfView==='snr'?snr:settings.rfView==='redundancy'?second:signal,threshold=settings.rfView==='sinr'&&settings.interference?settings.sinrTarget:settings.rfView==='snr'?settings.snrTarget:settings.target;
+      cells.push({x:f.x+x*w*f.scale,y:f.y+y*h*f.scale,w:w*f.scale,h:h*f.scale,signal,snr,sinr,second:Number.isFinite(second)?second:null,level:val>=threshold?'target':val>=threshold-10?'marginal':'weak'});
     }
-    return {aps:aps.length,totalAPs,cells,coverage:100*covered/cells.length,snrCoverage:100*snrCovered/cells.length,redundancy:100*redundant/cells.length,min,max};
+    return {aps:aps.length,totalAPs,cells,coverage:100*covered/cells.length,snrCoverage:100*snrCovered/cells.length,sinrCoverage:settings.interference?100*sinrCovered/cells.length:null,redundancy:100*redundant/cells.length,min,max};
   }
   const engineeringCache=new WeakMap();
   function engineeringAnalysis(plan,drawing){
     if(!drawing.scaled||!drawing.engineering)return null;
     const settings=engineeringSettings(drawing.engineering);if(!settings.routing&&!settings.heatmap)return null;
-    const signature=JSON.stringify([plan.r.width,plan.r.area,settings,drawing.nodes.map(({id,type,x,y,label,rfEirp})=>[id,type,x,y,label,rfEirp]),drawing.links,(drawing.shapes||[]).filter(s=>['Wall','Passage','Obstacle'].includes(s.type))]);
+    const signature=JSON.stringify([plan.r.width,plan.r.area,settings,drawing.nodes.map(({id,type,x,y,label,rfEirp,rfFrequency,rfBandwidth,rfActivity,mountHeight})=>[id,type,x,y,label,rfEirp,rfFrequency,rfBandwidth,rfActivity,mountHeight]),drawing.links,(drawing.shapes||[]).filter(s=>['Wall','Passage','Obstacle'].includes(s.type))]);
     const cached=engineeringCache.get(drawing);if(cached?.signature===signature)return cached.result;
     const walls=engineeringWalls(plan,drawing),complex=walls.barriers.length>600||walls.openings.length>300||walls.obstacles.length>100,warning=complex?'Engineering geometry is too complex for a reliable bounded browser calculation. Split the floor or reduce reviewed geometry.':null;
     const routes=settings.routing?(complex?drawing.links.flatMap((l,index)=>['Wireless','VPN'].includes(l.style)?[]:[{index,from:drawing.nodes.find(n=>n.id===l.from).label,to:drawing.nodes.find(n=>n.id===l.to).label,style:l.style||'Cable',status:'Geometry limit — review required'}]):cableRoutes(plan,drawing,settings,walls)):[],rf=settings.heatmap&&!complex?rfCoverage(plan,drawing,settings,walls):null;
@@ -327,6 +333,29 @@
       out.push(line);if(out.length===60)break;
     }
     return out.map(({a,b})=>({x1:a.x/(width-1),y1:a.y/(height-1),x2:b.x/(width-1),y2:b.y/(height-1)}));
+  }
+  // Local geometry classification; no inferred room identity, material or approved penetration.
+  function recognizeLayout(rgba,width,height,options={}){
+    const walls=detectWallCandidates(rgba,width,height,options),threshold=options.threshold??125,invert=options.invert??false,n=width*height,mask=new Uint8Array(n),queue=new Int32Array(n),rooms=[];
+    for(let i=0;i<n;i++){const l=.2126*rgba[i*4]+.7152*rgba[i*4+1]+.0722*rgba[i*4+2];mask[i]=rgba[i*4+3]>160&&(invert?l>255-threshold:l<threshold)?1:0;}
+    for(let i=0;i<n;i++)if(mask[i]===0){let head=0,tail=1,x1=width,y1=height,x2=0,y2=0,border=false;queue[0]=i;mask[i]=2;
+      while(head<tail){const k=queue[head++],x=k%width,y=Math.floor(k/width);x1=Math.min(x1,x);x2=Math.max(x2,x);y1=Math.min(y1,y);y2=Math.max(y2,y);if(!x||!y||x===width-1||y===height-1)border=true;
+        for(const j of [x?k-1:-1,x<width-1?k+1:-1,y?k-width:-1,y<height-1?k+width:-1])if(j>=0&&mask[j]===0){mask[j]=2;queue[tail++]=j;}}
+      const box=(x2-x1+1)*(y2-y1+1);
+      if(!border&&tail>=Math.max(100,n*.003)&&tail/box>=.78&&x2-x1>=8&&y2-y1>=8)rooms.push({type:'Room',x1:x1/(width-1),y1:y1/(height-1),x2:x2/(width-1),y2:y2/(height-1),score:tail});
+    }
+    const openings=[],px=p=>({x:p.x*(width-1),y:p.y*(height-1)}),span=Math.min(width,height);
+    for(let i=0;i<walls.length;i++)for(let j=i+1;j<walls.length;j++){
+      const a=walls[i],b=walls[j],a1=px({x:a.x1,y:a.y1}),a2=px({x:a.x2,y:a.y2}),b1=px({x:b.x1,y:b.y1}),b2=px({x:b.x2,y:b.y2});
+      if(distance(a1,a2)<8||distance(b1,b2)<8||Math.abs(cross(a1,a2,b1))/distance(a1,a2)>2||Math.abs(cross(a1,a2,b2))/distance(a1,a2)>2)continue;
+      for(const [p,q,r,t] of [[a1,b1,a2,b2],[a1,b2,a2,b1],[a2,b1,a1,b2],[a2,b2,a1,b1]]){
+        const gap=distance(p,q);if(gap<Math.max(4,span*.012)||gap>span*.12||(r.x-p.x)*(q.x-p.x)+(r.y-p.y)*(q.y-p.y)>=0||(t.x-q.x)*(p.x-q.x)+(t.y-q.y)*(p.y-q.y)>=0)continue;
+        if(openings.some(o=>distance(px({x:o.x1,y:o.y1}),p)<3&&distance(px({x:o.x2,y:o.y2}),q)<3))continue;
+        openings.push({type:'Line',x1:p.x/(width-1),y1:p.y/(height-1),x2:q.x/(width-1),y2:q.y/(height-1),label:'Possible opening — verify'});break;
+      }
+      if(openings.length>=20)break;
+    }
+    return [...walls.map(w=>({...w,type:'Wall'})),...rooms.sort((a,b)=>b.score-a.score).slice(0,30),...openings.slice(0,20)].map(({score,...v})=>v);
   }
   // Bounded ASCII DXF 2D model-space interchange. Never execute, fetch, or load
   // external references. Curves are explicitly flattened to editable line segments.
@@ -408,19 +437,78 @@
     if(!parts.length)throw Error('No supported 2D DXF geometry. Export model-space lines, polylines, curves or text.');
     return {units:Object.hasOwn(cadUnits,units)?units:'',parts,layers:[...layers].map(([name,count])=>({name,count})),skipped:Object.entries(skipped).map(([type,count])=>({type,count}))};
   }
+  // IFC4 coordination subset. Rectangular vertical extrusions only. No external
+  // references, mesh approximation, guessed units, or silent storey combination.
+  function parseIfc(source){
+    if(typeof source!=='string'||source.length>2*1024*1024||!/^\s*ISO-10303-21;/i.test(source)||! /FILE_SCHEMA\s*\(\s*\(\s*'IFC4'\s*\)\s*\)/i.test(source))throw Error('Use a plain IFC4 STEP file (up to 2 MB). IFC2X3, IFC4X3 and binary formats are not supported.');
+    const re=/\s+|\/\*[\s\S]*?\*\/|'(?:''|[^'])*'|#\d+|\.[A-Z_][A-Z_0-9]*\.|[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:E[+-]?\d+)?|[A-Z_][A-Z_0-9]*|[(),;=*$-]/igy;
+    const tokens=[];let match,pos=0;
+    while(pos<source.length){re.lastIndex=pos;match=re.exec(source);if(!match)throw Error('Unsupported IFC STEP token.');pos=re.lastIndex;const t=match[0];if(!/^\s|^\/\*/.test(t))tokens.push(t);if(tokens.length>220000)throw Error('IFC token limit exceeded.');}
+    const data=tokens.findIndex((v,i)=>v.toUpperCase()==='DATA'&&tokens[i+1]===';');if(data<0)throw Error('Missing IFC DATA section.');
+    let posn=data+2;const entities=new Map();
+    const read=(depth=0)=>{if(depth>16)throw Error('IFC nesting limit.');const t=tokens[posn++];if(!t)throw Error('Unexpected IFC end.');
+      if(t==='('){const arr=[];if(tokens[posn]!==')')while(true){arr.push(read(depth+1));if(tokens[posn]!==',')break;posn++;}if(tokens[posn++]!==')')throw Error('Invalid IFC list.');return arr;}
+      if(t.startsWith("'"))return t.slice(1,-1).replace(/''/g,"'");
+      if(t==='$'||t==='*')return null;if(t[0]==='#'||t[0]==='.'&&/[A-Z]/i.test(t[1]))return t.toUpperCase();
+      if(/^[+-]?(?:\d|\.\d)/.test(t)){const n=Number(t);if(!Number.isFinite(n))throw Error('Invalid IFC number.');return n;}
+      if(/^[A-Z_]/i.test(t)&&tokens[posn]==='(')return {typed:t.toUpperCase(),args:read(depth+1)};
+      throw Error('Unsupported IFC value.');
+    };
+    while(tokens[posn]?.toUpperCase()!=='ENDSEC'){const id=tokens[posn++],eq=tokens[posn++],type=tokens[posn++]?.toUpperCase();if(!/^#\d+$/.test(id||'')||eq!=='='||!type||entities.has(id))throw Error('Invalid IFC entity.');const a=read();if(!Array.isArray(a)||tokens[posn++]!==';')throw Error('Invalid IFC entity arguments.');entities.set(id,{type,a});if(entities.size>12000)throw Error('IFC entity limit exceeded.');}
+    const get=(id,type)=>{const v=entities.get(id);if(!v||type&&v.type!==type)throw Error('Unsupported IFC representation or reference.');return v.a;};
+    const projects=[...entities.values()].filter(e=>e.type==='IFCPROJECT');if(projects.length!==1)throw Error('IFC must contain one project with declared SI length units.');
+    const units=get(projects[0].a[8],'IFCUNITASSIGNMENT')[0],lengths=units.map(id=>entities.get(id)).filter(e=>e?.a[1]==='.LENGTHUNIT.');
+    if(lengths.length!==1||lengths[0].type!=='IFCSIUNIT'||lengths[0].a[3]!=='.METRE.')throw Error('IFC length units must be metres, centimetres or millimetres.');
+    const prefix=lengths[0].a[2],factor=prefix===null?1:prefix==='.MILLI.'?.001:prefix==='.CENTI.'?.01:0;if(!factor)throw Error('Unsupported IFC length unit.');
+    const identity={x:0,y:0,z:0,c:1,s:0},combine=(a,b)=>({x:a.x+a.c*b.x-a.s*b.y,y:a.y+a.s*b.x+a.c*b.y,z:a.z+b.z,c:a.c*b.c-a.s*b.s,s:a.s*b.c+a.c*b.s});
+    const point=id=>{const a=get(id,'IFCCARTESIANPOINT')[0];if(!Array.isArray(a)||a.length<2||a.length>3||!a.every(Number.isFinite))throw Error('Unsupported point.');return a;};
+    const direction=id=>{const a=get(id,'IFCDIRECTION')[0];if(!Array.isArray(a)||a.length<2||a.length>3||!a.every(Number.isFinite))throw Error('Unsupported direction.');return a;};
+    const axis=id=>{if(id===null)return identity;const e=entities.get(id);if(!e||!['IFCAXIS2PLACEMENT3D','IFCAXIS2PLACEMENT2D'].includes(e.type))throw Error('Unsupported axis.');const a=e.a,p=point(a[0]),z=e.type.endsWith('3D')&&a[1]?direction(a[1]):[0,0,1],r=(e.type.endsWith('3D')?a[2]:a[1]),d=r?direction(r):[1,0,0],l=Math.hypot(d[0],d[1]);if(Math.abs(z[0])+Math.abs(z[1])>1e-7||!(z[2]>0)||Math.abs(d[2]||0)>1e-7||l<1e-8)throw Error('Tilted placement unsupported.');return {x:p[0],y:p[1],z:p[2]||0,c:d[0]/l,s:d[1]/l};};
+    const placement=(id,depth=0)=>{if(id===null)return identity;if(depth>12)throw Error('IFC placement depth exceeded.');const a=get(id,'IFCLOCALPLACEMENT');return combine(placement(a[0],depth+1),axis(a[1]));};
+    const storeys=new Map([...entities].filter(([,e])=>e.type==='IFCBUILDINGSTOREY')),parents=new Map();
+    for(const e of entities.values()){if(e.type==='IFCRELCONTAINEDINSPATIALSTRUCTURE'&&Array.isArray(e.a[4]))for(const id of e.a[4])parents.set(id,e.a[5]);if(e.type==='IFCRELAGGREGATES'&&Array.isArray(e.a[5]))for(const id of e.a[5])parents.set(id,e.a[4]);}
+    function storey(id){for(let i=0;i<12&&id;i++){if(storeys.has(id))return id;id=parents.get(id);}return 'Unassigned';}
+    const parts=[],skipped=new Map(),layers=new Map(),classMap={IFCWALL:'Wall',IFCWALLSTANDARDCASE:'Wall',IFCSPACE:'Room',IFCBUILDINGELEMENTPROXY:'Obstacle'};
+    const clean=s=>String(s??'').replace(/[\u0000-\u001f\u007f]/g,' ').slice(0,70);
+    for(const [id,e] of entities){
+      if(!Object.hasOwn(classMap,e.type)){if(/^IFC(DOOR|WINDOW|SLAB|COLUMN|BEAM|CABLE|DISTRIBUTION|FURNISHING|FURNITURE|ROOF|STAIR)/.test(e.type)&&e.a[0]&&e.a[6])skipped.set(e.type,(skipped.get(e.type)||0)+1);continue;}
+      try{
+        const shape=get(e.a[6],'IFCPRODUCTDEFINITIONSHAPE'),reps=shape[2].map(id=>get(id,'IFCSHAPEREPRESENTATION')),body=reps.find(a=>a[1]==='Body');
+        if(!body||body[2]!=='SweptSolid'||body[3].length!==1)throw Error('Unsupported body.');
+        const solid=get(body[3][0],'IFCEXTRUDEDAREASOLID'),profile=get(solid[0],'IFCRECTANGLEPROFILEDEF'),dir=direction(solid[2]),height=solid[3]*factor,w=profile[3]*factor,d=profile[4]*factor;
+        if(profile[0]!=='.AREA.'||Math.abs(dir[0])+Math.abs(dir[1])>1e-7||!(dir[2]>0)||![w,d,height].every(v=>Number.isFinite(v)&&v>0)||height>20)throw Error('Unsupported extrusion.');
+        const pose=combine(combine(placement(e.a[5]),axis(solid[1])),axis(profile[2])),sid=storey(id);
+        // Only objects starting at the chosen storey datum are supported.
+        const elevation=sid==='Unassigned'?0:placement(storeys.get(sid).a[5]).z;
+        if(Math.abs((pose.z-elevation)*factor)>.005)throw Error('Elevated or below-floor element.');
+        const xy=(x,y)=>({x:pose.x*factor+pose.c*x-pose.s*y,y:pose.y*factor+pose.s*x+pose.c*y}),corners=[xy(-w/2,-d/2),xy(w/2,-d/2),xy(w/2,d/2),xy(-w/2,d/2)],bounds={x1:Math.min(...corners.map(p=>p.x)),y1:Math.min(...corners.map(p=>p.y)),x2:Math.max(...corners.map(p=>p.x)),y2:Math.max(...corners.map(p=>p.y))};
+        const kind=classMap[e.type];let coords=bounds,wallThickness;
+        if(kind==='Wall'){wallThickness=Math.min(w,d);if(wallThickness>2)throw Error('Unsupported wall thickness.');const a=w>=d?xy(-w/2,0):xy(0,-d/2),b=w>=d?xy(w/2,0):xy(0,d/2);coords={x1:a.x,y1:a.y,x2:b.x,y2:b.y};}
+        else if(Math.abs(pose.c*pose.s)>1e-7)throw Error('Rotated room or obstacle unsupported.');
+        const layer=clean('IFC '+sid+' / '+kind),label=clean(e.a[2]||kind);
+        parts.push({...coords,bounds,kind,layer,label,height,wallThickness,storey:sid});layers.set(layer,{name:layer,count:(layers.get(layer)?.count||0)+1,role:kind,storey:sid,storeyName:clean(storeys.get(sid)?.a[2]||sid)});
+        }catch(err){skipped.set(e.type,(skipped.get(e.type)||0)+1);}
+      if(parts.length>3000)throw Error('IFC geometry limit exceeded.');
+    }
+    if(parts.length>3000)throw Error('IFC geometry limit exceeded.');
+    if(!parts.length)throw Error('No supported rectangular, vertical, storey-aligned IFC4 wall/space/proxy extrusions. Export simplified coordination geometry.');
+    return {format:'ifc',units:'6',parts,layers:[...layers.values()],skipped:[...skipped].map(([type,count])=>({type,count}))};
+  }
   function placeDxf(plan,parsed,options){
     const unit=cadUnits[options.unit];if(!Object.hasOwn(cadUnits,options.unit)||!unit)throw Error('Select the original DXF units.');
     const selected=options.layers;if(!selected||typeof selected!=='object')throw Error('Select DXF layers.');
-    const allowed=['Line','Wall','Passage','Window','Door'];
+    const allowed=parsed.format==='ifc'?['Line','Wall','Room','Obstacle']:['Line','Wall','Passage','Window','Door'];
     const chosen=parsed.parts.filter(p=>Object.hasOwn(selected,p.layer)&&allowed.includes(selected[p.layer]));
     if(!chosen.length)throw Error('Select at least one layer.');
-    const minX=Math.min(...chosen.flatMap(p=>[p.x1,p.x2])),maxX=Math.max(...chosen.flatMap(p=>[p.x1,p.x2])),minY=Math.min(...chosen.flatMap(p=>[p.y1,p.y2])),maxY=Math.max(...chosen.flatMap(p=>[p.y1,p.y2]));
+    if(parsed.format==='ifc'&&(options.unit!=='6'||new Set(chosen.map(p=>p.storey)).size!==1))throw Error('IFC units are metres; select geometry from only one storey.');
+    if(parsed.format==='ifc'&&chosen.some(p=>selected[p.layer]!=='Line'&&selected[p.layer]!==p.kind))throw Error('IFC objects must retain their recognised role or become reference lines.');
+    const minX=Math.min(...chosen.flatMap(p=>[p.bounds?.x1??p.x1,p.bounds?.x2??p.x2])),maxX=Math.max(...chosen.flatMap(p=>[p.bounds?.x1??p.x1,p.bounds?.x2??p.x2])),minY=Math.min(...chosen.flatMap(p=>[p.bounds?.y1??p.y1,p.bounds?.y2??p.y2])),maxY=Math.max(...chosen.flatMap(p=>[p.bounds?.y1??p.y1,p.bounds?.y2??p.y2]));
     const width=(maxX-minX)*unit.metres,depth=(maxY-minY)*unit.metres,left=options.left,top=options.top,f=floorGeometry(plan);
     if(![left,top,width,depth].every(Number.isFinite)||left<0||top<0)throw Error('Invalid DXF placement.');
     const fits=left+width<=f.width+1e-6&&top+depth<=f.depth+1e-6;
     if(!fits)return {width,depth,fits,shapes:[]};
     const x=v=>f.x+(left+(v-minX)*unit.metres)*f.scale,y=v=>f.y+(top+(maxY-v)*unit.metres)*f.scale;
-    return {width,depth,fits,shapes:chosen.map(p=>({type:p.kind==='Text'?'Text':selected[p.layer],label:p.label,x1:x(p.x1),y1:y(p.y1),x2:x(p.x2),y2:y(p.y2),cadLayer:p.layer}))};
+    return {width,depth,fits,shapes:chosen.map(p=>({type:p.kind==='Text'?'Text':selected[p.layer],label:p.label,x1:x(p.x1),y1:y(p.y1),x2:x(p.x2),y2:y(p.y2),cadLayer:p.layer,...(parsed.format==='ifc'&&selected[p.layer]!=='Line'?{height:p.height,...(p.kind==='Wall'?{wallThickness:p.wallThickness}:{})}:{})}))};
   }
   const validIconPixels=v=>typeof v==='string'&&v.length===iconSide*iconSide*4/3*4&&/^[A-Za-z0-9+/]+$/.test(v);
   const linkStyles=['Cable','Fibre','Wireless','VPN'];
@@ -493,7 +581,8 @@
         if(!v||!idOK(v.id)||ids.has(v.id)||!nodeTypes.includes(v.type)||typeof v.label!=='string'||!v.label.trim()||v.label.length>70||typeof v.x!=='number'||typeof v.y!=='number'||!Number.isFinite(v.x)||!Number.isFinite(v.y)||v.x<85||v.x>915||v.y<45||v.y>555)throw Error('Invalid diagram node.');
         if(v.iconId!==undefined&&!iconIds.has(v.iconId))throw Error('Unknown custom icon.');
         if(v.rfEirp!==undefined&&(key!=='visual'||v.type!=='Access point'||typeof v.rfEirp!=='number'||!Number.isFinite(v.rfEirp)||v.rfEirp< -10||v.rfEirp>40))throw Error('Invalid access point EIRP.');
-        ids.add(v.id);return {id:v.id,type:v.type,label:v.label,x:v.x,y:v.y,...(v.rfEirp!==undefined?{rfEirp:v.rfEirp}:{}),...(v.iconId?{iconId:v.iconId}:{})};
+        const extra={};for(const [k,min,max] of [['rfFrequency',2400,7125],['rfBandwidth',20,320],['rfActivity',0,100],['mountHeight',0,20]])if(v[k]!==undefined){if(key!=='visual'||(k!=='mountHeight'&&v.type!=='Access point')||typeof v[k]!=='number'||!Number.isFinite(v[k])||v[k]<min||v[k]>max||(k==='rfBandwidth'&&![20,40,80,160,320].includes(v[k])))throw Error('Invalid component engineering property: '+k);extra[k]=v[k];}
+        ids.add(v.id);return {id:v.id,type:v.type,label:v.label,x:v.x,y:v.y,...extra,...(v.rfEirp!==undefined?{rfEirp:v.rfEirp}:{}),...(v.iconId?{iconId:v.iconId}:{})};
       });
       const seen=new Set();
       const links=d.links.map(v=>{if(!v||!ids.has(v.from)||!ids.has(v.to)||v.from===v.to||typeof v.label!=='string'||v.label.length>40)throw Error('Invalid diagram connection.');
@@ -506,7 +595,8 @@
         if(['Room','Dimension','Passage','Obstacle'].includes(v.type)&&(key!=='visual'||!d.scaled))throw Error('Measured drawings require a scaled floor.');
         if(v.cadLayer!==undefined&&(key!=='visual'||!d.scaled||typeof v.cadLayer!=='string'||!v.cadLayer.trim()||v.cadLayer.length>70||/[\u0000-\u001f\u007f]/.test(v.cadLayer)))throw Error('Invalid CAD layer.');
         for(const [k,max] of [['wallLossDb',40],['wallThickness',2]])if(v[k]!==undefined&&(key!=='visual'||v.type!=='Wall'||typeof v[k]!=='number'||!Number.isFinite(v[k])||v[k]<0||v[k]>max))throw Error('Invalid wall properties.');
-        ids.add(v.id);return {id:v.id,type:v.type,label:v.label,x1:v.x1,y1:v.y1,x2:v.x2,y2:v.y2,...(v.cadLayer!==undefined?{cadLayer:v.cadLayer}:{}),...(v.wallLossDb!==undefined?{wallLossDb:v.wallLossDb}:{}),...(v.wallThickness!==undefined?{wallThickness:v.wallThickness}:{})};
+        if(v.height!==undefined&&(key!=='visual'||!['Wall','Room','Obstacle'].includes(v.type)||typeof v.height!=='number'||!Number.isFinite(v.height)||v.height<=0||v.height>20))throw Error('Invalid geometry height.');
+        ids.add(v.id);return {id:v.id,type:v.type,label:v.label,...(v.height!==undefined?{height:v.height}:{}),x1:v.x1,y1:v.y1,x2:v.x2,y2:v.y2,...(v.cadLayer!==undefined?{cadLayer:v.cadLayer}:{}),...(v.wallLossDb!==undefined?{wallLossDb:v.wallLossDb}:{}),...(v.wallThickness!==undefined?{wallThickness:v.wallThickness}:{})};
       });
       if(d.engineering!==undefined&&(key!=='visual'||!d.scaled))throw Error('Engineering tools require a scaled floor.');
       result[key]={nodes,links,...(d.engineering!==undefined?{engineering:engineeringSettings(d.engineering)}:{}),...(marks?{shapes:marks}:{}),...(d.scaled?{scaled:true}:{}),...(custom?{icons:custom}:{})};
@@ -521,5 +611,5 @@
     // Private blueprints are omitted. Custom icons are bounded raw RGBA pixels, never URLs or executable image markup.
     return {plan,drawings,notes};
   }
-  root.SriRangaPlanner=Object.freeze({modes,fields,groups,groupMap,defaults,normalize,calculate,diagrams,validateDiagrams,importProject,nodeTypes,shapeTypes,linkStyles,portIds,linkKey,diagramNames,disclaimer,floorGeometry,insideFloor,roomSize,measuredRoom,blueprintGeometry,roomOverlaps,iconSide,iconLimit,validIconPixels,engineeringSettings,engineeringAnalysis,detectWallCandidates,parseDxf,placeDxf,cadUnits,shapeLimit});
+  root.SriRangaPlanner=Object.freeze({modes,fields,groups,groupMap,defaults,normalize,calculate,diagrams,validateDiagrams,importProject,nodeTypes,shapeTypes,linkStyles,portIds,linkKey,diagramNames,disclaimer,floorGeometry,insideFloor,roomSize,measuredRoom,blueprintGeometry,roomOverlaps,iconSide,iconLimit,validIconPixels,engineeringSettings,engineeringAnalysis,detectWallCandidates,recognizeLayout,parseDxf,parseIfc,placeDxf,cadUnits,shapeLimit});
 })(globalThis);
