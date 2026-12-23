@@ -107,3 +107,19 @@ test('blank canvas drag pans without changing nodes; two anchor gestures create 
   assert.equal(drawn.nodes.find(n=>n.id==='wan').x,n('wan').x);assert.ok(drawn.links.some(l=>l.from==='wan'&&l.to==='fw'&&l.fromPort==='e'&&l.toPort==='w'));assert.ok(drawn.links.some(l=>l.from==='wan'&&l.to==='core'&&l.fromPort==='nw'&&l.toPort==='ne'));
  }finally{a.dom.window.close();}
 });
+
+test('engineering is opt-in and visual-only; settings undo, redo and DXF export do not change sizing or the other diagrams',()=>{
+ const a=workspace('growing');const {$,click,submit,set}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('#sp-editor-toggle');assert.equal($('[data-sp-side=engineering]').hidden,true);
+  click('[data-sp-view=visual]');click('[data-sp-side=engineering]');
+  assert.equal($('[name=routing]').checked,false);assert.equal($('[name=heatmap]').checked,false);
+  click('[name=routing]');click('[name=heatmap]');set('[name=slack]','25');submit('#sp-engineering-form');
+  assert.match($('.sp-engineering-results').textContent,/Draft results/);assert.match($('.sp-engineering-results').textContent,/open-floor assumption/);
+  click('#sp-undo');assert.equal($('[name=routing]').checked,false);click('#sp-redo');assert.equal($('[name=heatmap]').checked,true);
+  click('[data-sp-view=logical]');assert.equal($('[data-sp-side=engineering]').hidden,true);
+  click('#sp-to-export');click('#sp-dxf');click('#sp-json');const {plan,drawings}=a.downloads[1];
+  assert.equal(a.downloads[0].format,'dxf');assert.equal(drawings.visual.engineering.slack,25);assert.equal(drawings.logical.engineering,undefined);assert.equal(drawings.physical.engineering,undefined);
+  assert.equal(JSON.stringify(plan.bom),JSON.stringify(a.w.SriRangaPlanner.calculate(plan.mode,plan.r).bom));
+ }finally{a.dom.window.close();}
+});
