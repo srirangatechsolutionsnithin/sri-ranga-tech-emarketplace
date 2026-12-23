@@ -142,7 +142,21 @@
     return {mode,r,metrics,bom,assumptions,risks,actions,security,counts:{aps,apFloor,switches,swFloor,portsFloor,cameraFloor},disclaimer};
   }
   const nodeTypes=['Internet','Firewall','Switch','Access point','Client zone','Server','Backup','Camera','Recorder','Rack','Room','Other','Router','Cloud','UPS','Desktop','Laptop','Printer','Phone','Storage','Sensor','Patch panel'];
-  const shapeTypes=['Rectangle','Wall','Line','Text'];
+  const shapeTypes=['Rectangle','Wall','Line','Text','Room','Door','Window','Dimension'];
+  const iconSide=48,iconLimit=12;
+  // One uniform world-unit-to-metre ratio, fitted inside the drawing's safe area.
+  // The geometry is based on customer-entered width and area, not image recognition.
+  function floorGeometry(plan){
+    const width=plan.r.width,depth=plan.r.area/width,scale=Math.min(900/width,466/depth),w=width*scale,h=depth*scale;
+    return {width,depth,scale,x:(1000-w)/2,y:(596-h)/2,w,h};
+  }
+  function insideFloor(plan,sh){const f=floorGeometry(plan);return [sh.x1,sh.x2].every(x=>x>=f.x-1e-6&&x<=f.x+f.w+1e-6)&&[sh.y1,sh.y2].every(y=>y>=f.y-1e-6&&y<=f.y+f.h+1e-6)&&sh.x1!==sh.x2&&sh.y1!==sh.y2;}
+  function roomSize(plan,sh){const f=floorGeometry(plan);return {width:Math.abs(sh.x2-sh.x1)/f.scale,depth:Math.abs(sh.y2-sh.y1)/f.scale};}
+  function measuredRoom(plan,{left,top,width,depth}){
+    const f=floorGeometry(plan);if(![left,top,width,depth].every(Number.isFinite)||left<0||top<0||width<=0||depth<=0||left+width>f.width+1e-5||top+depth>f.depth+1e-5)throw Error('Room must fit inside the floor envelope and have positive dimensions.');
+    return {x1:f.x+left*f.scale,y1:f.y+top*f.scale,x2:Math.min(f.x+f.w,f.x+(left+width)*f.scale),y2:Math.min(f.y+f.h,f.y+(top+depth)*f.scale)};
+  }
+  const validIconPixels=v=>typeof v==='string'&&v.length===iconSide*iconSide*4/3*4&&/^[A-Za-z0-9+/]+$/.test(v);
   const linkStyles=['Cable','Fibre','Wireless','VPN'];
   const diagramNames={logical:'Logical network and security',physical:'Physical infrastructure',visual:'Illustrative floor layout'};
   function diagrams(p){
@@ -161,18 +175,19 @@
     if(r.cameras&&g.includes('cctv')){physical.nodes.push(n('cam','Camera',c.cameraFloor+' cameras / floor',660,480));physical.links.push(l('floor','cam','PoE'));}
     if(g.includes('server')){physical.nodes.push(n('srv','Server','Compute + storage',160,180));physical.links.push(l('rack','srv'));}
     const rooms=r.rooms.split(/[,;\n]/).map(x=>x.trim()).filter(Boolean).slice(0,12);
-    const visual={nodes:[],links:[],shapes:[]};
+    const visual={nodes:[],links:[],shapes:[],scaled:true};
+    const floor=floorGeometry(p);
     // Illustrative zones, not inferred walls. Use a generous central corridor and
     // allocate markers in available slots rather than stacking boxes on room labels.
     const names=rooms.length?rooms:['Work area'], cols=names.length<=3?names.length:Math.min(4,Math.ceil(Math.sqrt(names.length))), rows=Math.ceil(names.length/cols);
-    const gap=20, cellH=(466-(rows-1)*gap)/rows;
+    const gap=Math.min(20,floor.w/(cols*5),floor.h/(rows*5)), cellH=(floor.h-(rows-1)*gap)/rows;
     const slots=[];
     names.forEach((label,i)=>{
-      const row=Math.floor(i/cols),columns=Math.min(cols,names.length-row*cols),cellW=(900-(columns-1)*gap)/columns;
-      const x=50+(i%cols)*(cellW+gap),y=65+row*(cellH+gap);
-      visual.shapes.push({id:'room'+i,type:'Rectangle',label:label.slice(0,70),x1:Math.round(x),y1:Math.round(y),x2:Math.round(x+cellW),y2:Math.round(y+cellH)});
-      const nx=Math.max(1,Math.floor(cellW/92)),ny=Math.max(1,Math.floor((cellH-24)/65));
-      for(let j=0;j<ny;j++)for(let k=0;k<nx;k++)slots.push({x:x+(k+.5)*cellW/nx,y:y+24+(j+.5)*(cellH-24)/ny,room:i});
+      const row=Math.floor(i/cols),columns=Math.min(cols,names.length-row*cols),cellW=(floor.w-(columns-1)*gap)/columns;
+      const x=floor.x+(i%cols)*(cellW+gap),y=floor.y+row*(cellH+gap);
+      visual.shapes.push({id:'room'+i,type:'Rectangle',label:label.slice(0,70),x1:x,y1:y,x2:x+cellW,y2:y+cellH});
+      const inset=Math.min(42,cellH/3),nx=Math.max(1,Math.floor(cellW/92)),ny=Math.max(1,Math.floor((cellH-inset)/65));
+      for(let j=0;j<ny;j++)for(let k=0;k<nx;k++)slots.push({x:x+(k+.5)*cellW/nx,y:y+inset+(j+.5)*(cellH-inset)/ny,room:i});
     });
     // Spread equipment across zones as a concept only. Very dense plans use
     // grouped AP/camera symbols; the BOM remains the authoritative sizing.
@@ -201,9 +216,15 @@
     for(const key of Object.keys(diagramNames)){
       const d=data[key];if(!d||!Array.isArray(d.nodes)||!Array.isArray(d.links)||d.nodes.length>80||d.links.length>200)throw Error('Invalid diagram size.');
       const ids=new Set();
+      if(d.scaled!==undefined&&(key!=='visual'||d.scaled!==true))throw Error('Invalid floor scale.');
+      const icons=d.icons===undefined?undefined:d.icons;
+      if(icons!==undefined&&(!Array.isArray(icons)||icons.length>iconLimit))throw Error('Invalid custom icon library.');
+      const iconIds=new Set();
+      const custom=icons?.map(v=>{if(!v||!idOK(v.id)||iconIds.has(v.id)||typeof v.name!=='string'||!v.name.trim()||v.name.length>70||!validIconPixels(v.pixels))throw Error('Invalid custom icon.');iconIds.add(v.id);return {id:v.id,name:v.name,pixels:v.pixels};});
       const nodes=d.nodes.map(v=>{
         if(!v||!idOK(v.id)||ids.has(v.id)||!nodeTypes.includes(v.type)||typeof v.label!=='string'||!v.label.trim()||v.label.length>70||typeof v.x!=='number'||typeof v.y!=='number'||!Number.isFinite(v.x)||!Number.isFinite(v.y)||v.x<85||v.x>915||v.y<45||v.y>555)throw Error('Invalid diagram node.');
-        ids.add(v.id);return {id:v.id,type:v.type,label:v.label,x:v.x,y:v.y};
+        if(v.iconId!==undefined&&!iconIds.has(v.iconId))throw Error('Unknown custom icon.');
+        ids.add(v.id);return {id:v.id,type:v.type,label:v.label,x:v.x,y:v.y,...(v.iconId?{iconId:v.iconId}:{})};
       });
       const seen=new Set();
       const links=d.links.map(v=>{if(!v||!ids.has(v.from)||!ids.has(v.to)||v.from===v.to||typeof v.label!=='string'||v.label.length>40)throw Error('Invalid diagram connection.');
@@ -213,18 +234,20 @@
       const marks=shapes?.map(v=>{
         if(!v||!idOK(v.id)||ids.has(v.id)||!shapeTypes.includes(v.type)||typeof v.label!=='string'||v.label.length>70||
           !['x1','x2','y1','y2'].every(k=>typeof v[k]==='number'&&Number.isFinite(v[k])&&v[k]>=(k[0]==='x'?10:35)&&v[k]<=(k[0]==='x'?990:580)))throw Error('Invalid drawing shape.');
+        if(['Room','Dimension'].includes(v.type)&&(key!=='visual'||!d.scaled))throw Error('Measured drawings require a scaled floor.');
         ids.add(v.id);return {id:v.id,type:v.type,label:v.label,x1:v.x1,y1:v.y1,x2:v.x2,y2:v.y2};
       });
-      result[key]={nodes,links,...(marks?{shapes:marks}:{})};
+      result[key]={nodes,links,...(marks?{shapes:marks}:{}),...(d.scaled?{scaled:true}:{}),...(custom?{icons:custom}:{})};
     }
     return result;
   }
   function importProject(v){
     if(!v||v.version!==1||!Object.hasOwn(modes,v.mode))throw Error('Unsupported project format.');
     const plan=calculate(v.mode,v.requirements), drawings=validateDiagrams(v.diagrams);
+    const floor=drawings.visual;if(floor.scaled){for(const sh of floor.shapes||[])if(sh.type==='Room'&&!insideFloor(plan,sh))throw Error('Room is outside the scaled floor or has no area.');}
     const notes=v.notes??'';if(typeof notes!=='string'||notes.length>4000)throw Error('Invalid notes.');
-    // Deliberately omit uploaded files: private blueprint must be selected again, not trusted from JSON.
+    // Private blueprints are omitted. Custom icons are bounded raw RGBA pixels, never URLs or executable image markup.
     return {plan,drawings,notes};
   }
-  root.SriRangaPlanner=Object.freeze({modes,fields,groups,groupMap,defaults,normalize,calculate,diagrams,validateDiagrams,importProject,nodeTypes,shapeTypes,linkStyles,diagramNames,disclaimer});
+  root.SriRangaPlanner=Object.freeze({modes,fields,groups,groupMap,defaults,normalize,calculate,diagrams,validateDiagrams,importProject,nodeTypes,shapeTypes,linkStyles,diagramNames,disclaimer,floorGeometry,insideFloor,roomSize,measuredRoom,iconSide,iconLimit,validIconPixels});
 })(globalThis);
