@@ -43,7 +43,7 @@ test('editable project roundtrip validates mode, text, node positions, IDs and e
  const p=M.calculate('small',M.defaults('small')),drawings=M.diagrams(p);
  const record={version:1,mode:p.mode,requirements:p.r,diagrams:drawings,notes:'Review first'};
  const imported=M.importProject(record);assert.equal(imported.notes,'Review first');
- assert.equal(JSON.stringify(imported.drawings),JSON.stringify(drawings));
+ assert.deepEqual(JSON.parse(JSON.stringify(imported.drawings)),JSON.parse(JSON.stringify(drawings)));
  for(const mutate of [
    v=>v.version=2,
    v=>v.diagrams.logical.nodes[0].x=Infinity,
@@ -85,15 +85,16 @@ test('customer requirement list exposes a validated pending planner draft only; 
 
 test('floor zones, new icon types and drawing/connection metadata survive a validated project round trip',()=>{
  const p=M.calculate('enterprise',M.defaults('enterprise')),d=M.diagrams(p);
- assert.equal(d.visual.shapes.length,4);
- assert.ok(d.visual.shapes.every(s=>s.type==='Rectangle'));
- // Geometry fits the representative floor, not inferred surveyed walls.
- assert.ok(d.visual.shapes.every(s=>s.x1>=10&&s.x2<=990&&s.y1>=35&&s.y2<=580&&s.x2>s.x1&&s.y2>s.y1));
+ assert.ok(d.visual.shapes.filter(s=>s.type==='Rectangle').length>=4);
+ assert.ok(d.visual.shapes.some(s=>s.type==='Furniture'));
+ assert.ok(d.visual.shapes.some(s=>s.type==='Wall'&&s.proposed));
+ // Proposed geometry, including line segments, fits the supplied envelope.
+ assert.ok(d.visual.shapes.every(s=>[s.x1,s.x2].every(x=>x>=10&&x<=990)&&[s.y1,s.y2].every(y=>y>=35&&y<=580)));
  d.logical.nodes.push({id:'customRouter',type:'Router',label:'New router',x:120,y:85});
  d.logical.links.push({from:'customRouter',to:'fw',label:'WAN path',style:'Fibre'});
  d.logical.shapes=[{id:'customWall',type:'Wall',label:'Partition',x1:45,y1:90,x2:350,y2:90}];
  const record={version:1,mode:p.mode,requirements:p.r,diagrams:d,notes:''};
- assert.equal(JSON.stringify(M.importProject(record).drawings),JSON.stringify(d));
+ assert.deepEqual(JSON.parse(JSON.stringify(M.importProject(record).drawings)),JSON.parse(JSON.stringify(d)));
  for(const mutate of [
    v=>v.diagrams.logical.shapes[0].x2=1001,
    v=>v.diagrams.logical.shapes[0].y1=NaN,
@@ -119,16 +120,16 @@ test('renderer uses icons and draws the dot grid only in the editor, not exports
 test('scaled floor preserves real aspect and dimensions, rejects out-of-bounds rooms, and reads legacy layouts',()=>{
  const p=M.calculate('growing',{...M.defaults('growing'),width:30,area:360}),d=M.diagrams(p),f=M.floorGeometry(p);
  assert.equal(f.width,30);assert.equal(f.depth,12);assert.ok(Math.abs(f.w/f.h-2.5)<1e-9);
- assert.ok(d.visual.scaled);assert.ok(d.visual.shapes.every(sh=>M.insideFloor(p,sh)));
+ assert.ok(d.visual.scaled);assert.ok(d.visual.shapes.filter(sh=>['Rectangle','Furniture'].includes(sh.type)).every(sh=>M.insideFloor(p,sh)));
  const sh={id:'roomExact',type:'Room',label:'Meeting room',...M.measuredRoom(p,{left:1.25,top:2,width:5.5,depth:3.25})};
  const size=M.roomSize(p,sh);assert.ok(Math.abs(size.width-5.5)<1e-9);assert.ok(Math.abs(size.depth-3.25)<1e-9);
  d.visual.shapes.push(sh,{id:'dim',type:'Dimension',label:'',x1:sh.x1,y1:sh.y1,x2:sh.x2,y2:sh.y1});
  const record={version:1,mode:p.mode,requirements:p.r,diagrams:d,notes:''};
- assert.equal(JSON.stringify(M.importProject(record).drawings),JSON.stringify(d));
+ assert.deepEqual(JSON.parse(JSON.stringify(M.importProject(record).drawings)),JSON.parse(JSON.stringify(d)));
  assert.throws(()=>M.measuredRoom(p,{left:29,top:0,width:2,depth:3}),/fit inside/);
  assert.throws(()=>M.measuredRoom(p,{left:0,top:0,width:0,depth:2}),/positive/);
  const outside=JSON.parse(JSON.stringify(record));outside.diagrams.visual.shapes.at(-2).x2=990;assert.throws(()=>M.importProject(outside),/outside/);
- const legacy=JSON.parse(JSON.stringify(record));delete legacy.diagrams.visual.scaled;legacy.diagrams.visual.shapes=legacy.diagrams.visual.shapes.filter(sh=>sh.type==='Rectangle');assert.doesNotThrow(()=>M.importProject(legacy));
+ const legacy=JSON.parse(JSON.stringify(record));delete legacy.diagrams.visual.scaled;legacy.diagrams.visual.shapes=legacy.diagrams.visual.shapes.filter(sh=>sh.type==='Rectangle').map(({id,type,label,x1,x2,y1,y2})=>({id,type,label,x1,x2,y1,y2}));assert.doesNotThrow(()=>M.importProject(legacy));
 });
 
 test('custom artwork is bounded inert RGBA data with validated references and no remote image URLs',()=>{
@@ -315,4 +316,40 @@ test('IFC4 coordination exports and imports editable rectangular elements with m
  const layers=Object.fromEntries(parsed.layers.map(l=>[l.name,l.role])),placed=M.placeDxf(p,parsed,{unit:'6',left:1,top:1,layers});assert.equal(placed.fits,true);assert.equal(placed.shapes.length,2);assert.equal(placed.shapes.find(v=>v.type==='Wall').wallThickness,.2);assert.throws(()=>M.placeDxf(p,parsed,{unit:'4',left:0,top:0,layers}),/metres/);
  const other={...parsed,parts:parsed.parts.map((v,i)=>({...v,storey:i?'other':v.storey}))};assert.throws(()=>M.placeDxf(p,other,{unit:'6',left:0,top:0,layers}),/one storey/);
  assert.throws(()=>M.parseIfc(file.replace("'IFC4'","'IFC2X3'")));assert.throws(()=>M.parseIfc(file.replace('.METRE.','.FOOT.')));assert.throws(()=>M.parseIfc('AC1027\u0000'));
+});
+
+test('purpose-based office programme preserves envelope, unequal room allocations, separate circulation, and draft walls across all eight modes',()=>{
+ for(const mode of Object.keys(M.modes)){
+  const p=M.calculate(mode,M.defaults(mode)),d=M.diagrams(p),f=M.floorGeometry(p),l=M.layoutSummary(p,d.visual);
+  assert.ok(l.rows.some(r=>r.use==='circulation'));assert.ok(l.rows.some(r=>r.use==='work'&&r.area>l.rows.find(a=>a.use==='it').area));
+  assert.ok(l.rows.find(r=>r.use==='meeting').target>=12);assert.ok(l.proposedWalls>0);
+  assert.ok(Math.abs(l.rows.reduce((n,r)=>n+r.area,0)-p.r.area)<1e-6);
+  assert.ok(d.visual.shapes.some(sh=>sh.type==='Door'));assert.ok(d.visual.shapes.some(sh=>sh.type==='Furniture'));
+  for(const sh of d.visual.shapes)assert.ok([sh.x1,sh.x2].every(x=>x>=f.x-1e-7&&x<=f.x+f.w+1e-7)&&[sh.y1,sh.y2].every(y=>y>=f.y-1e-7&&y<=f.y+f.h+1e-7));
+  assert.doesNotThrow(()=>M.importProject({version:1,mode,requirements:p.r,diagrams:d,notes:''}));
+  d.visual.engineering=M.engineeringSettings({heatmap:true});assert.equal(M.engineeringAnalysis(p,d.visual).wallCount,0);
+  d.visual.engineering.useProposedWalls=true;assert.equal(M.engineeringAnalysis(p,d.visual).wallCount,l.proposedWalls);
+ }
+});
+test('compact and transposed office envelopes retain area and report unmet planning allowances without overlapping room boxes',()=>{
+ const p=M.calculate('small',{...M.defaults('small'),width:3,area:30,rooms:'IT rack, Reception, Work area, Pantry, Meeting room, Store, Focus room, Executive office, Washroom, Training room, Operations, Lobby'}),d=M.diagrams(p),l=M.layoutSummary(p,d.visual),f=M.floorGeometry(p);
+ assert.ok(l.shortfall.length>0);assert.ok(Math.abs(l.rows.reduce((n,r)=>n+r.area,0)-30)<1e-6);
+ const boxes=d.visual.shapes.filter(s=>s.type==='Rectangle');for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){const a=boxes[i],b=boxes[j];assert.ok(Math.min(a.x2,b.x2)-Math.max(a.x1,b.x1)<1e-6||Math.min(a.y2,b.y2)-Math.max(a.y1,b.y1)<1e-6);}
+ assert.ok(d.visual.nodes.every(n=>n.x>=85&&n.x<=915&&n.y>=45&&n.y<=555));
+ assert.doesNotThrow(()=>M.validateDiagrams(d));
+ const sh=d.visual.shapes.find(s=>s.type==='Wall');sh.proposed='yes';assert.throws(()=>M.validateDiagrams(d),/proposed/);
+});
+test('channel reuse preview is deterministic, reduces overlapping nearby AP energy, does not mutate and accepts only explicit centres',()=>{
+ const {p,d,at}=engineeringFixture({routing:false,heatmap:true,interference:true,frequency:5180,activity:100});
+ d.nodes=[{id:'a',type:'Access point',label:'AP1',...at(8,10)},{id:'b',type:'Access point',label:'AP2',...at(9,10)},{id:'c',type:'Access point',label:'AP3',...at(17,10)}];d.links=[];
+ const before=JSON.stringify(d),proposal=M.suggestChannels(p,d,[5180,5220],20);
+ assert.ok(proposal.after<proposal.before);assert.ok(proposal.assignments.every(a=>[5180,5220].includes(a.frequency)));assert.equal(JSON.stringify(d),before);assert.equal(JSON.stringify(M.suggestChannels(p,d,[5180,5220],20)),JSON.stringify(proposal));
+ assert.throws(()=>M.suggestChannels(p,d,[5180,5180],20),/unique/);assert.throws(()=>M.suggestChannels(p,d,[9000],20),/eligible/);d.nodes[0].label='AP ×3';assert.throws(()=>M.suggestChannels(p,d,[5180],20),/grouped/);
+});
+test('AP placement suggests bounded individual positions, retains count and does not mutate the floor',()=>{
+ const {p,d,at,mark,f}=engineeringFixture({routing:false,heatmap:true});
+ d.nodes=[{id:'a',type:'Access point',label:'AP1',...at(3,10)},{id:'b',type:'Access point',label:'AP2',...at(4,10)}];d.links=[];
+ d.shapes.push(mark('ob','Obstacle',8,8,12,12));const original=JSON.stringify(d),proposal=M.suggestApPlacement(p,d);
+ assert.equal(proposal.assignments.length,2);assert.equal(new Set(proposal.assignments.map(n=>n.x+':'+n.y)).size,2);assert.ok(proposal.assignments.every(n=>n.x>=f.x&&n.x<=f.x+f.w&&n.y>=f.y&&n.y<=f.y+f.h));assert.equal(JSON.stringify(d),original);
+ assert.ok(proposal.after>=0&&proposal.after<=100);assert.ok(proposal.assignments.every(n=>!(n.metres.x>=8&&n.metres.x<=12&&n.metres.y>=8&&n.metres.y<=12)));
 });
