@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { JSDOM } from 'jsdom';
+const source=name=>fs.readFileSync(new URL('../assets/store/'+name,import.meta.url),'utf8');
+function workspace(mode='network'){
+ const dom=new JSDOM('<section id="solution-workspace"></section>',{url:'https://example.test/#solution-'+mode,runScripts:'outside-only'});
+ const w=dom.window,doc=w.document,downloads=[];
+ const ctx=new Proxy({measureText:s=>({width:s.length*6})},{get:(o,k)=>k in o?o[k]:()=>{}});
+ w.HTMLCanvasElement.prototype.getContext=()=>ctx;
+ w.HTMLElement.prototype.scrollIntoView=()=>{};
+ w.confirm=()=>true;w.TextEncoder=TextEncoder;
+ w.eval(source('solution-engine.js'));w.eval(source('solution-export.js'));
+ w.SriRangaPlanExport={...w.SriRangaPlanExport,exportFile:(format,plan,drawings,notes)=>downloads.push({format,plan,drawings:JSON.parse(JSON.stringify(drawings)),notes})};
+ w.eval(source('solution-workspace.js'));
+ const $=s=>doc.querySelector(s),click=s=>$(s).click(),set=(s,value)=>{const el=$(s);el.value=value;el.dispatchEvent(new w.Event('input',{bubbles:true}));el.dispatchEvent(new w.Event('change',{bubbles:true}));};
+ const submit=s=>$(s).dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+ const visible=()=>[...doc.querySelectorAll('[data-sp-panel]')].filter(p=>!p.hidden).map(p=>p.dataset.spPanel);
+ return {dom,w,doc,$,click,set,submit,visible,downloads};
+}
+
+test('wizard locks steps until validated; one panel at a time; edits relock and block exports',()=>{
+ const a=workspace();const {$,click,set,submit,visible,doc}=a;
+ try{
+  assert.deepEqual(visible(),['0']);assert.equal($('#sp-tab-1').disabled,true);assert.equal(doc.querySelector('.sp-mode-nav'),null);
+  assert.equal(doc.querySelectorAll('[data-sp-section]:not([hidden])').length,1);
+  click('[data-sp-category="firewall"]');assert.equal($('[data-sp-section="firewall"]').hidden,false);
+  set('[name="users"]','0');submit('#sp-form');assert.deepEqual(visible(),['0']);assert.equal($('[data-sp-section="site"]').hidden,false);
+  set('[name="users"]','40');submit('#sp-form');assert.deepEqual(visible(),['1']);assert.equal($('#sp-tab-2').disabled,true);
+  click('#sp-to-design');assert.deepEqual(visible(),['2']);assert.equal($('#sp-tab-3').disabled,true);
+  click('#sp-to-export');assert.deepEqual(visible(),['3']);click('#sp-pdf');assert.equal(a.downloads.length,1);
+  click('#sp-tab-0');set('[name="users"]','41');assert.equal($('#sp-tab-3').disabled,true);click('#sp-pdf');assert.equal(a.downloads.length,1);
+  submit('#sp-form');assert.deepEqual(visible(),['1']);assert.equal($('#sp-tab-2').disabled,true);
+ }finally{a.dom.window.close();}
+});
+
+test('icons, shape drawing, label edits, undo and redo persist independently of design view and step',()=>{
+ const a=workspace('enterprise');const {$,click,set,submit,visible}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('#sp-editor-toggle');
+  click('[data-sp-add="Router"]');set('#sp-edit-item [name="label"]','Custom router');submit('#sp-edit-item');
+  click('#sp-undo');click('#sp-redo');
+  click('[data-sp-view="visual"]');click('[data-sp-side="components"]');submit('#sp-add-shape');
+  set('#sp-edit-item [name="label"]','New zone');submit('#sp-edit-item');
+  click('#sp-to-export');assert.deepEqual(visible(),['3']);click('#sp-json');
+  const d=a.downloads[0].drawings;assert.ok(d.logical.nodes.some(n=>n.label==='Custom router'));assert.ok(d.visual.shapes.some(n=>n.label==='New zone'));
+  assert.doesNotThrow(()=>a.w.SriRangaPlanner.validateDiagrams(d));
+  click('#sp-back-design');click('[data-sp-view="logical"]');click('[data-sp-side="inspector"]');
+  const node=d.logical.nodes.find(n=>n.label==='Custom router');set('#sp-object',node.id);click('#sp-delete');click('#sp-undo');
+  click('#sp-to-export');click('#sp-json');assert.ok(a.downloads[1].drawings.logical.nodes.some(n=>n.label==='Custom router'));
+ }finally{a.dom.window.close();}
+});
