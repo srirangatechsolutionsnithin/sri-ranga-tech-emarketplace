@@ -141,7 +141,9 @@
     actions.push('Review: obtain site-specific design, compatible OEM datasheets, itemised BOM, licence and lead-time validation, and customer approval before RFQ.');
     return {mode,r,metrics,bom,assumptions,risks,actions,security,counts:{aps,apFloor,switches,swFloor,portsFloor,cameraFloor},disclaimer};
   }
-  const nodeTypes=['Internet','Firewall','Switch','Access point','Client zone','Server','Backup','Camera','Recorder','Rack','Room','Other'];
+  const nodeTypes=['Internet','Firewall','Switch','Access point','Client zone','Server','Backup','Camera','Recorder','Rack','Room','Other','Router','Cloud','UPS','Desktop','Laptop','Printer','Phone','Storage','Sensor','Patch panel'];
+  const shapeTypes=['Rectangle','Wall','Line','Text'];
+  const linkStyles=['Cable','Fibre','Wireless','VPN'];
   const diagramNames={logical:'Logical network and security',physical:'Physical infrastructure',visual:'Illustrative floor layout'};
   function diagrams(p){
     const {r,counts:c}=p, g=groupMap[p.mode], n=(id,type,label,x,y)=>({id,type,label,x,y}), l=(from,to,label='')=>({from,to,label});
@@ -150,22 +152,46 @@
     if(g.includes('wireless')&&c.aps)segments.push(['ap','Access point',c.aps+' APs/site']);
     if(g.includes('server'))segments.push(['server','Server','Server / backup VLAN']);
     if(g.includes('cctv')&&r.cameras)segments.push(['cctv','Camera','CCTV VLAN / NVR']);
-    segments.forEach(([id,type,label],i)=>{logical.nodes.push(n(id,type,label,90+i*(820/(segments.length-1)),405));logical.links.push(l('core',id,'VLAN'));});
-    if(r.sites>1){logical.nodes.push(n('branch','Other',(r.sites-1)+' other site(s)',155,165));logical.links.push(l('fw','branch','VPN / SD-WAN'));}
+    segments.forEach(([id,type,label],i)=>{logical.nodes.push(n(id,type,label,90+i*(820/(segments.length-1)),405));logical.links.push(l('core',id));});
+    if(r.sites>1){logical.nodes.push(n('branch','Cloud',(r.sites-1)+' other site(s)',155,165));logical.links.push(l('fw','branch','VPN / SD-WAN'));}
     if(g.includes('server')){logical.nodes.push(n('backup','Backup','Protected backup',logical.nodes.find(x=>x.id==='server').x,525));logical.links.push(l('server','backup','Restricted'));}
     if(g.includes('cctv')&&r.cameras){logical.nodes.push(n('recorder','Recorder','NVR / VMS',logical.nodes.find(x=>x.id==='cctv').x,525));logical.links.push(l('cctv','recorder','Recording'));}
-    const physical={nodes:[n('edge','Firewall',r.ha?'2 firewalls / HA':'Firewall',500,80),n('rack','Rack','Main rack / UPS',500,180),n('floor','Switch',c.swFloor+' access switch(es)/floor',500,290),n('outlets','Client zone',c.portsFloor+' links/floor',145,400),n('uplink','Other',r.floors+' floor(s) / site',855,400)],links:[l('edge','rack'),l('rack','floor','Backbone'),l('floor','outlets','Cat6 / fibre'),l('floor','uplink','Repeat per floor')]};
+    const physical={nodes:[n('edge','Firewall',r.ha?'2 firewalls / HA':'Firewall',500,80),n('rack','Rack','Main rack / UPS',500,180),n('floor','Switch',c.swFloor+' switches / floor',500,290),n('outlets','Client zone',c.portsFloor+' links/floor',145,400),n('uplink','Patch panel',r.floors+' floors / site',855,400)],links:[l('edge','rack'),l('rack','floor','Backbone'),l('floor','outlets','Cat6 / fibre'),l('floor','uplink','Repeat per floor')]};
     if(c.apFloor){physical.nodes.push(n('ap','Access point',c.apFloor+' APs/floor',340,480));physical.links.push(l('floor','ap','PoE'));}
-    if(r.cameras&&g.includes('cctv')){physical.nodes.push(n('cam','Camera','Up to '+c.cameraFloor+' cameras/floor',660,480));physical.links.push(l('floor','cam','PoE'));}
+    if(r.cameras&&g.includes('cctv')){physical.nodes.push(n('cam','Camera',c.cameraFloor+' cameras / floor',660,480));physical.links.push(l('floor','cam','PoE'));}
     if(g.includes('server')){physical.nodes.push(n('srv','Server','Compute + storage',160,180));physical.links.push(l('rack','srv'));}
     const rooms=r.rooms.split(/[,;\n]/).map(x=>x.trim()).filter(Boolean).slice(0,12);
-    const visual={nodes:[],links:[]};
-    (rooms.length?rooms:['Work area']).forEach((label,i,arr)=>{const cols=Math.min(4,arr.length),rows=Math.ceil(arr.length/cols);visual.nodes.push(n('room'+i,'Room',label.slice(0,70),145+(i%cols)*710/Math.max(cols-1,1),130+Math.floor(i/cols)*330/Math.max(rows-1,1)));});
-    visual.nodes.push(n('rack','Rack','Suggested rack',500,405));
-    if(c.apFloor){const count=Math.min(c.apFloor,12);for(let i=0;i<count;i++){visual.nodes.push(n('ap'+i,'Access point','AP '+(i+1)+(i===count-1&&c.apFloor>count?' (group)':''),180+(i%6)*128,236+Math.floor(i/6)*105));visual.links.push(l('rack','ap'+i));}}
-    if(r.cameras&&g.includes('cctv')){const count=Math.min(c.cameraFloor,8);for(let i=0;i<count;i++){visual.nodes.push(n('cam'+i,'Camera','Cam '+(i+1)+(i===count-1&&c.cameraFloor>count?' (group)':''),135+i*730/Math.max(count-1,1),i%2?65:525));visual.links.push(l('rack','cam'+i));}}
-    if(g.includes('server')){visual.nodes.push(n('server','Server','Server / storage',260,410));visual.links.push(l('rack','server'));}
-    if(g.includes('firewall')){visual.nodes.push(n('fw','Firewall','Firewall',740,410));visual.links.push(l('rack','fw'));}
+    const visual={nodes:[],links:[],shapes:[]};
+    // Illustrative zones, not inferred walls. Use a generous central corridor and
+    // allocate markers in available slots rather than stacking boxes on room labels.
+    const names=rooms.length?rooms:['Work area'], cols=names.length<=3?names.length:Math.min(4,Math.ceil(Math.sqrt(names.length))), rows=Math.ceil(names.length/cols);
+    const gap=20, cellH=(466-(rows-1)*gap)/rows;
+    const slots=[];
+    names.forEach((label,i)=>{
+      const row=Math.floor(i/cols),columns=Math.min(cols,names.length-row*cols),cellW=(900-(columns-1)*gap)/columns;
+      const x=50+(i%cols)*(cellW+gap),y=65+row*(cellH+gap);
+      visual.shapes.push({id:'room'+i,type:'Rectangle',label:label.slice(0,70),x1:Math.round(x),y1:Math.round(y),x2:Math.round(x+cellW),y2:Math.round(y+cellH)});
+      const nx=Math.max(1,Math.floor(cellW/92)),ny=Math.max(1,Math.floor((cellH-24)/65));
+      for(let j=0;j<ny;j++)for(let k=0;k<nx;k++)slots.push({x:x+(k+.5)*cellW/nx,y:y+24+(j+.5)*(cellH-24)/ny,room:i});
+    });
+    // Spread equipment across zones as a concept only. Very dense plans use
+    // grouped AP/camera symbols; the BOM remains the authoritative sizing.
+    const groups=names.map((_,i)=>slots.filter(x=>x.room===i));
+    const itRoom=names.findIndex(label=>/\b(it|rack|server|equipment|network)\b/i.test(label)), reserved=groups[itRoom>=0?itRoom:0].splice(0,1+Number(g.includes('firewall'))+Number(g.includes('server')));
+    const ordered=[...reserved];for(let row=0;row<Math.max(...groups.map(g=>g.length));row++)for(const group of groups)if(group[row])ordered.push(group[row]);
+    const devices=[['rack','Rack','IT rack']];
+    if(g.includes('firewall'))devices.push(['fw','Firewall','Firewall']);
+    if(g.includes('server'))devices.push(['server','Server','Server']);
+    const available=Math.max(2,ordered.length-devices.length), apCount=c.apFloor?Math.min(c.apFloor,12,Math.max(1,Math.floor(available*(r.cameras&&g.includes('cctv')?.6:1)))):0;
+    const camCount=r.cameras&&g.includes('cctv')?Math.min(c.cameraFloor,8,Math.max(1,available-apCount)):0;
+    for(let i=0;i<apCount;i++)devices.push(['ap'+i,'Access point',i===apCount-1&&c.apFloor>apCount?'AP ×'+(c.apFloor-apCount+1):'AP '+(i+1)]);
+    for(let i=0;i<camCount;i++)devices.push(['cam'+i,'Camera',i===camCount-1&&c.cameraFloor>camCount?'Cam ×'+(c.cameraFloor-camCount+1):'Cam '+(i+1)]);
+    devices.forEach(([id,type,label],i)=>{
+      // For 12 very small zones, one marker per zone is still sufficient.
+      const pos=ordered[i]||{x:110+(i%9)*95,y:Math.min(545,380+Math.floor(i/9)*65)};
+      visual.nodes.push(n(id,type,label,Math.round(Math.max(85,Math.min(915,pos.x))),Math.round(Math.max(45,Math.min(555,pos.y)))));
+      if(i)visual.links.push(l('rack',id));
+    });
     return {logical,physical,visual};
   }
   const idOK=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,40}$/.test(v);
@@ -181,8 +207,15 @@
       });
       const seen=new Set();
       const links=d.links.map(v=>{if(!v||!ids.has(v.from)||!ids.has(v.to)||v.from===v.to||typeof v.label!=='string'||v.label.length>40)throw Error('Invalid diagram connection.');
-        const k=[v.from,v.to].sort().join(':');if(seen.has(k))throw Error('Duplicate connection.');seen.add(k);return {from:v.from,to:v.to,label:v.label};});
-      result[key]={nodes,links};
+        const k=[v.from,v.to].sort().join(':');if(seen.has(k))throw Error('Duplicate connection.');seen.add(k);if(v.style!==undefined&&!linkStyles.includes(v.style))throw Error('Invalid connection style.');return {from:v.from,to:v.to,label:v.label,...(v.style?{style:v.style}:{})};});
+      const shapes=d.shapes===undefined?undefined:d.shapes;
+      if(shapes!==undefined&&(!Array.isArray(shapes)||shapes.length>100))throw Error('Invalid drawing size.');
+      const marks=shapes?.map(v=>{
+        if(!v||!idOK(v.id)||ids.has(v.id)||!shapeTypes.includes(v.type)||typeof v.label!=='string'||v.label.length>70||
+          !['x1','x2','y1','y2'].every(k=>typeof v[k]==='number'&&Number.isFinite(v[k])&&v[k]>=(k[0]==='x'?10:35)&&v[k]<=(k[0]==='x'?990:580)))throw Error('Invalid drawing shape.');
+        ids.add(v.id);return {id:v.id,type:v.type,label:v.label,x1:v.x1,y1:v.y1,x2:v.x2,y2:v.y2};
+      });
+      result[key]={nodes,links,...(marks?{shapes:marks}:{})};
     }
     return result;
   }
@@ -193,5 +226,5 @@
     // Deliberately omit uploaded files: private blueprint must be selected again, not trusted from JSON.
     return {plan,drawings,notes};
   }
-  root.SriRangaPlanner=Object.freeze({modes,fields,groups,groupMap,defaults,normalize,calculate,diagrams,validateDiagrams,importProject,nodeTypes,diagramNames,disclaimer});
+  root.SriRangaPlanner=Object.freeze({modes,fields,groups,groupMap,defaults,normalize,calculate,diagrams,validateDiagrams,importProject,nodeTypes,shapeTypes,linkStyles,diagramNames,disclaimer});
 })(globalThis);
