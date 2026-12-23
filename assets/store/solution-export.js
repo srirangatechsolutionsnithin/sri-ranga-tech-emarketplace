@@ -51,24 +51,36 @@
     }
     ctx.restore();
   }
+  const iconCache=new WeakMap();
+  function customIcon(ctx,asset,x,y,size){
+    if(!asset)return false;
+    let c=iconCache.get(asset);if(!c){c=document.createElement('canvas');c.width=c.height=M.iconSide;const g=c.getContext('2d'),image=g.createImageData(c.width,c.height);image.data.set(bytesFromURL(','+asset.pixels));g.putImageData(image,0,0);iconCache.set(asset,c);}
+    ctx.drawImage(c,x-size/2,y-size/2,size,size);return true;
+  }
   const nodeBounds=(key,n)=>key==='visual'?{w:n.type==='Room'?130:86,h:n.type==='Room'?56:54}:{w:146,h:72};
   function diagram(canvas,key,drawing,plan,blueprint,selected,options={}){
     const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas is unavailable.');
-    const W=1000,H=600;canvas.width=W;canvas.height=H;
+    const W=1000,H=600,res=options.resolution===2?2:1;canvas.width=W*res;canvas.height=H*res;ctx.scale(res,res);
     ctx.fillStyle='#fffdf8';ctx.fillRect(0,0,W,H);
     if(key==='visual'){
-      if(blueprint){const scale=Math.min(960/blueprint.width,540/blueprint.height),w=blueprint.width*scale,h=blueprint.height*scale;ctx.globalAlpha=.66;ctx.drawImage(blueprint,(W-w)/2,(H-h)/2,w,h);ctx.globalAlpha=1;}
-      else {ctx.strokeStyle='#a99564';ctx.lineWidth=2;ctx.strokeRect(30,44,940,512);}
+      const f=drawing.scaled?M.floorGeometry(plan):{x:30,y:44,w:940,h:512};
+      if(blueprint){const scale=Math.min(f.w/blueprint.width,f.h/blueprint.height),w=blueprint.width*scale,h=blueprint.height*scale;ctx.globalAlpha=.66;ctx.drawImage(blueprint,f.x+(f.w-w)/2,f.y+(f.h-h)/2,w,h);ctx.globalAlpha=1;}
+      ctx.strokeStyle='#a99564';ctx.lineWidth=2;ctx.strokeRect(f.x,f.y,f.w,f.h);
+      if(drawing.scaled){ctx.font='bold 12px Arial';ctx.fillStyle=C.ink;ctx.textAlign='center';ctx.fillText(f.width+' m × '+Number(f.depth.toFixed(2))+' m',500,Math.max(35,f.y-7));ctx.textAlign='left';}
     }
     // Draw zones and drawing annotations behind the cables and device symbols.
     const marks=[...(drawing.shapes||[]),...(options.preview?[options.preview]:[])];
     for(const sh of marks){
       const x=Math.min(sh.x1,sh.x2),y=Math.min(sh.y1,sh.y2),w=Math.abs(sh.x2-sh.x1),h=Math.abs(sh.y2-sh.y1);
       ctx.strokeStyle=selected===sh.id?'#CC8700':'#8B7751';ctx.fillStyle=selected===sh.id?'rgba(233,184,47,.15)':'rgba(240,233,211,.36)';ctx.lineWidth=selected===sh.id?3:1.5;
-      if(sh.type==='Rectangle'){ctx.fillRect(x,y,w,h);ctx.strokeRect(x,y,w,h);}
+      const rect=sh.type==='Rectangle'||sh.type==='Room',scaled=key==='visual'&&drawing.scaled;
+      if(rect){ctx.fillRect(x,y,w,h);ctx.strokeRect(x,y,w,h);if(sh.type==='Room'){ctx.lineWidth=2.5;ctx.strokeRect(x,y,w,h);}}
+      if(sh.type==='Door'||sh.type==='Window'){const dx=sh.x2-sh.x1,dy=sh.y2-sh.y1,len=Math.hypot(dx,dy);if(len>0){ctx.save();ctx.translate(sh.x1,sh.y1);ctx.rotate(Math.atan2(dy,dx));ctx.strokeStyle=sh.type==='Door'?'#947043':'#487b97';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(len,0);if(sh.type==='Door'){ctx.moveTo(len,0);ctx.arc(0,0,len,0,-Math.PI/2,true);ctx.lineTo(0,0);}else{ctx.moveTo(0,4);ctx.lineTo(len,4);ctx.moveTo(0,-4);ctx.lineTo(len,-4);}ctx.stroke();ctx.restore();}}
+      if(sh.type==='Dimension'){const dx=sh.x2-sh.x1,dy=sh.y2-sh.y1,len=Math.hypot(dx,dy);if(len){ctx.save();ctx.translate(sh.x1,sh.y1);ctx.rotate(Math.atan2(dy,dx));ctx.beginPath();ctx.moveTo(0,-6);ctx.lineTo(0,6);ctx.moveTo(0,0);ctx.lineTo(len,0);ctx.moveTo(len,-6);ctx.lineTo(len,6);ctx.stroke();ctx.restore();}if(scaled){ctx.fillStyle=C.ink;ctx.font='bold 12px Arial';ctx.textAlign='center';ctx.fillText((len/M.floorGeometry(plan).scale).toFixed(2)+' m',(sh.x1+sh.x2)/2,(sh.y1+sh.y2)/2-7);ctx.textAlign='left';}}
+      if(rect&&scaled&&w>45&&h>35){const size=M.roomSize(plan,sh);ctx.font='11px Arial';ctx.fillStyle=C.muted;ctx.fillText((sh.type==='Rectangle'?'≈ ':'')+size.width.toFixed(2)+' × '+size.depth.toFixed(2)+' m',x+7,y+30,Math.max(12,w-14));}
       if(sh.type==='Line'||sh.type==='Wall'){ctx.lineWidth=sh.type==='Wall'?5:2;ctx.beginPath();ctx.moveTo(sh.x1,sh.y1);ctx.lineTo(sh.x2,sh.y2);ctx.stroke();}
-      if(sh.label){ctx.font='bold 12px Arial';ctx.fillStyle=C.ink;ctx.textAlign='left';const limit=sh.type==='Rectangle'?Math.max(16,w-14):210;
-        const tx=sh.type==='Rectangle'?x+7:Math.max(10,Math.min(780,x+4)),ty=sh.type==='Rectangle'?y+16:Math.min(575,y-5);
+      if(sh.label){ctx.font='bold 12px Arial';ctx.fillStyle=C.ink;ctx.textAlign='left';const limit=rect?Math.max(16,w-14):210;
+        const tx=rect?x+7:Math.max(10,Math.min(780,x+4)),ty=rect?y+16:Math.min(575,y-5);
         ctx.fillText(wrap(ctx,sh.label,limit)[0],tx,Math.max(38,ty),limit);}
     }
     if(options.grid){ctx.fillStyle='rgba(106,91,63,.28)';for(let x=20;x<W;x+=20)for(let y=40;y<H;y+=20){ctx.beginPath();ctx.arc(x,y,1,0,Math.PI*2);ctx.fill();}}
@@ -89,19 +101,21 @@
     for(const n of drawing.nodes){
       const {w,h}=nodeBounds(key,n),x=n.x-w/2,y=n.y-h/2,active=selected===n.id,color=symbolColor(n.type);
       ctx.fillStyle=n.type==='Room'?'#F6EBCB':'#FFFFFF';ctx.strokeStyle=active?'#CC8700':'#CBB989';ctx.lineWidth=active?3:1.4;
-      ctx.beginPath();ctx.roundRect(x,y,w,h,8);ctx.fill();ctx.stroke();
+      if(options.glass){const grad=ctx.createLinearGradient(x,y,x+w,y+h);grad.addColorStop(0,'rgba(255,255,255,.91)');grad.addColorStop(.5,'rgba(255,252,237,.55)');grad.addColorStop(1,'rgba(241,226,181,.62)');ctx.fillStyle=grad;ctx.shadowColor=active?'rgba(216,147,17,.65)':'rgba(177,138,43,.40)';ctx.shadowBlur=active?15:9;}
+      ctx.beginPath();ctx.roundRect(x,y,w,h,8);ctx.fill();ctx.stroke();ctx.shadowBlur=0;
+      const asset=(drawing.icons||[]).find(a=>a.id===n.iconId),drawIcon=(ix,iy,size)=>{if(!customIcon(ctx,asset,ix,iy,size))icon(ctx,n.type,ix,iy,size,color);};
       if(key==='visual'){
-        icon(ctx,n.type,n.x,y+15,23,color);ctx.textAlign='center';ctx.fillStyle=C.ink;ctx.font='bold 11px Arial';
+        drawIcon(n.x,y+15,23);ctx.textAlign='center';ctx.fillStyle=C.ink;ctx.font='bold 11px Arial';
         wrap(ctx,n.label,w-8).slice(0,2).forEach((l,i)=>ctx.fillText(l,n.x,y+34+i*12,w-8));
       }else{
-        ctx.fillStyle=color;ctx.globalAlpha=.09;ctx.beginPath();ctx.roundRect(x+7,y+13,39,46,6);ctx.fill();ctx.globalAlpha=1;icon(ctx,n.type,x+26.5,y+h/2,31,color);
-        ctx.textAlign='left';ctx.fillStyle=color;ctx.font='bold 10px Arial';ctx.fillText(n.type.toUpperCase(),x+53,y+18,w-61);
+        ctx.fillStyle=color;ctx.globalAlpha=.09;ctx.beginPath();ctx.roundRect(x+7,y+13,39,46,6);ctx.fill();ctx.globalAlpha=1;drawIcon(x+26.5,y+h/2,31);
+        ctx.textAlign='left';ctx.fillStyle=color;ctx.font='bold 10px Arial';ctx.fillText((asset?'CUSTOM ICON':n.type.toUpperCase()),x+53,y+18,w-61);
         ctx.font='bold 12px Arial';ctx.fillStyle=C.ink;const lines=wrap(ctx,n.label,w-61);lines.slice(0,3).forEach((l,i)=>ctx.fillText(i===2&&lines.length>3?l.slice(0,-1)+'…':l,x+53,y+34+i*13,w-61));
       }
       ctx.textAlign='left';
     }
     ctx.fillStyle=C.muted;ctx.font='12px Arial';
-    ctx.fillText(key==='visual'?(blueprint?'Reference blueprint · manual device positions · not calibrated':'Illustrative zones · indicative placement · not to scale'):key==='logical'?'Logical topology · representative site':'Physical inventory and connectivity · representative site',20,20);
+    ctx.fillText(key==='visual'?(blueprint?'Reference image not calibrated · manual placement':drawing.scaled?'Scaled geometry from supplied envelope · verify measurements':'Illustrative zones · indicative placement · not to scale'):key==='logical'?'Logical topology · representative site':'Physical inventory and connectivity · representative site',20,20);
     ctx.textAlign='right';ctx.fillText('Sri Ranga Tech Solutions · preliminary',980,20);ctx.textAlign='left';
   }
   function report(plan,drawings,notes){
@@ -116,7 +130,7 @@
       ['Validation and open risks',plan.risks.map((x,i)=>[String(i+1),x])],
       ['Deployment and acceptance plan',plan.actions.map((x,i)=>[String(i+1),x])],
       ['Customer / engineer notes',[['Notes',notes||'No additional notes.']]],
-      ['Diagram schedules',Object.entries(drawings).flatMap(([key,d])=>d.nodes.map(n=>[M.diagramNames[key]+' / '+n.type,n.label+' (X '+Math.round(n.x)+', Y '+Math.round(n.y)+')']).concat(d.links.map(l=>[M.diagramNames[key]+' / connection',d.nodes.find(n=>n.id===l.from).label+' ↔ '+d.nodes.find(n=>n.id===l.to).label+(l.label?' — '+l.label:'')+(l.style?' ('+l.style+')':'')])).concat((d.shapes||[]).map(sh=>[M.diagramNames[key]+' / '+sh.type,sh.label||'Drawing annotation'])))],
+      ['Diagram schedules',Object.entries(drawings).flatMap(([key,d])=>d.nodes.map(n=>[M.diagramNames[key]+' / '+n.type,n.label+' (X '+Math.round(n.x)+', Y '+Math.round(n.y)+')'+(n.iconId?' — custom icon: '+(d.icons||[]).find(a=>a.id===n.iconId)?.name:'')]).concat(d.links.map(l=>[M.diagramNames[key]+' / connection',d.nodes.find(n=>n.id===l.from).label+' ↔ '+d.nodes.find(n=>n.id===l.to).label+(l.label?' — '+l.label:'')+(l.style?' ('+l.style+')':'')])).concat((d.shapes||[]).map(sh=>[M.diagramNames[key]+' / '+sh.type,(sh.label||'Drawing annotation')+(key==='visual'&&d.scaled&&['Room','Rectangle'].includes(sh.type)?' — '+(sh.type==='Rectangle'?'estimated ':'')+M.roomSize(plan,sh).width.toFixed(2)+' × '+M.roomSize(plan,sh).depth.toFixed(2)+' m':key==='visual'&&d.scaled&&sh.type==='Dimension'?' — '+(Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)/M.floorGeometry(plan).scale).toFixed(2)+' m':'')])))],
     ];
     return {title:M.modes[plan.mode][0],date:new Date().toLocaleDateString('en-IN'),rows,disclaimer:plan.disclaimer};
   }
@@ -217,5 +231,5 @@
     else if(format==='html')download(new Blob([htmlDoc(rep,images,logo)],{type:'text/html;charset=utf-8'}),filename+'.html');
     else throw Error('Unknown document format.');
   }
-  root.SriRangaPlanExport=Object.freeze({diagram,icon,nodeBounds,report,exportFile,pdfBytes,docx,htmlDoc});
+  root.SriRangaPlanExport=Object.freeze({diagram,icon,customIcon,nodeBounds,report,exportFile,pdfBytes,docx,htmlDoc});
 })(globalThis);

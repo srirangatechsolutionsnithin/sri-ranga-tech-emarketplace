@@ -7,9 +7,9 @@
   const $=s=>host.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const button=(id,label,primary=false)=>'<button type="button" class="btn '+(primary?'':'o')+'" id="'+id+'">'+label+'</button>';
   const modeFromHash=()=>{const key=location.hash.slice(10);return location.hash.startsWith('#solution-')&&Object.hasOwn(M.modes,key)?key:null;};
-  const projects=new Map();let current=null,version=0,drag=null,loadToken=0;
+  const projects=new Map();let current=null,version=0,drag=null,loadToken=0,iconToken=0,resizeObserver=null,scene=null,paletteDrag=null;
   const steps=['Requirements','Analysis','Design','Export & review'];
-  const makeState=(mode,extra={})=>({mode,values:M.defaults(mode),plan:null,drawings:null,notes:'',key:'logical',selected:null,blueprint:null,blueprintName:'',dirty:false,edited:false,step:0,unlocked:0,group:'site',editorOpen:false,tool:'Select',side:'components',zoom:'fit',history:{},...extra});
+  const makeState=(mode,extra={})=>({mode,values:M.defaults(mode),plan:null,drawings:null,notes:'',key:'logical',selected:null,blueprint:null,blueprintName:'',dirty:false,edited:false,step:0,unlocked:0,group:'site',editorOpen:false,tool:'Select',side:'components',camera:{zoom:1,cx:500,cy:300},palettePage:0,paletteKind:'built-in',history:{},...extra});
   const state=mode=>{if(!projects.has(mode))projects.set(mode,makeState(mode));return projects.get(mode);};
   const status=message=>{const el=$('#sp-status');if(el)el.textContent=message;if(typeof toast==='function')toast(message);};
   const input=(f,v)=>{const [key,label,min,max,step]=f; if(key==='ha')return '<label><span>Firewall availability</span><select name="ha"><option value="0"'+(!Number(v)?' selected':'')+'>Single appliance</option><option value="1"'+(Number(v)?' selected':'')+'>High availability pair</option></select></label>';return '<label><span>'+esc(label)+'</span><input required name="'+key+'" type="number" min="'+min+'" max="'+max+'" step="'+step+'" value="'+esc(v)+'"></label>';};
@@ -28,7 +28,7 @@
   }
   function setStep(n,focus=true){
     const s=current;if(!s||n<0||n>s.unlocked||n>3)return;
-    s.step=n;drag=null;
+    if(drag?.before&&s.drawings)s.drawings[s.key]=drag.before;s.step=n;drag=null;
     host.querySelectorAll('[data-sp-step]').forEach(b=>{
       const i=+b.dataset.spStep,blocked=i>s.unlocked;
       b.disabled=blocked;b.setAttribute('aria-disabled',String(blocked));b.setAttribute('aria-selected',String(i===n));b.tabIndex=i===n?0:-1;b.classList.toggle('done',i<n&&i<=s.unlocked);
@@ -40,15 +40,15 @@
   }
   function advance(n){const s=current;if(!s.plan||s.dirty)return;s.unlocked=Math.max(s.unlocked,n);setStep(n);}
   function renderRoute(){
-    const mode=modeFromHash();if(!mode){current=null;drag=null;++loadToken;return;}
+    const mode=modeFromHash();if(!mode){current=null;drag=null;++loadToken;++iconToken;resizeObserver?.disconnect();return;}
     if(current&&current.mode===mode)return;
-    current=state(mode);drag=null;++loadToken;
+    current=state(mode);drag=null;++loadToken;++iconToken;resizeObserver?.disconnect();
     const s=current;
-    host.innerHTML='<div class="pg-hd sp-heading"><div><p class="kicker">Solution planning workspace</p><h2 tabindex="-1" id="sp-title">'+esc(M.modes[mode][0])+'</h2></div><p class="lead">'+esc(M.modes[mode][1])+'. Build and review a preliminary design before requesting a quote.</p></div><div class="sp-topbar"><p id="sp-progress" class="sp-progress"></p><label class="sp-import-button btn o s">Open saved project<input id="sp-import" type="file" accept=".json,application/json" aria-label="Open saved project (.json)"></label><details class="sp-privacy"><summary>Project privacy</summary><p>Requirements and blueprints remain in memory until you choose an export or handoff. Download your project before refreshing. Blueprint backgrounds are excluded from JSON.</p></details></div><div class="subtabs sp-steps" id="sp-steps" role="tablist" aria-label="Solution planning steps">'+steps.map((label,i)=>'<button type="button" role="tab" data-sp-step="'+i+'" id="sp-tab-'+i+'" aria-controls="sp-panel-'+i+'"><span class="st-n">'+(i+1)+'</span><span>'+label+'</span></button>').join('')+'</div><p id="sp-status" class="sp-status" role="status" aria-live="polite"></p><section role="tabpanel" aria-labelledby="sp-tab-0" id="sp-panel-0" data-sp-panel="0" class="card sp-requirements">'+requirementForm(s)+'</section><section role="tabpanel" aria-labelledby="sp-tab-1" id="sp-panel-1" data-sp-panel="1" class="card sp-preview" hidden><div id="sp-result"></div><div class="sp-step-footer">'+button('sp-back-requirements','Back to requirements')+button('sp-to-design','Continue to design',true)+'</div></section><section role="tabpanel" aria-labelledby="sp-tab-2" id="sp-panel-2" data-sp-panel="2" class="card sp-design" hidden><div id="sp-design"></div><div class="sp-step-footer">'+button('sp-back-analysis','Back to analysis')+button('sp-to-export','Continue to export',true)+'</div></section><section role="tabpanel" aria-labelledby="sp-tab-3" id="sp-panel-3" data-sp-panel="3" class="card sp-docs" hidden><div id="sp-docs"></div><div class="sp-step-footer">'+button('sp-back-design','Back to design')+'</div></section>';
+    host.innerHTML='<div class="pg-hd sp-heading"><div><p class="kicker">Solution planning workspace</p><h2 tabindex="-1" id="sp-title">'+esc(M.modes[mode][0])+'</h2></div><p class="lead">'+esc(M.modes[mode][1])+'. Build and review a preliminary design before requesting a quote.</p></div><div class="sp-topbar"><p id="sp-progress" class="sp-progress"></p><label class="sp-import-button btn o s">Open saved project<input id="sp-import" type="file" accept=".json,application/json" aria-label="Open saved project (.json)"></label><details class="sp-privacy"><summary>Project privacy</summary><p>Requirements, uploaded icons and blueprints stay in memory. Save the project before refreshing. JSON includes custom icon pixels, but excludes blueprint backgrounds.</p></details></div><div class="subtabs sp-steps" id="sp-steps" role="tablist" aria-label="Solution planning steps">'+steps.map((label,i)=>'<button type="button" role="tab" data-sp-step="'+i+'" id="sp-tab-'+i+'" aria-controls="sp-panel-'+i+'"><span class="st-n">'+(i+1)+'</span><span>'+label+'</span></button>').join('')+'</div><p id="sp-status" class="sp-status" role="status" aria-live="polite"></p><section role="tabpanel" aria-labelledby="sp-tab-0" id="sp-panel-0" data-sp-panel="0" class="card sp-requirements">'+requirementForm(s)+'</section><section role="tabpanel" aria-labelledby="sp-tab-1" id="sp-panel-1" data-sp-panel="1" class="card sp-preview" hidden><div id="sp-result"></div><div class="sp-step-footer">'+button('sp-back-requirements','Back to requirements')+button('sp-to-design','Continue to design',true)+'</div></section><section role="tabpanel" aria-labelledby="sp-tab-2" id="sp-panel-2" data-sp-panel="2" class="card sp-design" hidden><div id="sp-design"></div><div class="sp-step-footer">'+button('sp-back-analysis','Back to analysis')+button('sp-to-export','Continue to export',true)+'</div></section><section role="tabpanel" aria-labelledby="sp-tab-3" id="sp-panel-3" data-sp-panel="3" class="card sp-docs" hidden><div id="sp-docs"></div><div class="sp-step-footer">'+button('sp-back-design','Back to design')+'</div></section>';
     host.querySelectorAll('[data-sp-step]').forEach(b=>b.addEventListener('click',()=>setStep(+b.dataset.spStep)));
     $('#sp-steps').addEventListener('keydown',ev=>{
-      if(!['ArrowRight','ArrowLeft','Home','End'].includes(ev.key))return;ev.preventDefault();
-      const n=ev.key==='Home'?0:ev.key==='End'?s.unlocked:Math.max(0,Math.min(s.unlocked,s.step+(ev.key==='ArrowRight'?1:-1)));setStep(n);
+      if(!['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','Home','End'].includes(ev.key))return;ev.preventDefault();
+      const n=ev.key==='Home'?0:ev.key==='End'?s.unlocked:Math.max(0,Math.min(s.unlocked,s.step+(['ArrowRight','ArrowDown'].includes(ev.key)?1:-1)));setStep(n);
     });
     $('#sp-back-requirements').addEventListener('click',()=>setStep(0));
     $('#sp-to-design').addEventListener('click',()=>advance(2));
@@ -81,7 +81,7 @@
       if(s.plan&&!s.dirty){advance(1);return;}
       let p;try{p=M.calculate(s.mode,{...s.values,...Object.fromEntries(new FormData(f))});}catch(err){status(err.message);$('#sp-status').scrollIntoView?.({block:'nearest'});return;}
       if(s.edited&&!confirm('Generating a new suggestion replaces your edited diagrams. Continue?'))return;
-      s.plan=p;s.values={...p.r};s.drawings=M.diagrams(p);s.selected=null;s.dirty=false;s.edited=false;s.key='logical';s.history={};s.tool='Select';
+      s.plan=p;s.values={...p.r};s.drawings=M.diagrams(p);s.selected=null;s.dirty=false;s.edited=false;s.key='logical';s.history={};s.tool='Select';s.camera={zoom:1,cx:500,cy:300};s.palettePage=0;s.paletteKind='built-in';
       renderResult();renderDesign();advance(1);status('Suggested plan generated. Review the analysis before continuing to design.');
     });
     $('#sp-reset').addEventListener('click',()=>{
@@ -108,8 +108,8 @@
     const p=s.plan;
     el.innerHTML='<h3>Analysis and recommendations</h3><p><strong>'+esc(p.r.project||M.modes[s.mode][0])+'</strong> · '+p.r.users+' users/site · '+p.r.sites+' site(s)</p><p class="sp-warning" id="sp-stale"'+(s.dirty?'':' hidden')+'>Inputs changed. Generate again before exporting or sharing. The displayed results reflect the last generated values.</p><div class="sp-metrics">'+p.metrics.map(m=>'<div class="sp-metric"><span>'+esc(m.label)+'</span><strong>'+esc(m.value)+'</strong><small>'+esc(m.detail)+'</small></div>').join('')+'</div><h4>Indicative equipment schedule (all sites)</h4><div class="tw sp-table"><table><thead><tr><th scope="col">Component</th><th scope="col">Qty</th><th scope="col">Selection guidance</th></tr></thead><tbody>'+p.bom.map(b=>'<tr><td>'+esc(b.name)+'</td><td>'+esc(b.qty)+' '+esc(b.unit)+'</td><td>'+esc(b.spec)+'</td></tr>').join('')+'</tbody></table></div><details class="sp-group" open><summary>Assumptions and validation risks</summary>'+list([...p.assumptions,...p.risks])+'</details><details class="sp-group"><summary>Security architecture</summary>'+list(p.security)+'</details><details class="sp-group"><summary>Implementation and acceptance checklist</summary><ol class="sp-list">'+p.actions.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol></details><p class="note">'+esc(p.disclaimer)+'</p><a class="btn o" href="#products">Explore products (no automatic SKU selection)</a>';
   }
-  const tools=['Select','Pan','Connect','Rectangle','Wall','Line','Text'];
-  const hint={Pan:'Drag or swipe to pan a zoomed board.',Select:'Select and drag an icon or drawing. Use the inspector to edit its properties.',Connect:'Select a starting icon and then a second icon to create a connection.',Rectangle:'Drag to draw a room or zone rectangle.',Wall:'Drag to draw a wall segment.',Line:'Drag to draw a line or cable route.',Text:'Click to place a text annotation; rename it in the inspector.'};
+  const tools=['Select','Pan','Connect','Room','Rectangle','Wall','Door','Window','Dimension','Line','Text'];
+  const hint={Room:'Draw a room within the scaled floor, then enter exact metre dimensions in Properties.',Door:'Drag along the wall to draw a door and swing.',Window:'Drag along a wall to draw a window.',Dimension:'Drag between two points to measure distance on the scaled floor.',Pan:'Drag or swipe to pan a zoomed board.',Select:'Select and drag an icon or drawing. Use the inspector to edit its properties.',Connect:'Select a starting icon and then a second icon to create a connection.',Rectangle:'Drag to draw a room or zone rectangle.',Wall:'Drag to draw a wall segment.',Line:'Drag to draw a line or cable route.',Text:'Click to place a text annotation; rename it in the inspector.'};
   const copy=d=>JSON.parse(JSON.stringify(d));
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,Math.round(v)));
   const marks=d=>d.shapes||(d.shapes=[]);
@@ -117,47 +117,48 @@
   function remember(s,before){const h=hist(s);h.undo.push(before);if(h.undo.length>30)h.undo.shift();h.redo=[];s.edited=true;}
   function mutate(message,fn){const s=current,before=copy(s.drawings[s.key]);fn();remember(s,before);paintView();status(message);}
   function historyMove(direction){const s=current,h=hist(s),from=h[direction],to=h[direction==='undo'?'redo':'undo'];if(!from.length)return;to.push(copy(s.drawings[s.key]));s.drawings[s.key]=from.pop();s.edited=true;s.selected=null;s.linkIndex=-1;s.connectFrom=null;paintView();status(direction==='undo'?'Change undone.':'Change restored.');}
-  function freshId(d){let id;do{id='custom'+(++version);}while(d.nodes.some(x=>x.id===id)||(d.shapes||[]).some(x=>x.id===id));return id;}
+  function freshId(d){let id;do{id='custom'+(++version);}while(d.nodes.some(x=>x.id===id)||(d.shapes||[]).some(x=>x.id===id)||(d.icons||[]).some(x=>x.id===id));return id;}
   const getSelection=(s,d)=>d.nodes.find(n=>n.id===s.selected)||(d.shapes||[]).find(n=>n.id===s.selected);
-  function addComponent(type){
+  function addComponent(type,point=null,asset=null){
     const s=current,d=s.drawings[s.key];if(d.nodes.length>=80)return status('Limit: 80 components per diagram.');
     const {w,h}=E.nodeBounds(s.key,{type});let pos;
     for(let y=85;y<=545&&!pos;y+=h+12)for(let x=85;x<=915;x+=w+12)if(!d.nodes.some(n=>{const b=E.nodeBounds(s.key,n);return Math.abs(n.x-x)<(w+b.w)/2+6&&Math.abs(n.y-y)<(h+b.h)/2+6;})){pos={x,y};break;}
-    const id=freshId(d);mutate(type+' added.',()=>{d.nodes.push({id,type,label:type,...(pos||{x:500,y:300})});s.selected=id;s.side='inspector';s.tool='Select';});
+    const id=freshId(d);mutate((asset?.name||type)+' added.',()=>{d.nodes.push({id,type,label:asset?.name||type,...(point?{x:clamp(point.x,85,915),y:clamp(point.y,45,555)}:pos||{x:500,y:300}),...(asset?{iconId:asset.id}:{})});s.selected=id;if(!point)s.side='inspector';s.tool='Select';});
   }
   function newMark(type,x,y,x2,y2){
-    const s=current,d=s.drawings[s.key];
-    return {id:freshId(d),type,label:type==='Rectangle'?'New zone':type==='Text'?'New annotation':'',x1:clamp(x,10,990),y1:clamp(y,35,580),x2:clamp(x2,10,990),y2:clamp(y2,35,580)};
+    const s=current,d=s.drawings[s.key],f=type==='Room'&&s.key==='visual'&&d.scaled?M.floorGeometry(s.plan):null;
+    const limit=(v,axis)=>f?Math.max(f[axis],Math.min(f[axis]+f[axis==='x'?'w':'h'],v)):clamp(v,axis==='x'?10:35,axis==='x'?990:580);
+    return {id:freshId(d),type,label:type==='Rectangle'?'New zone':type==='Room'?'New room':type==='Text'?'New annotation':'',x1:limit(x,'x'),y1:limit(y,'y'),x2:limit(x2,'x'),y2:limit(y2,'y')};
   }
   const nearShape=(sh,p)=>{
     const x=Math.min(sh.x1,sh.x2),y=Math.min(sh.y1,sh.y2),r=Math.max(sh.x1,sh.x2),b=Math.max(sh.y1,sh.y2);
-    if(sh.type==='Rectangle')return p.x>=x-5&&p.x<=r+5&&p.y>=y-5&&p.y<=b+5;
+    if(['Rectangle','Room'].includes(sh.type))return p.x>=x-5&&p.x<=r+5&&p.y>=y-5&&p.y<=b+5;
     if(sh.type==='Text')return Math.abs(p.y-sh.y1)<16&&p.x>=sh.x1-8&&p.x<sh.x1+210;
     const dx=sh.x2-sh.x1,dy=sh.y2-sh.y1,t=Math.max(0,Math.min(1,((p.x-sh.x1)*dx+(p.y-sh.y1)*dy)/(dx*dx+dy*dy||1)));
     return Math.hypot(p.x-sh.x1-t*dx,p.y-sh.y1-t*dy)<10;
   };
   function renderDesign(){
     const s=current;if(!s.plan)return;
-    const d=$('#sp-design'),docs=$('#sp-docs');
-    d.innerHTML='<div class="sp-form-head"><div><h3>Review your architecture</h3><p class="muted">Use the suggested plans or customise each independent view. Diagram changes are annotations, not recalculated equipment quantities.</p></div>'+button('sp-editor-toggle','Edit diagram',true)+'</div><div class="subtabs sp-viewbar" role="tablist" aria-label="Architecture views">'+Object.entries(M.diagramNames).map(([k,label])=>'<button type="button" role="tab" id="sp-view-'+k+'" aria-controls="sp-diagram" data-sp-view="'+k+'">'+esc(k==='logical'?'Logical network':k==='physical'?'Physical infrastructure':'Floor layout')+'</button>').join('')+'</div><p class="note" id="sp-view-note"></p><div class="sp-editor-tools" id="sp-editor-tools" hidden><div class="sp-toolbar" role="group" aria-label="Drawing tools">'+tools.map(t=>'<button class="btn o s" type="button" data-sp-tool="'+t+'" aria-pressed="false">'+esc(t)+'</button>').join('')+'<span class="sp-tool-divider" aria-hidden="true"></span>'+button('sp-undo','Undo')+button('sp-redo','Redo')+button('sp-restore','Reset diagrams')+'</div><p id="sp-tool-hint" class="note"></p></div><div class="sp-designer" id="sp-designer"><div class="sp-board"><div class="sp-board-top"><span id="sp-board-name"></span><label>Zoom<select id="sp-zoom"><option value="fit">Fit</option><option value="100">100%</option><option value="125">125%</option><option value="150">150%</option></select></label></div><div class="sp-diagram-wrap" id="sp-diagram" role="tabpanel" tabindex="0"><canvas id="sp-canvas" width="1000" height="600" role="img" aria-label="Architecture diagram. Use the component and connection inspector for an accessible text alternative."></canvas></div><p class="note" id="sp-grid-note" hidden>Editor dot grid is not included in downloaded diagrams.</p></div><aside class="sp-editor" id="sp-editor" hidden><div class="sp-inspector-tabs" role="group" aria-label="Design panels">'+[['components','Icons'],['inspector','Properties'],['connections','Links']].map(([key,label])=>'<button type="button" data-sp-side="'+key+'" aria-pressed="false">'+label+'</button>').join('')+'</div><div id="sp-edit-controls"></div></aside></div><details class="sp-group sp-blueprint" id="sp-blueprint" hidden><summary>Optional reference blueprint</summary><p class="note">PNG/JPEG/WebP, up to 8 MB. The image stays in memory and is not measured or analysed. Align devices manually; convert PDF/CAD to an image first.</p><label><span>Choose reference image</span><input id="sp-file" type="file" accept="image/png,image/jpeg,image/webp"></label><div class="sp-blueprint-row"><p id="sp-file-name" class="note">'+esc(s.blueprintName||'No blueprint selected')+'</p>'+button('sp-remove-image','Remove image')+'</div></details>';
-    docs.innerHTML='<div class="sp-form-head"><div><h3>Save, export and request review</h3><p class="muted">Your preliminary sizing, assumptions, security, acceptance plan and all three diagrams are included in the branded report.</p></div></div><label class="sp-notes"><span>Additional plan notes (optional)</span><textarea id="sp-notes" rows="3" maxlength="4000" placeholder="Add design decisions or customer review notes">'+esc(s.notes)+'</textarea></label><div id="sp-export-controls"><h4>Download your plan</h4><div class="sp-export-grid">'+[['sp-pdf','PDF report','Share a draft with your team.'],['sp-docx','Word (.docx)','Editable report text and tables.'],['sp-json','Project (.json)','Reopen and edit all drawings in this planner.']].map(([id,label,desc])=>'<article class="sp-export-card"><h4>'+label+'</h4><p>'+desc+'</p>'+button(id,id==='sp-json'?'Save editable project':'Download '+(id==='sp-pdf'?'PDF':'Word'),id==='sp-pdf')+'</article>').join('')+'</div><h4>Next steps</h4><div class="sp-export-grid">'+[['sp-review','Engineering review','Open your account with a draft requirement.','Continue to review'],['sp-audit','Network audit','Arrange a site assessment.','Book an audit'],['sp-quote','Request a quotation','Add your sizing summary to quote notes.','Add sizing to quote notes']].map(([id,label,desc,cta])=>'<article class="sp-export-card"><h4>'+label+'</h4><p>'+desc+'</p>'+button(id,cta)+'</article>').join('')+'</div></div><p class="note">PDF and Word include the reference image if selected, without editing dots or selection outlines. JSON excludes blueprints. Reports are drafts, not quotations. Nothing is submitted automatically; review sensitive content before sharing. Use the existing Requirements attachment limit (5 MB).</p>';
+    const d=$('#sp-design'),docs=$('#sp-docs');resizeObserver?.disconnect();scene=document.createElement('canvas');
+    d.innerHTML='<div class="sp-form-head"><div><h3>Review your architecture</h3><p class="muted">Use the suggested plans or customise each independent view. Diagram changes are annotations, not recalculated equipment quantities.</p></div>'+button('sp-editor-toggle','Edit diagram',true)+'</div><div class="subtabs sp-viewbar" role="tablist" aria-label="Architecture views">'+Object.entries(M.diagramNames).map(([k,label])=>'<button type="button" role="tab" id="sp-view-'+k+'" aria-controls="sp-diagram" data-sp-view="'+k+'">'+esc(k==='logical'?'Logical network':k==='physical'?'Physical infrastructure':'Floor layout')+'</button>').join('')+'</div><p class="note" id="sp-view-note"></p><div class="sp-editor-tools" id="sp-editor-tools" hidden><div class="sp-toolbar" role="group" aria-label="Drawing tools">'+tools.map(t=>'<button class="btn o s" type="button" data-sp-tool="'+t+'" aria-pressed="false">'+esc(t)+'</button>').join('')+'<span class="sp-tool-divider" aria-hidden="true"></span>'+button('sp-undo','Undo')+button('sp-redo','Redo')+button('sp-restore','Reset diagrams')+'</div><p id="sp-tool-hint" class="note"></p></div><div class="sp-designer" id="sp-designer"><div class="sp-board"><div class="sp-board-top"><span id="sp-board-name"></span><div class="sp-zoom-controls" role="group" aria-label="Diagram zoom"><button type="button" class="btn o s" id="sp-zoom-out" aria-label="Zoom out">−</button><output id="sp-zoom" aria-live="polite">100%</output><button type="button" class="btn o s" id="sp-zoom-in" aria-label="Zoom in">+</button><button type="button" class="btn o s" id="sp-fit">Fit</button></div></div><div class="sp-diagram-wrap" id="sp-diagram" role="tabpanel" tabindex="0"><canvas id="sp-canvas" width="1000" height="600" role="img" aria-label="Architecture diagram. Use the component and connection inspector for an accessible text alternative."></canvas></div><p class="note" id="sp-grid-note" hidden>Scroll or pinch to zoom · Pan to move around · Grid and glow are excluded from downloads.</p></div><aside class="sp-editor" id="sp-editor" hidden><div class="sp-inspector-tabs" role="group" aria-label="Design panels">'+[['components','Icons'],['inspector','Properties'],['connections','Links'],['floor','Floor']].map(([key,label])=>'<button type="button" data-sp-side="'+key+'" aria-pressed="false">'+label+'</button>').join('')+'</div><div id="sp-edit-controls"></div></aside></div><details class="sp-group sp-blueprint" id="sp-blueprint" hidden><summary>Optional reference blueprint</summary><p class="note">PNG/JPEG/WebP, up to 8 MB. The image stays in memory and is not measured or analysed. Align devices manually; convert PDF/CAD to an image first.</p><label><span>Choose reference image</span><input id="sp-file" type="file" accept="image/png,image/jpeg,image/webp"></label><div class="sp-blueprint-row"><p id="sp-file-name" class="note">'+esc(s.blueprintName||'No blueprint selected')+'</p>'+button('sp-remove-image','Remove image')+'</div></details>';
+    docs.innerHTML='<div class="sp-form-head"><div><h3>Save, export and request review</h3><p class="muted">Your preliminary sizing, assumptions, security, acceptance plan and all three diagrams are included in the branded report.</p></div></div><label class="sp-notes"><span>Additional plan notes (optional)</span><textarea id="sp-notes" rows="3" maxlength="4000" placeholder="Add design decisions or customer review notes">'+esc(s.notes)+'</textarea></label><div id="sp-export-controls"><h4>Download your plan</h4><div class="sp-export-grid">'+[['sp-pdf','PDF report','Share a draft with your team.'],['sp-docx','Word (.docx)','Editable report text and tables.'],['sp-json','Project (.json)','Reopen and edit all drawings in this planner.']].map(([id,label,desc])=>'<article class="sp-export-card"><h4>'+label+'</h4><p>'+desc+'</p>'+button(id,id==='sp-json'?'Save editable project':'Download '+(id==='sp-pdf'?'PDF':'Word'),id==='sp-pdf')+'</article>').join('')+'</div><h4>Next steps</h4><div class="sp-export-grid">'+[['sp-review','Engineering review','Open your account with a draft requirement.','Continue to review'],['sp-audit','Network audit','Arrange a site assessment.','Book an audit'],['sp-quote','Request a quotation','Add your sizing summary to quote notes.','Add sizing to quote notes']].map(([id,label,desc,cta])=>'<article class="sp-export-card"><h4>'+label+'</h4><p>'+desc+'</p>'+button(id,cta)+'</article>').join('')+'</div></div><p class="note">PDF and Word include the reference image if selected, without editing dots or selection outlines. JSON includes custom icons and room geometry, but excludes blueprints. Reports are drafts, not quotations. Nothing is submitted automatically; review sensitive content before sharing. Use the existing Requirements attachment limit (5 MB).</p>';
     $('#sp-notes').addEventListener('input',ev=>s.notes=ev.target.value);
-    d.querySelectorAll('[data-sp-view]').forEach(b=>b.addEventListener('click',()=>{s.key=b.dataset.spView;s.selected=null;s.linkIndex=-1;s.connectFrom=null;s.tool='Select';drag=null;paintView();}));
-    d.querySelector('.sp-viewbar').addEventListener('keydown',ev=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(ev.key))return;ev.preventDefault();const keys=Object.keys(M.diagramNames),i=keys.indexOf(s.key),next=ev.key==='Home'?0:ev.key==='End'?keys.length-1:(i+(ev.key==='ArrowRight'?1:-1)+keys.length)%keys.length;$('#sp-view-'+keys[next]).click();$('#sp-view-'+keys[next]).focus();});
-    $('#sp-editor-toggle').addEventListener('click',()=>{s.editorOpen=!s.editorOpen;if(s.editorOpen&&s.zoom==='fit'&&globalThis.matchMedia?.('(max-width: 48rem)')?.matches)s.zoom='100';s.tool='Select';s.connectFrom=null;s.selected=null;drag=null;paintView();});
+    d.querySelectorAll('[data-sp-view]').forEach(b=>b.addEventListener('click',()=>{s.key=b.dataset.spView;s.selected=null;s.linkIndex=-1;s.connectFrom=null;s.tool='Select';s.camera={zoom:1,cx:500,cy:300};s.palettePage=0;s.paletteKind='built-in';if(s.side==='floor'&&s.key!=='visual')s.side='components';drag=null;paintView();}));
+    d.querySelector('.sp-viewbar').addEventListener('keydown',ev=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(ev.key))return;ev.preventDefault();const keys=Object.keys(M.diagramNames),i=keys.indexOf(s.key),next=ev.key==='Home'?0:ev.key==='End'?keys.length-1:(i+(['ArrowRight','ArrowDown'].includes(ev.key)?1:-1)+keys.length)%keys.length;$('#sp-view-'+keys[next]).click();$('#sp-view-'+keys[next]).focus();});
+    $('#sp-editor-toggle').addEventListener('click',()=>{s.editorOpen=!s.editorOpen;if(!s.editorOpen)s.camera={zoom:1,cx:500,cy:300};s.tool='Select';s.connectFrom=null;s.selected=null;drag=null;paintView();});
     d.querySelectorAll('[data-sp-tool]').forEach(b=>b.addEventListener('click',()=>{s.tool=b.dataset.spTool;s.connectFrom=null;drag=null;paintView();}));
     d.querySelectorAll('[data-sp-side]').forEach(b=>b.addEventListener('click',()=>{s.side=b.dataset.spSide;renderEditor();}));
     $('#sp-undo').addEventListener('click',()=>historyMove('undo'));
     $('#sp-redo').addEventListener('click',()=>historyMove('redo'));
-    $('#sp-restore').addEventListener('click',()=>{if(!confirm('Reset all three architecture diagrams to the generated suggestion?'))return;s.drawings=M.diagrams(s.plan);s.history={};s.selected=null;s.connectFrom=null;s.edited=false;paintView();status('Suggested diagrams restored.');});
-    $('#sp-zoom').addEventListener('change',ev=>{s.zoom=ev.target.value;$('#sp-diagram').dataset.zoom=s.zoom;});
+    $('#sp-restore').addEventListener('click',()=>{if(!confirm('Reset all three architecture diagrams to the generated suggestion?'))return;s.drawings=M.diagrams(s.plan);s.history={};s.selected=null;s.connectFrom=null;s.edited=false;s.paletteKind='built-in';s.palettePage=0;s.camera={zoom:1,cx:500,cy:300};paintView();status('Suggested diagrams restored.');});
+    $('#sp-zoom-in').addEventListener('click',()=>zoomAt(s,1.25));$('#sp-zoom-out').addEventListener('click',()=>zoomAt(s,1/1.25));$('#sp-fit').addEventListener('click',()=>{s.camera={zoom:1,cx:500,cy:300};drawViewport(s);});
     $('#sp-file').addEventListener('change',loadBlueprint);
     $('#sp-remove-image').addEventListener('click',()=>{++loadToken;s.blueprint=null;s.blueprintName='';$('#sp-file').value='';paintView();status('Blueprint removed.');});
     for(const [id,fmt] of [['sp-pdf','pdf'],['sp-docx','docx'],['sp-json','json']])$('#'+id).addEventListener('click',()=>{if(s.dirty)return;try{E.exportFile(fmt,s.plan,s.drawings,s.notes,s.blueprint);status('Draft '+fmt.toUpperCase()+' download requested.');}catch(err){status('Export failed: '+err.message);}});
     $('#sp-review').addEventListener('click',()=>handoff('review'));
     $('#sp-audit').addEventListener('click',()=>handoff('audit'));
     $('#sp-quote').addEventListener('click',()=>handoff('quote'));
-    bindCanvas(s);paintView();
+    bindCanvas(s);paintView();if(globalThis.ResizeObserver){resizeObserver=new ResizeObserver(()=>{if(current===s&&s.step===2)drawViewport(s);});resizeObserver.observe($('#sp-diagram'));}
   }
   function connectNodes(from,to,label='',style='Cable'){
     const s=current,d=s.drawings[s.key];
@@ -166,66 +167,102 @@
     if(d.links.some(x=>x.from===from&&x.to===to||x.from===to&&x.to===from))return status('These components are already connected.');
     mutate('Connection added.',()=>{d.links.push({from,to,label,style});s.connectFrom=null;s.side='connections';});
   }
+  // The visible canvas is a camera over an unchanged 1000×600 world, not a scrolling element.
+  function transform(s){
+    const b=$('#sp-diagram').getBoundingClientRect(),w=b.width||1000,h=b.height||600,scale=Math.min(w/1000,h/600)*s.camera.zoom;
+    return {b,w,h,scale,x:w/2-s.camera.cx*scale,y:h/2-s.camera.cy*scale};
+  }
+  function worldPoint(s,clientX,clientY){const t=transform(s);return {x:(clientX-t.b.left-t.x)/t.scale,y:(clientY-t.b.top-t.y)/t.scale};}
+  const boundedCamera=s=>{s.camera.cx=Math.max(0,Math.min(1000,s.camera.cx));s.camera.cy=Math.max(0,Math.min(600,s.camera.cy));};
+  function zoomAt(s,factor,clientX,clientY){
+    const t=transform(s),x=clientX??t.b.left+t.w/2,y=clientY??t.b.top+t.h/2,p=worldPoint(s,x,y);
+    s.camera.zoom=Math.max(.75,Math.min(8,s.camera.zoom*factor));const scale=transform(s).scale;
+    s.camera.cx=p.x-(x-t.b.left-t.w/2)/scale;s.camera.cy=p.y-(y-t.b.top-t.h/2)/scale;boundedCamera(s);drawViewport(s);
+  }
+  function drawViewport(s){
+    const canvas=$('#sp-canvas');if(!canvas||!scene)return;
+    const t=transform(s),ratio=Math.min(2,globalThis.devicePixelRatio||1),w=Math.max(1,Math.round(t.w*ratio)),h=Math.max(1,Math.round(t.h*ratio));
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+    const ctx=canvas.getContext('2d');if(!ctx)return;ctx.setTransform(ratio,0,0,ratio,0,0);ctx.fillStyle='#f6efdf';ctx.fillRect(0,0,t.w,t.h);ctx.drawImage(scene,t.x,t.y,1000*t.scale,600*t.scale);
+    $('#sp-zoom').textContent=Math.round(s.camera.zoom*100)+'%';$('#sp-zoom-in').disabled=s.camera.zoom>=8;$('#sp-zoom-out').disabled=s.camera.zoom<=.75;
+  }
   function bindCanvas(s){
-    const canvas=$('#sp-canvas');
-    const coords=ev=>{const b=canvas.getBoundingClientRect();return {x:(ev.clientX-b.left)*1000/b.width,y:(ev.clientY-b.top)*600/b.height};};
+    const canvas=$('#sp-canvas'),pointers=new Map();let pinch=null;
+    const coords=ev=>worldPoint(s,ev.clientX,ev.clientY),inside=p=>p.x>=0&&p.x<=1000&&p.y>=0&&p.y<=600;
+    const capture=ev=>{try{canvas.setPointerCapture(ev.pointerId);}catch{}};
+    const cancel=()=>{if(drag?.before)s.drawings[s.key]=drag.before;drag=null;};
+    const pair=()=>{const [a,b]=[...pointers.values()];return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,dist:Math.hypot(a.x-b.x,a.y-b.y)||1};};
+    canvas.addEventListener('wheel',ev=>{if(!s.editorOpen)return;ev.preventDefault();const delta=ev.deltaY*(ev.deltaMode===1?16:ev.deltaMode===2?500:1);zoomAt(s,Math.exp(-delta*.0025),ev.clientX,ev.clientY);},{passive:false});
+    $('#sp-diagram').addEventListener('keydown',ev=>{if(!s.editorOpen)return;if(['+','=','-','0'].includes(ev.key)){ev.preventDefault();if(ev.key==='0'){$('#sp-fit').click();}else zoomAt(s,ev.key==='-'?1/1.25:1.25);}else if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(ev.key)){ev.preventDefault();s.camera.cx+=ev.key==='ArrowLeft'?-40:ev.key==='ArrowRight'?40:0;s.camera.cy+=ev.key==='ArrowUp'?-40:ev.key==='ArrowDown'?40:0;boundedCamera(s);drawViewport(s);}});
+    canvas.addEventListener('dragover',ev=>{if(s.editorOpen&&paletteDrag?.state===s){ev.preventDefault();ev.dataTransfer.dropEffect='copy';$('#sp-diagram').classList.add('sp-drop-ready');}});
+    canvas.addEventListener('dragleave',()=>$('#sp-diagram').classList.remove('sp-drop-ready'));
+    canvas.addEventListener('drop',ev=>{$('#sp-diagram').classList.remove('sp-drop-ready');if(!s.editorOpen||paletteDrag?.state!==s)return;ev.preventDefault();const p=coords(ev),item=paletteDrag;paletteDrag=null;if(inside(p)&&item.key===s.key)addComponent(item.type,p,item.asset);});
     canvas.addEventListener('pointerdown',ev=>{
-      if(!s.editorOpen||ev.button!==0)return;
+      if(!s.editorOpen||ev.button!==0&&ev.button!==1)return;
+      pointers.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});capture(ev);
+      if(pointers.size>1){cancel();pinch=pair();paintCanvas();return;}
       const d=s.drawings[s.key],p=coords(ev);
-      if(s.tool==='Pan'){if(ev.pointerType==='touch')return;const wrap=$('#sp-diagram');drag={id:ev.pointerId,pan:true,x:ev.clientX,y:ev.clientY,left:wrap.scrollLeft,top:wrap.scrollTop};try{canvas.setPointerCapture(ev.pointerId);}catch{}return;}
+      if(s.tool==='Pan'||ev.button===1){drag={id:ev.pointerId,pan:true,x:ev.clientX,y:ev.clientY,cx:s.camera.cx,cy:s.camera.cy};return;}
+      if(!inside(p))return;
       const node=[...d.nodes].reverse().find(n=>{const b=E.nodeBounds(s.key,n);return Math.abs(n.x-p.x)<=b.w/2&&Math.abs(n.y-p.y)<=b.h/2;});
       if(s.tool==='Connect'){
         if(!node)return status('Select a component icon to connect it.');
-        if(!s.connectFrom){s.connectFrom=node.id;s.selected=node.id;paintView();status('Connection start set. Choose the destination.');}else connectNodes(s.connectFrom,node.id);
-        return;
+        if(!s.connectFrom){s.connectFrom=node.id;s.selected=node.id;paintView();status('Connection start set. Choose the destination.');}else connectNodes(s.connectFrom,node.id);return;
       }
       const before=copy(d);
       if(s.tool==='Select'){
         const shape=!node&&[...(d.shapes||[])].reverse().find(sh=>nearShape(sh,p)),item=node||shape;
-        s.selected=item?.id||null;s.side='inspector';paintView();
-        if(!item)return;
+        s.selected=item?.id||null;s.side='inspector';paintView();if(!item)return;
         drag={id:ev.pointerId,item,shape:!!shape,origin:copy(item),point:p,before};
       }else{
         if((d.shapes||[]).length>=100)return status('Limit: 100 drawings per view.');
+        if(['Room','Dimension'].includes(s.tool)&&(!d.scaled||s.key!=='visual'))return status('Enable the scaled floor layout in the Floor panel first.');
         const preview=newMark(s.tool,p.x,p.y,p.x,p.y);drag={id:ev.pointerId,preview,point:p,before};
       }
-      try{canvas.setPointerCapture(ev.pointerId);}catch{/* keyboard inspector remains available */}
       paintCanvas();
     });
     canvas.addEventListener('pointermove',ev=>{
+      if(pointers.has(ev.pointerId))pointers.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+      if(pinch&&pointers.size>=2){const next=pair(),t=transform(s);s.camera.cx+=(pinch.x-next.x)/t.scale;s.camera.cy+=(pinch.y-next.y)/t.scale;zoomAt(s,next.dist/pinch.dist,next.x,next.y);pinch=next;return;}
       if(!drag||drag.id!==ev.pointerId)return;
-      if(drag.pan){const box=$('#sp-diagram');box.scrollLeft=drag.left+drag.x-ev.clientX;box.scrollTop=drag.top+drag.y-ev.clientY;return;}
+      if(drag.pan){const t=transform(s);s.camera.cx=drag.cx+(drag.x-ev.clientX)/t.scale;s.camera.cy=drag.cy+(drag.y-ev.clientY)/t.scale;boundedCamera(s);drawViewport(s);return;}
       const pt=coords(ev),dx=pt.x-drag.point.x,dy=pt.y-drag.point.y;
-      if(drag.preview){drag.preview.x2=clamp(pt.x,10,990);drag.preview.y2=clamp(pt.y,35,580);}
-      else if(drag.shape){const o=drag.origin,v=drag.item,ax=clamp(dx,10-Math.min(o.x1,o.x2),990-Math.max(o.x1,o.x2)),ay=clamp(dy,35-Math.min(o.y1,o.y2),580-Math.max(o.y1,o.y2));Object.assign(v,{x1:o.x1+ax,x2:o.x2+ax,y1:o.y1+ay,y2:o.y2+ay});}
+      const d=s.drawings[s.key],type=drag.preview?.type||drag.item?.type,f=type==='Room'&&d.scaled?M.floorGeometry(s.plan):null;
+      const minX=f?f.x:10,maxX=f?f.x+f.w:990,minY=f?f.y:35,maxY=f?f.y+f.h:580;
+      if(drag.preview){drag.preview.x2=Math.max(minX,Math.min(maxX,pt.x));drag.preview.y2=Math.max(minY,Math.min(maxY,pt.y));}
+      else if(drag.shape){const o=drag.origin,v=drag.item,ax=Math.max(minX-Math.min(o.x1,o.x2),Math.min(maxX-Math.max(o.x1,o.x2),dx)),ay=Math.max(minY-Math.min(o.y1,o.y2),Math.min(maxY-Math.max(o.y1,o.y2),dy));Object.assign(v,{x1:o.x1+ax,x2:o.x2+ax,y1:o.y1+ay,y2:o.y2+ay});}
       else {drag.item.x=clamp(drag.origin.x+dx,85,915);drag.item.y=clamp(drag.origin.y+dy,45,555);}
       paintCanvas();
     });
     canvas.addEventListener('pointerup',ev=>{
+      pointers.delete(ev.pointerId);if(pinch){if(pointers.size<2)pinch=null;return;}
       if(!drag||drag.id!==ev.pointerId)return;
       const action=drag;drag=null;if(action.pan)return;const d=s.drawings[s.key];
       if(action.preview){
-        const sh=action.preview;if(Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)<6){sh.x2=clamp(sh.x1+120,10,990);sh.y2=clamp(sh.y1+(sh.type==='Rectangle'?80:0),35,580);}
+        const sh=action.preview;if(sh.type==='Dimension'&&Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)<1){paintCanvas();return status('Drag between two distinct points to measure distance.');}
+        if(sh.type==='Room'&&(Math.abs(sh.x2-sh.x1)<1||Math.abs(sh.y2-sh.y1)<1)){paintCanvas();return status('Drag a room with positive width and depth, or add one by dimensions in Floor.');}
+        if(Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)<6&&!['Room','Dimension'].includes(sh.type)){sh.x2=clamp(sh.x1+120,10,990);sh.y2=clamp(sh.y1+(sh.type==='Rectangle'?80:0),35,580);}
         marks(d).push(sh);s.selected=sh.id;s.side='inspector';s.tool='Select';
       }
       if(JSON.stringify(action.before)!==JSON.stringify(d))remember(s,action.before);paintView();
     });
-    for(const event of ['pointercancel','lostpointercapture'])canvas.addEventListener(event,()=>{if(!drag)return;if(drag.before)s.drawings[s.key]=drag.before;drag=null;paintView();});
+    for(const event of ['pointercancel','lostpointercapture'])canvas.addEventListener(event,ev=>{pointers.delete(ev.pointerId);if(pointers.size<2)pinch=null;if(drag?.id!==ev.pointerId)return;cancel();paintView();});
   }
   function paintCanvas(){
-    const s=current;try{E.diagram($('#sp-canvas'),s.key,s.drawings[s.key],s.plan,s.key==='visual'?s.blueprint:null,s.editorOpen?s.selected:null,{grid:s.editorOpen,preview:drag?.preview});}catch(err){status('Diagram rendering unavailable: '+err.message);}
+    const s=current;try{E.diagram(scene,s.key,s.drawings[s.key],s.plan,s.key==='visual'?s.blueprint:null,s.editorOpen?s.selected:null,{grid:s.editorOpen,glass:s.editorOpen,resolution:s.editorOpen?2:1,preview:drag?.preview});drawViewport(s);}catch(err){status('Diagram rendering unavailable: '+err.message);}
   }
   function paintView(){
     const s=current,v=s.key;
     host.querySelectorAll('[data-sp-view]').forEach(b=>{const active=b.dataset.spView===v;b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;});
-    $('#sp-diagram').setAttribute('aria-labelledby','sp-view-'+v);$('#sp-diagram').dataset.zoom=s.zoom;$('#sp-zoom').value=s.zoom;
+    $('#sp-diagram').setAttribute('aria-labelledby','sp-view-'+v);
     $('#sp-board-name').textContent=M.diagramNames[v];
-    $('#sp-view-note').textContent=v==='visual'?'Representative floor concept: '+s.plan.r.width+' m × '+(s.plan.r.area/s.plan.r.width).toFixed(1)+' m estimated envelope. Zones and grouped markers are not a measured floor plan or RF heatmap.':v==='logical'?'Logical security zones and allowed-flow concept. Confirm addressing, VLAN IDs and firewall rules with Sri Ranga.':'Equipment and connectivity by representative floor/site. Validate cable routes, uplinks, rack space and power.';
+    $('#sp-view-note').textContent=v==='visual'?'Representative floor: '+s.plan.r.width+' m × '+(s.plan.r.area/s.plan.r.width).toFixed(2)+' m supplied envelope. '+(s.drawings.visual.scaled?'Room and dimension tools use a uniform metre scale.':'Legacy concept; enable the scale in Floor before measuring.')+' Verify measurements, device placement and coverage.':v==='logical'?'Logical security zones and allowed-flow concept. Confirm addressing, VLAN IDs and firewall rules with Sri Ranga.':'Equipment and connectivity by representative floor/site. Validate cable routes, uplinks, rack space and power.';
     $('#sp-blueprint').hidden=v!=='visual';$('#sp-file-name').textContent=s.blueprintName||'No blueprint selected';$('#sp-remove-image').disabled=!s.blueprint;
     $('#sp-editor-toggle').textContent=s.editorOpen?'Finish editing':'Edit diagram';$('#sp-editor-toggle').setAttribute('aria-expanded',String(s.editorOpen));
     $('#sp-editor').hidden=$('#sp-editor-tools').hidden=$('#sp-grid-note').hidden=!s.editorOpen;
-    $('#sp-designer').classList.toggle('editing',s.editorOpen);$('#sp-canvas').dataset.tool=s.editorOpen?s.tool:'preview';
-    host.querySelectorAll('[data-sp-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.spTool===s.tool)));
+    $('#sp-designer').classList.toggle('editing',s.editorOpen);$('#sp-designer').dataset.view=v;$('#sp-canvas').dataset.tool=s.editorOpen?s.tool:'preview';
+    host.querySelectorAll('[data-sp-tool]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.spTool===s.tool));b.hidden=['Room','Door','Window','Dimension'].includes(b.dataset.spTool)&&v!=='visual';});
+    host.querySelector('[data-sp-side=floor]').hidden=v!=='visual';
     $('#sp-tool-hint').textContent=hint[s.tool]+(s.connectFrom?' Start selected.':'');
     $('#sp-undo').disabled=!hist(s).undo.length;$('#sp-redo').disabled=!hist(s).redo.length;
     paintCanvas();if(s.editorOpen)renderEditor();
@@ -245,30 +282,76 @@
       }finally{img.close();}
     }catch(err){if(token===loadToken)status('Blueprint could not be opened: '+err.message);}finally{ev.target.value='';}
   }
+  function metricField(key,value,label,positive=false){return '<label><span>'+label+'</span><input name="'+key+'" type="number" required min="'+(positive?'0.0001':'0')+'" step="any" value="'+Math.max(0,Number(value.toFixed(6)))+'"></label>';}
+  async function loadCustomIcon(ev){
+    const file=ev.target.files[0],s=current,key=s.key,token=++iconToken,d=s.drawings[key];if(!file)return;
+    try{
+      if((d.icons||[]).length>=M.iconLimit)throw Error('Remove an unused custom icon first.');
+      if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>2*1024*1024)throw Error('Choose a PNG, JPEG or WebP image under 2 MB.');
+      const header=new Uint8Array(await file.slice(0,12).arrayBuffer()),valid=file.type==='image/png'?header.slice(0,8).join(',')==='137,80,78,71,13,10,26,10':file.type==='image/jpeg'?header[0]===255&&header[1]===216&&header[2]===255:String.fromCharCode(...header.slice(0,4))==='RIFF'&&String.fromCharCode(...header.slice(8,12))==='WEBP';
+      if(!valid)throw Error('File signature does not match the image format.');
+      const img=await createImageBitmap(file);
+      try{if(current!==s||s.key!==key||s.drawings[key]!==d||iconToken!==token)return;if(!img.width||!img.height||img.width*img.height>16e6)throw Error('Use an image under 16 megapixels.');
+        const c=document.createElement('canvas');c.width=c.height=M.iconSide;const g=c.getContext('2d'),r=Math.min(c.width/img.width,c.height/img.height),w=img.width*r,h=img.height*r;g.drawImage(img,(c.width-w)/2,(c.height-h)/2,w,h);
+        const pixels=btoa(String.fromCharCode(...g.getImageData(0,0,c.width,c.height).data)),name=file.name.replace(/\.[^.]+$/,'').trim().slice(0,70)||'Custom icon';
+        if((d.icons||[]).length>=M.iconLimit)throw Error('Custom icon library is full.');
+        mutate('Custom icon uploaded locally. Drag or tap to add it.',()=>{(d.icons||(d.icons=[])).push({id:freshId(d),name,pixels});s.paletteKind='custom';s.palettePage=Math.floor((d.icons.length-1)/9);s.side='components';});
+      }finally{img.close();}
+    }catch(err){if(current===s&&iconToken===token)status('Custom image could not be opened: '+err.message);}finally{ev.target.value='';}
+  }
   function renderEditor(){
     const s=current,d=s.drawings[s.key],el=$('#sp-edit-controls'),item=getSelection(s,d),node=d.nodes.includes(item);
     host.querySelectorAll('[data-sp-side]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.spSide===s.side)));
+    const measured=!!item&&['Room','Rectangle'].includes(item.type)&&s.key==='visual'&&d.scaled&&M.insideFloor(s.plan,item),f=measured?M.floorGeometry(s.plan):null;
     const option=(v,label,selected)=>'<option value="'+esc(v)+'"'+(v===selected?' selected':'')+'>'+esc(label)+'</option>';
     const nodeOptions=(selected='')=>option('','Choose component',selected)+d.nodes.map(n=>option(n.id,n.label+' · '+n.type,selected)).join('');
     const types=(arr,selected)=>arr.map(t=>option(t,t,selected)).join('');
     const field=(k,v,min,max,label=k.toUpperCase())=>'<label><span>'+label+'</span><input type="number" name="'+k+'" required min="'+min+'" max="'+max+'" step="1" value="'+Math.round(v)+'"></label>';
     if(s.side==='components'){
-      el.innerHTML='<h4>Component library</h4><p class="note">Add an icon, then rename, move or change its type. '+d.nodes.length+'/80 components.</p><div class="sp-palette">'+M.nodeTypes.filter(t=>t!=='Room').map(type=>'<button type="button" data-sp-add="'+esc(type)+'"><canvas width="32" height="32" aria-hidden="true"></canvas><span>'+esc(type)+'</span></button>').join('')+'</div><h4>Drawing annotations</h4><form id="sp-add-shape"><label><span>Shape type</span><select name="type">'+types(M.shapeTypes,'Rectangle')+'</select></label><button type="submit" class="btn o s">Add drawing at centre</button></form><p class="note">Or choose a drawing tool and draw directly on the board.</p>';
-      el.querySelectorAll('[data-sp-add]').forEach(b=>{E.icon(b.querySelector('canvas').getContext('2d'),b.dataset.spAdd,16,16,29);b.addEventListener('click',()=>{addComponent(b.dataset.spAdd);$('#sp-object')?.focus();});});
+      const icons=d.icons||[],built=['Internet','Firewall','Router','Switch','Access point','Client zone','Server','Camera','Rack',...M.nodeTypes.filter(t=>!['Room','Internet','Firewall','Router','Switch','Access point','Client zone','Server','Camera','Rack'].includes(t))];
+      const entries=s.paletteKind==='custom'?icons.map(asset=>({type:'Other',asset,label:asset.name})):built.map(type=>({type,label:type}));
+      const pageCount=Math.max(1,Math.ceil(entries.length/9));s.palettePage=Math.max(0,Math.min(pageCount-1,s.palettePage));
+      const visible=entries.slice(s.palettePage*9,s.palettePage*9+9);
+      el.innerHTML='<h4>Component library</h4><p class="note">Drag an icon onto the board, or tap to add. '+d.nodes.length+'/80 components.</p><div class="sp-library-switch" role="group" aria-label="Icon library type">'+[['built-in','Built-in'],['custom','Custom ('+icons.length+')']].map(([k,label])=>'<button type="button" class="btn o s" data-sp-library="'+k+'" aria-pressed="'+(s.paletteKind===k)+'">'+label+'</button>').join('')+'</div><div class="sp-palette">'+visible.map((entry,i)=>'<button type="button" draggable="true" '+(entry.asset?'data-sp-custom="'+esc(entry.asset.id)+'"':'data-sp-add="'+esc(entry.type)+'"')+' data-sp-index="'+i+'"><canvas width="48" height="48" aria-hidden="true"></canvas><span>'+esc(entry.label)+'</span></button>').join('')+(visible.length?'':'<p class="note sp-empty-icons">Upload a custom icon to begin.</p>')+'</div><div class="sp-palette-pages">'+button('sp-palette-prev','Previous')+'<span>Page '+(s.palettePage+1)+' of '+pageCount+'</span>'+button('sp-palette-next','Next')+'</div><label class="sp-icon-upload btn o s">Upload custom icon<input id="sp-custom-file" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Upload custom icon"></label><p class="note">PNG, JPEG or WebP · 2 MB maximum · '+M.iconLimit+' per diagram. Icons are resized locally and saved in the project.</p>'+(s.paletteKind==='custom'&&icons.length?'<label><span>Remove custom artwork</span><select id="sp-icon-remove">'+icons.map(a=>option(a.id,a.name)).join('')+'</select></label>'+button('sp-delete-icon','Remove from library'):'')+'<details class="sp-group sp-extra-drawings"><summary>Insert drawing</summary><form id="sp-add-shape"><label><span>Shape type</span><select name="type">'+types(M.shapeTypes.filter(t=>!['Room','Dimension'].includes(t)&&(s.key==='visual'||!['Door','Window'].includes(t))),'Rectangle')+'</select></label><button type="submit" class="btn o s">Add drawing at centre</button></form><p class="note">Or choose a drawing tool and draw directly on the board.</p></details>';
+      el.querySelectorAll('[data-sp-library]').forEach(b=>b.addEventListener('click',()=>{s.paletteKind=b.dataset.spLibrary;s.palettePage=0;renderEditor();}));
+      $('#sp-palette-prev').disabled=s.palettePage===0;$('#sp-palette-next').disabled=s.palettePage>=pageCount-1;
+      $('#sp-palette-prev').addEventListener('click',()=>{s.palettePage--;renderEditor();});$('#sp-palette-next').addEventListener('click',()=>{s.palettePage++;renderEditor();});
+      el.querySelectorAll('[data-sp-index]').forEach(b=>{
+        const entry=visible[+b.dataset.spIndex],g=b.querySelector('canvas').getContext('2d');
+        if(!E.customIcon(g,entry.asset,24,24,42))E.icon(g,entry.type,24,24,39);
+        let touch=null,suppress=false;
+        b.addEventListener('click',()=>{if(suppress){suppress=false;return;}addComponent(entry.type,null,entry.asset);$('#sp-object')?.focus();});
+        b.addEventListener('dragstart',ev=>{paletteDrag={state:s,key:s.key,type:entry.type,asset:entry.asset};ev.dataTransfer.effectAllowed='copy';ev.dataTransfer.setData('text/plain',entry.label);});
+        b.addEventListener('dragend',()=>{paletteDrag=null;$('#sp-diagram')?.classList.remove('sp-drop-ready');});
+        b.addEventListener('pointerdown',ev=>{if(ev.pointerType!=='touch')return;touch={x:ev.clientX,y:ev.clientY,id:ev.pointerId};suppress=false;try{b.setPointerCapture(ev.pointerId);}catch{}});
+        b.addEventListener('pointermove',ev=>{if(touch?.id===ev.pointerId&&Math.hypot(ev.clientX-touch.x,ev.clientY-touch.y)>10){suppress=true;$('#sp-diagram').classList.add('sp-drop-ready');}});
+        b.addEventListener('pointerup',ev=>{if(touch?.id!==ev.pointerId)return;touch=null;$('#sp-diagram').classList.remove('sp-drop-ready');if(!suppress)return;const box=$('#sp-diagram').getBoundingClientRect(),p=worldPoint(s,ev.clientX,ev.clientY);if(ev.clientX>=box.left&&ev.clientX<=box.right&&ev.clientY>=box.top&&ev.clientY<=box.bottom&&p.x>=0&&p.x<=1000&&p.y>=0&&p.y<=600)addComponent(entry.type,p,entry.asset);});
+        b.addEventListener('pointercancel',()=>{touch=null;$('#sp-diagram').classList.remove('sp-drop-ready');});
+      });
+      $('#sp-custom-file').addEventListener('change',loadCustomIcon);
+      $('#sp-delete-icon')?.addEventListener('click',()=>{const id=$('#sp-icon-remove').value;if(d.nodes.some(n=>n.iconId===id)&&!confirm('Remove this artwork? Components using it will keep their labels and use the standard icon.'))return;mutate('Custom artwork removed.',()=>{d.icons=icons.filter(a=>a.id!==id);d.nodes.forEach(n=>{if(n.iconId===id)delete n.iconId;});});});
       $('#sp-add-shape').addEventListener('submit',ev=>{ev.preventDefault();if((d.shapes||[]).length>=100)return status('Limit: 100 drawings per view.');const type=new FormData(ev.target).get('type'),sh=newMark(type,420,250,580,type==='Rectangle'?350:250);mutate('Drawing added.',()=>{marks(d).push(sh);s.side='inspector';s.selected=sh.id;s.tool='Select';});$('#sp-object')?.focus();});
+      return;
+    }
+    if(s.side==='floor'&&s.key==='visual'){
+      const f=M.floorGeometry(s.plan),rooms=(d.shapes||[]).filter(sh=>['Room','Rectangle'].includes(sh.type));
+      el.innerHTML='<h4>Floor dimensions</h4><p class="note">Envelope: <strong>'+f.width+' × '+Number(f.depth.toFixed(2))+' m</strong> · '+s.plan.r.area+' m². Change floor area or width in Requirements to change the envelope. This is a user-supplied scale, not a survey.</p>'+(!d.scaled?'<p class="note">This saved project uses the original unscaled layout. Fit its approximate geometry to the new envelope before drawing measured rooms.</p>'+button('sp-enable-scale','Enable metre scale'):'<form id="sp-room-form" class="fg"><label class="col-all"><span>Room name</span><input name="label" required maxlength="70" placeholder="e.g. Meeting room"></label>'+metricField('left',0,'From left (m)')+metricField('top',0,'From top (m)')+metricField('width',Math.min(4,f.width),'Width (m)',true)+metricField('depth',Math.min(3,f.depth),'Depth (m)',true)+'<button type="submit" class="btn s col-all">Add measured room</button></form><h4>Rooms and estimated zones</h4><label><span>Select room or zone</span><select id="sp-room-list">'+option('','Choose a room')+rooms.map(sh=>{const a=M.roomSize(s.plan,sh);return option(sh.id,(sh.label||sh.type)+' · '+(sh.type==='Rectangle'?'≈ ':'')+a.width.toFixed(2)+' × '+a.depth.toFixed(2)+' m');}).join('')+'</select></label><p class="note">Use Room, Wall, Door, Window and Dimension tools on the board. Verify overlaps, entrances and measurements on site.</p>');
+      $('#sp-enable-scale')?.addEventListener('click',()=>{mutate('Floor scale enabled; existing geometry is approximate.',()=>{const x=v=>f.x+Math.max(0,Math.min(1,(v-30)/940))*f.w,y=v=>f.y+Math.max(0,Math.min(1,(v-44)/512))*f.h;(d.shapes||[]).forEach(sh=>{if(sh.type==='Room')sh.type='Rectangle';Object.assign(sh,{x1:x(sh.x1),x2:x(sh.x2),y1:y(sh.y1),y2:y(sh.y2)});});d.nodes.forEach(n=>{n.x=clamp(x(n.x),85,915);n.y=clamp(y(n.y),45,555);});d.scaled=true;});});
+      $('#sp-room-form')?.addEventListener('submit',ev=>{ev.preventDefault();if(marks(d).length>=100)return status('Limit: 100 drawings per view.');const v=Object.fromEntries(new FormData(ev.target));try{const sh={id:freshId(d),type:'Room',label:v.label.trim()||'Room',...M.measuredRoom(s.plan,{left:+v.left,top:+v.top,width:+v.width,depth:+v.depth})};mutate('Measured room added.',()=>{marks(d).push(sh);s.selected=sh.id;s.side='inspector';s.tool='Select';});}catch(err){status(err.message);}});
+      $('#sp-room-list')?.addEventListener('change',ev=>{if(!ev.target.value)return;s.selected=ev.target.value;s.side='inspector';paintView();});
       return;
     }
     if(s.side==='inspector'){
       el.innerHTML='<h4>Object properties</h4><label><span>Select object</span><select id="sp-object">'+option('','Choose an object',s.selected||'')+d.nodes.map(n=>option(n.id,n.label+' · '+n.type,s.selected)).join('')+(d.shapes||[]).map(sh=>option(sh.id,(sh.label||sh.type)+' · drawing',s.selected)).join('')+'</select></label>'+
-        (item?'<form id="sp-edit-item" class="fg"><label class="col-all"><span>Label</span><input name="label" '+(node?'required ':'')+'maxlength="70" value="'+esc(item.label)+'"></label><label class="col-all"><span>Type</span><select name="type">'+types(node?M.nodeTypes:M.shapeTypes,item.type)+'</select></label>'+
-        (node?field('x',item.x,85,915,'X position')+field('y',item.y,45,555,'Y position'):field('x1',item.x1,10,990,'Start X')+field('y1',item.y1,35,580,'Start Y')+field('x2',item.x2,10,990,'End X')+field('y2',item.y2,35,580,'End Y'))+'<div class="col-all sp-inspector-actions"><button class="btn s" type="submit">Apply changes</button>'+button('sp-duplicate','Duplicate')+button('sp-delete','Remove object')+'</div></form>':'<p class="note">Select an icon or drawing on the board, or choose one from the list.</p>');
+        (item?'<form id="sp-edit-item" class="fg"><label class="col-all"><span>Label</span><input name="label" '+(node?'required ':'')+'maxlength="70" value="'+esc(item.label)+'"></label><label class="col-all"><span>Type</span><select name="type">'+types(node?M.nodeTypes:measured?['Room','Rectangle']:M.shapeTypes.filter(t=>t!=='Room'&&((s.key==='visual'&&d.scaled)||t!=='Dimension')&&(s.key==='visual'||!['Door','Window'].includes(t))),item.type)+'</select></label>'+
+        (node?field('x',item.x,85,915,'X position')+field('y',item.y,45,555,'Y position')+'<label class="col-all"><span>Icon artwork</span><select name="iconId">'+option('','Standard icon',item.iconId||'')+(d.icons||[]).map(a=>option(a.id,a.name,item.iconId)).join('')+'</select></label>':measured?metricField('left',(Math.min(item.x1,item.x2)-f.x)/f.scale,'From left (m)')+metricField('top',(Math.min(item.y1,item.y2)-f.y)/f.scale,'From top (m)')+metricField('width',M.roomSize(s.plan,item).width,'Width (m)',true)+metricField('depth',M.roomSize(s.plan,item).depth,'Depth (m)',true):field('x1',item.x1,10,990,'Start X')+field('y1',item.y1,35,580,'Start Y')+field('x2',item.x2,10,990,'End X')+field('y2',item.y2,35,580,'End Y'))+(measured&&item.type==='Rectangle'?'<p class="note col-all">This is a suggested zone. Choose Room and enter measured values to replace its estimated dimensions.</p>':'')+'<div class="col-all sp-inspector-actions"><button class="btn s" type="submit">Apply changes</button>'+button('sp-duplicate','Duplicate')+button('sp-delete','Remove object')+'</div></form>':'<p class="note">Select an icon or drawing on the board, or choose one from the list.</p>');
       $('#sp-object').addEventListener('change',ev=>{s.selected=ev.target.value||null;paintView();$('#sp-object').focus();});
       if(item){
         $('#sp-edit-item').addEventListener('submit',ev=>{ev.preventDefault();const data=Object.fromEntries(new FormData(ev.target)),label=data.label.trim();if(node&&!label)return status('Enter a component label.');
-          mutate('Object updated.',()=>Object.assign(item,{type:data.type,label,...(node?{x:+data.x,y:+data.y}:{x1:+data.x1,y1:+data.y1,x2:+data.x2,y2:+data.y2})}));$('#sp-object').focus();});
+          try{const geometry=node?{x:+data.x,y:+data.y}:measured?M.measuredRoom(s.plan,{left:+data.left,top:+data.top,width:+data.width,depth:+data.depth}):{x1:+data.x1,y1:+data.y1,x2:+data.x2,y2:+data.y2};mutate('Object updated.',()=>{Object.assign(item,{type:data.type,label,...geometry});if(node){if(data.iconId)item.iconId=data.iconId;else delete item.iconId;}});$('#sp-object').focus();}catch(err){status(err.message);}});
         $('#sp-delete').addEventListener('click',()=>{mutate('Object removed.',()=>{if(node){d.nodes=d.nodes.filter(n=>n.id!==item.id);d.links=d.links.filter(l=>l.from!==item.id&&l.to!==item.id);}else d.shapes=marks(d).filter(sh=>sh.id!==item.id);s.selected=null;s.connectFrom=null;});$('#sp-object').focus();});
         $('#sp-duplicate').addEventListener('click',()=>{if(node&&d.nodes.length>=80||!node&&marks(d).length>=100)return status('Drawing limit reached.');const v={...item,id:freshId(d)};
-          if(node){v.x=clamp(v.x+24,85,915);v.y=clamp(v.y+24,45,555);}else{const dx=Math.min(20,990-Math.max(v.x1,v.x2)),dy=Math.min(20,580-Math.max(v.y1,v.y2));v.x1+=dx;v.x2+=dx;v.y1+=dy;v.y2+=dy;}
+          if(node){v.x=clamp(v.x+24,85,915);v.y=clamp(v.y+24,45,555);}else{const dx=Math.max(0,Math.min(20,(f?f.x+f.w:990)-Math.max(v.x1,v.x2))),dy=Math.max(0,Math.min(20,(f?f.y+f.h:580)-Math.max(v.y1,v.y2)));v.x1+=dx;v.x2+=dx;v.y1+=dy;v.y2+=dy;}
           mutate('Object duplicated.',()=>{(node?d.nodes:marks(d)).push(v);s.selected=v.id;});$('#sp-object').focus();});
       }
       return;
