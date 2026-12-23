@@ -114,5 +114,16 @@ The timer never approves and never publishes. You still open `review.html`, run 
 ## Admin "Photos" screen (read-only)
 Admin portal > Catalogue > **Photos** (super admin, product manager, sales manager, auditor). It lists every product with its state (on the website, waiting for approval, flagged, problem, rejected, held back, no photo), the flags, who approved it and a thumbnail of the live photo. It reads the worker's `state/` folder, which the api now mounts **read-only** (`ASSET_STATE_DIR=/assets/state`); if the folder is not mounted it still shows the live release and says so. It cannot approve, reject or publish: that stays on the worker command line so the internet-facing api never gets write access to what is published. After `update.sh` (Linux) or recreating `api` once (legacy Compose) the mount is active.
 
+## Several photos per product (gallery)
+Name extra photos after the main photo's file with `__2` to `__6` before the extension, e.g. main `cisco__cw9162.avif`, extras `cisco__cw9162__2.jpg`, `cisco__cw9162__3.png` (up to 5 extras, same folder as the originals). Then:
+```bash
+$C run --rm assets-worker extras                       # lists what it found and what it skipped (and why); changes nothing
+$C run --rm assets-worker extras --write               # records them in state/extras.json (outside git), still NOT approved
+$C run --rm assets-worker process && $C run --rm assets-worker report
+$C run --rm assets-worker approve --by "Your Name" --sku SRTS-AP-CIS-CW9162.g2     # each extra is approved by its own id: <SKU>.g2 ... .g6
+$C run --rm assets-worker publish
+```
+An extra is processed, flagged, approved and rolled back exactly like a main photo, and `--all-reviewed` skips flagged ones. The storefront cards never use extras; the product page shows them as a thumbnail row (each opens the full image) and only when the product's main photo is approved and live. Extras are recorded with a "confirm source rights" flag: confirm permission to use them before approving. A held-back main photo ignores its extras. The committed `db/product-images.json` is never edited.
+
 ## Not included yet (planned, separate changes)
-Approve/reject buttons in the admin portal (it needs a decision on giving the api write access; the Photos screen is read-only and `report` covers review), database tables for assets and jobs (state is in `state/ledger.json` for now), Google Cloud Storage provider and Cloud CDN/asset domain, multiple images per product, Terraform, scheduled Cloud Run job, AVIF with transparency. The first-class AI model (BiRefNet via rembg) is wired in but has **not** been run or benchmarked here; run the 10-product sample review above before bulk use.
+Approve/reject buttons in the admin portal (it needs a decision on giving the api write access; the Photos screen is read-only and `report` covers review), database tables for assets and jobs (state is in `state/ledger.json` for now), Google Cloud Storage provider and Cloud CDN/asset domain, Terraform, scheduled Cloud Run job, AVIF with transparency. The first-class AI model (BiRefNet via rembg) is wired in but has **not** been run or benchmarked here; run the 10-product sample review above before bulk use.
