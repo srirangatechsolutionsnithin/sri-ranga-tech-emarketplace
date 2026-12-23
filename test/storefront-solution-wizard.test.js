@@ -6,7 +6,7 @@ const source=name=>fs.readFileSync(new URL('../assets/store/'+name,import.meta.u
 function workspace(mode='network'){
  const dom=new JSDOM('<section id="solution-workspace"></section>',{url:'https://example.test/#solution-'+mode,runScripts:'outside-only'});
  const w=dom.window,doc=w.document,downloads=[];
- const ctx=new Proxy({measureText:s=>({width:s.length*6})},{get:(o,k)=>k in o?o[k]:()=>{}});
+ const ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}}),measureText:s=>({width:s.length*6})},{get:(o,k)=>k in o?o[k]:()=>{}});
  w.HTMLCanvasElement.prototype.getContext=()=>ctx;
  w.HTMLElement.prototype.scrollIntoView=()=>{};
  w.confirm=()=>true;w.TextEncoder=TextEncoder;
@@ -64,5 +64,27 @@ test('reopening a saved project enters analysis and detached requirement changes
   assert.deepEqual(visible(),['1']);assert.equal($('#sp-tab-2').disabled,true);
   assert.match($('#sp-status').textContent,/Project opened/);
   assert.equal($('#sp-form [name="users"]').value,'150');
+ }finally{a.dom.window.close();}
+});
+
+test('metre room form validates dimensions, edits geometry, and preserves undo/redo and project export',()=>{
+ const a=workspace('growing');const {$,click,set,submit}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('#sp-editor-toggle');click('[data-sp-view=visual]');click('[data-sp-side=floor]');
+  set('#sp-room-form [name=label]','Measured office');set('#sp-room-form [name=width]','999');submit('#sp-room-form');assert.match($('#sp-status').textContent,/fit inside/);
+  set('#sp-room-form [name=width]','4.5');set('#sp-room-form [name=depth]','3.25');submit('#sp-room-form');assert.equal($('#sp-edit-item [name=width]').value,'4.5');
+  set('#sp-edit-item [name=width]','5.25');submit('#sp-edit-item');click('#sp-undo');click('#sp-redo');click('#sp-to-export');click('#sp-json');
+  const {plan,drawings}=a.downloads[0],room=drawings.visual.shapes.find(s=>s.label==='Measured office');
+  assert.ok(Math.abs(a.w.SriRangaPlanner.roomSize(plan,room).width-5.25)<1e-8);
+  assert.doesNotThrow(()=>a.w.SriRangaPlanner.importProject({version:1,mode:plan.mode,requirements:plan.r,diagrams:drawings,notes:''}));
+ }finally{a.dom.window.close();}
+});
+
+test('editor camera zoom is bounded, resets with Fit, and has no scroll-dependent positioning',()=>{
+ const a=workspace();const {$,click,submit}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('#sp-editor-toggle');click('#sp-zoom-in');assert.equal($('#sp-zoom').textContent,'125%');
+  for(let i=0;i<20;i++)click('#sp-zoom-in');assert.equal($('#sp-zoom').textContent,'800%');assert.equal($('#sp-zoom-in').disabled,true);
+  for(let i=0;i<20;i++)click('#sp-zoom-out');assert.equal($('#sp-zoom').textContent,'75%');click('#sp-fit');assert.equal($('#sp-zoom').textContent,'100%');
  }finally{a.dom.window.close();}
 });
