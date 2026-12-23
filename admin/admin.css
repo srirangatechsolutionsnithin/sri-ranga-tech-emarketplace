@@ -1618,3 +1618,5 @@ dialog.dv{max-width:min(54rem,calc(100% - 2rem))}
   .side .who .um-wrap>.idc{padding:0 clamp(.3rem,1.6vw,.6rem) 0 .2rem;gap:clamp(.15rem,1vw,.3rem)}
   .side .who .um-wrap>.idc .caret{width:clamp(.7rem,3vw,.9rem);height:clamp(.7rem,3vw,.9rem)}
 }
+
+.as-thumb{object-fit:contain;border-radius:.4rem}
