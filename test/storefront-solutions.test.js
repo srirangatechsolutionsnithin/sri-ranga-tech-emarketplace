@@ -1,0 +1,84 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const ctx=vm.createContext({});vm.runInContext(read('assets/store/solution-engine.js'),ctx);
+const M=ctx.SriRangaPlanner;
+const modes=['network','wireless','server','cctv','firewall','small','growing','enterprise'];
+test('all eight menu selections are distinct deep links and route to the solutions workspace',()=>{
+ const html=read('sri-ranga-emarket.html'),menu=html.split('id="mm-solutions"')[1].split('id="mm-services"')[0];
+ for(const mode of modes)assert.ok(menu.includes('href="#solution-'+mode+'"'),mode);
+ assert.match(html,/id="v-solutions"/);assert.match(read('assets/store/store.js'),/solution-\(network\|wireless\|server\|cctv\|firewall\|small\|growing\|enterprise\)/);
+ for(const key of modes){const p=M.calculate(key,M.defaults(key));assert.ok(p.metrics.length>=2);assert.ok(p.bom.every(b=>b.qty>0));assert.ok(p.security.length);assert.ok(p.actions.length);assert.ok(p.disclaimer.includes('not a surveyed design'));M.validateDiagrams(M.diagrams(p));}
+});
+test('network counts per floor and per site, not pooled; PoE includes maxima and headroom',()=>{
+ const r={...M.defaults('network'),users:40,wired:30,extra:0,sites:2,floors:2,area:400,width:20,cameras:8,devices:80,growth:25,coverage:150,clients:30,apWatts:25,cameraWatts:15};
+ const p=M.calculate('network',r);
+ assert.equal(p.counts.apFloor,3);assert.equal(p.counts.portsFloor,26);assert.equal(p.counts.swFloor,2);assert.equal(p.bom.find(x=>x.name==='Managed access switch').qty,8);
+ assert.equal(p.metrics.find(x=>x.label==='PoE floor budget').value,'169 W');
+});
+test('wireless capacity and coverage are independently calculated',()=>{
+ const r={...M.defaults('wireless'),floors:1,area:300,width:20,devices:120,coverage:150,clients:30,growth:25};
+ assert.equal(M.calculate('wireless',r).counts.aps,5);
+});
+test('storage is usable decimal TB and camera peak is independent of duty',()=>{
+ const p=M.calculate('cctv',{...M.defaults('cctv'),cameras:10,bitrate:4,days:30,duty:50});
+ assert.equal(p.metrics.find(m=>m.label==='Recording capacity').value,'7.8 TB/site');
+ assert.equal(p.metrics.find(m=>m.label==='Peak camera ingress').value,'40 Mbps/site');
+});
+test('three-year data growth, RAID fraction, headroom, backups and firewall HA are explicit',()=>{
+ const p=M.calculate('server',{...M.defaults('server'),data:4,annual:25,growth:25,raid:50,copies:2});
+ assert.equal(p.metrics.find(m=>m.label==='Year 3 usable primary').value,'9.8 TB/site');
+ assert.equal(p.metrics.find(m=>m.label==='Raw primary disks').value,'19.5 TB/site');
+ const f=M.calculate('firewall',{...M.defaults('firewall'),sites:3,wan:1000,growth:25,ha:1});
+ assert.equal(f.metrics.find(m=>m.label==='Inspected WAN throughput').value,'1250 Mbps');
+ assert.equal(f.bom.find(b=>b.name==='Next-generation firewall').qty,6);
+});
+test('input limits, invalid numbers, geometry, hidden prototype names and impossible counts are rejected',()=>{
+ for(const raw of [{users:'NaN'},{users:''},{users:Infinity},{floors:0},{wired:9999},{area:10,width:250},{vpn:999},{growth:-1},{bitrate:0.11},{description:'x'.repeat(2001)}])assert.throws(()=>M.calculate('network',{...M.defaults('network'),...raw}));
+ assert.throws(()=>M.defaults('__proto__'));
+});
+test('editable project roundtrip validates mode, text, node positions, IDs and edges',()=>{
+ const p=M.calculate('small',M.defaults('small')),drawings=M.diagrams(p);
+ const record={version:1,mode:p.mode,requirements:p.r,diagrams:drawings,notes:'Review first'};
+ const imported=M.importProject(record);assert.equal(imported.notes,'Review first');
+ assert.equal(JSON.stringify(imported.drawings),JSON.stringify(drawings));
+ for(const mutate of [
+   v=>v.version=2,
+   v=>v.diagrams.logical.nodes[0].x=Infinity,
+   v=>v.diagrams.logical.nodes[0].type='bad',
+   v=>v.diagrams.logical.links[0].to='unknown',
+   v=>v.diagrams.logical.nodes.push(v.diagrams.logical.nodes[0]),
+   v=>v.diagrams.logical.links.push(v.diagrams.logical.links[0]),
+   v=>v.notes='x'.repeat(4001),
+ ]){const bad=JSON.parse(JSON.stringify(record));mutate(bad);assert.throws(()=>M.importProject(bad));}
+});
+
+test('document encoder creates A4 PDF object graph and an editable Word OpenXML ZIP',()=>{
+ const c=vm.createContext({TextEncoder,atob});vm.runInContext(read('assets/store/solution-engine.js'),c);vm.runInContext(read('assets/store/solution-export.js'),c);
+ const E=c.SriRangaPlanExport,P=c.SriRangaPlanner.calculate('small',c.SriRangaPlanner.defaults('small')),D=c.SriRangaPlanner.diagrams(P);
+ const p=Buffer.from(E.pdfBytes([{width:1190,height:1684,data:new Uint8Array([255,216,255,217])}])).toString('latin1');
+ assert.match(p,/^%PDF-1\.4/);assert.match(p,/MediaBox \[0 0 595\.28 841\.89\]/);assert.match(p,/\/Count 1/);assert.match(p,/startxref\n\d+\n%%EOF/);
+ const tiny='data:image/png;base64,iVBORw0KGgo=';
+ const report=E.report(P,D,'<script>alert(1)</script>');
+ const word=Buffer.from(E.docx(report,Object.keys(D).map(key=>({key,url:tiny})),tiny));
+ assert.equal(word.readUInt32LE(0),0x04034b50);assert.equal(word.readUInt32LE(word.length-22),0x06054b50);
+ assert.ok(word.includes(Buffer.from('word/document.xml')));assert.ok(word.includes(Buffer.from('&lt;script&gt;alert(1)&lt;/script&gt;')));
+ assert.ok(word.includes(Buffer.from('word/media/image3.png')));
+});
+
+test('customer requirement list exposes a validated pending planner draft only; loading does not submit',async()=>{
+ const requests=[],view={innerHTML:''},dlg={addEventListener(){}};
+ const draft={version:1,created:Date.now(),title:'Small office',description:'Preliminary draft review needed',site_count:1,user_count:15};
+ const context=vm.createContext({VIEWS:{},TABS:{profile:'Profile'},sessionStorage:{getItem:()=>JSON.stringify(draft)},api:async (method,url)=>{requests.push([method,url]);return {requirements:[]}},$:(s)=>s==='#view'?view:dlg,document:{addEventListener(){}},esc:s=>String(s??''),toast(){},Date});
+ vm.runInContext(read('account/requirements.js'),context);
+ await context.VIEWS.requirements();
+ assert.match(view.innerHTML,/Review imported requirement/);
+ assert.deepEqual(requests,[['GET','/solution/requirements']]);
+ draft.site_count=-1;await context.VIEWS.requirements();
+ assert.doesNotMatch(view.innerHTML,/Review imported requirement/);
+ draft.site_count=1;draft.created=Date.now()-3*3600000;await context.VIEWS.requirements();
+ assert.doesNotMatch(view.innerHTML,/Review imported requirement/);
+ assert.ok(requests.every(([method])=>method==='GET'));
+});

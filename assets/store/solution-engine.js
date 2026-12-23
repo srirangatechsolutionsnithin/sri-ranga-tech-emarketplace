@@ -1,0 +1,197 @@
+/* Public, offline planning model. No catalogue claims, credentials, network calls or approval decisions.
+   All quantities are preliminary and scoped to identical sites unless noted. */
+(function (root) {
+  'use strict';
+  const modes = {
+    network: ['Network infrastructure builder', 'Switching, cabling, wireless and secure segmentation', 40],
+    wireless: ['Wireless planning assistant', 'Coverage, concurrent devices and AP placement', 40],
+    server: ['Server and storage sizing', 'Three-year compute, storage and backup capacity', 40],
+    cctv: ['CCTV storage calculator', 'Camera capacity, recording retention and isolated surveillance', 40],
+    firewall: ['Firewall selection assistant', 'Inspected throughput, VPN, WAN and security licensing', 40],
+    small: ['Small office', 'Integrated network and security for a 10–25 user office', 15],
+    growing: ['Growing business', 'Scalable architecture for a 25–100 user business', 60],
+    enterprise: ['Enterprise or multi-site', 'Resilient architecture for 100+ users or multiple locations', 150]
+  };
+  // name, label, minimum, maximum, step, default, group
+  const fields = [
+    ['users','Users per site',1,5000,1,40,'site'], ['sites','Identical sites',1,100,1,1,'site'],
+    ['floors','Floors per site',1,40,1,2,'site'], ['area','Area per floor (m²)',10,25000,1,400,'site'],
+    ['width','Approx. floor width (m)',3,250,1,20,'site'],
+    ['wired','Wired seats per site',0,5000,1,30,'network'], ['extra','Other wired devices per site',0,5000,1,5,'network'],
+    ['growth','Capacity reserve (%)',0,100,1,25,'network'], ['apWatts','AP maximum power (W)',1,90,1,25,'wireless'],
+    ['devices','Peak concurrent Wi-Fi devices per site',0,20000,1,80,'wireless'],
+    ['coverage','Estimated coverage per AP (m²)',20,600,1,150,'wireless'],
+    ['clients','Planning clients per AP',5,100,1,30,'wireless'],
+    ['cameras','Cameras per site',0,2000,1,8,'cctv'], ['bitrate','Average measured/estimated Mbps per camera',0.1,100,0.1,4,'cctv'],
+    ['duty','Recording activity (%)',1,100,1,100,'cctv'], ['days','Retention (days)',1,365,1,30,'cctv'],
+    ['cameraWatts','Camera maximum power (W)',1,90,1,15,'cctv'],
+    ['data','Live data per site (TB, decimal)',0,10000,0.1,4,'server'], ['annual','Annual data growth (%)',0,100,1,25,'server'],
+    ['raid','Usable fraction of raw disks (%)',25,100,1,67,'server'], ['copies','Full backup equivalents',1,5,1,2,'server'],
+    ['vcpu','Peak workload vCPU demand per site',1,4096,1,8,'server'], ['ram','Peak workload RAM (GB) per site',1,65536,1,32,'server'],
+    ['rpo','Recovery point objective (hours)',1,168,1,24,'server'], ['rto','Recovery time objective (hours)',1,168,1,8,'server'],
+    ['wan','Combined active WAN bandwidth per site (Mbps)',1,100000,1,200,'firewall'], ['links','WAN links per site',1,4,1,2,'firewall'],
+    ['vpn','Peak remote VPN users per site',0,5000,1,10,'firewall'], ['vpnRate','Mbps per concurrent VPN user',1,1000,1,5,'firewall'],
+    ['ha','Firewall HA pair (0 = no, 1 = yes)',0,1,1,0,'firewall']
+  ];
+  const names = ['project','description','rooms'];
+  const groupMap = {network:['network','wireless','cctv','firewall'],wireless:['wireless','network','firewall'],server:['server','network','firewall'],cctv:['cctv','network','firewall'],firewall:['firewall','network'],small:['network','wireless','cctv','server','firewall'],growing:['network','wireless','cctv','server','firewall'],enterprise:['network','wireless','cctv','server','firewall']};
+  const groups = {site:'Business and site',network:'Wired infrastructure',wireless:'Wireless capacity',server:'Compute and storage',cctv:'Surveillance',firewall:'Internet and security'};
+  const defaults = mode => {
+    if (!Object.hasOwn(modes,mode)) throw Error('Unknown solution');
+    const u=modes[mode][2], enterprise=mode==='enterprise';
+    return {...Object.fromEntries(fields.map(([k,,,,,v])=>[k,v])),users:u, wired:Math.ceil(u*.75),sites:enterprise?2:1,floors:mode==='small'?1:enterprise?3:2,area:mode==='small'?150:enterprise?800:400,width:mode==='small'?15:enterprise?40:20,cameras:groupMap[mode].includes('cctv')?(mode==='small'?4:enterprise?24:8):0,devices:groupMap[mode].includes('wireless')?u*2:0,ha:enterprise?1:0,wan:enterprise?1000:200,vpn:Math.ceil(u*.25),project:'',description:'',rooms:'Work area, Meeting room, IT rack, Reception'};
+  };
+  function normalize(mode, raw) {
+    const base=defaults(mode), result={};
+    if (!raw || typeof raw!=='object' || Array.isArray(raw)) throw Error('Enter valid requirements.');
+    for(const [key,label,min,max,step] of fields){
+      const value=Object.hasOwn(raw,key)?raw[key]:base[key];
+      if(value===''||value===null||typeof value==='boolean'||!['number','string'].includes(typeof value)||!Number.isFinite(+value)||+value<min||+value>max||Math.abs((+value-min)/step-Math.round((+value-min)/step))>1e-6) throw Error(label+' must be between '+min+' and '+max+' (step '+step+').');
+      result[key]=+value;
+    }
+    for(const k of names){const v=Object.hasOwn(raw,k)?raw[k]:base[k];if(typeof v!=='string'||v.length>(k==='description'?2000:k==='rooms'?400:120))throw Error('Check '+k+' length.');result[k]=v.trim();}
+    if(result.wired>result.users)throw Error('Wired seats cannot exceed users; enter extra devices separately.');
+    if(result.area/result.width<3||result.area/result.width>250)throw Error('Width and floor area imply a floor depth outside 3–250 m; adjust the dimensions.');
+    if(result.vpn>result.users)throw Error('VPN users cannot exceed users per site.');
+    if(mode==='cctv'&&!result.cameras)throw Error('Enter at least one camera for CCTV planning.');
+    if(mode==='wireless'&&!result.devices)throw Error('Enter peak Wi-Fi device count.');
+    return result;
+  }
+  const round=(n,p=1)=>+n.toFixed(p), up=n=>Math.ceil(n-1e-9);
+  const disclaimer='Concept estimate only — not a surveyed design, RF heatmap, certified security assessment, final specification, quotation or approved solution. Sri Ranga must validate site measurements, datasheets, interoperability, regulations and costs before procurement or deployment.';
+  function calculate(mode, raw){
+    const r=normalize(mode,raw), g=groupMap[mode], has=k=>g.includes(k), growth=1+r.growth/100;
+    // Ignore imported values for out-of-scope subsystems, just as the form does.
+    if(!has('cctv'))r.cameras=0;if(!has('wireless'))r.devices=0;
+    const coverage=has('wireless')&&r.devices?up(r.area/r.coverage):0, capacity=has('wireless')?up(r.devices*growth/r.floors/r.clients):0;
+    const apFloor=Math.max(coverage,capacity), aps=apFloor*r.floors, cameraFloor=up(r.cameras/r.floors);
+    const wiredFloor=up((r.wired+r.extra)*growth/r.floors), portsFloor=wiredFloor+apFloor+cameraFloor;
+    // 24 nominal ports, 2 held for uplinks; separate floor distribution avoids pooled rounding under-sizing.
+    const swFloor=Math.max(1,up(portsFloor/22)), switches=swFloor*r.floors, poeFloor=up((apFloor*r.apWatts+cameraFloor*r.cameraWatts)*1.25);
+    const ports=portsFloor*r.floors, patch=up(portsFloor/24)*r.floors;
+    const flow=up(r.wan*growth), vpn=up(r.vpn*r.vpnRate*growth);
+    const live3=r.data*(1+r.annual/100)**3, usable=live3*growth, rawTB=usable/(r.raid/100), backupTB=live3*r.copies*growth;
+    const cameraMbps=r.cameras*r.bitrate, videoTB=cameraMbps*86400*r.days*(r.duty/100)/8/1e6*1.2;
+    const metrics=[], bom=[], assumptions=[], risks=[], actions=[], security=[
+      'Separate staff, guest, management and any CCTV/server networks into VLANs; deny-by-default between zones and allow only required flows.',
+      'Guest access: Internet only; management interfaces only from a restricted admin network with MFA where supported.',
+      'Enable encrypted management, least privilege, configuration backups, centrally monitored logs, patching and recovery testing.'
+    ];
+    const metric=(label,value,detail)=>metrics.push({label,value:String(value),detail});
+    const item=(name,qty,unit,spec)=>{if(qty>0)bom.push({name,qty:round(qty,2),unit,spec});};
+    if(has('network')){
+      metric('Access switches',switches*r.sites,'24-port concept; '+swFloor+' per floor, 22 endpoint ports each');
+      metric('Cabling points',ports*r.sites,'Conservative floor rounding and '+r.growth+'% wired reserve');
+      item('Managed access switch',switches*r.sites,'units','24-port nominal; individually verify uplinks, PoE ports and per-switch budget; '+poeFloor+' W aggregate minimum per floor.');
+      item('Cat6 outlets and certified permanent links',ports*r.sites,'points','Measure routing; confirm media, distances, grounding and pathways.');
+      item('24-port patch panel',patch*r.sites,'units','Allow spare rack space; verify copper/fibre uplink count.');
+      item('Distribution / rack and UPS provision',r.floors*r.sites,'floor allowance','Confirm aggregation topology, actual rack units, redundant paths and UPS load/runtime.');
+      assumptions.push('Wired endpoints, APs and cameras are distributed evenly across floors. Two switch ports per device are reserved for uplinks; actual topology and physical port counts require confirmation.');
+      const subnet=hosts=>{let prefix=30;while(2**(32-prefix)-2<hosts&&prefix>8)prefix--;return '/'+prefix;};
+      const staffHosts=up((r.wired+r.extra+r.devices)*growth),mgmtHosts=Math.max(2,aps+switches+4);
+      security.push('Illustrative IPv4 subnet capacity per site: staff/client '+subnet(staffHosts)+' ('+staffHosts+' estimated addresses), management '+subnet(mgmtHosts)+(r.cameras?' and CCTV '+subnet(r.cameras+4):'')+'. Split guest or large broadcast domains as necessary. Allocate actual non-overlapping networks only after checking existing IP ranges, growth and DHCP requirements.');
+      actions.push('Certify every installed link; verify VLAN isolation, uplink utilisation, failover and UPS runtime.');
+    }
+    if(has('wireless')){
+      metric('Wireless APs',aps*r.sites,apFloor+' per floor: max('+coverage+' coverage, '+capacity+' capacity)');
+      item('Managed Wi-Fi access point',aps*r.sites,'units','Indoor/outdoor rating, bands and channel plan based on survey; maximum power '+r.apWatts+' W.');
+      assumptions.push('Wi-Fi coverage assumes '+r.coverage+' m²/AP and '+r.clients+' concurrent clients/AP; even device distribution and '+r.growth+'% capacity reserve.');
+      risks.push('Walls, density, interference and roaming can materially change count. Perform predictive and on-site RF surveys; no measured heatmap is generated.');
+      actions.push('Validate RSSI/SNR, channel utilisation, roaming and capacity using actual client workloads and a site survey.');
+    }
+    if(poeFloor){metric('PoE floor budget',poeFloor+' W','AP and camera maximum draw plus 25% margin; aggregate, not per switch');risks.push('Verify PoE standard and per-port power; distribute powered devices so no individual switch exceeds its rated budget.');}
+    if(has('firewall')){
+      metric('Inspected WAN throughput',flow+' Mbps','Minimum per site with security services enabled');
+      metric('VPN capacity',vpn+' Mbps',r.vpn+' concurrent users/site; reserve included');
+      item('Next-generation firewall',r.sites*(r.ha?2:1),'units',(r.ha?'HA pair; each node handles full site load. ':'')+'Verify threat inspection ≥ '+flow+' Mbps, VPN ≥ '+vpn+' Mbps and simultaneous traffic, sessions and interfaces.');
+      item('Security/support subscription',r.sites*(r.ha?2:1),'entitlement allowance','IPS, malware/web protection, updates, reporting, VPN/HA entitlements as applicable; vendor quote required.');
+      assumptions.push('WAN input is combined active throughput (not bandwidth per ISP). VPN capacity checked separately; validate overlap and encrypted traffic mix against OEM sizing.');
+      risks.push('Marketing firewall throughput is not threat-inspection throughput. Check TLS inspection, session rates, VPN licensing, ISP SLA and actual failover configuration.');
+      actions.push('Test WAN failover, approved VPN/MFA, firewall rules, recovery, updates and alert delivery.');
+    }
+    if(has('server')){
+      metric('Year 3 usable primary',round(usable)+' TB/site','Data growth compounded three years plus reserve');
+      metric('Raw primary disks',round(rawTB)+' TB/site','At '+r.raid+'% usable fraction; excludes exact drive rounding');
+      metric('Backup capacity',round(backupTB)+' TB/site',r.copies+' full equivalents plus reserve');
+      metric('Compute envelope',up(r.vcpu*growth)+' vCPU / '+up(r.ram*growth)+' GB/site','Peak requirement plus reserve, not a CPU model');
+      item('Compute capacity',r.sites,'site allowance',up(r.vcpu*growth)+' vCPU and '+up(r.ram*growth)+' GB RAM/site; benchmark actual application and storage IOPS.');
+      item('Raw primary disk capacity',Math.ceil(rawTB*100)/100*r.sites,'TB','Confirm RAID level, hot spares, drive size, filesystem overhead and failure-domain design.');
+      item('Backup repository capacity',Math.ceil(backupTB*100)/100*r.sites,'TB','Independent copies; retention, compression and incremental change rates must be sized.');
+      assumptions.push('Primary estimate uses decimal TB, user-selected usable fraction and compounded growth; backup estimate is full equivalents, not a deduplication guarantee.');
+      risks.push('RPO '+r.rpo+' h / RTO '+r.rto+' h are targets, not guarantees. Validate application dependencies, licensing, restore throughput and offsite/immutable backup design.');
+      security.push('Restrict server and backup networks; encrypt backups and maintain an offline or immutable copy with tested restore access.');
+      actions.push('Benchmark CPU/RAM/IOPS, run backup and full restore tests, and verify RPO/RTO with the owner.');
+    }
+    if(has('cctv')&&r.cameras){
+      metric('Recording capacity',round(videoTB)+' TB/site','Usable decimal TB at '+r.duty+'% activity, 20% headroom');
+      metric('Peak camera ingress',round(cameraMbps)+' Mbps/site','All cameras recording simultaneously; duty does not reduce peak');
+      item('IP camera',r.cameras*r.sites,'units','Confirm purpose, field of view, lighting, privacy and outdoor rating.');
+      item('NVR / VMS recording channels',r.cameras*r.sites,'channels','Verify simultaneous bitrate, playback streams, codec and licences; select recorder count after design.');
+      item('Usable surveillance disk capacity',Math.ceil(videoTB*100)/100*r.sites,'TB','Size raw drives after actual RAID, formatting and redundancy; do not use as raw capacity.');
+      assumptions.push('Average bitrate supplied per camera; storage = Mbps × seconds × cameras × retention × duty / 8 / 1,000,000 × 1.20.');
+      risks.push('Bitrate depends on camera, scene, codec and frame rate. Validate sample recordings; review camera placement, lawful retention and access controls.');
+      security.push('No direct Internet exposure for cameras or recorder; restrict viewing to authorised users and isolate the CCTV VLAN.');
+      actions.push('Verify each camera view, day/night sample bitrate, recording retention, playback, access restrictions and time synchronisation.');
+    }
+    if(r.sites>1){risks.push('All sites are assumed identical. For unequal sites create individual plans; survey inter-site latency, addressing, VPN/SD-WAN and failure domains.');security.push('Use non-overlapping site address space and authenticated site-to-site VPN or SD-WAN; document allowed inter-site flows.');}
+    if(mode==='small'&&(r.users<10||r.users>25)||mode==='growing'&&(r.users<25||r.users>100)||mode==='enterprise'&&r.users<100&&r.sites===1) risks.push('User count is outside the selected business profile; sizing uses actual entered quantities rather than the profile label.');
+    assumptions.unshift('Quantities across '+r.sites+' identical site(s); '+r.users+' users/site and '+r.floors+' floors/site. Floor plan and topology show representative site/floor, not every installed device.');
+    if(r.description)risks.push('Free-text requirements are recorded verbatim for review; confirm they are reflected in the structured inputs. They are not interpreted as measurements or verified facts.');
+    actions.unshift('Discovery: agree requirements, current assets, budget, business priorities and site authority; record exceptions.');
+    actions.push('Review: obtain site-specific design, compatible OEM datasheets, itemised BOM, licence and lead-time validation, and customer approval before RFQ.');
+    return {mode,r,metrics,bom,assumptions,risks,actions,security,counts:{aps,apFloor,switches,swFloor,portsFloor,cameraFloor},disclaimer};
+  }
+  const nodeTypes=['Internet','Firewall','Switch','Access point','Client zone','Server','Backup','Camera','Recorder','Rack','Room','Other'];
+  const diagramNames={logical:'Logical network and security',physical:'Physical infrastructure',visual:'Illustrative floor layout'};
+  function diagrams(p){
+    const {r,counts:c}=p, g=groupMap[p.mode], n=(id,type,label,x,y)=>({id,type,label,x,y}), l=(from,to,label='')=>({from,to,label});
+    const logical={nodes:[n('wan','Internet',r.links+' WAN link(s)',500,65),n('fw','Firewall',r.ha?'Firewall HA pair':'NGFW / gateway',500,165),n('core','Switch','Managed distribution',500,265)],links:[l('wan','fw','WAN'),l('fw','core','Trunk / zones')]};
+    const segments=[['staff','Client zone','Staff VLAN'],['guest','Client zone','Guest VLAN'],['mgmt','Client zone','Management VLAN']];
+    if(g.includes('wireless')&&c.aps)segments.push(['ap','Access point',c.aps+' APs/site']);
+    if(g.includes('server'))segments.push(['server','Server','Server / backup VLAN']);
+    if(g.includes('cctv')&&r.cameras)segments.push(['cctv','Camera','CCTV VLAN / NVR']);
+    segments.forEach(([id,type,label],i)=>{logical.nodes.push(n(id,type,label,90+i*(820/(segments.length-1)),405));logical.links.push(l('core',id,'VLAN'));});
+    if(r.sites>1){logical.nodes.push(n('branch','Other',(r.sites-1)+' other site(s)',155,165));logical.links.push(l('fw','branch','VPN / SD-WAN'));}
+    if(g.includes('server')){logical.nodes.push(n('backup','Backup','Protected backup',logical.nodes.find(x=>x.id==='server').x,525));logical.links.push(l('server','backup','Restricted'));}
+    if(g.includes('cctv')&&r.cameras){logical.nodes.push(n('recorder','Recorder','NVR / VMS',logical.nodes.find(x=>x.id==='cctv').x,525));logical.links.push(l('cctv','recorder','Recording'));}
+    const physical={nodes:[n('edge','Firewall',r.ha?'2 firewalls / HA':'Firewall',500,80),n('rack','Rack','Main rack / UPS',500,180),n('floor','Switch',c.swFloor+' access switch(es)/floor',500,290),n('outlets','Client zone',c.portsFloor+' links/floor',145,400),n('uplink','Other',r.floors+' floor(s) / site',855,400)],links:[l('edge','rack'),l('rack','floor','Backbone'),l('floor','outlets','Cat6 / fibre'),l('floor','uplink','Repeat per floor')]};
+    if(c.apFloor){physical.nodes.push(n('ap','Access point',c.apFloor+' APs/floor',340,480));physical.links.push(l('floor','ap','PoE'));}
+    if(r.cameras&&g.includes('cctv')){physical.nodes.push(n('cam','Camera','Up to '+c.cameraFloor+' cameras/floor',660,480));physical.links.push(l('floor','cam','PoE'));}
+    if(g.includes('server')){physical.nodes.push(n('srv','Server','Compute + storage',160,180));physical.links.push(l('rack','srv'));}
+    const rooms=r.rooms.split(/[,;\n]/).map(x=>x.trim()).filter(Boolean).slice(0,12);
+    const visual={nodes:[],links:[]};
+    (rooms.length?rooms:['Work area']).forEach((label,i,arr)=>{const cols=Math.min(4,arr.length),rows=Math.ceil(arr.length/cols);visual.nodes.push(n('room'+i,'Room',label.slice(0,70),145+(i%cols)*710/Math.max(cols-1,1),130+Math.floor(i/cols)*330/Math.max(rows-1,1)));});
+    visual.nodes.push(n('rack','Rack','Suggested rack',500,405));
+    if(c.apFloor){const count=Math.min(c.apFloor,12);for(let i=0;i<count;i++){visual.nodes.push(n('ap'+i,'Access point','AP '+(i+1)+(i===count-1&&c.apFloor>count?' (group)':''),180+(i%6)*128,236+Math.floor(i/6)*105));visual.links.push(l('rack','ap'+i));}}
+    if(r.cameras&&g.includes('cctv')){const count=Math.min(c.cameraFloor,8);for(let i=0;i<count;i++){visual.nodes.push(n('cam'+i,'Camera','Cam '+(i+1)+(i===count-1&&c.cameraFloor>count?' (group)':''),135+i*730/Math.max(count-1,1),i%2?65:525));visual.links.push(l('rack','cam'+i));}}
+    if(g.includes('server')){visual.nodes.push(n('server','Server','Server / storage',260,410));visual.links.push(l('rack','server'));}
+    if(g.includes('firewall')){visual.nodes.push(n('fw','Firewall','Firewall',740,410));visual.links.push(l('rack','fw'));}
+    return {logical,physical,visual};
+  }
+  const idOK=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,40}$/.test(v);
+  function validateDiagrams(data){
+    if(!data||typeof data!=='object')throw Error('Missing diagrams.');
+    const result={};
+    for(const key of Object.keys(diagramNames)){
+      const d=data[key];if(!d||!Array.isArray(d.nodes)||!Array.isArray(d.links)||d.nodes.length>80||d.links.length>200)throw Error('Invalid diagram size.');
+      const ids=new Set();
+      const nodes=d.nodes.map(v=>{
+        if(!v||!idOK(v.id)||ids.has(v.id)||!nodeTypes.includes(v.type)||typeof v.label!=='string'||!v.label.trim()||v.label.length>70||typeof v.x!=='number'||typeof v.y!=='number'||!Number.isFinite(v.x)||!Number.isFinite(v.y)||v.x<85||v.x>915||v.y<45||v.y>555)throw Error('Invalid diagram node.');
+        ids.add(v.id);return {id:v.id,type:v.type,label:v.label,x:v.x,y:v.y};
+      });
+      const seen=new Set();
+      const links=d.links.map(v=>{if(!v||!ids.has(v.from)||!ids.has(v.to)||v.from===v.to||typeof v.label!=='string'||v.label.length>40)throw Error('Invalid diagram connection.');
+        const k=[v.from,v.to].sort().join(':');if(seen.has(k))throw Error('Duplicate connection.');seen.add(k);return {from:v.from,to:v.to,label:v.label};});
+      result[key]={nodes,links};
+    }
+    return result;
+  }
+  function importProject(v){
+    if(!v||v.version!==1||!Object.hasOwn(modes,v.mode))throw Error('Unsupported project format.');
+    const plan=calculate(v.mode,v.requirements), drawings=validateDiagrams(v.diagrams);
+    const notes=v.notes??'';if(typeof notes!=='string'||notes.length>4000)throw Error('Invalid notes.');
+    // Deliberately omit uploaded files: private blueprint must be selected again, not trusted from JSON.
+    return {plan,drawings,notes};
+  }
+  root.SriRangaPlanner=Object.freeze({modes,fields,groups,groupMap,defaults,normalize,calculate,diagrams,validateDiagrams,importProject,nodeTypes,diagramNames,disclaimer});
+})(globalThis);
