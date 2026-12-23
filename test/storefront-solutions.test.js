@@ -170,3 +170,57 @@ test('reference image alignment preserves aspect ratio and rejects overflow; mea
  d.visual.shapes.push({id:'r1',type:'Room',label:'Office',...M.measuredRoom(p,{left:0,top:0,width:5,depth:5})},{id:'r2',type:'Room',label:'Meeting',...M.measuredRoom(p,{left:2,top:2,width:5,depth:5})});
  assert.equal(JSON.stringify(M.roomOverlaps(d.visual)),JSON.stringify([['Office','Meeting']]));
 });
+
+function engineeringFixture(settings={}){
+ const p=M.calculate('network',{...M.defaults('network'),area:400,width:20});
+ const f=M.floorGeometry(p),at=(x,y)=>({x:f.x+x*f.scale,y:f.y+y*f.scale}),mark=(id,type,x,y,X,Y)=>({id,type,label:'',x1:at(x,y).x,y1:at(x,y).y,x2:at(X,Y).x,y2:at(X,Y).y});
+ const d={scaled:true,nodes:[{id:'a',type:'Access point',label:'AP A',...at(3,10)},{id:'b',type:'Switch',label:'Switch B',...at(17,10)}],links:[{from:'a',to:'b',label:'',style:'Cable'}],shapes:[],engineering:M.engineeringSettings({routing:true,...settings})};
+ return {p,d,at,mark,f};
+}
+test('routing estimates clear cable, blocks full-height wall, and routes through reviewed passage only',()=>{
+ const {p,d,mark}=engineeringFixture({slack:20,copperLimit:10});
+ let a=M.engineeringAnalysis(p,d);assert.equal(a.routes[0].status,'Estimated');assert.ok(Math.abs(a.routes[0].length-14)<1e-8);assert.ok(Math.abs(a.routes[0].allowance-16.8)<1e-8);assert.equal(a.routes[0].review,true);
+ d.shapes.push(mark('wall','Wall',10,0,10,20));a=M.engineeringAnalysis(p,d);assert.equal(a.routes[0].status,'No clear grid route');assert.equal(a.routes[0].path,undefined);
+ d.shapes.push(mark('door','Door',10,5,10,7));assert.equal(M.engineeringAnalysis(p,d).routes[0].status,'No clear grid route');
+ d.shapes.push(mark('bad','Passage',11,5,11,7));assert.equal(M.engineeringAnalysis(p,d).matchedPassages,0);
+ d.shapes.push(mark('pass','Passage',10,5,10,7));a=M.engineeringAnalysis(p,d);assert.equal(a.matchedPassages,1);assert.equal(a.routes[0].status,'Estimated');assert.ok(a.routes[0].length>14);
+ const {path}=a.routes[0],f=M.floorGeometry(p),crossX=f.x+10*f.scale;
+ for(let i=1;i<path.length;i++){const x=path[i-1],y=path[i];if((x.x-crossX)*(y.x-crossX)<=0&&x.x!==y.x){const at=(x.y+(y.y-x.y)*(crossX-x.x)/(y.x-x.x)-f.y)/f.scale;assert.ok(at>5.15&&at<6.85);}}
+ d.engineering.clearance=1.2;assert.equal(M.engineeringAnalysis(p,d).routes[0].status,'No clear grid route');
+ d.links[0].style='Wireless';assert.equal(M.engineeringAnalysis(p,d).routes.length,0);
+});
+test('routing avoids a partial wall, flags outside floor, and invalidates cache when coordinates move',()=>{
+ const {p,d,mark}=engineeringFixture();
+ d.shapes.push(mark('wall','Wall',10,0,10,13));const a=M.engineeringAnalysis(p,d);assert.ok(a.routes[0].length>14);assert.strictEqual(M.engineeringAnalysis(p,d),a);
+ d.nodes[1].x=915;const b=M.engineeringAnalysis(p,d);assert.notStrictEqual(a,b);assert.equal(b.routes[0].status,'Outside floor');
+});
+test('RF heatmap distinguishes wall attenuation, no AP, target changes and out-of-envelope APs',()=>{
+ const {p,d,mark}=engineeringFixture({routing:false,heatmap:true,wallLoss:20});
+ const a=M.engineeringAnalysis(p,d);assert.equal(a.rf.aps,1);assert.ok(a.rf.cells.length>0&&a.rf.cells.length<=1296);assert.ok(a.rf.coverage>=0&&a.rf.coverage<=100);
+ d.shapes.push(mark('wall','Wall',10,0,10,20));const b=M.engineeringAnalysis(p,d);assert.ok(b.rf.coverage<a.rf.coverage);
+ const i=a.rf.cells.findIndex(c=>c.x>M.floorGeometry(p).x+M.floorGeometry(p).w*.75);assert.ok(Math.abs(a.rf.cells[i].signal-b.rf.cells[i].signal-20)<1e-7);
+ d.engineering.target=-100;assert.ok(M.engineeringAnalysis(p,d).rf.coverage>=b.rf.coverage);
+ d.nodes[0].type='Router';assert.equal(M.engineeringAnalysis(p,d).rf.coverage,null);
+ d.engineering.heatmap=false;assert.equal(M.engineeringAnalysis(p,d),null);
+});
+test('engineering settings and passage roundtrip, reject hostile or non-scaled imports',()=>{
+ const {p,d,mark}=engineeringFixture(),drawings=M.diagrams(p);d.shapes.push(mark('pass','Passage',10,5,10,7));drawings.visual=d;
+ const project={version:1,mode:p.mode,requirements:p.r,diagrams:drawings,notes:''};
+ const imported=M.importProject(project);assert.equal(imported.drawings.visual.engineering.routing,true);assert.equal(imported.drawings.visual.shapes[0].type,'Passage');
+ for(const bad of [{routing:'true'},{slack:-1},{frequency:Infinity},{wallLoss:41},{heatmap:1},null])assert.throws(()=>M.engineeringSettings(bad));
+ assert.throws(()=>M.validateDiagrams({...drawings,logical:{...drawings.logical,engineering:d.engineering}}));
+});
+test('raster stroke candidates require explicit review; transparent pixels and blank images ignored',()=>{
+ const width=100,height=80,pixels=new Uint8ClampedArray(width*height*4);pixels.fill(255);
+ for(let y=20;y<23;y++)for(let x=10;x<90;x++)pixels.fill(0,(y*width+x)*4,(y*width+x)*4+3);
+ const candidates=M.detectWallCandidates(pixels,width,height);assert.equal(candidates.length,1);assert.ok(Math.abs(candidates[0].y1-21/79)<1e-8);assert.ok(candidates[0].x2>.89);
+ pixels.fill(0);assert.equal(M.detectWallCandidates(pixels,width,height).length,0);
+ assert.throws(()=>M.detectWallCandidates(pixels,641,80));
+});
+test('CAD draft DXF metre units and line entities; reports distinguish estimate and unresolved links',()=>{
+ const c=vm.createContext({TextEncoder,atob});vm.runInContext(read('assets/store/solution-engine.js'),c);vm.runInContext(read('assets/store/solution-export.js'),c);const E=c.SriRangaPlanExport;
+ const {p,d,mark}=engineeringFixture();const drawings=M.diagrams(p);drawings.visual=d;
+ const file=E.dxf(p,d);assert.match(file,/\$INSUNITS\r\n70\r\n6/);assert.match(file,/DRAFT_FLOOR/);assert.match(file,/DRAFT_CABLE/);assert.match(file,/\r\nEOF\r\n$/);assert.ok(!file.includes('blueprint'));
+ assert.throws(()=>E.dxf(p,{...d,scaled:false}));
+ d.shapes.push(mark('wall','Wall',10,0,10,20));assert.ok(E.report(p,drawings,'').rows.find(([title])=>title==='Draft floor engineering')[1].some(r=>r[1].includes('No clear grid route')));
+});

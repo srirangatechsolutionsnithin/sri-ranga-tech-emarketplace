@@ -160,3 +160,19 @@
 #v-solutions .sp-reference-form{margin-top:.9rem;padding-top:.9rem;border-top:1px solid var(--line)}
 #v-solutions .sp-reference-actions{display:flex;gap:.5rem;flex-wrap:wrap;align-self:end}
 #v-solutions #sp-copy-icon{width:100%;margin:.5rem 0}
+/* Independent, bounded engineering results / blueprint review; no canvas scrolling. */
+#v-solutions .sp-engineering-toggle,#v-solutions .sp-candidate-list label{display:flex;align-items:center;gap:.65rem;min-height:2.6rem;padding:.4rem .5rem;border:1px solid var(--line);border-radius:var(--r-sm)}
+#v-solutions .sp-engineering-toggle input,#v-solutions .sp-candidate-list input{width:1.15rem;height:1.15rem;flex:none;accent-color:var(--accent)}
+#v-solutions .sp-engineering-results,#v-solutions .sp-candidate-panel{border-top:1px solid var(--line);margin-top:1rem;padding-top:1rem}
+#v-solutions .sp-route-list{list-style:none;padding:0;margin:.5rem 0 1rem;display:grid;gap:.35rem}
+#v-solutions .sp-route-list li{border:1px solid var(--line);border-radius:var(--r-sm);padding:.5rem;display:grid;gap:.2rem;overflow-wrap:anywhere;font-size:.85rem}
+#v-solutions .sp-rf-legend{display:grid;gap:.4rem;margin:.6rem 0;font-size:.85rem}
+#v-solutions .sp-rf-legend span{display:flex;align-items:center;gap:.5rem}
+#v-solutions .sp-rf-legend i{width:.85rem;height:.85rem;border-radius:3px;flex:none}
+#v-solutions .sp-rf-good{background:#208f55}
+#v-solutions .sp-rf-mid{background:#e7a824}
+#v-solutions .sp-rf-low{background:#c5373e}
+#v-solutions .sp-candidate-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.5rem;margin:.8rem 0}
+#v-solutions .sp-editor .fg .sp-engineering-toggle{flex-direction:row;align-items:center;justify-content:flex-start}
+#v-solutions .sp-editor .fg .sp-engineering-toggle input,#v-solutions .sp-candidate-list input{min-height:1.15rem;max-width:1.15rem;margin:0}
+@media(min-width:1100px){#v-solutions #sp-export-controls>.sp-export-grid:first-of-type{grid-template-columns:repeat(4,minmax(0,1fr))}}
