@@ -97,9 +97,11 @@
     const ctx=canvas.getContext('2d');if(!ctx)throw Error('Canvas is unavailable.');
     const W=1000,H=600,res=options.resolution===2?2:1;canvas.width=W*res;canvas.height=H*res;ctx.scale(res,res);
     if(!options.transparent){ctx.fillStyle='#fffdf8';ctx.fillRect(0,0,W,H);}
+    const engineering=key==='visual'&&!options.skipEngineering?M.engineeringAnalysis(plan,drawing):null;
     if(key==='visual'){
       const f=drawing.scaled?M.floorGeometry(plan):{x:30,y:44,w:940,h:512};
       if(blueprint){const scale=Math.min(f.w/blueprint.width,f.h/blueprint.height),w=blueprint.width*scale,h=blueprint.height*scale,b=drawing.scaled?M.blueprintGeometry(plan,blueprint.width,blueprint.height,options.blueprintPlacement):{x:f.x+(f.w-w)/2,y:f.y+(f.h-h)/2,w,h,opacity:.66};ctx.globalAlpha=b.opacity;ctx.drawImage(blueprint,b.x,b.y,b.w,b.h);ctx.globalAlpha=1;}
+      if(engineering?.rf?.cells.length){for(const c of engineering.rf.cells){ctx.fillStyle={target:'rgba(32,143,85,.26)',marginal:'rgba(231,168,36,.35)',weak:'rgba(197,55,62,.28)'}[c.level];ctx.fillRect(c.x,c.y,c.w+.1,c.h+.1);}}
       ctx.strokeStyle='#a99564';ctx.lineWidth=2;ctx.strokeRect(f.x,f.y,f.w,f.h);
       if(drawing.scaled){ctx.font='bold 12px Arial';ctx.fillStyle=C.ink;ctx.textAlign='center';ctx.fillText(f.width+' m × '+Number(f.depth.toFixed(2))+' m',500,Math.max(35,f.y-7));ctx.textAlign='left';}
     }
@@ -113,18 +115,22 @@
       if(sh.type==='Door'||sh.type==='Window'){const dx=sh.x2-sh.x1,dy=sh.y2-sh.y1,len=Math.hypot(dx,dy);if(len>0){ctx.save();ctx.translate(sh.x1,sh.y1);ctx.rotate(Math.atan2(dy,dx));ctx.strokeStyle=sh.type==='Door'?'#947043':'#487b97';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(len,0);if(sh.type==='Door'){ctx.moveTo(len,0);ctx.arc(0,0,len,0,-Math.PI/2,true);ctx.lineTo(0,0);}else{ctx.moveTo(0,4);ctx.lineTo(len,4);ctx.moveTo(0,-4);ctx.lineTo(len,-4);}ctx.stroke();ctx.restore();}}
       if(sh.type==='Dimension'){const dx=sh.x2-sh.x1,dy=sh.y2-sh.y1,len=Math.hypot(dx,dy);if(len){ctx.save();ctx.translate(sh.x1,sh.y1);ctx.rotate(Math.atan2(dy,dx));ctx.beginPath();ctx.moveTo(0,-6);ctx.lineTo(0,6);ctx.moveTo(0,0);ctx.lineTo(len,0);ctx.moveTo(len,-6);ctx.lineTo(len,6);ctx.stroke();ctx.restore();}if(scaled){ctx.fillStyle=C.ink;ctx.font='bold 12px Arial';ctx.textAlign='center';ctx.fillText((len/M.floorGeometry(plan).scale).toFixed(2)+' m',(sh.x1+sh.x2)/2,(sh.y1+sh.y2)/2-7);ctx.textAlign='left';}}
       if(rect&&scaled&&w>45&&h>35){const size=M.roomSize(plan,sh);ctx.font='11px Arial';ctx.fillStyle=C.muted;ctx.fillText((sh.type==='Rectangle'?'≈ ':'')+size.width.toFixed(2)+' × '+size.depth.toFixed(2)+' m',x+7,y+30,Math.max(12,w-14));}
+      if(sh.type==='Passage'){ctx.strokeStyle='#27815d';ctx.lineWidth=5;ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(sh.x1,sh.y1);ctx.lineTo(sh.x2,sh.y2);ctx.stroke();ctx.setLineDash([]);}
       if(sh.type==='Line'||sh.type==='Wall'){ctx.lineWidth=sh.type==='Wall'?5:2;ctx.beginPath();ctx.moveTo(sh.x1,sh.y1);ctx.lineTo(sh.x2,sh.y2);ctx.stroke();}
       if(sh.label){ctx.font='bold 12px Arial';ctx.fillStyle=C.ink;ctx.textAlign='left';const limit=rect?Math.max(16,w-14):210;
         const tx=rect?x+7:Math.max(10,Math.min(780,x+4)),ty=rect?y+16:Math.min(575,y-5);
         ctx.fillText(wrap(ctx,sh.label,limit)[0],tx,Math.max(38,ty),limit);}
     }
     if(options.grid){ctx.fillStyle='rgba(106,91,63,.28)';for(let x=20;x<W;x+=20)for(let y=40;y<H;y+=20){ctx.beginPath();ctx.arc(x,y,1,0,Math.PI*2);ctx.fill();}}
+    if(key==='visual'&&options.wallCandidates?.length){ctx.lineWidth=3;ctx.setLineDash([7,4]);for(const [i,c] of options.wallCandidates.entries()){ctx.strokeStyle=c.checked?'#27815d':'#a54d0b';ctx.beginPath();ctx.moveTo(c.x1,c.y1);ctx.lineTo(c.x2,c.y2);ctx.stroke();const x=(c.x1+c.x2)/2,y=(c.y1+c.y2)/2;ctx.font='bold 12px Arial';ctx.fillStyle='#fffdf8';ctx.fillRect(x-11,y-17,22,16);ctx.fillStyle='#703b15';ctx.textAlign='center';ctx.fillText(String(i+1),x,y-5);ctx.textAlign='left';}ctx.setLineDash([]);}
     const nodes=new Map(drawing.nodes.map(n=>[n.id,n]));
-    for(const edge of drawing.links){
+    for(const [index,edge] of drawing.links.entries()){
       const a=nodes.get(edge.from),b=nodes.get(edge.to);if(!a||!b)continue;
-      const route=edgeRoute(key,a,b,edge);
+      const routed=engineering?.routes.find(r=>r.index===index);
+      if(routed&&!routed.path)continue; // unresolved links remain in the schedule, not misleading straight runs
+      const route=routed?.path||edgeRoute(key,a,b,edge);
       ctx.strokeStyle=edge.style==='Fibre'?'#386D91':edge.style==='VPN'?'#81528C':edge.style==='Wireless'?'#64814F':'#9D8756';
-      ctx.lineWidth=key==='visual'?1.4:2;ctx.setLineDash(edge.style==='Wireless'||edge.style==='VPN'||key==='visual'&&!edge.style?[6,4]:[]);
+      ctx.lineWidth=routed?2.5:key==='visual'?1.4:2;ctx.setLineDash(!routed&&(edge.style==='Wireless'||edge.style==='VPN'||key==='visual'&&!edge.style)?[6,4]:[]);
       ctx.beginPath();ctx.moveTo(route[0].x,route[0].y);for(const pt of route.slice(1))ctx.lineTo(pt.x,pt.y);ctx.stroke();ctx.setLineDash([]);
       if(edge.label){const {x,y}=routeMidpoint(route);ctx.font='12px Arial';const t=edge.label.slice(0,40),w=Math.min(180,ctx.measureText(t).width);ctx.fillStyle=options.transparent?editorBackground:'#fffdf8';ctx.fillRect(x-w/2-4,y-10,w+8,17);ctx.fillStyle=C.ink;ctx.textAlign='center';ctx.fillText(t,x,y+3,180);ctx.textAlign='left';}
     }
@@ -144,6 +150,7 @@
       }
       ctx.textAlign='left';
     }
+    if(engineering?.rf?.cells.length){ctx.font='11px Arial';let x=24;const y=590;for(const [color,label] of [['#208f55','At / above '+engineering.settings.target+' dBm'],['#e7a824','Within 10 dB below'],['#c5373e','More than 10 dB below']]){ctx.fillStyle=color;ctx.fillRect(x,y-10,10,10);ctx.fillStyle=C.ink;ctx.fillText(label,x+15,y-1);x+=ctx.measureText(label).width+28;}}
     ctx.fillStyle=C.muted;ctx.font='12px Arial';
     ctx.fillText(key==='visual'?(blueprint?(options.blueprintPlacement&&drawing.scaled?'User-aligned reference · verify measurements':'Reference image not calibrated · manual placement'):drawing.scaled?'Scaled geometry from supplied envelope · verify measurements':'Illustrative zones · indicative placement · not to scale'):key==='logical'?'Logical topology · representative site':'Physical inventory and connectivity · representative site',20,20);
     ctx.textAlign='right';ctx.fillText('Sri Ranga Tech Solutions · preliminary',980,20);ctx.textAlign='left';
@@ -160,6 +167,7 @@
       ['Validation and open risks',plan.risks.map((x,i)=>[String(i+1),x])],
       ['Deployment and acceptance plan',plan.actions.map((x,i)=>[String(i+1),x])],
       ['Customer / engineer notes',[['Notes',notes||'No additional notes.'],...(blueprintPlacement&&drawings.visual.scaled?[['Reference image alignment','User-supplied width '+blueprintPlacement.width+' m; offsets '+blueprintPlacement.left+' m, '+blueprintPlacement.top+' m; not surveyed.']]:[]),...M.roomOverlaps(drawings.visual).map(([a,b])=>['Room overlap to review',a+' / '+b])]],
+      ...engineeringRows(plan,drawings.visual),
       ['Diagram schedules',Object.entries(drawings).flatMap(([key,d])=>d.nodes.map(n=>[M.diagramNames[key]+' / '+n.type,n.label+' (X '+Math.round(n.x)+', Y '+Math.round(n.y)+')'+(n.iconId?' — custom icon: '+(d.icons||[]).find(a=>a.id===n.iconId)?.name:'')]).concat(d.links.map(l=>[M.diagramNames[key]+' / connection',d.nodes.find(n=>n.id===l.from).label+' ↔ '+d.nodes.find(n=>n.id===l.to).label+(l.label?' — '+l.label:'')+(l.style?' ('+l.style+')':'')+(l.fromPort||l.toPort?' · '+(l.fromPort||'auto').toUpperCase()+' → '+(l.toPort||'auto').toUpperCase():'')])).concat((d.shapes||[]).map(sh=>[M.diagramNames[key]+' / '+sh.type,(sh.label||'Drawing annotation')+(key==='visual'&&d.scaled&&['Room','Rectangle'].includes(sh.type)?' — '+(sh.type==='Rectangle'?'estimated ':'')+M.roomSize(plan,sh).width.toFixed(2)+' × '+M.roomSize(plan,sh).depth.toFixed(2)+' m':key==='visual'&&d.scaled&&sh.type==='Dimension'?' — '+(Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)/M.floorGeometry(plan).scale).toFixed(2)+' m':'')])))],
     ];
     return {title:M.modes[plan.mode][0],date:new Date().toLocaleDateString('en-IN'),rows,disclaimer:plan.disclaimer};
@@ -252,8 +260,46 @@
       'word/document.xml':doc,'word/_rels/document.xml.rels':declaration+'<Relationships xmlns="'+ns+'package/2006/relationships">'+imgs.map((_,i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+ns+'officeDocument/2006/relationships/image" Target="media/image'+(i+1)+'.png"/>').join('')+'</Relationships>'};
     imgs.forEach((url,i)=>files['word/media/image'+(i+1)+'.png']=bytesFromURL(url));return zip(files);
   }
+  // Editable, metre-based DXF exchange; no certificates, raster or editor chrome.
+  function dxf(plan,drawing){
+    if(!drawing.scaled)throw Error('Enable the metre scale in Floor before exporting DXF.');
+    const f=M.floorGeometry(plan),a=M.engineeringAnalysis(plan,drawing),parts=[],pair=(k,v)=>parts.push(String(k),String(v)),section=name=>{pair(0,'SECTION');pair(2,name);},end=()=>pair(0,'ENDSEC');
+    const layers={DRAFT_FLOOR:7,DRAFT_ROOM:8,DRAFT_WALL:7,DRAFT_PASSAGE:3,DRAFT_DOOR:30,DRAFT_WINDOW:4,DRAFT_ANNOTATION:8,DRAFT_DEVICE:5,DRAFT_CABLE:3,DRAFT_FIBRE:4,SCHEMATIC_LINK:9};
+    // R2000 header, metre INSUNITS; conservative LINE and TEXT entities.
+    section('HEADER');pair(9,'$ACADVER');pair(1,'AC1015');pair(9,'$INSUNITS');pair(70,6);pair(9,'$MEASUREMENT');pair(70,1);pair(9,'$LUNITS');pair(70,2);end();
+    section('TABLES');pair(0,'TABLE');pair(2,'LAYER');pair(5,'200');pair(100,'AcDbSymbolTable');pair(70,Object.keys(layers).length);for(const [name,color] of Object.entries(layers)){pair(0,'LAYER');pair(100,'AcDbSymbolTableRecord');pair(100,'AcDbLayerTableRecord');pair(2,name);pair(70,0);pair(62,color);pair(6,'CONTINUOUS');}pair(0,'ENDTAB');end();
+    section('ENTITIES');
+    const num=v=>Number(v.toFixed(6)),point=(k,x,y)=>{pair(k,num(x));pair(k+10,num(y));pair(k+20,0);},toM=p=>({x:(p.x-f.x)/f.scale,y:f.depth-(p.y-f.y)/f.scale});
+    const entity=(type,layer)=>{pair(0,type);pair(100,'AcDbEntity');pair(8,layer);};
+    const line=(layer,p,q)=>{entity('LINE',layer);pair(100,'AcDbLine');point(10,p.x,p.y);point(11,q.x,q.y);};
+    const label=(layer,p,t)=>{const text=String(t).normalize('NFKD').replace(/[^\x20-\x7e]/g,' ').replace(/[\\{}]/g,' ').trim().slice(0,150);if(!text)return;entity('TEXT',layer);pair(100,'AcDbText');point(10,p.x,p.y);pair(40,Math.max(.05,Math.min(.25,f.width/100)));pair(1,text);pair(100,'AcDbText');};
+    const rect=(layer,p,q)=>{const r={x:q.x,y:p.y},s={x:p.x,y:q.y};line(layer,p,r);line(layer,r,q);line(layer,q,s);line(layer,s,p);};
+    rect('DRAFT_FLOOR',{x:0,y:0},{x:f.width,y:f.depth});
+    label('DRAFT_ANNOTATION',{x:0,y:f.depth+Math.max(.1,f.depth*.02)},'SRI RANGA TECH SOLUTIONS - Preliminary engineering draft; verify on site');
+    const map={Room:'DRAFT_ROOM',Rectangle:'DRAFT_ROOM',Wall:'DRAFT_WALL',Passage:'DRAFT_PASSAGE',Door:'DRAFT_DOOR',Window:'DRAFT_WINDOW'};
+    for(const sh of drawing.shapes||[]){const p=toM({x:sh.x1,y:sh.y1}),q=toM({x:sh.x2,y:sh.y2}),layer=map[sh.type]||'DRAFT_ANNOTATION';if(['Room','Rectangle'].includes(sh.type))rect(layer,p,q);else if(sh.type!=='Text')line(layer,p,q);label(layer,p,sh.label|| (sh.type==='Dimension'?distanceLabel(p,q):''));}
+    const nodes=new Map(drawing.nodes.map(n=>[n.id,n]));
+    for(const n of drawing.nodes){const p=toM(n),r=Math.max(.04,Math.min(.2,f.width/150,f.depth/150));rect('DRAFT_DEVICE',{x:p.x-r,y:p.y-r},{x:p.x+r,y:p.y+r});label('DRAFT_DEVICE',{x:p.x+r,y:p.y+r},n.label);}
+    for(let i=0;i<drawing.links.length;i++){const l=drawing.links[i],route=a?.routes.find(r=>r.index===i);if(a?.settings.routing&&l.style!=='Wireless'&&l.style!=='VPN'){if(route?.path){const path=route.path.map(toM),layer=route.style==='Fibre'?'DRAFT_FIBRE':'DRAFT_CABLE';for(let j=1;j<path.length;j++)line(layer,path[j-1],path[j]);}}else line('SCHEMATIC_LINK',toM(nodes.get(l.from)),toM(nodes.get(l.to)));}
+    end();pair(0,'EOF');return parts.join('\r\n')+'\r\n';
+  }
+  const distanceLabel=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y).toFixed(2)+' m';
+  function engineeringRows(plan,drawing){
+    const a=M.engineeringAnalysis(plan,drawing);if(!a)return [];
+    const s=a.settings,rows=[['Scope','One representative floor; planning estimates only. Explicit Wall marks are barriers; only aligned user-approved Passage marks open walls. Rooms, doors, windows, obstacles, ceiling routes and other floors are not inferred.'],['Geometry',a.wallCount+' wall segment(s); '+a.matchedPassages+'/'+a.passageCount+' passage(s) aligned.']]; 
+    if(!a.wallCount)rows.push(['Review','No explicit wall segments: open-floor assumption only.']);
+    if(a.passageCount!==a.matchedPassages)rows.push(['Review','Unmatched passage(s) do not create cable openings.']);
+    if(s.routing){rows.push(['Cable assumptions',s.clearance+' m wall clearance, '+s.slack+'% allowance, copper review threshold '+s.copperLimit+' m; bounded 2D grid, no elevation, containment, bend-radius or installation verification.']);
+      for(const r of a.routes)rows.push([r.style+' · '+r.from+' → '+r.to,r.path?r.length.toFixed(2)+' m route / '+r.allowance.toFixed(2)+' m with allowance'+(r.review?' — copper length review required':''):r.status+' — manual routing review required']);
+      for(const style of ['Cable','Fibre']){const good=a.routes.filter(r=>r.style===style&&r.path);rows.push([style+' subtotal',good.length+' estimated link(s), '+good.reduce((n,r)=>n+r.allowance,0).toFixed(2)+' m with allowance; excludes unresolved links.']);}
+    }
+    if(a.rf){rows.push(['RF assumptions',s.frequency+' MHz; '+s.eirp+' dBm assumed EIRP; indoor slope '+s.exponent+'; '+s.wallLoss+' dB per wall crossing; target '+s.target+' dBm. Strongest AP only, not interference, capacity, roaming, channel, antenna or measured performance.']);
+      rows.push(['Estimated coverage',a.rf.aps+' / '+a.rf.totalAPs+' AP markers inside envelope; '+(a.rf.coverage===null?'no eligible AP — no estimate':a.rf.coverage.toFixed(1)+'% sampled floor at or above target. Verify with predictive / on-site RF survey.')]);}
+    return [['Draft floor engineering',rows]];
+  }
   function exportFile(format,plan,drawings,notes,blueprint,blueprintPlacement){
     const filename='Sri-Ranga-'+plan.mode+'-draft-plan';
+    if(format==='dxf'){download(new Blob([dxf(plan,drawings.visual)],{type:'application/dxf'}),filename+'.dxf');return;}
     if(format==='json'){download(new Blob([JSON.stringify({version:1,mode:plan.mode,requirements:plan.r,diagrams:drawings,notes},null,2)],{type:'application/json'}),filename+'.json');return;}
     const rep=report(plan,drawings,notes,blueprint?blueprintPlacement:null),images=diagramImages(plan,drawings,blueprint,blueprintPlacement),logo=logoData();
     if(format==='pdf')download(new Blob([pdfBytes(pdfPages(rep,images,document.querySelector('.brand img')))],{type:'application/pdf'}),filename+'.pdf');
@@ -261,5 +307,5 @@
     else if(format==='html')download(new Blob([htmlDoc(rep,images,logo)],{type:'text/html;charset=utf-8'}),filename+'.html');
     else throw Error('Unknown document format.');
   }
-  root.SriRangaPlanExport=Object.freeze({diagram,icon,customIcon,nodeBounds,nodePort,nearestPort,edgeRoute,editorBackground,report,exportFile,pdfBytes,docx,htmlDoc});
+  root.SriRangaPlanExport=Object.freeze({diagram,icon,customIcon,nodeBounds,nodePort,nearestPort,edgeRoute,editorBackground,report,exportFile,pdfBytes,docx,htmlDoc,dxf,engineeringRows});
 })(globalThis);
