@@ -228,7 +228,7 @@
       clear=(a,b)=>clearAt(a,b,settings.trayHeight),nodes=new Map(drawing.nodes.map(n=>[n.id,{x:(n.x-f.x)/f.scale,y:(n.y-f.y)/f.scale,label:n.label,z:n.mountHeight??settings.deviceHeight}]));
     // Distance-weighted A* on a bounded eight-neighbour grid, augmented by exact
     // passage midpoints (so small openings aren't necessarily lost to raster resolution).
-    const step=Math.max(f.width,f.depth)/48,nx=Math.max(1,Math.ceil(f.width/step)),ny=Math.max(1,Math.ceil(f.depth/step)),cells=[];
+    const step=Math.max(f.width,f.depth)/(settings.buildingGrid?32:48),nx=Math.max(1,Math.ceil(f.width/step)),ny=Math.max(1,Math.ceil(f.depth/step)),cells=[];
     for(let y=0;y<ny;y++)for(let x=0;x<nx;x++)cells.push({x:(x+.5)*f.width/nx,y:(y+.5)*f.depth/ny});
     const gridSize=cells.length;
     for(const p of wallData.openings)if(clear(p,p)&&!cells.slice(gridSize).some(q=>distance(p,q)<1e-6))cells.push(p);
@@ -695,6 +695,157 @@
     return {logical,physical,visual};
   }
   const idOK=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,40}$/.test(v);
+  // Explicit shared-grid editing for rectangular room programmes and
+  // orthogonal partitions. Preserve ordering, lock the envelope, and never
+  // transfer confirmation to an altered wall or cable penetration.
+  function linkedGeometry(plan,drawing,id,geometry){
+    const f=floorGeometry(plan),shapes=drawing.shapes||[],item=shapes.find(s=>s.id===id),isRoom=s=>s.type==='Room'||s.type==='Rectangle'&&s.roomUse,linked=s=>isRoom(s)||['Wall','Door','Window','Passage','Dimension'].includes(s.type),eps=1e-5;
+    if(!drawing.scaled||!item||!(isRoom(item)||item.type==='Wall'))throw Error('Choose a measured room, programme zone or orthogonal wall.');
+    if(![item.x1,item.x2].every(x=>x>=f.x-eps&&x<=f.x+f.w+eps)||![item.y1,item.y2].every(y=>y>=f.y-eps&&y<=f.y+f.h+eps))throw Error('Linked geometry must be inside the supplied floor envelope.');
+    const orth=s=>Math.abs(s.x1-s.x2)<eps||Math.abs(s.y1-s.y2)<eps;
+    if(item.type==='Wall'&&(!orth(item)||!orth(geometry)||(Math.abs(item.x1-item.x2)<eps)!==(Math.abs(geometry.x1-geometry.x2)<eps)))throw Error('Linked walls must stay orthogonal. Turn linked editing off for free geometry.');
+    const bounds={x:[f.x,f.x+f.w],y:[f.y,f.y+f.h]},maps={};
+    for(const axis of ['x','y']){
+      const [lo,hi]=bounds[axis],a=axis+'1',b=axis+'2',old=[item[a],item[b]],next=[geometry[a],geometry[b]],lines=[lo,hi];
+      for(const sh of shapes)if(isRoom(sh)||sh.type==='Wall'&&orth(sh)){lines.push(sh[a],sh[b]);}
+      if(isRoom(item)){old.sort((a,b)=>a-b);next.sort((a,b)=>a-b);}
+      const changed=[];
+      if(Math.abs(old[0]-old[1])<eps&&Math.abs(next[0]-next[1])>eps)throw Error('A shared grid line cannot split. Move both wall endpoints together.');
+      for(let i=0;i<2;i++){
+        if(!Number.isFinite(next[i])||next[i]<lo-eps||next[i]>hi+eps)throw Error('Linked geometry must remain in the floor envelope.');
+        const existing=changed.find(p=>Math.abs(p.old-old[i])<eps);
+        if(existing&&Math.abs(existing.next-next[i])>eps)throw Error('A shared grid line cannot split. Move both wall endpoints together.');
+        if(Math.abs(next[i]-old[i])>eps){if(Math.abs(old[i]-lo)<eps||Math.abs(old[i]-hi)<eps)throw Error('External envelope edges are locked. Change floor dimensions in Requirements.');changed.push({old:old[i],next:next[i]});}
+      }
+      const all=lines.filter(x=>x>=lo-eps&&x<=hi+eps).sort((a,b)=>a-b).filter((x,i,ar)=>!i||x-ar[i-1]>eps).map(x=>({old:x,next:changed.find(c=>Math.abs(c.old-x)<eps)?.next??x}));
+      for(let i=1;i<all.length;i++)if(all[i].next-all[i-1].next<Math.min(all[i].old-all[i-1].old,.1*f.scale)-eps)throw Error('Shared grid lines would cross or collapse. Move a smaller distance or turn linked editing off.');
+      maps[axis]=x=>{if(x<lo-eps||x>hi+eps)return x;let i=0;while(i<all.length-2&&x>all[i+1].old)i++;const u=all[i],v=all[i+1];return u.next+(x-u.old)*(v.next-u.next)/(v.old-u.old||1);};
+    }
+    let count=0,passages=0;
+    const result=shapes.map(s=>{
+      if(!linked(s))return {...s};
+      const q={...s,x1:maps.x(s.x1),x2:maps.x(s.x2),y1:maps.y(s.y1),y2:maps.y(s.y2)};
+      if(['x1','x2','y1','y2'].some(k=>Math.abs(q[k]-s[k])>eps)){
+        count++;if(s.type==='Wall'||isRoom(s))q.proposed=true;
+        if(s.type==='Passage'){q.type='Line';q.label='Cable opening — review again';q.proposed=true;passages++;}
+      }
+      return q;
+    });
+    return {shapes:result,changed:count,passages};
+  }
+
+  // Recognised lines from local OCR only. Parse bounded Tesseract TSV word
+  // coordinates, group by line, and preserve confidence and source position.
+  function parseOcrTsv(source,width,height){
+    if(typeof source!=='string'||source.length>2*1024*1024||!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)throw Error('Invalid OCR file or image dimensions.');
+    const rows=source.replace(/^\uFEFF/,'').replace(/\r/g,'').split('\n');
+    if(rows.length>6000||rows.shift()?.trim()!=='level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext')throw Error('Use a Tesseract TSV export of this same single image.');
+    const groups=new Map();let page=false;
+    for(const line of rows){if(!line.trim())continue;const v=line.split('\t');if(v.length<12||v.slice(0,11).some(x=>!x.trim()||!Number.isFinite(+x)))throw Error('Malformed OCR TSV row.');
+      const [level,number,block,par,row,word,x,y,w,h,conf]=v.slice(0,11).map(Number);
+      if(number!==1)throw Error('Only a single image is supported.');
+      if(level===1){if(page||x!==0||y!==0||w!==width||h!==height)throw Error('OCR image size does not match the selected blueprint. Use the original unmodified image.');page=true;}
+      if(level!==5)continue;
+      if(x<0||y<0||w<=0||h<=0||x+w>width||y+h>height||conf<0||conf>100)continue;
+      const t=v.slice(11).join(' ').trim().replace(/[\u0000-\u001f\u007f]/g,' ').slice(0,70);if(!t)continue;
+      const key=[block,par,row].join('/'),g=groups.get(key)||[];g.push({word,x,y,w,h,conf,t});groups.set(key,g);
+    }
+    if(!page)throw Error('OCR TSV is missing its image-size record.');
+    return [...groups.values()].slice(0,250).map(g=>{g.sort((a,b)=>a.word-b.word);const x=Math.min(...g.map(v=>v.x)),y=Math.min(...g.map(v=>v.y)),r=Math.max(...g.map(v=>v.x+v.w)),b=Math.max(...g.map(v=>v.y+v.h));return {text:g.map(v=>v.t).join(' ').slice(0,70),confidence:g.reduce((s,v)=>s+v.conf,0)/g.length,x,y,w:r-x,h:b-y};});
+  }
+  function semanticOcr(lines,placement,width,height,drawing){
+    if(!Array.isArray(lines)||lines.length>250||![width,height,placement.x,placement.y,placement.w,placement.h].every(Number.isFinite)||width<=0||height<=0||placement.w<=0||placement.h<=0)throw Error('Invalid OCR result.');
+    const rooms=(drawing.shapes||[]).filter(s=>s.type==='Room'||s.type==='Rectangle'&&s.roomUse);
+    return lines.flatMap(l=>{
+      if(!l||typeof l.text!=='string'||![l.x,l.y,l.w,l.h].every(Number.isFinite)||l.x<0||l.y<0||l.w<=0||l.h<=0||l.x+l.w>width+1||l.y+l.h>height+1)return [];
+      const text=l.text.replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,70);if(!text)return [];
+      const p={x:placement.x+(l.x+l.w/2)*placement.w/width,y:placement.y+(l.y+l.h/2)*placement.h/height};
+      const roomMatches=rooms.filter(s=>p.x>Math.min(s.x1,s.x2)&&p.x<Math.max(s.x1,s.x2)&&p.y>Math.min(s.y1,s.y2)&&p.y<Math.max(s.y1,s.y2));
+      const unit=/\b\d+(?:\.\d+)?\s*(?:mm|cm|m|ft|feet|inch|inches)\b|\b\d+(?:\.\d+)?\s*[x×]\s*\d/i.test(text);
+      const rules=[['it',/\b(server|telecom|mdf|idf|rack|it room|network room)\b/i],['meeting',/\b(meeting|conference|boardroom|training)\b/i],['work',/\b(workstation|work area|open office|operations|workspace|staff|desks)\b/i],['reception',/\b(reception|waiting|lobby)\b/i],['office',/\b(office|manager|director|cabin)\b/i],['pantry',/\b(pantry|kitchen|break room)\b/i],['washroom',/\b(wc|toilet|washroom|restroom)\b/i],['storage',/\b(store|storage|utility)\b/i],['circulation',/\b(corridor|hallway|circulation)\b/i],['focus',/\b(focus|quiet room|phone booth)\b/i]];
+      const use=rules.find(([,re])=>re.test(text))?.[0];const kind=unit?'Dimension text':use?'Room label':/\b(ap\d*|camera|switch|router|cctv|ups|patch panel)\b/i.test(text)?'Equipment label':'Annotation';
+      return [{text,kind,use:kind==='Room label'?use:undefined,roomId:kind==='Room label'&&roomMatches.length===1?roomMatches[0].id:undefined,roomLabel:roomMatches.length===1?roomMatches[0].label:undefined,confidence:Number.isFinite(l.confidence)?Math.max(0,Math.min(100,l.confidence)):null,...p}];
+    });
+  }
+
+  // A building is a set of explicit same-footprint storey snapshots. The
+  // drawing board remains the working floor; saved levels never mutate it.
+  const buildingLimits=Object.freeze({floors:6,risers:6,links:24});
+  function buildingSettings(value){
+    if(!value||typeof value!=='object'||Array.isArray(value)||!Array.isArray(value.floors)||!Array.isArray(value.risers)||!Array.isArray(value.links)||value.floors.length>buildingLimits.floors||value.risers.length>buildingLimits.risers||value.links.length>buildingLimits.links)throw Error('Invalid building routing data.');
+    const ids=new Set(),textOK=t=>typeof t==='string'&&t.trim()&&t.length<=70;
+    const floors=value.floors.map(v=>{
+      if(!v||!idOK(v.id)||ids.has(v.id)||!textOK(v.label)||!Number.isFinite(v.elevation)||v.elevation< -30||v.elevation>150||!v.drawing||v.drawing.building!==undefined||v.drawing.scaled!==true||v.drawing.icons?.length||v.drawing.nodes?.length>60||v.drawing.shapes?.length>180)throw Error('Invalid saved floor snapshot.');
+      const drawing=validateDiagrams({logical:{nodes:[],links:[]},physical:{nodes:[],links:[]},visual:v.drawing}).visual;
+      drawing.shapes=drawing.shapes||[];
+      if(drawing.nodes.some(n=>n.iconId))throw Error('Building snapshots use standard device symbols.');
+      drawing.engineering=engineeringSettings({...drawing.engineering,routing:true,route3d:true,heatmap:false});
+      ids.add(v.id);return {id:v.id,label:v.label,elevation:v.elevation,drawing};
+    }).sort((a,b)=>a.elevation-b.elevation||a.id.localeCompare(b.id));
+    for(let i=1;i<floors.length;i++)if(floors[i].elevation<floors[i-1].elevation+floors[i-1].drawing.engineering.ceilingHeight+.05)throw Error('Floor elevations overlap the preceding ceiling; enter measured levels.');
+    const byId=new Map(floors.map(f=>[f.id,f])),risers=value.risers.map(r=>{
+      if(!r||!idOK(r.id)||ids.has(r.id)||!textOK(r.label)||!byId.has(r.from)||!byId.has(r.to)||r.from===r.to||![r.x,r.y].every(Number.isFinite)||r.x<0||r.y<0||r.x>30000||r.y>30000||r.approved!==true)throw Error('Invalid or unapproved vertical riser.');
+      if(Math.abs(floors.findIndex(f=>f.id===r.from)-floors.findIndex(f=>f.id===r.to))!==1)throw Error('A riser must connect adjacent saved floors. Approve each storey transition separately.');
+      ids.add(r.id);return {id:r.id,label:r.label,from:r.from,to:r.to,x:r.x,y:r.y,approved:true};
+    });
+    const endpoint=p=>{if(!p||!byId.has(p.floor)||!byId.get(p.floor).drawing.nodes.some(n=>n.id===p.node))throw Error('Unknown building route endpoint.');return {floor:p.floor,node:p.node};},seen=new Set();
+    const links=value.links.map(l=>{if(!l||!idOK(l.id)||ids.has(l.id)||!['Cable','Fibre'].includes(l.style))throw Error('Invalid building cable.');const from=endpoint(l.from),to=endpoint(l.to),key=[from.floor+'/'+from.node,to.floor+'/'+to.node].sort().join('|');if(from.floor===to.floor||seen.has(key))throw Error('Select different floors and unique endpoint pairs.');seen.add(key);ids.add(l.id);return {id:l.id,from,to,style:l.style};});
+    return {floors,risers,links};
+  }
+  function captureStorey(drawing){
+    if(!drawing.scaled)throw Error('Enable floor scale first.');
+    if(drawing.nodes.length>60||(drawing.shapes||[]).length>shapeLimit)throw Error('Simplify the working floor before capturing it (60 devices maximum).');
+    // Keep routing geometry, rooms, furniture and annotations up to the
+    // snapshot limit; never capture private reference pixels/custom icon art.
+    const shapes=drawing.shapes||[];
+    if(shapes.length>180)throw Error('Simplify floor geometry to 180 drawings before saving a storey.');
+    return {scaled:true,nodes:drawing.nodes.map(({iconId,...n})=>({...n})),links:drawing.links.map(l=>({...l})),shapes:shapes.map(s=>({...s})),engineering:engineeringSettings({...drawing.engineering,routing:true,route3d:true,heatmap:false}),...(drawing.parametric?{parametric:true}:{})};
+  }
+  // Build a small graph of approved riser ends and actual device terminals.
+  // Reuse the existing height-aware floor A* solver for each pair on a floor.
+  const buildingCache=new WeakMap();
+  function buildingRoutes(plan,value){
+    if(!value)return null;const signature=JSON.stringify([plan.r.width,plan.r.area,value]),cached=buildingCache.get(value);if(cached?.signature===signature)return cached.result;
+    const b=buildingSettings(value),f=floorGeometry(plan),floors=new Map(b.floors.map(v=>[v.id,v])),result={...b,routes:[],warnings:[]};
+    const vertices=new Map(),edges=new Map(),at=(x,y)=>({x:f.x+x*f.scale,y:f.y+y*f.scale}),within=p=>p.x>=0&&p.y>=0&&p.x<=f.width&&p.y<=f.depth;
+    function addVertex(key,floor,node,kind,label){vertices.set(key,{key,floor,node,kind,label});edges.set(key,[]);}
+    function edge(a,b,cost,path){edges.get(a).push({to:b,cost,path});edges.get(b).push({to:a,cost,path:[...path].reverse()});}
+    const riseKey=(r,id)=>'r/'+r.id+'/'+id,devKey=p=>'d/'+p.floor+'/'+p.node;
+    for(const r of b.risers){if(!within(r)){result.warnings.push(r.label+': outside floor envelope.');continue;}
+      for(const id of [r.from,r.to]){const floor=floors.get(id),v=floor.drawing.engineering;addVertex(riseKey(r,id),id,{...at(r.x,r.y),mountHeight:v.trayHeight},'riser',r.label);}
+    }
+    for(const l of b.links)for(const p of [l.from,l.to])if(!vertices.has(devKey(p))){const n=floors.get(p.floor).drawing.nodes.find(n=>n.id===p.node);addVertex(devKey(p),p.floor,n,'device',n.label);}
+    const validRiserEnds=new Set();
+    for(const floor of b.floors){
+      const v=floor.drawing.engineering,items=[...vertices.values()].filter(p=>p.floor===floor.id),nodes=items.map((p,i)=>({...p.node,id:'b'+i,label:p.label,type:'Other'})),links=[],pairs=[];
+      if(items.length>20){result.warnings.push(floor.label+': too many routing terminals; reduce links.');continue;}
+      const original=floor.drawing,wallData=engineeringWalls(plan,original,v);
+      if(wallData.barriers.length>180||wallData.obstacles.length>60||wallData.openings.length>100){result.warnings.push(floor.label+': geometry exceeds building routing limit.');continue;}
+      // Check the whole vertical approach in the riser's own floor, not only
+      // tray height. A wall/obstacle intersecting its column blocks the riser.
+      for(const p of items.filter(p=>p.kind==='riser')){
+        const point={x:(p.node.x-f.x)/f.scale,y:(p.node.y-f.y)/f.scale};
+        if(wallData.barriers.every(([a,c,w])=>pointSegmentDistance(point,a,c)>v.clearance+(w.wallThickness||0)/2+1e-7)&&wallData.obstacles.every(o=>!hitsRect(point,point,o,v.clearance+1e-7)))validRiserEnds.add(p.key);
+        else result.warnings.push(floor.label+' / '+p.label+': riser column intersects a known wall or obstacle.');
+      }
+      if(!wallData.walls.length)result.warnings.push(floor.label+': no reviewed walls included; open-floor assumption.');
+      for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++){const a=items[i],c=items[j];if(a.kind==='device'&&c.kind==='device'||a.kind==='riser'&&!validRiserEnds.has(a.key)||c.kind==='riser'&&!validRiserEnds.has(c.key))continue;links.push({from:nodes[i].id,to:nodes[j].id,style:'Fibre',label:''});pairs.push([a.key,c.key]);}
+      if(!links.length)continue;
+      const local={...original,nodes,links},settings={...v,slack:0,riseDrop:0,buildingGrid:true};
+      for(const p of cableRoutes(plan,local,settings,wallData))if(p.path3d){const [a,c]=pairs[p.index],path=p.path3d.map(q=>({x:(q.x-f.x)/f.scale,y:(q.y-f.y)/f.scale,z:q.z+floor.elevation,floor:floor.id}));edge(a,c,p.total,path);}
+    }
+    for(const r of b.risers){const a=riseKey(r,r.from),c=riseKey(r,r.to);if(!validRiserEnds.has(a)||!validRiserEnds.has(c))continue;const A=floors.get(r.from),B=floors.get(r.to),z1=A.elevation+A.drawing.engineering.trayHeight,z2=B.elevation+B.drawing.engineering.trayHeight;edge(a,c,Math.abs(z2-z1),[{x:r.x,y:r.y,z:z1,floor:A.id},{x:r.x,y:r.y,z:z2,floor:B.id}]);}
+    for(const l of b.links){
+      const start=devKey(l.from),finish=devKey(l.to),best=new Map([[start,0]]),prev=new Map(),queue=new Set(vertices.keys()),a=floors.get(l.from.floor),c=floors.get(l.to.floor),base={id:l.id,from:a.label+' / '+vertices.get(start).label,to:c.label+' / '+vertices.get(finish).label,style:l.style};
+      while(queue.size){let u=null,d=Infinity;for(const k of queue)if((best.get(k)??Infinity)<d){u=k;d=best.get(k);}if(u===null||u===finish)break;queue.delete(u);if(u!==start&&vertices.get(u).kind==='device')continue;for(const e of edges.get(u))if(queue.has(e.to)&&d+e.cost<(best.get(e.to)??Infinity)){best.set(e.to,d+e.cost);prev.set(e.to,{u,e});}}
+      if(!best.has(finish)){result.routes.push({...base,status:'No clear route through approved adjacent-storey risers'});continue;}
+      const paths=[];for(let k=finish;k!==start;){const p=prev.get(k);paths.unshift(p.e.path);k=p.u;}
+      const path=paths.flatMap((p,i)=>i?p.slice(1):p),horizontal=path.slice(1).reduce((n,p,i)=>n+Math.hypot(p.x-path[i].x,p.y-path[i].y),0),vertical=path.slice(1).reduce((n,p,i)=>n+Math.abs(p.z-path[i].z),0),slack=Math.max(a.drawing.engineering.slack,c.drawing.engineering.slack),extra=Math.max(a.drawing.engineering.riseDrop,c.drawing.engineering.riseDrop),allowance=(horizontal+vertical+extra)*(1+slack/100),limit=Math.min(a.drawing.engineering.copperLimit,c.drawing.engineering.copperLimit);
+      result.routes.push({...base,status:'Estimated',path,horizontal,vertical,allowance,review:l.style==='Cable'&&allowance>limit});
+    }
+    buildingCache.set(value,{signature,result});return result;
+  }
+
   function validateDiagrams(data){
     if(!data||typeof data!=='object')throw Error('Missing diagrams.');
     const result={};
@@ -734,7 +885,9 @@
         ids.add(v.id);return {id:v.id,type:v.type,label:v.label,...meta,...(v.height!==undefined?{height:v.height}:{}),x1:v.x1,y1:v.y1,x2:v.x2,y2:v.y2,...(v.cadLayer!==undefined?{cadLayer:v.cadLayer}:{}),...(v.wallLossDb!==undefined?{wallLossDb:v.wallLossDb}:{}),...(v.wallThickness!==undefined?{wallThickness:v.wallThickness}:{})};
       });
       if(d.engineering!==undefined&&(key!=='visual'||!d.scaled))throw Error('Engineering tools require a scaled floor.');
-      result[key]={nodes,links,...(d.engineering!==undefined?{engineering:engineeringSettings(d.engineering)}:{}),...(marks?{shapes:marks}:{}),...(d.scaled?{scaled:true}:{}),...(custom?{icons:custom}:{})};
+      if(d.parametric!==undefined&&(key!=='visual'||!d.scaled||d.parametric!==true))throw Error('Invalid linked floor setting.');
+      if(d.building!==undefined&&(key!=='visual'||!d.scaled))throw Error('Building routing requires a scaled floor.');
+      result[key]={nodes,links,...(d.parametric?{parametric:true}:{}),...(d.building!==undefined?{building:buildingSettings(d.building)}:{}),...(d.engineering!==undefined?{engineering:engineeringSettings(d.engineering)}:{}),...(marks?{shapes:marks}:{}),...(d.scaled?{scaled:true}:{}),...(custom?{icons:custom}:{})};
     }
     return result;
   }
@@ -742,9 +895,10 @@
     if(!v||v.version!==1||!Object.hasOwn(modes,v.mode))throw Error('Unsupported project format.');
     const plan=calculate(v.mode,v.requirements), drawings=validateDiagrams(v.diagrams);
     const floor=drawings.visual;if(floor.scaled){for(const sh of floor.shapes||[])if(['Room','Obstacle','Furniture'].includes(sh.type)&&!insideFloor(plan,sh))throw Error('Room is outside the scaled floor or has no area.');}
+    if(floor.building){const f=floorGeometry(plan);for(const r of floor.building.risers)if(r.x>f.width||r.y>f.depth)throw Error('Building riser is outside the supplied floor envelope.');for(const level of floor.building.floors)for(const sh of level.drawing.shapes||[])if(['Room','Obstacle','Furniture'].includes(sh.type)&&!insideFloor(plan,sh))throw Error('Saved floor geometry is outside the supplied envelope.');}
     const notes=v.notes??'';if(typeof notes!=='string'||notes.length>4000)throw Error('Invalid notes.');
     // Private blueprints are omitted. Custom icons are bounded raw RGBA pixels, never URLs or executable image markup.
     return {plan,drawings,notes};
   }
-  root.SriRangaPlanner=Object.freeze({modes,fields,groups,groupMap,defaults,normalize,calculate,diagrams,validateDiagrams,importProject,nodeTypes,shapeTypes,linkStyles,portIds,linkKey,diagramNames,disclaimer,floorGeometry,insideFloor,roomSize,measuredRoom,blueprintGeometry,roomOverlaps,iconSide,iconLimit,validIconPixels,engineeringSettings,engineeringAnalysis,detectWallCandidates,recognizeLayout,parseDxf,parseIfc,placeDxf,cadUnits,shapeLimit,officeProgram,officeLayout,layoutSummary,roomUses,furnitureKinds,suggestChannels,suggestApPlacement});
+  root.SriRangaPlanner=Object.freeze({modes,fields,groups,groupMap,defaults,normalize,calculate,diagrams,validateDiagrams,importProject,nodeTypes,shapeTypes,linkStyles,portIds,linkKey,diagramNames,disclaimer,floorGeometry,insideFloor,roomSize,measuredRoom,blueprintGeometry,roomOverlaps,iconSide,iconLimit,validIconPixels,engineeringSettings,engineeringAnalysis,detectWallCandidates,recognizeLayout,parseDxf,parseIfc,placeDxf,cadUnits,shapeLimit,officeProgram,officeLayout,layoutSummary,roomUses,furnitureKinds,suggestChannels,suggestApPlacement,linkedGeometry,parseOcrTsv,semanticOcr,buildingLimits,buildingSettings,captureStorey,buildingRoutes});
 })(globalThis);
