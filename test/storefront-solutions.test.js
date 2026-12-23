@@ -115,3 +115,34 @@ test('renderer uses icons and draws the dot grid only in the editor, not exports
  dots=0;icons=0;E.diagram(canvas,'logical',D.logical,P,null,null);assert.ok(dots<20);assert.ok(icons>=D.logical.nodes.length);
  const report=E.report(P,D,'');assert.ok(report.rows.at(-1)[1].some(r=>r[0].includes('Rectangle')));
 });
+
+test('scaled floor preserves real aspect and dimensions, rejects out-of-bounds rooms, and reads legacy layouts',()=>{
+ const p=M.calculate('growing',{...M.defaults('growing'),width:30,area:360}),d=M.diagrams(p),f=M.floorGeometry(p);
+ assert.equal(f.width,30);assert.equal(f.depth,12);assert.ok(Math.abs(f.w/f.h-2.5)<1e-9);
+ assert.ok(d.visual.scaled);assert.ok(d.visual.shapes.every(sh=>M.insideFloor(p,sh)));
+ const sh={id:'roomExact',type:'Room',label:'Meeting room',...M.measuredRoom(p,{left:1.25,top:2,width:5.5,depth:3.25})};
+ const size=M.roomSize(p,sh);assert.ok(Math.abs(size.width-5.5)<1e-9);assert.ok(Math.abs(size.depth-3.25)<1e-9);
+ d.visual.shapes.push(sh,{id:'dim',type:'Dimension',label:'',x1:sh.x1,y1:sh.y1,x2:sh.x2,y2:sh.y1});
+ const record={version:1,mode:p.mode,requirements:p.r,diagrams:d,notes:''};
+ assert.equal(JSON.stringify(M.importProject(record).drawings),JSON.stringify(d));
+ assert.throws(()=>M.measuredRoom(p,{left:29,top:0,width:2,depth:3}),/fit inside/);
+ assert.throws(()=>M.measuredRoom(p,{left:0,top:0,width:0,depth:2}),/positive/);
+ const outside=JSON.parse(JSON.stringify(record));outside.diagrams.visual.shapes.at(-2).x2=990;assert.throws(()=>M.importProject(outside),/outside/);
+ const legacy=JSON.parse(JSON.stringify(record));delete legacy.diagrams.visual.scaled;legacy.diagrams.visual.shapes=legacy.diagrams.visual.shapes.filter(sh=>sh.type==='Rectangle');assert.doesNotThrow(()=>M.importProject(legacy));
+});
+
+test('custom artwork is bounded inert RGBA data with validated references and no remote image URLs',()=>{
+ const p=M.calculate('small',M.defaults('small')),d=M.diagrams(p);
+ const pixels=Buffer.alloc(M.iconSide*M.iconSide*4,128).toString('base64');
+ d.logical.icons=[{id:'art',name:'Customer router',pixels}];d.logical.nodes[0].iconId='art';
+ const rec={version:1,mode:p.mode,requirements:p.r,diagrams:d,notes:''};
+ const imported=M.importProject(rec);assert.equal(imported.drawings.logical.icons[0].pixels,pixels);assert.equal(imported.drawings.logical.nodes[0].iconId,'art');
+ for(const mutate of [
+  v=>v.diagrams.logical.icons[0].pixels='data:image/svg+xml,<svg/>',
+  v=>v.diagrams.logical.icons[0].pixels='https://example.com/icon.png',
+  v=>v.diagrams.logical.icons[0].pixels=pixels+'A',
+  v=>v.diagrams.logical.nodes[0].iconId='missing',
+  v=>v.diagrams.logical.icons.push(v.diagrams.logical.icons[0]),
+  v=>v.diagrams.logical.icons=Array.from({length:13},(_,i)=>({id:'asset'+i,name:'Icon',pixels})),
+ ]){const bad=JSON.parse(JSON.stringify(rec));mutate(bad);assert.throws(()=>M.importProject(bad));}
+});
