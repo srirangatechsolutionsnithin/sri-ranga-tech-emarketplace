@@ -1,6 +1,6 @@
 // F-10: the storefront must not need inline script or style. The page references assets/store/* and its CSP has no 'unsafe-inline'.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { STORE_CSP, STORE_ASSETS, mountStoreAssets } from '../src/storefront.js';
+import { STORE_CSP, STORE_ASSETS, OCR_ASSETS, OCR_WORKER, OCR_WORKER_CSP, mountStoreAssets } from '../src/storefront.js';
 const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const html = read('sri-ranga-emarket.html');
 
@@ -38,4 +38,23 @@ test('nginx configs: storefront CSP has no unsafe-inline and the asset location 
     const csp = s.split('\n').find(l => l.includes('Content-Security-Policy') && l.includes('formspree')); assert.ok(csp, f); assert.doesNotMatch(csp, /unsafe-inline/, f);
   }
   assert.match(read('deploy/linux/lib/deployment.sh'), /publish_storefront_assets\(\)/);
+});
+
+test('embedded OCR assets are allowlisted with a worker-only WebAssembly CSP and correct binary MIME',()=>{
+  const routes=[];mountStoreAssets({get:(p,h)=>routes.push(h)});
+  for(const [name,type] of Object.entries(OCR_ASSETS)){
+    const res={headers:{},set(o){Object.assign(this.headers,o);return this},send(b){this.body=b}};
+    routes[0]({params:{name}},res,()=>assert.fail('Unexpected rejection: '+name));
+    assert.equal(res.headers['Content-Type'],type);assert.equal(res.headers['X-Content-Type-Options'],'nosniff');
+    assert.equal(res.headers['Content-Security-Policy'],name===OCR_WORKER?OCR_WORKER_CSP:undefined);
+    if(name.endsWith('.wasm'))assert.equal(res.body.subarray(0,4).toString('hex'),'0061736d');
+    if(name.endsWith('.gz'))assert.equal(res.body.subarray(0,2).toString('hex'),'1f8b');
+  }
+  assert.match(OCR_WORKER_CSP,/script-src 'self' 'wasm-unsafe-eval'/);assert.match(OCR_WORKER_CSP,/connect-src 'self'/);
+  assert.doesNotMatch(STORE_CSP,/wasm-unsafe-eval/);
+  for(const f of ['deploy/linux/nginx/emarket.conf','deploy/nginx-marketplace.conf']){
+    const s=read(f);assert.equal((s.match(/wasm-unsafe-eval/g)||[]).length,1);
+    assert.match(s,/location = \/assets\/store\/planner-ocr-worker-v7\.js/);
+    assert.match(s,/application\/wasm/);assert.match(s,/application\/gzip/);
+  }
 });
