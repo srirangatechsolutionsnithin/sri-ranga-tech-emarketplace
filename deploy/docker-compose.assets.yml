@@ -4,11 +4,15 @@
 # Host folders are created by deploy/assets-setup.sh (default /var/lib/sri-ranga-emarket/assets). The api container stays read_only.
 services:
   api:
-    environment: { ASSET_PUBLISHED_DIR: /assets/published }
+    environment: { ASSET_PUBLISHED_DIR: /assets/published, ASSET_STATE_DIR: /assets/state }
     volumes:
       - type: bind
         source: ${ASSET_HOST_DIR:-/var/lib/sri-ranga-emarket/assets}/published
         target: /assets/published
+        read_only: true
+      - type: bind                          # the worker's ledger and approvals, read-only: the admin Photos screen only displays them
+        source: ${ASSET_HOST_DIR:-/var/lib/sri-ranga-emarket/assets}/state
+        target: /assets/state
         read_only: true
   assets-worker:
     profiles: ["assets"]                    # never started by "up"; only by "run --rm assets-worker <command>"

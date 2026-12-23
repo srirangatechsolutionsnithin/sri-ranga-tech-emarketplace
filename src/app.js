@@ -34,6 +34,7 @@ import { websiteEnquiryCors, mountWebsiteEnquiryRoutes } from './routes/websiteE
 import { mountAssessmentRoutes } from './routes/assessment.js';
 import { mountSelfServiceRoutes } from './routes/selfservice.js';
 import { mountPriceHistoryRoutes } from './routes/pricehistory.js';
+import { mountAssetRoutes } from './routes/assets.js';
 import { mountReportScheduleRoutes } from './routes/reportschedules.js';
 import { mountManualPaymentRoutes, getSettings as paySettings, manualEnabled } from './routes/manualpay.js';
 import { mountReceiptRoutes } from './routes/receipts.js';
@@ -1351,6 +1352,7 @@ export function createApp() {
   mountEmailPrefRoutes(app, { auth, fail, parse, ah, z, V, pool, audit });
   mountInboxRoutes(app, { auth, fail, parse, ah, z, V, pool });
   mountPriceHistoryRoutes(app, { need, fail, parse, ah, z, V, pool });
+  mountAssetRoutes(app, { need, ah, V });
   mountManualPaymentRoutes(app, { auth, need, fail, parse, ah, z, V, pool, tx, audit, can, stepUp, mayDo, scoped, isId, markPaid, issueInvoice, syncRefundStatus, alertOp, ymd });
   mountReceiptRoutes(app, { need, fail, parse, ah, z, V, pool, tx, audit, nextNo, ymd });
   mountReportScheduleRoutes(app, { need, fail, parse, ah, z, V, pool, tx, audit, ymd, config, buildReport });

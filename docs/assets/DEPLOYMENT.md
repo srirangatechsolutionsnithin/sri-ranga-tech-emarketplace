@@ -111,5 +111,8 @@ sudo bash deploy/assets-schedule.sh remove
 ```
 The timer never approves and never publishes. You still open `review.html`, run `approve`, then `publish`.
 
+## Admin "Photos" screen (read-only)
+Admin portal > Catalogue > **Photos** (super admin, product manager, sales manager, auditor). It lists every product with its state (on the website, waiting for approval, flagged, problem, rejected, held back, no photo), the flags, who approved it and a thumbnail of the live photo. It reads the worker's `state/` folder, which the api now mounts **read-only** (`ASSET_STATE_DIR=/assets/state`); if the folder is not mounted it still shows the live release and says so. It cannot approve, reject or publish: that stays on the worker command line so the internet-facing api never gets write access to what is published. After `update.sh` (Linux) or recreating `api` once (legacy Compose) the mount is active.
+
 ## Not included yet (planned, separate changes)
-Admin-portal asset module (the downloadable `report` sheet covers review for now), database tables for assets and jobs (state is in `state/ledger.json` for now), Google Cloud Storage provider and Cloud CDN/asset domain, multiple images per product, Terraform, scheduled Cloud Run job, AVIF with transparency. The first-class AI model (BiRefNet via rembg) is wired in but has **not** been run or benchmarked here; run the 10-product sample review above before bulk use.
+Approve/reject buttons in the admin portal (it needs a decision on giving the api write access; the Photos screen is read-only and `report` covers review), database tables for assets and jobs (state is in `state/ledger.json` for now), Google Cloud Storage provider and Cloud CDN/asset domain, multiple images per product, Terraform, scheduled Cloud Run job, AVIF with transparency. The first-class AI model (BiRefNet via rembg) is wired in but has **not** been run or benchmarked here; run the 10-product sample review above before bulk use.
