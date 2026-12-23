@@ -142,7 +142,7 @@
     return {mode,r,metrics,bom,assumptions,risks,actions,security,counts:{aps,apFloor,switches,swFloor,portsFloor,cameraFloor},disclaimer};
   }
   const nodeTypes=['Internet','Firewall','Switch','Access point','Client zone','Server','Backup','Camera','Recorder','Rack','Room','Other','Router','Cloud','UPS','Desktop','Laptop','Printer','Phone','Storage','Sensor','Patch panel'];
-  const shapeTypes=['Rectangle','Wall','Line','Text','Room','Door','Window','Dimension'];
+  const shapeTypes=['Rectangle','Wall','Line','Text','Room','Door','Window','Dimension','Passage'];
   const iconSide=48,iconLimit=12;
   // One uniform world-unit-to-metre ratio, fitted inside the drawing's safe area.
   // The geometry is based on customer-entered width and area, not image recognition.
@@ -174,6 +174,118 @@
       const a=rooms[i],b=rooms[j],w=Math.min(Math.max(a.x1,a.x2),Math.max(b.x1,b.x2))-Math.max(Math.min(a.x1,a.x2),Math.min(b.x1,b.x2)),h=Math.min(Math.max(a.y1,a.y2),Math.max(b.y1,b.y2))-Math.max(Math.min(a.y1,a.y2),Math.min(b.y1,b.y2));
       if(w>1e-6&&h>1e-6)pairs.push([a.label||a.id,b.label||b.id]);
     }return pairs;
+  }
+  // Optional draft engineering model. All calculations use one representative floor;
+  // neither raster pixels nor suggested room rectangles are treated as surveyed walls.
+  const engineeringDefaults=Object.freeze({routing:false,heatmap:false,clearance:.15,slack:15,copperLimit:90,frequency:5000,eirp:20,exponent:3,wallLoss:5,target:-67});
+  function engineeringSettings(value={}){
+    if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Invalid engineering settings.');
+    const out={...engineeringDefaults},ranges={clearance:[0,2],slack:[0,100],copperLimit:[1,1000],frequency:[2400,6000],eirp:[-10,40],exponent:[2,6],wallLoss:[0,40],target:[-100,-30]};
+    for(const k of ['routing','heatmap'])if(Object.hasOwn(value,k)){if(typeof value[k]!=='boolean')throw Error('Invalid '+k+' setting.');out[k]=value[k];}
+    for(const [k,[min,max]] of Object.entries(ranges))if(Object.hasOwn(value,k)){const n=value[k];if(typeof n!=='number'||!Number.isFinite(n)||n<min||n>max)throw Error('Invalid engineering value: '+k);out[k]=n;}
+    return out;
+  }
+  const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  const cross=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+  function pointSegmentDistance(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,t=dx||dy?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy))):0;return distance(p,{x:a.x+t*dx,y:a.y+t*dy});}
+  function segmentDistance(a,b,c,d){
+    const ab1=cross(a,b,c),ab2=cross(a,b,d),cd1=cross(c,d,a),cd2=cross(c,d,b);
+    if(((ab1>0&&ab2<0)||(ab1<0&&ab2>0))&&((cd1>0&&cd2<0)||(cd1<0&&cd2>0)))return 0;
+    return Math.min(pointSegmentDistance(a,c,d),pointSegmentDistance(b,c,d),pointSegmentDistance(c,a,b),pointSegmentDistance(d,a,b));
+  }
+  function engineeringWalls(plan,drawing){
+    const f=floorGeometry(plan),toMetres=(x,y)=>({x:(x-f.x)/f.scale,y:(y-f.y)/f.scale}),segments=(type)=>(drawing.shapes||[]).filter(s=>s.type===type).map(s=>[toMetres(s.x1,s.y1),toMetres(s.x2,s.y2)]).filter(([a,b])=>distance(a,b)>1e-5);
+    const walls=segments('Wall'),passages=segments('Passage'),barriers=[];let matched=0;
+    const used=new Set();
+    for(const [a,b] of walls){
+      const length=distance(a,b),dx=b.x-a.x,dy=b.y-a.y,at=t=>({x:a.x+t*dx,y:a.y+t*dy}),project=p=>((p.x-a.x)*dx+(p.y-a.y)*dy)/(length*length),cuts=[];
+      passages.forEach(([p,q],i)=>{
+        const tolerance=.05; // both endpoints must be within 5 cm of the explicit wall line
+        if(Math.abs(cross(a,b,p))/length>tolerance||Math.abs(cross(a,b,q))/length>tolerance)return;
+        const lo=Math.max(0,Math.min(project(p),project(q))),hi=Math.min(1,Math.max(project(p),project(q)));
+        if(hi-lo>1e-5){cuts.push([lo,hi]);used.add(i);}
+      });
+      cuts.sort((x,y)=>x[0]-y[0]);let end=0;
+      for(const [lo,hi] of cuts){if(lo>end+1e-7)barriers.push([at(end),at(lo)]);end=Math.max(end,hi);}
+      if(end<1-1e-7)barriers.push([at(end),b]);
+    }
+    matched=used.size;return {walls,barriers,passages:passages.length,matched};
+  }
+  function cableRoutes(plan,drawing,settings,wallData){
+    const f=floorGeometry(plan),inside=p=>p.x>=-1e-7&&p.y>=-1e-7&&p.x<=f.width+1e-7&&p.y<=f.depth+1e-7,
+      clear=(a,b)=>inside(a)&&inside(b)&&wallData.barriers.every(([c,d])=>segmentDistance(a,b,c,d)>settings.clearance+1e-7),
+      nodes=new Map(drawing.nodes.map(n=>[n.id,{x:(n.x-f.x)/f.scale,y:(n.y-f.y)/f.scale,label:n.label}]));
+    // Uniform grid with an explicit resolution bound. Direct clear paths are exact;
+    // a failed search means no path found at this resolution, not physical impossibility.
+    const step=Math.max(f.width,f.depth)/40,nx=Math.max(1,Math.ceil(f.width/step)),ny=Math.max(1,Math.ceil(f.depth/step)),cells=[];
+    for(let y=0;y<ny;y++)for(let x=0;x<nx;x++)cells.push({x:(x+.5)*f.width/nx,y:(y+.5)*f.depth/ny});
+    const open=cells.map(p=>clear(p,p)),adj=cells.map((p,i)=>{
+      if(!open[i])return [];const x=i%nx,y=Math.floor(i/nx),out=[];
+      for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]){const xx=x+dx,yy=y+dy,j=yy*nx+xx;if(xx>=0&&xx<nx&&yy>=0&&yy<ny&&open[j]&&clear(p,cells[j]))out.push(j);}
+      return out;
+    });
+    const terminals=new Map();
+    function nearest(id,p){if(!terminals.has(id)){const options=cells.map((c,i)=>({i,d:distance(p,c)})).filter(v=>open[v.i]&&v.d<=step*2).sort((a,b)=>a.d-b.d).filter(v=>clear(p,cells[v.i])).slice(0,4).map(v=>v.i);terminals.set(id,options);}return terminals.get(id);}
+    const world=p=>({x:f.x+p.x*f.scale,y:f.y+p.y*f.scale});
+    return drawing.links.flatMap((l,index)=>{
+      if(l.style==='Wireless'||l.style==='VPN')return [];
+      const a=nodes.get(l.from),b=nodes.get(l.to),base={index,from:a.label,to:b.label,style:l.style||'Cable'};
+      if(!inside(a)||!inside(b))return [{...base,status:'Outside floor'}];
+      if(!clear(a,a)||!clear(b,b))return [{...base,status:'Endpoint too near wall'}];
+      let path;
+      if(clear(a,b))path=[a,b];
+      else{
+        const starts=nearest(l.from,a),ends=new Set(nearest(l.to,b)),prev=new Int32Array(cells.length);prev.fill(-2);const queue=[];
+        for(const i of starts){prev[i]=-1;queue.push(i);}let found=-1;
+        for(let k=0;k<queue.length;k++){const i=queue[k];if(ends.has(i)){found=i;break;}for(const j of adj[i])if(prev[j]===-2){prev[j]=i;queue.push(j);}}
+        if(found<0)return [{...base,status:'No clear grid route'}];
+        const points=[];for(let i=found;i>=0;i=prev[i])points.push(cells[i]);points.reverse();
+        const raw=[a,...points,b];path=[a];
+        // Simplify grid bends without crossing walls; retain a continuous clearance check.
+        for(let i=0;i<raw.length-1;){let j=raw.length-1;while(j>i+1&&!clear(raw[i],raw[j]))j--;path.push(raw[j]);i=j;}
+      }
+      const length=path.slice(1).reduce((sum,p,i)=>sum+distance(p,path[i]),0),allowance=length*(1+settings.slack/100);
+      return [{...base,status:'Estimated',length,allowance,review:base.style==='Cable'&&allowance>settings.copperLimit,path:path.map(world)}];
+    });
+  }
+  function rfCoverage(plan,drawing,settings,wallData){
+    const f=floorGeometry(plan),aps=drawing.nodes.filter(n=>n.type==='Access point').map(n=>({x:(n.x-f.x)/f.scale,y:(n.y-f.y)/f.scale})).filter(p=>p.x>=0&&p.x<=f.width&&p.y>=0&&p.y<=f.depth);
+    const totalAPs=drawing.nodes.filter(n=>n.type==='Access point').length;
+    if(!aps.length)return {aps:0,totalAPs,cells:[],coverage:null};
+    // Free-space reference loss at one metre, then a user-supplied indoor log-distance slope.
+    const reference=32.4+20*Math.log10(settings.frequency)-60,step=Math.max(f.width,f.depth)/36,nx=Math.max(1,Math.ceil(f.width/step)),ny=Math.max(1,Math.ceil(f.depth/step)),w=f.width/nx,h=f.depth/ny,cells=[];let covered=0;
+    for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
+      const center={x:(x+.5)*w,y:(y+.5)*h};let signal=-Infinity;
+      for(const a of aps){let walls=0;for(const [c,d] of wallData.barriers)if(segmentDistance(a,center,c,d)<1e-7)walls++;signal=Math.max(signal,settings.eirp-reference-10*settings.exponent*Math.log10(Math.max(1,distance(a,center)))-walls*settings.wallLoss);}
+      if(signal>=settings.target)covered++;
+      cells.push({x:f.x+x*w*f.scale,y:f.y+y*h*f.scale,w:w*f.scale,h:h*f.scale,signal,level:signal>=settings.target?'target':signal>=settings.target-10?'marginal':'weak'});
+    }
+    return {aps:aps.length,totalAPs,cells,coverage:100*covered/cells.length};
+  }
+  const engineeringCache=new WeakMap();
+  function engineeringAnalysis(plan,drawing){
+    if(!drawing.scaled||!drawing.engineering)return null;
+    const settings=engineeringSettings(drawing.engineering);if(!settings.routing&&!settings.heatmap)return null;
+    const signature=JSON.stringify([plan.r.width,plan.r.area,settings,drawing.nodes.map(({id,type,x,y,label})=>[id,type,x,y,label]),drawing.links,(drawing.shapes||[]).filter(s=>['Wall','Passage'].includes(s.type))]);
+    const cached=engineeringCache.get(drawing);if(cached?.signature===signature)return cached.result;
+    const walls=engineeringWalls(plan,drawing),routes=settings.routing?cableRoutes(plan,drawing,settings,walls):[],rf=settings.heatmap?rfCoverage(plan,drawing,settings,walls):null;
+    const result={settings,wallCount:walls.walls.length,passageCount:walls.passages,matchedPassages:walls.matched,routes,rf};engineeringCache.set(drawing,{signature,result});return result;
+  }
+  // Bounded local raster heuristic: long horizontal/vertical dark strokes only.
+  // Candidates never alter the drawing until explicitly accepted by a user.
+  function detectWallCandidates(rgba,width,height){
+    if(!Number.isInteger(width)||!Number.isInteger(height)||width<2||height<2||width>640||height>640||rgba.length!==width*height*4)throw Error('Invalid candidate image size.');
+    const dark=new Uint8Array(width*height);
+    for(let i=0;i<dark.length;i++)dark[i]=rgba[i*4+3]>160&&(.2126*rgba[i*4]+.7152*rgba[i*4+1]+.0722*rgba[i*4+2])<125?1:0;
+    const lines=[];
+    for(const vertical of [false,true]){
+      const along=vertical?height:width,across=vertical?width:height,min=Math.max(12,Math.ceil(along*.12)),runs=[];
+      for(let r=0;r<across;r++){let start=-1,last=-1;for(let c=0;c<=along;c++){const on=c<along&&dark[vertical?c*width+r:r*width+c];if(on){if(start<0)start=c;last=c;}else if(start>=0&&(c-last>2||c===along)){if(last-start+1>=min)runs.push({r,start,end:last});start=last=-1;}}}
+      const merged=[];
+      for(const run of runs){const match=merged.find(m=>run.r-m.last<=2&&Math.abs(run.start-m.start)<=5&&Math.abs(run.end-m.end)<=5);if(match){match.last=run.r;match.count++;}else merged.push({first:run.r,last:run.r,start:run.start,end:run.end,count:1});}
+      for(const m of merged){const r=(m.first+m.last)/2,a=m.start/(along-1),b=m.end/(along-1),v=r/(across-1);lines.push({x1:vertical?v:a,y1:vertical?a:v,x2:vertical?v:b,y2:vertical?b:v,score:b-a});}
+    }
+    return lines.sort((a,b)=>b.score-a.score).slice(0,40).map(({score,...line})=>line);
   }
   const validIconPixels=v=>typeof v==='string'&&v.length===iconSide*iconSide*4/3*4&&/^[A-Za-z0-9+/]+$/.test(v);
   const linkStyles=['Cable','Fibre','Wireless','VPN'];
@@ -255,10 +367,11 @@
       const marks=shapes?.map(v=>{
         if(!v||!idOK(v.id)||ids.has(v.id)||!shapeTypes.includes(v.type)||typeof v.label!=='string'||v.label.length>70||
           !['x1','x2','y1','y2'].every(k=>typeof v[k]==='number'&&Number.isFinite(v[k])&&v[k]>=(k[0]==='x'?10:35)&&v[k]<=(k[0]==='x'?990:580)))throw Error('Invalid drawing shape.');
-        if(['Room','Dimension'].includes(v.type)&&(key!=='visual'||!d.scaled))throw Error('Measured drawings require a scaled floor.');
+        if(['Room','Dimension','Passage'].includes(v.type)&&(key!=='visual'||!d.scaled))throw Error('Measured drawings require a scaled floor.');
         ids.add(v.id);return {id:v.id,type:v.type,label:v.label,x1:v.x1,y1:v.y1,x2:v.x2,y2:v.y2};
       });
-      result[key]={nodes,links,...(marks?{shapes:marks}:{}),...(d.scaled?{scaled:true}:{}),...(custom?{icons:custom}:{})};
+      if(d.engineering!==undefined&&(key!=='visual'||!d.scaled))throw Error('Engineering tools require a scaled floor.');
+      result[key]={nodes,links,...(d.engineering!==undefined?{engineering:engineeringSettings(d.engineering)}:{}),...(marks?{shapes:marks}:{}),...(d.scaled?{scaled:true}:{}),...(custom?{icons:custom}:{})};
     }
     return result;
   }
@@ -270,5 +383,5 @@
     // Private blueprints are omitted. Custom icons are bounded raw RGBA pixels, never URLs or executable image markup.
     return {plan,drawings,notes};
   }
-  root.SriRangaPlanner=Object.freeze({modes,fields,groups,groupMap,defaults,normalize,calculate,diagrams,validateDiagrams,importProject,nodeTypes,shapeTypes,linkStyles,portIds,linkKey,diagramNames,disclaimer,floorGeometry,insideFloor,roomSize,measuredRoom,blueprintGeometry,roomOverlaps,iconSide,iconLimit,validIconPixels});
+  root.SriRangaPlanner=Object.freeze({modes,fields,groups,groupMap,defaults,normalize,calculate,diagrams,validateDiagrams,importProject,nodeTypes,shapeTypes,linkStyles,portIds,linkKey,diagramNames,disclaimer,floorGeometry,insideFloor,roomSize,measuredRoom,blueprintGeometry,roomOverlaps,iconSide,iconLimit,validIconPixels,engineeringSettings,engineeringAnalysis,detectWallCandidates});
 })(globalThis);
