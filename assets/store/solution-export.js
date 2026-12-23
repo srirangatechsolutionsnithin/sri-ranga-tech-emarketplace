@@ -58,7 +58,7 @@
     ctx.drawImage(c,x-size/2,y-size/2,size,size);return true;
   }
   const editorBackground='#f6efdf';
-  const nodeBounds=(key,n)=>key==='visual'?{w:n.type==='Room'?130:86,h:n.type==='Room'?56:54}:{w:146,h:72};
+  const nodeBounds=(key,n)=>key==='visual'?{w:n.type==='Room'?90:36,h:n.type==='Room'?40:36}:{w:146,h:72};
   // Eight perimeter anchors, with the corners sitting on the rounded outline.
   const normals={nw:[-1,-1],n:[0,-1],ne:[1,-1],e:[1,0],se:[1,1],s:[0,1],sw:[-1,1],w:[-1,0]};
   function nodePort(key,n,id){
@@ -106,18 +106,26 @@
       if(drawing.scaled){ctx.font='bold 12px Arial';ctx.fillStyle=C.ink;ctx.textAlign='center';ctx.fillText(f.width+' m × '+Number(f.depth.toFixed(2))+' m',500,Math.max(35,f.y-7));ctx.textAlign='left';}
     }
     // Draw zones and drawing annotations behind the cables and device symbols.
-    const marks=[...(drawing.shapes||[]),...(options.preview?[options.preview]:[])];
+    const layer={Rectangle:0,Room:0,Furniture:1,Obstacle:1,Wall:2,Window:3,Door:3,Passage:4,Line:4,Dimension:5,Text:5};const marks=[...(drawing.shapes||[])].sort((a,b)=>(layer[a.type]??5)-(layer[b.type]??5));if(options.preview)marks.push(options.preview);
     for(const sh of marks){
       const x=Math.min(sh.x1,sh.x2),y=Math.min(sh.y1,sh.y2),w=Math.abs(sh.x2-sh.x1),h=Math.abs(sh.y2-sh.y1);
       ctx.strokeStyle=selected===sh.id?'#CC8700':'#8B7751';ctx.fillStyle=selected===sh.id?'rgba(233,184,47,.15)':'rgba(240,233,211,.36)';ctx.lineWidth=selected===sh.id?3:1.5;
       const rect=['Rectangle','Room','Obstacle'].includes(sh.type),scaled=key==='visual'&&drawing.scaled;
       if(sh.type==='Obstacle'){ctx.fillStyle='rgba(155,66,45,.20)';ctx.strokeStyle=selected===sh.id?'#CC8700':'#9b422d';ctx.lineWidth=2;}
-      if(rect){ctx.fillRect(x,y,w,h);ctx.strokeRect(x,y,w,h);if(sh.type==='Room'){ctx.lineWidth=2.5;ctx.strokeRect(x,y,w,h);}}
-      if(sh.type==='Door'||sh.type==='Window'){const dx=sh.x2-sh.x1,dy=sh.y2-sh.y1,len=Math.hypot(dx,dy);if(len>0){ctx.save();ctx.translate(sh.x1,sh.y1);ctx.rotate(Math.atan2(dy,dx));ctx.strokeStyle=sh.type==='Door'?'#947043':'#487b97';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(len,0);if(sh.type==='Door'){ctx.moveTo(len,0);ctx.arc(0,0,len,0,-Math.PI/2,true);ctx.lineTo(0,0);}else{ctx.moveTo(0,4);ctx.lineTo(len,4);ctx.moveTo(0,-4);ctx.lineTo(len,-4);}ctx.stroke();ctx.restore();}}
+      if(rect){if(sh.roomUse){const fills={work:'rgba(218,226,206,.28)',meeting:'rgba(235,216,171,.30)',it:'rgba(202,218,222,.35)',reception:'rgba(237,209,172,.28)',circulation:'rgba(255,250,235,.18)',flex:'rgba(233,224,200,.22)'};ctx.fillStyle=fills[sh.roomUse]||'rgba(235,226,205,.28)';ctx.strokeStyle=selected===sh.id?'#CC8700':'rgba(145,122,82,.45)';}
+        ctx.fillRect(x,y,w,h);ctx.strokeRect(x,y,w,h);if(sh.type==='Room'){ctx.lineWidth=2.5;ctx.strokeRect(x,y,w,h);}}
+      if(sh.type==='Furniture'){
+        ctx.save();ctx.strokeStyle=selected===sh.id?'#CC8700':'#9b8865';ctx.fillStyle='rgba(255,253,244,.76)';ctx.lineWidth=selected===sh.id?2.5:1.2;ctx.fillRect(x,y,w,h);ctx.strokeRect(x,y,w,h);
+        if(sh.furnitureKind==='desk'){const crossW=w>=h;ctx.fillStyle='rgba(150,176,170,.45)';if(crossW){ctx.fillRect(x+w*.33,y+h*.1,w*.34,h*.26);ctx.strokeRect(x+w*.33,y+h*.1,w*.34,h*.26);ctx.beginPath();ctx.arc(x+w/2,y+h+Math.min(h*.48,w*.19),Math.min(h*.3,w*.17),0,Math.PI*2);ctx.stroke();}else{ctx.fillRect(x+w*.1,y+h*.33,w*.26,h*.34);ctx.strokeRect(x+w*.1,y+h*.33,w*.26,h*.34);ctx.beginPath();ctx.arc(x+w+Math.min(w*.48,h*.19),y+h/2,Math.min(w*.3,h*.17),0,Math.PI*2);ctx.stroke();}}
+        if(sh.furnitureKind==='meeting'||sh.furnitureKind==='table'){const horizontal=w>=h,span=horizontal?w:h,unit=Math.min(horizontal?h:w,span/3),chairs=Math.min(6,Math.max(2,Math.floor(span/Math.max(unit*.7,1))));for(let j=0;j<chairs;j++){const px=x+w*(j+.5)/chairs,py=y+h*(j+.5)/chairs,r=unit*.19;for(const sign of [-1,1]){ctx.beginPath();ctx.arc(horizontal?px:x+w*(sign<0?-.22:1.22),horizontal?y+h*(sign<0?-.22:1.22):py,r,0,Math.PI*2);ctx.stroke();}}}
+        if(sh.furnitureKind==='rack'||sh.furnitureKind==='storage'){for(let j=1;j<=3;j++){ctx.beginPath();ctx.moveTo(x+w*.12,y+h*j/4);ctx.lineTo(x+w*.88,y+h*j/4);ctx.stroke();}}
+        ctx.restore();
+      }
+      if(sh.type==='Door'||sh.type==='Window'){const dx=sh.x2-sh.x1,dy=sh.y2-sh.y1,len=Math.hypot(dx,dy);if(len>0){ctx.save();ctx.translate(sh.x1,sh.y1);ctx.rotate(Math.atan2(dy,dx));ctx.strokeStyle=sh.type==='Door'?'#947043':'#487b97';if(sh.proposed){ctx.strokeStyle='#fffdf4';ctx.lineWidth=scaled?Math.max(5,Math.min(12,M.floorGeometry(plan).scale*.22)):5;ctx.beginPath();ctx.moveTo(1,0);ctx.lineTo(len-1,0);ctx.stroke();ctx.strokeStyle=sh.type==='Door'?'#947043':'#487b97';}ctx.lineWidth=2;ctx.beginPath();if(sh.type==='Door'){const swing=sh.doorSwing===1?1:-1;ctx.moveTo(len,0);ctx.arc(0,0,len,0,swing*Math.PI/2,swing<0);ctx.lineTo(0,0);}else{ctx.moveTo(0,0);ctx.lineTo(len,0);ctx.moveTo(0,4);ctx.lineTo(len,4);ctx.moveTo(0,-4);ctx.lineTo(len,-4);}ctx.stroke();ctx.restore();}}
       if(sh.type==='Dimension'){const dx=sh.x2-sh.x1,dy=sh.y2-sh.y1,len=Math.hypot(dx,dy);if(len){ctx.save();ctx.translate(sh.x1,sh.y1);ctx.rotate(Math.atan2(dy,dx));ctx.beginPath();ctx.moveTo(0,-6);ctx.lineTo(0,6);ctx.moveTo(0,0);ctx.lineTo(len,0);ctx.moveTo(len,-6);ctx.lineTo(len,6);ctx.stroke();ctx.restore();}if(scaled){ctx.fillStyle=C.ink;ctx.font='bold 12px Arial';ctx.textAlign='center';ctx.fillText((len/M.floorGeometry(plan).scale).toFixed(2)+' m',(sh.x1+sh.x2)/2,(sh.y1+sh.y2)/2-7);ctx.textAlign='left';}}
-      if(rect&&scaled&&w>45&&h>35){const size=M.roomSize(plan,sh);ctx.font='11px Arial';ctx.fillStyle=C.muted;ctx.fillText((sh.type==='Rectangle'?'≈ ':'')+size.width.toFixed(2)+' × '+size.depth.toFixed(2)+' m',x+7,y+30,Math.max(12,w-14));}
+      if(rect&&scaled&&w>45&&h>35){const size=M.roomSize(plan,sh);ctx.font='11px Arial';ctx.fillStyle=C.muted;ctx.fillText((sh.type==='Rectangle'||sh.proposed?'≈ ':'')+size.width.toFixed(2)+' × '+size.depth.toFixed(2)+' m',x+7,y+30,Math.max(12,w-14));}
       if(sh.type==='Passage'){ctx.strokeStyle='#27815d';ctx.lineWidth=5;ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(sh.x1,sh.y1);ctx.lineTo(sh.x2,sh.y2);ctx.stroke();ctx.setLineDash([]);}
-      if(sh.type==='Line'||sh.type==='Wall'){ctx.lineWidth=sh.type==='Wall'?Math.max(5,Math.min(24,(sh.wallThickness||0)*(scaled?M.floorGeometry(plan).scale:1))):2;ctx.beginPath();ctx.moveTo(sh.x1,sh.y1);ctx.lineTo(sh.x2,sh.y2);ctx.stroke();}
+      if(sh.type==='Line'||sh.type==='Wall'){ctx.lineWidth=sh.type==='Wall'?Math.max(4,Math.min(18,(sh.wallThickness||0)*(scaled?M.floorGeometry(plan).scale:1))):2;if(sh.type==='Wall')ctx.strokeStyle=selected===sh.id?'#CC8700':sh.proposed?'#867457':'#514936';ctx.beginPath();ctx.moveTo(sh.x1,sh.y1);ctx.lineTo(sh.x2,sh.y2);ctx.stroke();}
       if(sh.label){ctx.font='bold 12px Arial';ctx.fillStyle=C.ink;ctx.textAlign='left';const limit=rect?Math.max(16,w-14):210;
         const tx=rect?x+7:Math.max(10,Math.min(780,x+4)),ty=rect?y+16:Math.min(575,y-5);
         ctx.fillText(wrap(ctx,sh.label,limit)[0],tx,Math.max(38,ty),limit);}
@@ -143,8 +151,7 @@
       ctx.beginPath();ctx.roundRect(x,y,w,h,8);ctx.fill();ctx.stroke();ctx.shadowBlur=0;
       const asset=(drawing.icons||[]).find(a=>a.id===n.iconId),drawIcon=(ix,iy,size)=>{if(!customIcon(ctx,asset,ix,iy,size))icon(ctx,n.type,ix,iy,size,color);};
       if(key==='visual'){
-        drawIcon(n.x,y+15,23);ctx.textAlign='center';ctx.fillStyle=C.ink;ctx.font='bold 11px Arial';
-        wrap(ctx,n.label,w-8).slice(0,2).forEach((l,i)=>ctx.fillText(l,n.x,y+34+i*12,w-8));
+        drawIcon(n.x,n.y,24);ctx.textAlign='center';ctx.font='bold 10px Arial';const label=wrap(ctx,n.label,74).slice(0,2);label.forEach((l,i)=>{const tw=Math.min(76,ctx.measureText(l).width);ctx.fillStyle='rgba(255,253,244,.86)';ctx.fillRect(n.x-tw/2-2,y+h+1+i*11,tw+4,12);ctx.fillStyle=C.ink;ctx.fillText(l,n.x,y+h+10+i*11,76);});
       }else{
         ctx.fillStyle=color;ctx.globalAlpha=.09;ctx.beginPath();ctx.roundRect(x+7,y+13,39,46,6);ctx.fill();ctx.globalAlpha=1;drawIcon(x+26.5,y+h/2,31);
         ctx.textAlign='left';ctx.fillStyle=color;ctx.font='bold 10px Arial';ctx.fillText((asset?'CUSTOM ICON':n.type.toUpperCase()),x+53,y+18,w-61);
@@ -154,8 +161,8 @@
     }
     if(engineering?.rf?.cells.length){ctx.font='11px Arial';let x=24;const y=590,v=engineering.settings,metric=v.rfView==='sinr'&&v.interference?'SINR '+v.sinrTarget+' dB':v.rfView==='snr'?'SNR '+v.snrTarget+' dB':v.rfView==='redundancy'?'Second AP '+v.target+' dBm':'RSSI '+v.target+' dBm';for(const [color,label] of [['#208f55','At / above '+metric],['#e7a824','Within 10 dB below'],['#c5373e','More than 10 dB below']]){ctx.fillStyle=color;ctx.fillRect(x,y-10,10,10);ctx.fillStyle=C.ink;ctx.fillText(label,x+15,y-1);x+=ctx.measureText(label).width+28;}}
     ctx.fillStyle=C.muted;ctx.font='12px Arial';
-    ctx.fillText(key==='visual'?(blueprint?(options.blueprintPlacement&&drawing.scaled?'User-aligned reference · verify measurements':'Reference image not calibrated · manual placement'):drawing.scaled?'Scaled geometry from supplied envelope · verify measurements':'Illustrative zones · indicative placement · not to scale'):key==='logical'?'Logical topology · representative site':'Physical inventory and connectivity · representative site',20,20);
-    ctx.textAlign='right';ctx.fillText('Sri Ranga Tech Solutions · preliminary',980,20);ctx.textAlign='left';
+    ctx.fillText(key==='visual'?(blueprint?(options.blueprintPlacement&&drawing.scaled?'User-aligned reference · verify measurements':'Reference image not calibrated · manual placement'):drawing.scaled?(drawing.shapes||[]).some(s=>s.proposed)?'Proposed floor programme · verify dimensions and walls':'Scaled geometry from supplied envelope · verify measurements':'Illustrative zones · indicative placement · not to scale'):key==='logical'?'Logical topology · representative site':'Physical inventory and connectivity · representative site',20,20);
+    ctx.textAlign='right';ctx.fillText('Sri Ranga Tech Solutions · preliminary',980,20);ctx.textAlign='left';if(key==='visual'&&drawing.scaled){const f=M.floorGeometry(plan),m=[1,2,5,10,20,50].filter(n=>n*f.scale<=135).at(-1)||.5,len=m*f.scale;ctx.strokeStyle='#8b7751';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(24,560);ctx.lineTo(24+len,560);ctx.moveTo(24,556);ctx.lineTo(24,565);ctx.moveTo(24+len,556);ctx.lineTo(24+len,565);ctx.stroke();ctx.fillStyle=C.ink;ctx.font='11px Arial';ctx.fillText(m+' m',24,551);}
   }
   function report(plan,drawings,notes,blueprintPlacement){
     const {r}=plan, relevant=['site',...M.groupMap[plan.mode]];
@@ -169,6 +176,7 @@
       ['Validation and open risks',plan.risks.map((x,i)=>[String(i+1),x])],
       ['Deployment and acceptance plan',plan.actions.map((x,i)=>[String(i+1),x])],
       ['Customer / engineer notes',[['Notes',notes||'No additional notes.'],...(blueprintPlacement&&drawings.visual.scaled?[['Reference image alignment','User-supplied width '+blueprintPlacement.width+' m; offsets '+blueprintPlacement.left+' m, '+blueprintPlacement.top+' m; not surveyed.']]:[]),...M.roomOverlaps(drawings.visual).map(([a,b])=>['Room overlap to review',a+' / '+b])]],
+      ...layoutRows(plan,drawings.visual),
       ...engineeringRows(plan,drawings.visual),
       ['Diagram schedules',Object.entries(drawings).flatMap(([key,d])=>d.nodes.map(n=>[M.diagramNames[key]+' / '+n.type,n.label+' (X '+Math.round(n.x)+', Y '+Math.round(n.y)+')'+(n.iconId?' — custom icon: '+(d.icons||[]).find(a=>a.id===n.iconId)?.name:'')]).concat(d.links.map(l=>[M.diagramNames[key]+' / connection',d.nodes.find(n=>n.id===l.from).label+' ↔ '+d.nodes.find(n=>n.id===l.to).label+(l.label?' — '+l.label:'')+(l.style?' ('+l.style+')':'')+(l.fromPort||l.toPort?' · '+(l.fromPort||'auto').toUpperCase()+' → '+(l.toPort||'auto').toUpperCase():'')])).concat((d.shapes||[]).map(sh=>[M.diagramNames[key]+' / '+sh.type,(sh.label||'Drawing annotation')+(key==='visual'&&d.scaled&&['Room','Rectangle'].includes(sh.type)?' — '+(sh.type==='Rectangle'?'estimated ':'')+M.roomSize(plan,sh).width.toFixed(2)+' × '+M.roomSize(plan,sh).depth.toFixed(2)+' m':key==='visual'&&d.scaled&&sh.type==='Dimension'?' — '+(Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)/M.floorGeometry(plan).scale).toFixed(2)+' m':'')])))],
     ];
@@ -266,7 +274,7 @@
   function dxf(plan,drawing){
     if(!drawing.scaled)throw Error('Enable the metre scale in Floor before exporting DXF.');
     const f=M.floorGeometry(plan),a=M.engineeringAnalysis(plan,drawing),parts=[],pair=(k,v)=>parts.push(String(k),String(v)),section=name=>{pair(0,'SECTION');pair(2,name);},end=()=>pair(0,'ENDSEC');
-    const layers={DRAFT_FLOOR:7,DRAFT_ROOM:8,DRAFT_WALL:7,DRAFT_PASSAGE:3,DRAFT_DOOR:30,DRAFT_WINDOW:4,DRAFT_OBSTACLE:1,DRAFT_ANNOTATION:8,DRAFT_DEVICE:5,DRAFT_CABLE:3,DRAFT_FIBRE:4,SCHEMATIC_LINK:9};
+    const layers={DRAFT_FLOOR:7,DRAFT_ROOM:8,DRAFT_WALL:7,DRAFT_PASSAGE:3,DRAFT_DOOR:30,DRAFT_WINDOW:4,DRAFT_OBSTACLE:1,PROPOSED_WALL:8,DRAFT_FURNITURE:8,DRAFT_ANNOTATION:8,DRAFT_DEVICE:5,DRAFT_CABLE:3,DRAFT_FIBRE:4,SCHEMATIC_LINK:9};
     const cadLayers=new Map();for(const sh of drawing.shapes||[])if(sh.cadLayer){
       const key=JSON.stringify([sh.type,sh.cadLayer]);if(cadLayers.has(key))continue;
       const base='CAD_'+sh.type.toUpperCase()+'_'+sh.cadLayer.replace(/[^A-Za-z0-9_ -]/g,'_').slice(0,55),used=new Set(Object.keys(layers).map(x=>x.toUpperCase()));let name=base,index=2;while(used.has(name.toUpperCase()))name=base+'_'+index++;
@@ -283,8 +291,8 @@
     const rect=(layer,p,q)=>{const r={x:q.x,y:p.y},s={x:p.x,y:q.y};line(layer,p,r);line(layer,r,q);line(layer,q,s);line(layer,s,p);};
     rect('DRAFT_FLOOR',{x:0,y:0},{x:f.width,y:f.depth});
     label('DRAFT_ANNOTATION',{x:0,y:f.depth+Math.max(.1,f.depth*.02)},'SRI RANGA TECH SOLUTIONS - Preliminary engineering draft; verify on site');
-    const map={Room:'DRAFT_ROOM',Rectangle:'DRAFT_ROOM',Wall:'DRAFT_WALL',Passage:'DRAFT_PASSAGE',Door:'DRAFT_DOOR',Window:'DRAFT_WINDOW',Obstacle:'DRAFT_OBSTACLE'};
-    for(const sh of drawing.shapes||[]){const p=toM({x:sh.x1,y:sh.y1}),q=toM({x:sh.x2,y:sh.y2}),layer=(sh.cadLayer&&cadLayers.get(JSON.stringify([sh.type,sh.cadLayer])))||map[sh.type]||'DRAFT_ANNOTATION';if(['Room','Rectangle','Obstacle'].includes(sh.type))rect(layer,p,q);else if(sh.type!=='Text')line(layer,p,q);label(layer,p,sh.label|| (sh.type==='Dimension'?distanceLabel(p,q):''));}
+    const map={Room:'DRAFT_ROOM',Rectangle:'DRAFT_ROOM',Wall:'DRAFT_WALL',Passage:'DRAFT_PASSAGE',Door:'DRAFT_DOOR',Window:'DRAFT_WINDOW',Obstacle:'DRAFT_OBSTACLE',Furniture:'DRAFT_FURNITURE'};
+    for(const sh of drawing.shapes||[]){const p=toM({x:sh.x1,y:sh.y1}),q=toM({x:sh.x2,y:sh.y2}),layer=(sh.cadLayer&&cadLayers.get(JSON.stringify([sh.type,sh.cadLayer])))||(sh.type==='Wall'&&sh.proposed?'PROPOSED_WALL':map[sh.type])||'DRAFT_ANNOTATION';if(['Room','Rectangle','Obstacle','Furniture'].includes(sh.type))rect(layer,p,q);else if(sh.type!=='Text')line(layer,p,q);label(layer,p,sh.label|| (sh.type==='Dimension'?distanceLabel(p,q):''));}
     const nodes=new Map(drawing.nodes.map(n=>[n.id,n]));
     for(const n of drawing.nodes){const p=toM(n),r=Math.max(.04,Math.min(.2,f.width/150,f.depth/150));rect('DRAFT_DEVICE',{x:p.x-r,y:p.y-r},{x:p.x+r,y:p.y+r});label('DRAFT_DEVICE',{x:p.x+r,y:p.y+r},n.label);}
     for(let i=0;i<drawing.links.length;i++){const l=drawing.links[i],route=a?.routes.find(r=>r.index===i);if(a?.settings.routing&&l.style!=='Wireless'&&l.style!=='VPN'){if(route?.path){const path=route.path.map(toM),layer=route.style==='Fibre'?'DRAFT_FIBRE':'DRAFT_CABLE';for(let j=1;j<path.length;j++)line(layer,path[j-1],path[j]);}}else line('SCHEMATIC_LINK',toM(nodes.get(l.from)),toM(nodes.get(l.to)));}
@@ -305,10 +313,10 @@
     const children=[],spaces=[],xy=(x,y)=>({x:(x-f.x)/f.scale,y:(f.y+f.h-y)/f.scale});
     const representation=(kind,identifier,item)=>add('IFCPRODUCTDEFINITIONSHAPE','$','$',list([add('IFCSHAPEREPRESENTATION',ctx,str(identifier),str(kind),list([item]))]));
     for(const sh of drawing.shapes||[]){
-      if(!['Wall','Room','Obstacle'].includes(sh.type))continue;
+      if(!['Wall','Room','Obstacle'].includes(sh.type)&&!(sh.type==='Rectangle'&&sh.roomUse))continue;
       const a=xy(sh.x1,sh.y1),b=xy(sh.x2,sh.y2),wall=sh.type==='Wall',w=wall?Math.hypot(b.x-a.x,b.y-a.y):Math.abs(b.x-a.x),d=wall?(sh.wallThickness||.1):Math.abs(b.y-a.y),height=sh.height??v.ceilingHeight;if(w<.0001||d<.0001)continue;
-      const placement=add('IFCLOCALPLACEMENT',place,axis((a.x+b.x)/2,(a.y+b.y)/2,0,wall?Math.atan2(b.y-a.y,b.x-a.x):0)),profile=add('IFCRECTANGLEPROFILEDEF','.AREA.','$','$',num(w),num(d)),solid=add('IFCEXTRUDEDAREASOLID',profile,origin,dir(0,0,1),num(height)),rep=representation('SweptSolid','Body',solid),common=[guid(),'$',str(sh.label||sh.type),'$','$',placement,rep,'$'];
-      if(sh.type==='Room')spaces.push(add('IFCSPACE',...common.slice(0,7),'$','.ELEMENT.','.NOTDEFINED.','$'));
+      const placement=add('IFCLOCALPLACEMENT',place,axis((a.x+b.x)/2,(a.y+b.y)/2,0,wall?Math.atan2(b.y-a.y,b.x-a.x):0)),profile=add('IFCRECTANGLEPROFILEDEF','.AREA.','$','$',num(w),num(d)),solid=add('IFCEXTRUDEDAREASOLID',profile,origin,dir(0,0,1),num(height)),rep=representation('SweptSolid','Body',solid),common=[guid(),'$',str((sh.proposed?'Proposed: ':'')+(sh.label||sh.type)),'$','$',placement,rep,'$'];
+      if(sh.type==='Room'||sh.type==='Rectangle')spaces.push(add('IFCSPACE',...common.slice(0,7),'$','.ELEMENT.','.NOTDEFINED.','$'));
       else children.push(add(wall?'IFCWALL':'IFCBUILDINGELEMENTPROXY',...common,'.NOTDEFINED.'));
     }
     const a=M.engineeringAnalysis(plan,drawing);
@@ -322,23 +330,27 @@
   function diagram3d(canvas,drawing,plan,options={}){
     const ctx=canvas.getContext('2d'),W=1000,H=600,res=options.resolution===2?2:1;canvas.width=W*res;canvas.height=H*res;ctx.scale(res,res);
     if(!options.transparent){ctx.fillStyle='#fffdf8';ctx.fillRect(0,0,W,H);}
-    const f=M.floorGeometry(plan),v=M.engineeringSettings(drawing.engineering),a=M.engineeringAnalysis(plan,drawing),maxZ=Math.max(v.ceilingHeight,...(drawing.shapes||[]).map(s=>s.height||0),...drawing.nodes.map(n=>n.mountHeight??v.deviceHeight)),q=Math.min(780/(f.width+f.depth),475/(.45*(f.width+f.depth)+maxZ*1.1)),project=(x,y,z=0)=>({x:500+((x-f.x)/f.scale-(y-f.y)/f.scale-(f.width-f.depth)/2)*q,y:95+((x-f.x+y-f.y)/f.scale*.45)*q+(maxZ-z)*q*1.1});
+    const f=M.floorGeometry(plan),v=M.engineeringSettings(drawing.engineering),a=M.engineeringAnalysis(plan,drawing),maxZ=Math.max(v.ceilingHeight,...(drawing.shapes||[]).map(s=>s.height||0),...drawing.nodes.map(n=>n.mountHeight??v.deviceHeight)),angle=(Number.isFinite(options.azimuth)?options.azimuth:45)*Math.PI/180,cs=Math.cos(angle),sn=Math.sin(angle),diag=Math.hypot(f.width,f.depth),extentX=Math.abs(cs)*f.width+Math.abs(sn)*f.depth,extentY=Math.abs(sn)*f.width+Math.abs(cs)*f.depth,q=Math.min(820/Math.max(extentX,1),460/(.64*extentY+1.1*maxZ)),project=(x,y,z=0)=>{const X=(x-f.x)/f.scale-f.width/2,Y=(y-f.y)/f.scale-f.depth/2;return{x:500+(X*cs-Y*sn)*q,y:70+((X*sn+Y*cs+extentY/2)*.64+(maxZ-z)*1.1)*q};};
     const poly=(pts,fill,stroke,width=1)=>{ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);for(const p of pts.slice(1))ctx.lineTo(p.x,p.y);if(fill){ctx.closePath();ctx.fillStyle=fill;ctx.fill();}ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();};
     const corners=(x1,y1,x2,y2,z=0)=>[project(x1,y1,z),project(x2,y1,z),project(x2,y2,z),project(x1,y2,z)];
     poly(corners(f.x,f.y,f.x+f.w,f.y+f.h),'rgba(231,215,167,.36)','#a99564');
     for(const sh of drawing.shapes||[]){const h=sh.height??v.ceilingHeight;
-      if(sh.type==='Room')poly(corners(sh.x1,sh.y1,sh.x2,sh.y2),'rgba(238,215,155,.35)','#a99564');
+      if(sh.type==='Room'||sh.type==='Rectangle'&&sh.roomUse)poly(corners(sh.x1,sh.y1,sh.x2,sh.y2),'rgba(238,215,155,.35)','#a99564');
       if(sh.type==='Wall')poly([project(sh.x1,sh.y1),project(sh.x2,sh.y2),project(sh.x2,sh.y2,h),project(sh.x1,sh.y1,h)],'rgba(170,139,84,.32)','#9b8053');
       if(sh.type==='Obstacle'){const low=corners(sh.x1,sh.y1,sh.x2,sh.y2),high=corners(sh.x1,sh.y1,sh.x2,sh.y2,h);for(let i=0;i<4;i++)poly([low[i],low[(i+1)%4],high[(i+1)%4],high[i]],'rgba(155,66,45,.16)','#9b422d');poly(high,'rgba(155,66,45,.24)','#9b422d');}}
     for(const r of a?.routes||[])if(r.path3d)poly(r.path3d.map(p=>project(p.x,p.y,p.z)),null,r.style==='Fibre'?'#386d91':'#99700d',2.5);
     for(const n of drawing.nodes){const p=project(n.x,n.y,n.mountHeight??v.deviceHeight);ctx.fillStyle='#fffdf8';ctx.strokeStyle='#a99564';ctx.beginPath();ctx.arc(p.x,p.y,11,0,Math.PI*2);ctx.fill();ctx.stroke();icon(ctx,n.type,p.x,p.y,17,symbolColor(n.type));}
-    ctx.font='bold 14px Arial';ctx.fillStyle=C.ink;ctx.fillText('Sri Ranga · single-floor height and cable review',20,23);ctx.font='12px Arial';ctx.fillText('Read-only projection · not a clash-certified installation model',20,42);ctx.fillText('Tray '+v.trayHeight+' m · ceiling '+v.ceilingHeight+' m · gold: copper · blue: fibre',20,588);
+    ctx.font='bold 14px Arial';ctx.fillStyle=C.ink;ctx.fillText('Sri Ranga · single-floor height and cable review',20,23);ctx.font='12px Arial';ctx.fillText('Read-only projection · proposed walls are not surveyed · not clash-certified',20,42);ctx.fillText('Tray '+v.trayHeight+' m · ceiling '+v.ceilingHeight+' m · gold: copper · blue: fibre',20,588);
   }
   const distanceLabel=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y).toFixed(2)+' m';
+  function layoutRows(plan,drawing){
+    const l=M.layoutSummary(plan,drawing);if(!l.rows.length)return [];
+    return [['Indicative office programme', [['Scope','Planning allowances only; representative rectangular envelope, not surveyed dimensions or code minima. Furniture and door symbols are indicative. '+l.proposedWalls+' proposed walls are not confirmed.'],...l.rows.map(r=>[r.label,r.width.toFixed(2)+' × '+r.depth.toFixed(2)+' m; '+r.area.toFixed(1)+' m²'+(r.target?' vs '+r.target+' m² planning allowance'+(r.area<r.target*.95?' — review shortfall':''):'')+(r.proposed?' (proposed)':'')])]]];
+  }
   function engineeringRows(plan,drawing){
     const a=M.engineeringAnalysis(plan,drawing),cad=(drawing.shapes||[]).filter(sh=>sh.cadLayer);if(!a)return cad.length?[['Imported CAD geometry',[['Scope',cad.length+' editable objects from '+new Set(cad.map(sh=>sh.cadLayer)).size+' source layer(s). Verify omitted entities, unit scale and converted curves against the original.']]]]:[];
     const s=a.settings,rows=[['Scope','One representative floor; planning estimates only. Explicit Wall and Obstacle marks block cable routing; only aligned user-approved Passage marks open walls. Rooms, doors, windows and other floors are not inferred. Optional height-aware tray routes use explicit/default heights only.'],['Geometry',a.wallCount+' wall segment(s); '+a.matchedPassages+'/'+a.passageCount+' passage(s) aligned; '+a.obstacleCount+' no-cable zone(s).']];
-    if(a.warning)rows.push(['Review',a.warning]);
+    if(a.warning)rows.push(['Review',a.warning]);if(a.proposedWallCount)rows.push(['Draft partitions',a.proposedWallCount+' proposed wall(s) '+(s.useProposedWalls?'included as unverified assumptions':'excluded until reviewed or enabled')+'.']);
     if(cad.length)rows.push(['CAD geometry',cad.length+' editable objects from '+new Set(cad.map(sh=>sh.cadLayer)).size+' source layer(s). Verify original units and omitted/approximated entities.']); 
     if(!a.wallCount)rows.push(['Review','No explicit wall segments: open-floor assumption only.']);
     if(a.passageCount!==a.matchedPassages)rows.push(['Review','Unmatched passage(s) do not create cable openings.']);
