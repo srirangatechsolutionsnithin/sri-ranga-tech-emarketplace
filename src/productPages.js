@@ -15,6 +15,12 @@ export function productImage(sku, file) {
   try { const t = fs.statSync(file).mtimeMs; if (file !== imgCache.f || t !== imgCache.t) imgCache = { f: file, t, m: JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch { return null; }
   const r = imgCache.m.i?.[sku]; return r ? { url: `${imgCache.m.base}${r[0]}?v=${r[3]}`, w: r[1], h: r[2] } : null;
 }
+// Extra photos of a product: manifest ids "<SKU>.g2" .. ".g6" (see assets-worker/catalogue.js). Shown only when the main photo is also approved and live.
+export function productGallery(sku, file) {
+  if (!productImage(sku, file)) return [];
+  const out = []; for (let n = 2; n <= 6; n++) { const g = productImage(`${sku}.g${n}`, file); if (g) out.push({ ...g, n }); }
+  return out;
+}
 const CSS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'store', 'product-page.css');
 
 export const PRODUCT_CSP = "default-src 'none'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -44,13 +50,13 @@ const shell = ({ title, description, body, robots = '' }) => `<!doctype html>
 <footer><p>${e(BUSINESS.name)}, ${e(BUSINESS.street)}, ${e(BUSINESS.locality)}, ${e(BUSINESS.region)} ${e(BUSINESS.postal)}. Phone ${e(BUSINESS.phone)}.</p><nav aria-label="Policies">${LEGAL_PAGES.map(n => `<a href="/legal/${n}">${e(LEGAL_LABEL[n] ?? n)}</a>`).join('')}</nav></footer>
 </body></html>`;
 
-export function renderProduct(p, related, base, img = productImage(p.sku)) {
+export function renderProduct(p, related, base, img = productImage(p.sku), gallery = img ? productGallery(p.sku) : []) {
   const name = p.name, desc = p.description || [p.brand, p.model, p.section].filter(Boolean).join(' ');
   const meta = clip(`${name}${p.model && !name.includes(p.model) ? ' (' + p.model + ')' : ''}. ${desc}. Request a GST-ready quotation from ${BUSINESS.name}, ${BUSINESS.locality}.`, 158);
   const facts = [['Brand', p.brand], ['Model', p.model], ['Category', p.section], ['SKU', p.sku], ['HSN/SAC', p.hsn_sac], ['GST rate', p.gst_bps != null ? p.gst_bps / 100 + '%' : null], ['Warranty', /^not stated/i.test(p.warranty ?? '') ? null : p.warranty]].filter(([, v]) => v); // seed text meaning "unknown" is not shown as a fact
   const crumbs = [['Home', '/'], ['Products', '/products'], [p.section || 'Other', '/products#' + slug(p.section)], [name, `/products/${encodeURIComponent(p.sku)}`]];
   const body = `<nav class="crumbs" aria-label="Breadcrumb">${crumbs.slice(0, 3).map(([t, h]) => `<a href="${e(h)}">${e(t)}</a>`).join(' / ')} / <span aria-current="page">${e(name)}</span></nav>
-<article class="product"><h1>${e(name)}</h1>${p.brand ? `<p class="by">${e(p.brand)}${p.model ? ' · ' + e(p.model) : ''}</p>` : ''}${img ? `<figure class="shot"><img src="${e(img.url)}" width="${img.w}" height="${img.h}" alt="${e(name)} product photo" decoding="async"></figure>` : ''}<p class="desc">${e(desc)}</p>
+<article class="product"><h1>${e(name)}</h1>${p.brand ? `<p class="by">${e(p.brand)}${p.model ? ' · ' + e(p.model) : ''}</p>` : ''}${img ? `<figure class="shot"><img src="${e(img.url)}" width="${img.w}" height="${img.h}" alt="${e(name)} product photo" decoding="async"></figure>${gallery.length ? `<ul class="more-shots" aria-label="More photos of ${e(name)}">${gallery.map(g => `<li><a href="${e(g.url)}"><img src="${e(g.url)}" width="${g.w}" height="${g.h}" alt="${e(name)} photo ${g.n}" loading="lazy" decoding="async"></a></li>`).join('')}</ul>` : ''}` : ''}<p class="desc">${e(desc)}</p>
 ${priceBlock(p)}${p.min_order_qty > 1 ? `<p class="fine">Minimum order: ${e(p.min_order_qty)} units.</p>` : ''}<p class="fine">Availability and delivery time are confirmed on your quotation.</p>
 <p class="cta"><a class="btn" href="/account/#new">Request a quotation</a> <a class="btn alt" href="/#products">Compare other products</a></p>
 <h2>Details</h2><dl class="facts">${facts.map(([k, v]) => `<dt>${e(k)}</dt><dd>${e(v)}</dd>`).join('')}</dl></article>

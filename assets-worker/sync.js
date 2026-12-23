@@ -4,11 +4,11 @@ import path from 'node:path';
 import { NAME } from '../scripts/product-images.js';
 import { ensureDir, exists, freeBytes, log, safeJoin, sha256File } from './fsutil.js';
 import { acquireLock, loadLedger, recordJob } from './state.js';
-import { readJson } from './fsutil.js';
+import { loadCatalogue } from './catalogue.js';
 
 export async function syncDrive(cfg, drive, { dryRun = false, full = false } = {}) {
   const release = dryRun ? () => {} : acquireLock(cfg, 'sync'), started = Date.now();
-  const cat = readJson(cfg.catalogueFile), byName = new Map(Object.values(cat.items).map(i => [i.file, i]));
+  const cat = loadCatalogue(cfg), byName = new Map(Object.values(cat.items).map(i => [i.file, i]));
   const ledger = loadLedger(cfg), seenIds = new Set(), seenNames = new Map();
   const c = { discovered: 0, downloaded: 0, skipped: 0, unmapped: 0, quarantined: 0, failed: 0, missing: 0, duplicates: 0, bytes: 0 };
   try {

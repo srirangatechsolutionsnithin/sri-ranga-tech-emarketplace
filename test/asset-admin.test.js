@@ -36,3 +36,10 @@ test('the overview never writes into the worker folders', () => {
   const { opts } = world(), snap = d => fs.readdirSync(d, { recursive: true }).sort().join('|'), a = snap(path.dirname(opts.stateDir));
   assetOverview(opts); assert.equal(snap(path.dirname(opts.stateDir)), a);
 });
+test('extra (gallery) photos are not product rows; they are counted per product and overall', () => {
+  const { opts } = world();
+  w(path.join(opts.publishedDir, 'manifest.json'), { v: 2, base: '/assets/store/product-images/', release: 'r2', i: { A: ['a.webp', 1, 1, 'aaaaaaaa'], 'A.g2': ['a2.webp', 1, 1, 'bbbbbbbb'], 'A.g3': ['a3.webp', 1, 1, 'cccccccc'] } });
+  w(path.join(opts.stateDir, 'extras.json'), { v: 1, items: { 'A.g2': {}, 'A.g3': {}, 'A.g4': {} } });
+  const r = assetOverview(opts), a = r.items.find(i => i.sku === 'A');
+  assert.equal(r.counts.catalogue, 7); assert.ok(!r.items.some(i => /\.g\d$/.test(i.sku))); assert.equal(r.extra_photos_live, 2); assert.equal(a.extra_live, 2); assert.equal(a.extra_candidates, 3);
+});

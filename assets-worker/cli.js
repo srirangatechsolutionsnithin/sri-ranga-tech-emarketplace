@@ -6,6 +6,7 @@
 //   status                                 counts, flagged images, current release
 //   approve --by NAME --sku SKU            approve the processed images of a SKU for storefront use (exact files + checksums are recorded)
 //   approve --by NAME --all-reviewed       same for every unflagged processed image;  add --original to approve the verified ORIGINAL of --sku, or --all-originals --confirm
+//   extras [--source DIR] [--write]        find extra photos named <main-file>__2 ... __6 (e.g. cisco__cw9162__2.jpg); list them, --write records them as gallery candidates (still unapproved)
 //   report                                 write staging/review.html: original vs processed (checkerboard/white/dark), flags, approve commands
 //   reject --sku SKU                       withdraw every approval of a SKU (the storefront then shows the category illustration)
 //   publish [--dry-run] [--source DIR]     build and atomically switch to a new release
@@ -20,6 +21,7 @@ import { exists, freeBytes, log, readJson } from './fsutil.js';
 import { loadLedger } from './state.js';
 import { approve, gc, processAll, publish, report, rollback, validateRelease } from './pipeline.js';
 import { syncDrive } from './sync.js';
+import { scanExtras, writeExtras } from './catalogue.js';
 import { DriveClient, makeAuth } from './drive.js';
 
 const run = promisify(execFile);
@@ -65,6 +67,11 @@ try {
     case 'reject': console.log(`rejected ${approve(cfg, { sku: opt('sku'), reject: true })}`); break;
     case 'publish': console.log(JSON.stringify(await publish(cfg, { dryRun: flag('dry-run'), source: opt('source') ? path.resolve(opt('source')) : cfg.originalsDir }))); break;
     case 'rollback': console.log(JSON.stringify(await rollback(cfg, opt('release')))); break;
+    case 'extras': {
+      const r = scanExtras(cfg, opt('source') ? path.resolve(opt('source')) : cfg.originalsDir);
+      if (flag('write') && r.changed.length) writeExtras(cfg, Object.fromEntries(r.changed.map(id => [id, r.add[id]])));
+      console.log(JSON.stringify({ found: Object.keys(r.add).length, new_or_changed: r.changed, skipped: r.skipped, written: flag('write') ? r.changed.length : 0 }, null, 1)); break;
+    }
     case 'report': console.log(JSON.stringify(report(cfg))); break;
     case 'gc': console.log(JSON.stringify(gc(cfg, { apply: flag('apply') }))); break;
     default: console.log(fs.readFileSync(import.meta.filename, 'utf8').split('\n').filter(l => l.startsWith('//')).map(l => l.slice(3)).join('\n'));

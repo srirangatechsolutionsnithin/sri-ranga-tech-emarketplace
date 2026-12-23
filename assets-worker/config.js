@@ -17,6 +17,7 @@ export function loadConfig(env = process.env) {
     stateDir: dir('ASSET_STATE_DIR', 'state'),
     publishedDir: dir('ASSET_PUBLISHED_DIR', 'published'),
     approvalsFile: path.resolve(env.ASSET_APPROVALS_FILE || path.join(dir('ASSET_STATE_DIR', 'state'), 'approvals.json')),
+    extrasFile: path.resolve(env.ASSET_EXTRAS_FILE || path.join(dir('ASSET_STATE_DIR', 'state'), 'extras.json')),
     catalogueFile: path.resolve(env.ASSET_CATALOGUE_FILE || path.join(import.meta.dirname, '..', 'db', 'product-images.json')),
     bundledDir: path.resolve(env.ASSET_BUNDLED_DIR || path.join(import.meta.dirname, '..', 'assets', 'store', 'product-images')),
     sync: {

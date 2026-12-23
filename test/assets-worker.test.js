@@ -13,7 +13,8 @@ import { safeJoin } from '../assets-worker/fsutil.js';
 import { DriveClient } from '../assets-worker/drive.js';
 import { syncDrive } from '../assets-worker/sync.js';
 import { mountProductImages } from '../src/storefront.js';
-import { productImage } from '../src/productPages.js';
+import { productImage, productGallery, renderProduct } from '../src/productPages.js';
+import { scanExtras, writeExtras, loadCatalogue, imageSize } from '../assets-worker/catalogue.js';
 
 let hasPil = true; try { execFileSync('python3', ['-c', 'import PIL,numpy']); } catch { hasPil = false; }
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
@@ -199,6 +200,33 @@ test('Drive client changes feed: start token, pagination, change detection', asy
   assert.equal(await c.startPageToken(), 'S1');
   assert.deepEqual(await c.changesSince('S1'), { changed: true, newToken: 'NEW' });
   assert.ok(urls.some(u => u.includes('pageToken=p2')) && urls.every(u => !u.includes('trashed')));
+});
+
+test('extra photos: found by name, recorded outside git, processed and approved one by one, shown on the product page only with an approved main photo', { skip: !hasPil }, async () => {
+  const { cfg, src } = world();
+  execFileSync('python3', ['-c', `from PIL import Image, ImageDraw
+for n,f in [('acme__one__2.png','PNG'),('acme__one__3.jpg','JPEG'),('acme__one__4.webp','WEBP'),('acme__zzz__2.png','PNG'),('acme__two__2.png','PNG')]:
+    im=Image.new('RGB',(321,123),'white'); ImageDraw.Draw(im).rectangle([60,20,260,100],fill=(90,90,200)); im.save('${src}/'+n,f)
+open('${src}/acme__one__5.png','wb').write(b'<html>nope</html>')`]);
+  for (const [n, e] of [['acme__one__2.png', 'png'], ['acme__one__3.jpg', 'jpg'], ['acme__one__4.webp', 'webp']]) assert.deepEqual(imageSize(fs.readFileSync(path.join(src, n)), e), { w: 321, h: 123 }, n);
+  const r = scanExtras(cfg); assert.deepEqual(Object.keys(r.add).sort(), ['SKU-ONE.g2', 'SKU-ONE.g3', 'SKU-ONE.g4']);
+  assert.deepEqual(Object.fromEntries(r.skipped), { 'acme__one__5.png': 'content_type_mismatch', 'acme__two__2.png': 'parent_photo_held_back', 'acme__zzz__2.png': 'no_matching_product' });
+  assert.equal(r.add['SKU-ONE.g2'].publish, true); assert.match(r.add['SKU-ONE.g2'].alt, /photo 2$/);
+  assert.equal(Object.keys(loadCatalogue(cfg).items).filter(k => k.includes('.g')).length, 0, 'nothing is recorded until --write');
+  writeExtras(cfg, r.add); assert.equal(scanExtras(cfg).changed.length, 0, 'a second scan finds nothing new');
+  assert.equal(loadCatalogue(cfg).items['SKU-ONE.g2'].parent, 'SKU-ONE');
+  const base = JSON.parse(fs.readFileSync(cfg.catalogueFile, 'utf8')); assert.ok(!Object.keys(base.items).some(k => k.includes('.g')), 'the committed catalogue is never edited');
+  const c = await processAll(cfg, {}); assert.equal(c.processed, 5, 'SKU-ONE, SKU-THREE and three extras'); assert.equal(c.failed, 0);
+  assert.equal(approve(cfg, { sku: 'SKU-ONE.g2', by: 'Tester' }), 1, 'an extra is approved by its own id');
+  const p0 = await publish(cfg, {}); assert.equal(p0.skus, 1); assert.equal(p0.extra_photos, 1); assert.equal(p0.without_approved_photo, 4, 'extras are not counted as products without a photo');
+  const pubDir = cfg.publishedDir, mf = JSON.parse(fs.readFileSync(path.join(pubDir, 'manifest.json'), 'utf8'));
+  assert.ok(mf.i['SKU-ONE.g2'] && !mf.i['SKU-ONE'] && !mf.i['SKU-ONE.g3'], 'only the approved extra is listed');
+  assert.deepEqual(productGallery('SKU-ONE', path.join(pubDir, 'manifest.json')), [], 'no gallery while the main photo is not live');
+  approve(cfg, { sku: 'SKU-ONE', by: 'Tester' }); approve(cfg, { sku: 'SKU-ONE.g3', by: 'Tester' }); await publish(cfg, {});
+  const mf2 = path.join(pubDir, 'manifest.json'), g = productGallery('SKU-ONE', mf2); assert.deepEqual(g.map(x => x.n), [2, 3]);
+  const html = renderProduct({ sku: 'SKU-ONE', name: 'One', kind: 'product', section: 'X' }, [], 'https://example.test', productImage('SKU-ONE', mf2), g);
+  assert.equal((html.match(/class="more-shots"/g) || []).length, 1); assert.equal((html.match(/alt="One photo \d"/g) || []).length, 2);
+  assert.ok(!renderProduct({ sku: 'SKU-ONE', name: 'One', kind: 'product', section: 'X' }, [], 'https://example.test', null, []).includes('more-shots'));
 });
 
 test('website image route and product pages read the published folder first and fall back to the bundled copy', () => {

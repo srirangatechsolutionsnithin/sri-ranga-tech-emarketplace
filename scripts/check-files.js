@@ -71,6 +71,7 @@ const required = [
   "assets-worker/sync.js",
   "assets-worker/Dockerfile",
   "deploy/docker-compose.assets.yml",
+  "assets-worker/catalogue.js",
   "deploy/assets-setup.sh",
   "deploy/assets-schedule.sh",
   "docs/assets/DEPLOYMENT.md",

@@ -6,11 +6,12 @@ import { promisify } from 'node:util';
 import { NAME, magic, sha } from '../scripts/product-images.js';
 import { processFingerprint } from './config.js';
 import { atomicWrite, ensureDir, exists, freeBytes, log, readJson, safeJoin, sha256File } from './fsutil.js';
+import { isExtra, loadCatalogue } from './catalogue.js';
 import { acquireLock, isApproved, loadApprovals, loadLedger, recordJob, saveApprovals, saveLedger } from './state.js';
 
 const run = promisify(execFile);
 const here = import.meta.dirname;
-const catalogue = cfg => readJson(cfg.catalogueFile);
+const catalogue = loadCatalogue;
 export const derivName = (sku, o) => `${sku.toLowerCase()}.${o.size}.${o.sha256.slice(0, 8)}.webp`;
 const q = (cfg, name) => { fs.mkdirSync(cfg.quarantineDir, { recursive: true, mode: 0o750 }); return path.join(cfg.quarantineDir, name); };
 
@@ -149,7 +150,7 @@ export async function publish(cfg, { dryRun = false, source = cfg.originalsDir }
     const it = cat.items[skuId], a = ap.items?.[skuId]?.[r[0]];
     if (!manifest.i[skuId] && it?.publish && a && a.sha256.startsWith(r[3]) && it.file === r[0] && a.sha256 === it.sha256) manifest.i[skuId] = r;
   }
-  const summary = { release: id, skus: Object.keys(manifest.i).length, derivatives: Object.keys(manifest.s).length, files: copies.length, without_approved_photo: skippedUnapproved.length };
+  const summary = { release: id, skus: Object.keys(manifest.i).length, derivatives: Object.keys(manifest.s).length, files: copies.length, without_approved_photo: skippedUnapproved.filter(x => !isExtra(x)).length, extra_photos: Object.keys(manifest.i).filter(isExtra).length };
   if (dryRun) return { ...summary, dryRun: true };
   const release = acquireLock(cfg, 'publish');
   try {

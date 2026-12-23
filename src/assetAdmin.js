@@ -10,11 +10,13 @@ const PROBLEM = new Set(['FAILED', 'QUARANTINED', 'CHECKSUM_MISMATCH', 'SOURCE_M
 
 export function assetOverview({ stateDir = process.env.ASSET_STATE_DIR, publishedDir = process.env.ASSET_PUBLISHED_DIR, catalogueFile = path.join(ROOT, 'db', 'product-images.json'),
   bundledManifest = path.join(ROOT, 'assets', 'store', 'product-images', 'manifest.json') } = {}) {
-  const cat = read(catalogueFile, { items: {} }).items || {};
+  const cat = read(catalogueFile, { items: {} }).items || {}, extras = (stateDir && read(path.join(stateDir, 'extras.json'), null)?.items) || {};
   const pubManifest = publishedDir ? read(path.join(publishedDir, 'manifest.json'), null) : null;
   const manifest = pubManifest || read(bundledManifest, { base: '/assets/store/product-images/', i: {} });
   const led = stateDir ? read(path.join(stateDir, 'ledger.json'), null) : null, ap = stateDir ? read(path.join(stateDir, 'approvals.json'), null) : null;
   const items = [], counts = { catalogue: 0, live: 0, pending: 0, approved_not_live: 0, problem: 0, held: 0, rejected: 0, no_photo: 0, flagged: 0 };
+  const galleryLive = {}; let extraLive = 0;
+  for (const id of Object.keys(manifest.i || {})) { const m = /^(.+)\.g[2-6]$/.exec(id); if (m) { galleryLive[m[1]] = (galleryLive[m[1]] || 0) + 1; extraLive++; } }
   for (const [sku, c] of Object.entries(cat)) {
     counts.catalogue++;
     const l = led?.items?.[sku], a = ap?.items?.[sku], live = manifest.i?.[sku];
@@ -29,11 +31,11 @@ export function assetOverview({ stateDir = process.env.ASSET_STATE_DIR, publishe
     else state = 'no_photo';
     counts[state]++; if (l?.flags?.length && state !== 'live') counts.flagged++;
     items.push({ sku, name: c.alt || sku, state, status: l?.status || null, reason: l?.reason || c.hold_reason || null, flags: l?.flags || [], approved_by: first?.by || null, approved_at: first?.at || null,
-      approved_kind: first?.kind || null, thumb: live ? `${manifest.base}${live[0]}?v=${live[3]}` : null, w: live?.[1] || null, h: live?.[2] || null });
+      approved_kind: first?.kind || null, extra_live: galleryLive[sku] || 0, extra_candidates: Object.keys(extras).filter(k => k.startsWith(sku + '.g')).length, thumb: live ? `${manifest.base}${live[0]}?v=${live[3]}` : null, w: live?.[1] || null, h: live?.[2] || null });
   }
   const order = { problem: 0, pending: 1, approved_not_live: 2, rejected: 3, no_photo: 4, held: 5, live: 6 };
   items.sort((x, y) => (order[x.state] - order[y.state]) || (y.flags.length - x.flags.length) || x.sku.localeCompare(y.sku));
   const jobs = (led?.jobs || []).slice(-6).reverse().map(j => ({ type: j.type, mode: j.mode || null, finished: j.finished, failed: j.failed ?? 0, downloaded: j.downloaded ?? null, published: j.published ?? null }));
-  return { worker_state: !!led, published_manifest: !!pubManifest, release: manifest.release || null, counts, items, jobs,
+  return { extra_photos_live: extraLive, worker_state: !!led, published_manifest: !!pubManifest, release: manifest.release || null, counts, items, jobs,
     hint: stateDir ? (led ? null : 'The worker has not run yet (no ledger found).') : 'Worker state is not mounted into the website container; showing the live release only.' };
 }
