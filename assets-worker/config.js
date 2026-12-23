@@ -27,6 +27,7 @@ export function loadConfig(env = process.env) {
       recursive: bool(env.ASSET_DRIVE_RECURSIVE, true),
       concurrency: int(env.ASSET_SYNC_CONCURRENCY, 4, 1, 16),
       intervalMinutes: int(env.ASSET_SYNC_INTERVAL_MINUTES, 15, 5, 1440),
+      fullReconcileHours: int(env.ASSET_SYNC_FULL_RECONCILE_HOURS, 24, 1, 720),   // a complete listing at least this often, even when the changes feed reports nothing
     },
     limits: {
       maxFileBytes: int(env.ASSET_MAX_FILE_SIZE_MB, 25, 1, 200) * 1048576,

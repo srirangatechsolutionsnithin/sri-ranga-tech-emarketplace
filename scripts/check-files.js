@@ -72,6 +72,7 @@ const required = [
   "assets-worker/Dockerfile",
   "deploy/docker-compose.assets.yml",
   "deploy/assets-setup.sh",
+  "deploy/assets-schedule.sh",
   "docs/assets/DEPLOYMENT.md",
   "db/product-images.json",
   "assets/store/product-images/manifest.json",
