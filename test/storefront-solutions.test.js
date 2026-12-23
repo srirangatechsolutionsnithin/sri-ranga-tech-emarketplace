@@ -82,3 +82,36 @@ test('customer requirement list exposes a validated pending planner draft only; 
  assert.doesNotMatch(view.innerHTML,/Review imported requirement/);
  assert.ok(requests.every(([method])=>method==='GET'));
 });
+
+test('floor zones, new icon types and drawing/connection metadata survive a validated project round trip',()=>{
+ const p=M.calculate('enterprise',M.defaults('enterprise')),d=M.diagrams(p);
+ assert.equal(d.visual.shapes.length,4);
+ assert.ok(d.visual.shapes.every(s=>s.type==='Rectangle'));
+ // Geometry fits the representative floor, not inferred surveyed walls.
+ assert.ok(d.visual.shapes.every(s=>s.x1>=10&&s.x2<=990&&s.y1>=35&&s.y2<=580&&s.x2>s.x1&&s.y2>s.y1));
+ d.logical.nodes.push({id:'customRouter',type:'Router',label:'New router',x:120,y:85});
+ d.logical.links.push({from:'customRouter',to:'fw',label:'WAN path',style:'Fibre'});
+ d.logical.shapes=[{id:'customWall',type:'Wall',label:'Partition',x1:45,y1:90,x2:350,y2:90}];
+ const record={version:1,mode:p.mode,requirements:p.r,diagrams:d,notes:''};
+ assert.equal(JSON.stringify(M.importProject(record).drawings),JSON.stringify(d));
+ for(const mutate of [
+   v=>v.diagrams.logical.shapes[0].x2=1001,
+   v=>v.diagrams.logical.shapes[0].y1=NaN,
+   v=>v.diagrams.logical.shapes[0].type='svg',
+   v=>v.diagrams.logical.shapes[0].id='fw',
+   v=>v.diagrams.logical.links.at(-1).style='invalid',
+ ]){const bad=JSON.parse(JSON.stringify(record));mutate(bad);assert.throws(()=>M.importProject(bad));}
+ const legacy=JSON.parse(JSON.stringify(record));delete legacy.diagrams.visual.shapes;delete legacy.diagrams.logical.shapes;delete legacy.diagrams.logical.links.at(-1).style;
+ assert.doesNotThrow(()=>M.importProject(legacy));
+});
+
+test('renderer uses icons and draws the dot grid only in the editor, not exports',()=>{
+ const c=vm.createContext({TextEncoder,atob});vm.runInContext(read('assets/store/solution-engine.js'),c);vm.runInContext(read('assets/store/solution-export.js'),c);
+ const E=c.SriRangaPlanExport,P=c.SriRangaPlanner.calculate('small',c.SriRangaPlanner.defaults('small')),D=c.SriRangaPlanner.diagrams(P);
+ let dots=0,icons=0;
+ const ctx=new Proxy({arc(x,y,r){if(r===1)dots++;},scale(){icons++;},measureText(s){return {width:s.length*6}}},{get(o,k){return k in o?o[k]:()=>{};}});
+ const canvas={getContext:()=>ctx};
+ E.diagram(canvas,'logical',D.logical,P,null,null,{grid:true});assert.ok(dots>100);assert.ok(icons>=D.logical.nodes.length);
+ dots=0;icons=0;E.diagram(canvas,'logical',D.logical,P,null,null);assert.ok(dots<20);assert.ok(icons>=D.logical.nodes.length);
+ const report=E.report(P,D,'');assert.ok(report.rows.at(-1)[1].some(r=>r[0].includes('Rectangle')));
+});
