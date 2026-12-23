@@ -152,3 +152,18 @@ test('floor toolbar icons, 3D review and SINR settings preserve existing design 
   assert.equal(a.downloads[0].format,'ifc');assert.equal(a.downloads[1].drawings.visual.engineering.rfView,'sinr');assert.equal(a.downloads[1].drawings.logical.engineering,undefined);
  }finally{a.dom.window.close();}
 });
+
+test('icon-only grouped floor controls, snap, measured proposed programme and reviewed channel suggestions preserve undo and sizing',()=>{
+ const a=workspace('growing');const {$,click,submit,set}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('#sp-editor-toggle');click('[data-sp-view=visual]');
+  const t=$('[data-sp-tool=Select]');assert.equal(t.textContent,'');assert.equal(t.getAttribute('aria-label'),'Select');assert.equal(t.dataset.tooltip,'Select');assert.ok(t.querySelector('svg'));assert.ok(a.doc.querySelectorAll('.sp-tool-cluster').length>=4);
+  assert.equal($('#sp-snap').getAttribute('aria-pressed'),'true');click('#sp-snap');assert.equal($('#sp-snap').getAttribute('aria-pressed'),'false');click('#sp-ortho');assert.equal($('#sp-ortho').getAttribute('aria-pressed'),'true');
+  click('[data-sp-side=floor]');assert.match($('.sp-office-summary').textContent,/Work area/);assert.match($('.sp-office-summary').textContent,/Circulation/);
+  click('[data-sp-side=engineering]');assert.equal($('[name=useProposedWalls]').checked,false);
+  set('#sp-channel-form [name=centres]','5180,5220');submit('#sp-channel-form');assert.ok($('#sp-channel-apply'));click('#sp-channel-apply');assert.equal($('[name=rfView]').value,'sinr');
+  click('#sp-undo');assert.equal($('[name=interference]').checked,false);click('#sp-redo');assert.equal($('[name=interference]').checked,true);
+  click('#sp-ap-preview');assert.ok($('#sp-ap-apply'));click('#sp-ap-apply');click('#sp-undo');click('#sp-redo');
+  click('#sp-to-export');click('#sp-json');const {plan,drawings}=a.downloads[0];assert.ok(drawings.visual.nodes.filter(n=>n.type==='Access point').every(n=>[5180,5220].includes(n.rfFrequency)));assert.ok(drawings.visual.shapes.some(sh=>sh.type==='Furniture'));assert.equal(drawings.logical.engineering,undefined);assert.deepEqual(JSON.parse(JSON.stringify(plan.bom)),JSON.parse(JSON.stringify(a.w.SriRangaPlanner.calculate(plan.mode,plan.r).bom)));
+ }finally{a.dom.window.close();}
+});
