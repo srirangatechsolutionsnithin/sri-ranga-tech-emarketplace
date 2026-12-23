@@ -167,3 +167,19 @@ test('icon-only grouped floor controls, snap, measured proposed programme and re
   click('#sp-to-export');click('#sp-json');const {plan,drawings}=a.downloads[0];assert.ok(drawings.visual.nodes.filter(n=>n.type==='Access point').every(n=>[5180,5220].includes(n.rfFrequency)));assert.ok(drawings.visual.shapes.some(sh=>sh.type==='Furniture'));assert.equal(drawings.logical.engineering,undefined);assert.deepEqual(JSON.parse(JSON.stringify(plan.bom)),JSON.parse(JSON.stringify(a.w.SriRangaPlanner.calculate(plan.mode,plan.r).bom)));
  }finally{a.dom.window.close();}
 });
+
+test('building workflow captures independent floors, adds reviewed risers and links, exports and supports history without changing BOM',()=>{
+ const a=workspace('growing');const {$,click,submit,set}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('#sp-editor-toggle');click('[data-sp-view=visual]');click('[data-sp-side=floor]');click('#sp-parametric');assert.equal($('#sp-parametric').checked,true);click('#sp-undo');assert.equal($('#sp-parametric').checked,false);click('#sp-redo');
+  click('[data-sp-side=engineering]');click('#sp-building-open');set('#sp-building-floor [name=label]','Ground');submit('#sp-building-floor');
+  set('#sp-building-floor [name=label]','First');set('#sp-building-floor [name=elevation]','3.5');submit('#sp-building-floor');
+  const options=[...$('#sp-building-riser [name=from]').options];assert.equal(options.length,2);
+  set('#sp-building-riser [name=label]','IT shaft');set('#sp-building-riser [name=from]',options[0].value);set('#sp-building-riser [name=to]',options[1].value);click('#sp-building-riser [name=approved]');submit('#sp-building-riser');
+  assert.ok(a.doc.querySelector('[data-sp-remove-riser]'));
+  const ends=[...$('#sp-building-link [name=from]').options].filter(o=>o.value);const start=ends[0].value,finish=ends.find(o=>o.value.split('/')[0]!==start.split('/')[0]).value;
+  set('#sp-building-link [name=from]',start);set('#sp-building-link [name=to]',finish);submit('#sp-building-link');assert.ok($('#sp-building-calculate'));click('#sp-building-calculate');assert.ok($('#sp-building-canvas'));assert.match($('#sp-building-results').textContent,/estimated/);
+  click('#sp-undo');assert.equal($('#sp-building-calculate'),null);click('#sp-redo');assert.ok($('#sp-building-calculate'));
+  click('#sp-to-export');click('#sp-json');const {plan,drawings}=a.downloads[0];assert.equal(drawings.visual.building.floors.length,2);assert.equal(drawings.visual.building.links.length,1);assert.equal(drawings.visual.parametric,true);assert.equal(drawings.logical.building,undefined);assert.deepEqual(JSON.parse(JSON.stringify(plan.bom)),JSON.parse(JSON.stringify(a.w.SriRangaPlanner.calculate(plan.mode,plan.r).bom)));
+ }finally{a.dom.window.close();}
+});
