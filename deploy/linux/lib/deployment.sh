@@ -5,7 +5,11 @@ COMPOSE_FILE_PATH() { echo "$SRS_LINUX_DIR/docker/docker-compose.production.yml"
 
 compose() {
   local files=(-f "$(COMPOSE_FILE_PATH)"); [[ "$DB_MODE" == local ]] && files+=(-f "$SRS_LINUX_DIR/docker/docker-compose.localdb.yml")
-  APP_IMAGE="$APP_IMAGE" APP_TAG="${APP_TAG:-current}" DATA_DIR="$DATA_DIR" ENV_FILE="$ENV_FILE" MIGRATE_ENV_FILE="$MIGRATE_ENV_FILE" APP_PORT="$APP_PORT" DB_ENV_FILE="$DB_ENV_FILE" DB_DATA_DIR="$DB_DATA_DIR" \
+  # Use the same host directory as the assets-worker Compose overlay, even when ENV_FILE is root-only.
+  local asset_host; asset_host="$(env_get "$ENV_FILE" ASSET_HOST_DIR || true)"
+  asset_host="${asset_host:-/var/lib/sri-ranga-emarket/assets}"
+  [[ "$asset_host" == /* ]] || die "ASSET_HOST_DIR in $ENV_FILE must be an absolute host path"
+  ASSET_HOST_DIR="$asset_host" APP_IMAGE="$APP_IMAGE" APP_TAG="${APP_TAG:-current}" DATA_DIR="$DATA_DIR" ENV_FILE="$ENV_FILE" MIGRATE_ENV_FILE="$MIGRATE_ENV_FILE" APP_PORT="$APP_PORT" DB_ENV_FILE="$DB_ENV_FILE" DB_DATA_DIR="$DB_DATA_DIR" \
     docker compose --project-name sri-ranga-emarket "${files[@]}" "$@"
 }
 

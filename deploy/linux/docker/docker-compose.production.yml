@@ -16,6 +16,14 @@ x-app: &app
 services:
   api:
     <<: *app
+    # The one-shot assets worker publishes outside Git. Only the approved release is mounted read-only.
+    environment: { NODE_ENV: production, ASSET_PUBLISHED_DIR: /assets/published }
+    volumes:
+      - "${DATA_DIR:?}:/app/data"
+      - type: bind
+        source: ${ASSET_HOST_DIR:-/var/lib/sri-ranga-emarket/assets}/published
+        target: /assets/published
+        read_only: true
     # The image's default CMD runs migrations first. Production overrides it: the app holds a restricted database role, and
     # schema changes are applied deliberately with deploy.sh --migrate using the separate owner credential.
     command: ["node", "src/server.js"]

@@ -10,7 +10,44 @@ published/ -> mounted read-only into the api -> /assets/store/product-images/...
 
 Commands marked **VM** run on the Google Cloud VM in `~/sri-ranga-tech-emarketplace`. Nothing below runs `docker compose down -v`, replaces a Compose file or touches the database.
 
-## One-time setup (VM)
+## Google Cloud VM with deploy/linux (important)
+
+If you deploy with `sudo bash deploy/linux/deploy.sh` or `update.sh`, the live
+Compose project is `sri-ranga-emarket`, NOT the legacy `deploy` project.
+Run the one-shot asset worker with the legacy asset overlay, but do **not**
+run its `up api` command on this VM. Use the root-owned production env
+file for the worker:
+
+```bash
+cd ~/sri-ranga-tech-emarketplace
+C="docker compose --env-file /etc/sri-ranga-emarket/.env.production -f deploy/docker-compose.prod.yml -f deploy/docker-compose.assets.yml"
+sudo $C run --rm assets-worker doctor
+sudo $C run --rm assets-worker publish --dry-run
+# After reviewing and approving the photos, publish (if not already published):
+sudo $C run --rm assets-worker publish
+# One-time API mount + Nginx configuration update:
+sudo bash deploy/linux/update.sh --no-build
+```
+
+Use `--no-build` only if the running application image already includes
+the image-approval implementation (otherwise omit it). No database
+migration or reseed is needed for this setup.
+The Linux stack mounts the worker's persistent `published/` folder
+read-only (honouring `ASSET_HOST_DIR` in the same production env file)
+and Nginx proxies the product image URLs to the API's allowlist. The
+static checkout manifest is not used by Nginx for these requests.
+Future publishes take effect without redeploying. If a worker has never
+published a manifest, the API falls back to its approved bundled photos.
+
+Verify the release via the origin (not Cloudflare's cache):
+
+```bash
+curl -ksSf --resolve emarket.sri-ranga.com:443:127.0.0.1 \
+  https://emarket.sri-ranga.com/assets/store/product-images/manifest.json |
+  python3 -c 'import json,sys; m=json.load(sys.stdin); print(m.get("release"), len(m["i"]))'
+```
+
+## One-time setup (legacy Compose deployment only, VM)
 ```bash
 cd ~/sri-ranga-tech-emarketplace && git pull
 sudo bash deploy/assets-setup.sh                      # creates /var/lib/sri-ranga-emarket/assets/{staging,state,quarantine,published,...} owned by uid 1000
@@ -36,7 +73,7 @@ $C run --rm assets-worker approve --by "Your Name" --all-originals --confirm   #
 $C run --rm assets-worker reject --sku <SKU>           # withdraws every approval of the SKU (next release shows the illustration)
 $C run --rm assets-worker publish --dry-run            # shows how many SKUs have no approved photo
 $C run --rm assets-worker publish                      # builds the release and switches manifest.json atomically
-$C up -d --no-deps api                                 # first time only: recreates ONLY the api so it gets the read-only mount; later publishes need no restart
+$C up -d --no-deps api                                 # legacy Compose only; Linux VM: use deploy/linux/update.sh as above
 ```
 Approvals are stored in the worker's `state/approvals.json`. The website also refuses to serve any image file the active manifest does not name, so an unapproved photo cannot be fetched by URL. For the photos bundled in the repository, use `node scripts/product-images.js approve --by "Your Name" --sku <SKU>` (or `--all-verified --confirm`), which records the approval in `db/product-image-approvals.json` and rebuilds the bundled manifest. Held-back photos (`publish: false` in `db/product-images.json`) can never be approved.
 
