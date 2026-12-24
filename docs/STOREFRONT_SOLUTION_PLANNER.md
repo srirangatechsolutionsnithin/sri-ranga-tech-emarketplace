@@ -547,3 +547,56 @@ and PDF report pages are still raster-based rather than searchable text.
 Word diagram images are not native editable shapes; use project JSON to
 edit the underlying geometry. No account, quotation, invoice, catalogue,
 pricing or deployment data migration is needed.
+
+### OEM equipment library, rack placement and network path resilience
+
+Engineering → Rack & power now has three independent tasks. The Equipment
+library starts with eight exact-model references from official Cisco,
+HPE Networking Instant On, TP-Link Omada, D-Link, Ubiquiti, Fortinet and
+Sophos specifications. The engine stores source URLs and hardware revision
+labels; unknown installed mass, dimensions or own AC input are intentionally
+blank. Example mixed-class PoE switches use a conservative common per-port
+limit, and shared-media/management/HA interfaces are excluded from
+automatic port counts. The user must review the actual variant, rail
+kit, clearance, power supply configuration, optics and ratings. The
+library also accepts custom manufacturer/model references and user-entered
+specifications. These records are not catalogue inventory or pricing data.
+
+Select a destination rack, review values and preview insertion. The
+preview checks available contiguous U, total free U reserve, entered rack
+depth, equipment mass and AC load including already allocated PoE. Apply
+only after review to create one equipment record and optional port profile
+together. Existing U positions are fixed during insertion. The stored
+manufacturer reference round-trips with project JSON and is included in
+the report schedule. Further edits through the ordinary rack form preserve
+the reference if the equipment type is unchanged; entered values may
+differ from the reference and require verification.
+
+Rack placement previews all existing equipment in a selected rack. Mark
+installed items fixed; other items are fitted into contiguous free U blocks
+using a deterministic policy favoring UPS and heavy server/storage
+equipment low and networking equipment high. It is a bounded greedy
+proposal, not an exhaustive optimizer or structural assessment; no partial
+placement is applied on a failed preview. Review rail fit, airflow,
+weight distribution, electrical and cable slack before applying. IDs,
+port connections and PDU/UPS assignments are unchanged. The previous
+positions remain in Undo/Redo history.
+
+Network redundancy defines named tests between two profiled endpoints;
+explicitly choose the intermediate switches, routers or firewalls allowed
+to forward the service. The port-level graph traverses physical cables,
+paired passive patch-panel ports (never across unrelated pairs), and
+only the selected active forwarding devices. It finds a baseline path
+and tests each single cable, intermediate chassis/passive panel and rack
+failure on that path. Other single failures cannot interrupt the baseline
+path, so they need not be enumerated. Endpoint chassis failures are excluded
+from intermediate-device screening; rack outages include endpoint racks.
+Alternative potential physical paths and critical failure points are shown.
+Reports summarize all tested cases and include up to 15 critical cases and
+3 surviving examples per review; the full case list remains in the planner. This is not a guarantee of logical reachability, VLAN
+configuration, LACP/STP/routing convergence, firewall policy, optics,
+shared duct diversity, bandwidth or power independence. Re-run after
+configuration changes and validate with site measurements and live tests.
+Saved path reviews are optional, bounded, validated on import and
+pruned when dependent profiles are explicitly removed. Existing v1
+documents, BOM and pricing are unchanged; no migration.

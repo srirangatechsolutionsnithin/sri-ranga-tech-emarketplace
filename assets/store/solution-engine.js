@@ -865,11 +865,85 @@
       const key=[...o.trays].sort().join('|');if(keys.has(key))throw Error('A fitting already uses these tray sections.');keys.add(key);
       return {id:o.id,label:o.label,kind:o.kind,trays:[...o.trays],radiusMm:installNumber(o,'radiusMm',1,3000),lengthMm:installNumber(o,'lengthMm',1,3000)};});
   }
+  // Engineering seed library. Values are model/revision-specific; null means
+  // not verified for this configuration and must be entered by the planner.
+  // Only dedicated data interfaces are modeled, not management/console ports.
+  const equipmentLibrary=Object.freeze([
+    ['cisco-9200l-24t','Cisco','C9200L-24T-4X','Fixed uplinks','Switch',1,329,4.35,null,24,4,0,0,0,'Chassis depth incl. PSU; published mass with one PSU. Enter installed mass and measured/verified AC load.','https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html'],
+    ['hpe-jl682a','HPE Networking Instant On','JL682A','1930 24G','Switch',1,221.5,2.41,22.6,24,4,0,0,0,'24 GbE and four SFP/SFP+ data slots; verify transceivers and deployed AC load.','https://instant-on.hpe.com/files/DS_AIO_1930SwitchSeries.pdf'],
+    ['tpl-sg3428xmp-v1','TP-Link Omada','TL-SG3428XMP','V1','Switch',1,330,null,34.4,24,4,24,30,384,'Own-input figure at 110 V without PDs; verify installed mass, power conversion and regional hardware revision.','https://www.tp-link.com/us/business-networking/omada-switch-access-plus/tl-sg3428xmp/v1/'],
+    ['dlink-1210-28p-me','D-Link','DGS-1210-28P/ME','Rev B','Switch',1,210,3.34,28.7,24,4,24,30,193,'24 copper PoE+ and four SFP; base consumption excludes PoE. Verify regional revision and connector clearance.','https://support.dlink.com/resource/products/DGS-1210-ME-SERIES/REVB/DGS-1210-ME-SERIES_REVB_DATASHEET_1.02_EN_US.pdf'],
+    ['ubi-usw-24-poe','Ubiquiti','USW-24-POE','Standard 24 PoE','Switch',1,200,3.1,25,24,2,16,30,95,'Mass with brackets. First 16 copper ports PoE+; conservative 30 W port allowance, verify rack rail depth and revision.','https://techspecs.ui.com/unifi/switching/usw-24-poe'],
+    ['ubi-usw-pro-24','Ubiquiti','USW-Pro-24-POE','Pro 24 PoE','Switch',1,285,4.4,50,24,2,24,30,400,'16 PoE+ and 8 PoE++; uniform 30 W limit is intentionally conservative; individual PoE++ class not modeled. Verify rack rail depth.','https://techspecs.ui.com/unifi/switching/usw-pro-24-poe'],
+    ['forti-fg100f','Fortinet','FG-100F','Fixed interfaces','Firewall',1,254,3.29,null,15,2,0,0,0,'Conservative subset: 22 RJ45 minus four shared interfaces, two HA and one management; 2 dedicated SFP+ only. Shared-media pairs and exact role assignments need review; enter verified AC load.','https://www.fortinet.com/content/dam/fortinet/assets/data-sheets/ja_jp/FGT100F_DS.pdf'],
+    ['sophos-xgs2100','Sophos','XGS 2100','Fixed interfaces','Firewall',1,null,null,null,8,2,0,0,0,'Eight GE copper and two SFP data interfaces, no optional modules or management port. Enter verified installed dimensions, mass and AC load.','https://www.sophos.com/en-us/products/next-gen-firewall/xgs-1u-distributed-edge-firewalls']
+  ].map(([id,brand,model,revision,kind,units,depthMm,kg,watts,copper,fibre,poePorts,portW,budgetW,detail,source])=>Object.freeze({id,brand,model,revision,kind,units,depthMm,kg,watts,copper,fibre,poePorts,portW,budgetW,detail,source})));
+  function equipmentRef(v){
+    if(!v||typeof v!=='object'||Array.isArray(v))throw Error('Invalid equipment manufacturer reference.');
+    const field=(k,max,required=true)=>{const x=v[k]??'';if(typeof x!=='string'||x.length>max||required&&!x.trim())throw Error('Invalid equipment '+k+'.');return x.trim();};
+    const brand=field('brand',60),model=field('model',70),revision=field('revision',60,false),template=field('template',40,false),reference=field('reference',160,false);
+    if(template&&!equipmentLibrary.some(t=>t.id===template&&t.brand===brand&&t.model===model))throw Error('Manufacturer template does not match the selected model.');
+    return {brand,model,revision,template,reference};
+  }
+  // Bounded, deterministic placement. Existing IDs and connectivity remain
+  // unchanged. Fixed U positions are never moved. No partial layout is applied.
+  function suggestRackPlacement(value,rackId,fixed=[],addition=null){
+    const b=buildingSettings(value),rack=b.coordination?.racks?.find(r=>r.id===rackId);
+    if(!rack||!Array.isArray(fixed)||new Set(fixed).size!==fixed.length||fixed.some(id=>!rack.items.some(i=>i.id===id)))throw Error('Choose a rack and valid fixed equipment.');
+    if(addition){if(rack.items.some(i=>i.id===addition.id))throw Error('Choose a new equipment identifier.');rack.items.push({...addition,startU:1});}
+    const checked=buildingSettings(b),r=checked.coordination.racks.find(r=>r.id===rackId),items=r.items,slots=Array(r.capacityU+1).fill(false),issues=[];
+    const ownW=items.reduce((n,i)=>n+i.watts,0),loadW=rackSystemsReview(checked).racks.find(o=>o.id===r.id)?.loadW??ownW;
+    if(items.reduce((n,i)=>n+i.units,0)>r.capacityU-r.reserveU)issues.push('Equipment height and reserved U exceed rack capacity.');
+    if(items.reduce((n,i)=>n+i.kg,0)>r.maxKg)issues.push('Entered equipment mass exceeds rack load budget.');
+    if(loadW>r.maxW)issues.push('Entered AC demand (including traced PoE) exceeds rack power budget.');
+    for(const i of items)if(i.depthMm>r.depthMm)issues.push(i.label+': exceeds usable equipment depth.');
+    const fits=(i,u)=>u>=1&&u+i.units-1<=r.capacityU&&!slots.slice(u,u+i.units).some(Boolean),occupy=(i,u)=>{for(let k=u;k<u+i.units;k++)slots[k]=true;};
+    for(const i of items.filter(i=>fixed.includes(i.id))){if(!fits(i,i.startU))issues.push(i.label+': fixed position overlaps or is outside the rack.');else occupy(i,i.startU);}
+    const position=new Map(),heavy=i=>['UPS','Server','Storage'].includes(i.kind)||i.kg>=10,network=i=>['Switch','Patch panel','Router','Firewall','Cable manager'].includes(i.kind);
+    for(const i of items.filter(i=>!fixed.includes(i.id)).sort((a,c)=>Number(c.kind==='UPS')-Number(a.kind==='UPS')||Number(heavy(c))-Number(heavy(a))||c.units-a.units||c.kg-a.kg||a.id.localeCompare(c.id))){
+      let candidates=Array.from({length:Math.max(0,r.capacityU-i.units+1)},(_,k)=>k+1);
+      if(network(i)&&!heavy(i))candidates.reverse();
+      const u=candidates.find(k=>fits(i,k));if(u===undefined){issues.push(i.label+': no contiguous free U block under this placement policy.');continue;}occupy(i,u);position.set(i.id,u);
+    }
+    const proposed={...r,items:items.map(i=>({...i,startU:position.get(i.id)??i.startU}))},rows=proposed.items.map(i=>({id:i.id,label:i.label,from:addition?.id===i.id?null:items.find(o=>o.id===i.id).startU,to:i.startU,units:i.units,fixed:fixed.includes(i.id)}));
+    return {valid:!issues.length,issues,rack:issues.length?null:proposed,rows:issues.length?[]:rows,loadW,warnings:items.filter(i=>!i.kg||!i.depthMm||!i.watts&&['Switch','Router','Firewall','Server','Storage','UPS'].includes(i.kind)).map(i=>i.label+': verify missing physical/input ratings.')};
+  }
+  const forwardingKinds=['Switch','Router','Firewall'];
+  function validatePathReviews(rows,profiles,targets,ids){
+    if(!Array.isArray(rows)||rows.length>20)throw Error('At most 20 saved network path reviews are supported.');
+    return rows.map(o=>{installId(o,ids);const isEndpoint=id=>profiles.has(id)&&targets.get(profiles.get(id).target).kind!=='Patch panel';
+      if(!isEndpoint(o.from)||!isEndpoint(o.to)||o.from===o.to||!Array.isArray(o.transit)||o.transit.length>98||new Set(o.transit).size!==o.transit.length||o.transit.some(id=>id===o.from||id===o.to||!profiles.has(id)||!forwardingKinds.includes(targets.get(profiles.get(id).target).kind)))throw Error('Choose distinct active endpoints and explicitly permitted forwarding equipment.');
+      return {id:o.id,label:o.label,from:o.from,to:o.to,transit:[...o.transit]};});
+  }
+  // Port-level physical graph: no implicit bridging of unrelated patch-panel
+  // pairs, non-transit endpoint devices, or unapproved firewalls/switches.
+  function networkPathReview(value,review){
+    const b=buildingSettings(value),s=b.systems;if(!s)throw Error('Configure port profiles first.');
+    const p=new Map(s.profiles.map(o=>[o.id,o])),t=new Map(systemTargets(b).map(o=>[o.key,o])),q=validatePathReviews([{...review,id:review.id||'preview',label:review.label||'Path preview'}],p,t,new Set())[0],allowed=new Set([q.from,q.to,...q.transit]),adj=new Map(),owner=k=>k.split('/')[0],port=e=>e.profile+'/'+e.port,hub=id=>id+'/*',name=id=>t.get(p.get(id).target).label,rack=id=>t.get(p.get(id).target).rack;
+    const connect=(a,c,cable='')=>{if(!adj.has(a))adj.set(a,[]);if(!adj.has(c))adj.set(c,[]);adj.get(a).push({node:c,cable});adj.get(c).push({node:a,cable});};
+    const paired={C:'B',F:'R',B:'C',R:'F'};
+    for(const c of s.connections){connect(port(c.from),port(c.to),c.id);for(const e of [c.from,c.to]){const id=e.profile,kind=t.get(p.get(id).target).kind;if(kind==='Patch panel'){const peer=id+'/'+paired[e.port[0]]+e.port.slice(1);if(!adj.get(port(e))?.some(x=>x.node===peer))connect(port(e),peer);}else if(allowed.has(id)&&!adj.get(port(e))?.some(x=>x.node===hub(id)))connect(port(e),hub(id));}}
+    const start=hub(q.from),end=hub(q.to),find=(caseType='',failed='')=>{
+      const blocked=k=>caseType==='device'&&owner(k)===failed||caseType==='rack'&&rack(owner(k))===failed;
+      if(blocked(start)||blocked(end))return null;
+      const queue=[start],prev=new Map([[start,null]]);
+      for(let i=0;i<queue.length;i++){const a=queue[i];if(a===end)break;for(const e of adj.get(a)||[]){if(blocked(e.node)||caseType==='cable'&&e.cable===failed||prev.has(e.node))continue;prev.set(e.node,{from:a,cable:e.cable});queue.push(e.node);}}
+      if(!prev.has(end))return null;const nodes=[],cables=[];for(let k=end;k;){nodes.unshift(k);const step=prev.get(k);if(step?.cable)cables.unshift(step.cable);k=step?.from;}
+      const devices=nodes.map(owner).filter((v,i,a)=>i===0||v!==a[i-1]);return {devices,cables,labels:devices.map(name),cableLabels:cables.map(id=>{const c=s.connections.find(o=>o.id===id);return c.label+' ('+name(c.from.profile)+' / '+c.from.port+' ↔ '+name(c.to.profile)+' / '+c.to.port+')';})};
+    };
+    const baseline=find(),cases=[];if(baseline){
+      const test=(kind,id,label)=>{const path=find(kind,id);cases.push({kind,id,label,survives:!!path,path});};
+      for(const id of baseline.cables)test('cable',id,s.connections.find(c=>c.id===id).label);
+      for(const id of new Set(baseline.devices.slice(1,-1)))test('device',id,name(id));
+      for(const id of new Set(baseline.devices.map(rack).filter(Boolean)))test('rack',id,b.coordination.racks.find(o=>o.id===id).label);
+    }
+    return {label:q.label,from:name(q.from),to:name(q.to),baseline,cases,cableResilient:!!baseline&&cases.filter(c=>c.kind==='cable').every(c=>c.survives),deviceResilient:!baseline?false:cases.some(c=>c.kind==='device')?cases.filter(c=>c.kind==='device').every(c=>c.survives):null,rackResilient:!baseline?false:cases.some(c=>c.kind==='rack')?cases.filter(c=>c.kind==='rack').every(c=>c.survives):null,critical:cases.filter(c=>!c.survives)};
+  }
   function validatedRacks(value,byId,ids){
     if(!Array.isArray(value)||value.length>12)throw Error('At most 12 rack elevations are supported.');
     const markers=new Set();return value.map(o=>{installId(o,ids);const key=o.floor+'/'+o.node;if(!byId.get(o.floor)?.drawing.nodes.some(n=>n.id===o.node&&n.type==='Rack')||markers.has(key))throw Error('Select a distinct Rack component on a saved floor.');markers.add(key);
       if(!Array.isArray(o.items)||o.items.length>60)throw Error('At most 60 rack devices are supported per rack.');
-      return {id:o.id,label:o.label,floor:o.floor,node:o.node,capacityU:installNumber(o,'capacityU',1,60,true),depthMm:installNumber(o,'depthMm',50,2000),maxKg:installNumber(o,'maxKg',1,2000),maxW:installNumber(o,'maxW',1,50000),reserveU:installNumber(o,'reserveU',0,60,true),items:o.items.map(i=>{installId(i,ids);if(!rackKinds.includes(i.kind))throw Error('Invalid rack equipment type.');return {id:i.id,label:i.label,kind:i.kind,startU:installNumber(i,'startU',1,60,true),units:installNumber(i,'units',1,60,true),depthMm:installNumber(i,'depthMm',0,2000),kg:installNumber(i,'kg',0,500),watts:installNumber(i,'watts',0,50000)};})};});
+      return {id:o.id,label:o.label,floor:o.floor,node:o.node,capacityU:installNumber(o,'capacityU',1,60,true),depthMm:installNumber(o,'depthMm',50,2000),maxKg:installNumber(o,'maxKg',1,2000),maxW:installNumber(o,'maxW',1,50000),reserveU:installNumber(o,'reserveU',0,60,true),items:o.items.map(i=>{installId(i,ids);if(!rackKinds.includes(i.kind))throw Error('Invalid rack equipment type.');return {id:i.id,label:i.label,kind:i.kind,startU:installNumber(i,'startU',1,60,true),units:installNumber(i,'units',1,60,true),depthMm:installNumber(i,'depthMm',0,2000),kg:installNumber(i,'kg',0,500),watts:installNumber(i,'watts',0,50000),...(i.modelRef===undefined?{}:{modelRef:equipmentRef(i.modelRef)})};})};});
   }
   function pullSettings(v){if(!v||typeof v!=='object'||Array.isArray(v))throw Error('Invalid pulling inputs.');return {kgM:installNumber(v,'kgM',.001,20),friction:installNumber(v,'friction',0,1),startN:installNumber(v,'startN',0,100000),limitN:installNumber(v,'limitN',1,100000),sidewallLimit:installNumber(v,'sidewallLimit',1,1000000)};}
   function trayDataWidth(t){return t.use==='power'||t.use==='shared'&&!t.dividerConfirmed?0:t.use==='shared'?t.dataWidthMm:t.widthMm;}
@@ -1016,7 +1090,8 @@
     unique.clear();const ups=v.ups.map(u=>{if(targets.get(u?.target)?.kind!=='UPS'||!targets.get(u.target).rack||unique.has(u.target))throw Error('Select a distinct rack UPS.');unique.add(u.target);return {target:u.target,ratedW:n(u,'ratedW',1,100000),ratedVA:n(u,'ratedVA',1,100000),usableWh:n(u,'usableWh',1,1000000),efficiency:n(u,'efficiency',1,100),targetMin:n(u,'targetMin',1,1440)};});
     unique.clear();const thermal=v.thermal.map(t=>{if(!rackIds.has(t?.rack)||unique.has(t.rack))throw Error('Select a distinct rack for thermal analysis.');unique.add(t.rack);const ambientC=n(t,'ambientC',-10,60),maxOutletC=n(t,'maxOutletC',-9,90);if(maxOutletC<=ambientC)throw Error('Outlet temperature limit must exceed inlet temperature.');return {rack:t.rack,ambientC,maxOutletC,airflowM3h:n(t,'airflowM3h',1,100000),coolingW:n(t,'coolingW',1,100000),reservePct:n(t,'reservePct',0,100)};});
     const redundancy=v.redundancy===undefined?undefined:(()=>{if(!Array.isArray(v.redundancy)||v.redundancy.length>120)throw Error('Invalid redundant power records (maximum 120).');const fm=new Map(feeds.map(f=>[f.id,f]));unique.clear();return v.redundancy.map(r=>{const a=fm.get(r?.primary),b=fm.get(r?.secondary),t=targets.get(r?.target);if(!a||!b||a===b||!t?.rack||!a.devices.includes(r.target)||targets.get(b.pdu).rack!==t.rack||unique.has(r.target)||typeof r.independent!=='boolean')throw Error('Select one existing primary assignment and a distinct same-rack secondary feed per device.');unique.add(r.target);return {target:r.target,primary:r.primary,secondary:r.secondary,primaryPct:n(r,'primaryPct',0,100),independent:r.independent};});})();
-    return {profiles,connections,feeds,ups,thermal,...(redundancy===undefined?{}:{redundancy})};
+    const pathReviews=v.pathReviews===undefined?undefined:validatePathReviews(v.pathReviews,profileMap,targets,ids);
+    return {profiles,connections,feeds,ups,thermal,...(redundancy===undefined?{}:{redundancy}),...(pathReviews===undefined?{}:{pathReviews})};
   }
   // On explicit parent deletion or type change, remove orphaned dependent
   // records. Import and new saves still use strict validation, never pruning.
@@ -1024,6 +1099,7 @@
     if(!b.systems)return;const s=b.systems,t=new Map(systemTargets(b).map(t=>[t.key,t])),racks=new Set((b.coordination?.racks||[]).map(r=>r.id));
     s.profiles=s.profiles.filter(p=>t.has(p.target)&&!(t.get(p.target).kind==='Patch panel'&&(p.poePorts||p.demandW)));
     const profiles=new Map(s.profiles.map(p=>[p.id,p]));s.connections=s.connections.filter(c=>[c.from,c.to].every(e=>profiles.has(e.profile)&&profilePorts(profiles.get(e.profile),t.get(profiles.get(e.profile).target)).includes(e.port)));
+    if(s.pathReviews)s.pathReviews=s.pathReviews.filter(o=>[o.from,o.to].every(id=>profiles.has(id)&&t.get(profiles.get(id).target).kind!=='Patch panel')).map(o=>({...o,transit:o.transit.filter(id=>profiles.has(id)&&forwardingKinds.includes(t.get(profiles.get(id).target).kind))}));
     s.feeds=s.feeds.filter(f=>t.get(f.pdu)?.kind==='PDU').map(f=>({...f,ups:t.get(f.ups)?.kind==='UPS'&&t.get(f.ups).rack===t.get(f.pdu).rack?f.ups:'',devices:f.devices.filter(k=>t.get(k)?.rack===t.get(f.pdu).rack&&!['UPS','PDU'].includes(t.get(k)?.kind))}));
     s.ups=s.ups.filter(u=>t.get(u.target)?.kind==='UPS');s.thermal=s.thermal.filter(o=>racks.has(o.rack));if(s.redundancy){const fm=new Map(s.feeds.map(f=>[f.id,f]));s.redundancy=s.redundancy.filter(r=>fm.get(r.primary)?.devices.includes(r.target)&&fm.has(r.secondary)&&t.get(fm.get(r.secondary).pdu)?.rack===t.get(r.target)?.rack);}
   }
@@ -1586,5 +1662,5 @@
     // Private blueprints are omitted. Custom icons are bounded raw RGBA pixels, never URLs or executable image markup.
     return {plan,drawings,notes};
   }
-  root.SriRangaPlanner=Object.freeze({modes,fields,groups,groupMap,defaults,normalize,calculate,diagrams,validateDiagrams,importProject,nodeTypes,shapeTypes,linkStyles,portIds,linkKey,diagramNames,disclaimer,floorGeometry,insideFloor,roomSize,measuredRoom,blueprintGeometry,roomOverlaps,iconSide,iconLimit,validIconPixels,engineeringSettings,engineeringAnalysis,detectWallCandidates,recognizeLayout,parseDxf,parseIfc,placeBuildingIfc,placeDxf,cadUnits,shapeLimit,officeProgram,officeLayout,layoutSummary,roomUses,furnitureKinds,suggestChannels,suggestApPlacement,linkedGeometry,parseOcrTsv,semanticOcr,buildingLimits,buildingSettings,captureStorey,buildingRoutes,bimMaterials,bimProps,hostedOpenings,reconcileBim,bimRoomSchedule,segmentSolid,buildingSolids,buildingRf,buildingClashes,serviceKinds,coordinationPrisms,coordinationAnalysis,prismDistance,suggestTrayAssignments,prismOverlap,cableSpec,bendReview,rfPathStudy,fittingKinds,rackKinds,fittingReview,segregationReview,rackReview,pullingReview,systemTargets,profilePorts,pruneSystems,rackSystemsReview,suggestPortAllocation,modelObjects,moveModelObject});
+  root.SriRangaPlanner=Object.freeze({modes,fields,groups,groupMap,defaults,normalize,calculate,diagrams,validateDiagrams,importProject,nodeTypes,shapeTypes,linkStyles,portIds,linkKey,diagramNames,disclaimer,floorGeometry,insideFloor,roomSize,measuredRoom,blueprintGeometry,roomOverlaps,iconSide,iconLimit,validIconPixels,engineeringSettings,engineeringAnalysis,detectWallCandidates,recognizeLayout,parseDxf,parseIfc,placeBuildingIfc,placeDxf,cadUnits,shapeLimit,officeProgram,officeLayout,layoutSummary,roomUses,furnitureKinds,suggestChannels,suggestApPlacement,linkedGeometry,parseOcrTsv,semanticOcr,buildingLimits,buildingSettings,captureStorey,buildingRoutes,bimMaterials,bimProps,hostedOpenings,reconcileBim,bimRoomSchedule,segmentSolid,buildingSolids,buildingRf,buildingClashes,serviceKinds,coordinationPrisms,coordinationAnalysis,prismDistance,suggestTrayAssignments,prismOverlap,cableSpec,bendReview,rfPathStudy,fittingKinds,rackKinds,fittingReview,segregationReview,rackReview,pullingReview,systemTargets,profilePorts,pruneSystems,rackSystemsReview,suggestPortAllocation,equipmentLibrary,suggestRackPlacement,networkPathReview,modelObjects,moveModelObject});
 })(globalThis);

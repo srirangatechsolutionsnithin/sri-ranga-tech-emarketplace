@@ -345,3 +345,20 @@ test('visual patch ports, previewed allocation and redundant feeds save through 
   click('#sp-to-export');click('#sp-json');const b=a.downloads[0].drawings.visual.building;assert.equal(b.systems.connections.length,2);assert.equal(b.systems.redundancy.length,1);assert.equal(b.systems.redundancy[0].primaryPct,50);assert.doesNotThrow(()=>w.SriRangaPlanner.buildingSettings(b));
  }finally{a.dom.window.close();}
 });
+
+test('equipment library preview, rack placement and network path review persist as optional project records',()=>{
+ const a=workspace('growing'),{$,click,submit,set,w}=a,match=(sel,label)=>[...$(sel).options].find(o=>o.value&&o.textContent.includes(label))?.value;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-engineering-workspace');click('[data-sp-side=building]');set('#sp-building-floor [name=label]','Ground');submit('#sp-building-floor');
+  click('[data-sp-side=coordination]');click('#sp-eng-tab-racks');set('#sp-rack-form [name=marker]',[...$('#sp-rack-form [name=marker]').options].find(o=>o.value).value);set('#sp-rack-form [name=label]','Rack A');submit('#sp-rack-form');
+  click('[data-sp-side=systems]');click('#sp-eng-tab-library');
+  for(const [model,label] of [['ubi-usw-24-poe','Edge A'],['hpe-jl682a','Edge B']]){
+   set('#sp-lib-rack',match('#sp-lib-rack','Rack A'));set('#sp-lib-model',model);set('#sp-lib-form [name=label]',label);click('#sp-lib-form [name=reviewed]');submit('#sp-lib-form');assert.equal($('#sp-lib-apply').disabled,false,$('#sp-lib-preview').textContent);click('#sp-lib-apply');
+  }
+  click('#sp-eng-tab-placement');set('#sp-place-rack',match('#sp-place-rack','Rack A'));assert.equal(a.doc.querySelectorAll('#sp-place-fixed input').length,2);submit('#sp-place-form');assert.equal($('#sp-place-figures').hidden,false);
+  click('#sp-eng-tab-ports');const from=match('#sp-port-from','Edge A'),to=match('#sp-port-to','Edge B');assert.ok(from&&to);
+  set('#sp-system-port-form [name=label]','Uplink');set('#sp-port-from',from);set('#sp-port-from-id','F1');set('#sp-port-to',to);set('#sp-port-to-id','F1');set('#sp-system-port-form [name=lengthM]','2');submit('#sp-system-port-form');
+  click('#sp-eng-tab-resilience');set('#sp-path-form [name=label]','Uplink review');set('#sp-path-from',from);set('#sp-path-to',to);submit('#sp-path-form');assert.match($('#sp-path-results').textContent,/Connected/);assert.match($('#sp-path-results').textContent,/Path lost/);click('#sp-path-save');
+  click('#sp-to-export');click('#sp-json');const {plan,drawings}=a.downloads[0],b=drawings.visual.building;assert.equal(b.coordination.racks[0].items.length,2);assert.equal(b.coordination.racks[0].items[0].modelRef.model,'USW-24-POE');assert.equal(b.systems.profiles.length,2);assert.equal(b.systems.connections.length,1);assert.equal(b.systems.pathReviews[0].label,'Uplink review');assert.doesNotThrow(()=>w.SriRangaPlanner.buildingSettings(b));assert.deepEqual(JSON.parse(JSON.stringify(plan.bom)),JSON.parse(JSON.stringify(w.SriRangaPlanner.calculate(plan.mode,plan.r).bom)));
+ }finally{a.dom.window.close();}
+});
