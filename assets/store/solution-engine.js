@@ -1015,7 +1015,8 @@
       return {id:f.id,label:f.label,pdu:f.pdu,ups:f.ups||'',devices:[...f.devices],volts:n(f,'volts',1,1000),maxA:n(f,'maxA',.1,1000),maxW:n(f,'maxW',1,100000),maxVA:n(f,'maxVA',1,100000),pf:n(f,'pf',.1,1),reservePct:n(f,'reservePct',0,100)};});
     unique.clear();const ups=v.ups.map(u=>{if(targets.get(u?.target)?.kind!=='UPS'||!targets.get(u.target).rack||unique.has(u.target))throw Error('Select a distinct rack UPS.');unique.add(u.target);return {target:u.target,ratedW:n(u,'ratedW',1,100000),ratedVA:n(u,'ratedVA',1,100000),usableWh:n(u,'usableWh',1,1000000),efficiency:n(u,'efficiency',1,100),targetMin:n(u,'targetMin',1,1440)};});
     unique.clear();const thermal=v.thermal.map(t=>{if(!rackIds.has(t?.rack)||unique.has(t.rack))throw Error('Select a distinct rack for thermal analysis.');unique.add(t.rack);const ambientC=n(t,'ambientC',-10,60),maxOutletC=n(t,'maxOutletC',-9,90);if(maxOutletC<=ambientC)throw Error('Outlet temperature limit must exceed inlet temperature.');return {rack:t.rack,ambientC,maxOutletC,airflowM3h:n(t,'airflowM3h',1,100000),coolingW:n(t,'coolingW',1,100000),reservePct:n(t,'reservePct',0,100)};});
-    return {profiles,connections,feeds,ups,thermal};
+    const redundancy=v.redundancy===undefined?undefined:(()=>{if(!Array.isArray(v.redundancy)||v.redundancy.length>120)throw Error('Invalid redundant power records (maximum 120).');const fm=new Map(feeds.map(f=>[f.id,f]));unique.clear();return v.redundancy.map(r=>{const a=fm.get(r?.primary),b=fm.get(r?.secondary),t=targets.get(r?.target);if(!a||!b||a===b||!t?.rack||!a.devices.includes(r.target)||targets.get(b.pdu).rack!==t.rack||unique.has(r.target)||typeof r.independent!=='boolean')throw Error('Select one existing primary assignment and a distinct same-rack secondary feed per device.');unique.add(r.target);return {target:r.target,primary:r.primary,secondary:r.secondary,primaryPct:n(r,'primaryPct',0,100),independent:r.independent};});})();
+    return {profiles,connections,feeds,ups,thermal,...(redundancy===undefined?{}:{redundancy})};
   }
   // On explicit parent deletion or type change, remove orphaned dependent
   // records. Import and new saves still use strict validation, never pruning.
@@ -1024,7 +1025,7 @@
     s.profiles=s.profiles.filter(p=>t.has(p.target)&&!(t.get(p.target).kind==='Patch panel'&&(p.poePorts||p.demandW)));
     const profiles=new Map(s.profiles.map(p=>[p.id,p]));s.connections=s.connections.filter(c=>[c.from,c.to].every(e=>profiles.has(e.profile)&&profilePorts(profiles.get(e.profile),t.get(profiles.get(e.profile).target)).includes(e.port)));
     s.feeds=s.feeds.filter(f=>t.get(f.pdu)?.kind==='PDU').map(f=>({...f,ups:t.get(f.ups)?.kind==='UPS'&&t.get(f.ups).rack===t.get(f.pdu).rack?f.ups:'',devices:f.devices.filter(k=>t.get(k)?.rack===t.get(f.pdu).rack&&!['UPS','PDU'].includes(t.get(k)?.kind))}));
-    s.ups=s.ups.filter(u=>t.get(u.target)?.kind==='UPS');s.thermal=s.thermal.filter(o=>racks.has(o.rack));
+    s.ups=s.ups.filter(u=>t.get(u.target)?.kind==='UPS');s.thermal=s.thermal.filter(o=>racks.has(o.rack));if(s.redundancy){const fm=new Map(s.feeds.map(f=>[f.id,f]));s.redundancy=s.redundancy.filter(r=>fm.get(r.primary)?.devices.includes(r.target)&&fm.has(r.secondary)&&t.get(fm.get(r.secondary).pdu)?.rack===t.get(r.target)?.rack);}
   }
   function rackSystemsReview(value){
     const b=buildingSettings(value),s=b.systems||{profiles:[],connections:[],feeds:[],ups:[],thermal:[]},targets=new Map(systemTargets(b).map(t=>[t.key,t])),profiles=new Map(s.profiles.map(p=>[p.id,p])),peer=new Map(),key=e=>e.profile+'/'+e.port,
@@ -1044,18 +1045,18 @@
     for(const o of sources){o.extraACW=o.requestedW/(o.efficiency/100);if(o.requestedW>o.budgetW)o.issues.push('Total requested PoE output exceeds entered switch budget.');}
     for(const d of demands){const o=sourceMap.get(d.source);if(o&&o.requestedW>o.budgetW)d.issues.push('Source PoE budget exceeded.');}
     const extra=new Map(sources.map(o=>[o.target,o.extraACW])),watts=k=>(targets.get(k)?.watts||0)+(extra.get(k)||0);
-    const feeds=s.feeds.map(f=>{const pdu=targets.get(f.pdu),loadW=watts(f.pdu)+f.devices.reduce((n,k)=>n+watts(k),0),plannedW=loadW*(1+f.reservePct/100),va=plannedW/f.pf,currentA=va/f.volts,issues=[];
+    const power=powerScenarios(s,targets,watts),feeds=s.feeds.map(f=>{const pdu=targets.get(f.pdu),{loadW,plannedW,va,currentA}=power.normal.feeds.find(o=>o.id===f.id),issues=[],devices=f.devices.concat((s.redundancy||[]).filter(r=>r.secondary===f.id).map(r=>r.target));
       if(plannedW>f.maxW)issues.push('Planned watts exceed entered PDU limit.');if(va>f.maxVA)issues.push('Planned VA exceed entered PDU limit.');if(currentA>f.maxA)issues.push('Planned current exceeds entered PDU limit.');
-      for(const k of f.devices){const p=s.profiles.find(p=>p.target===k);if(p?.demandW&&targets.get(k).watts)issues.push(targets.get(k).label+': verify non-PoE AC load is not double counted.');}
-      if(demands.some(d=>!d.source)||f.devices.some(k=>sources.some(o=>o.target===k&&o.issues.length)))issues.push('PoE allocation has unresolved or over-budget requirements; power estimate is incomplete or not feasible.');
-      if(f.devices.some(k=>['Switch','Router','Firewall','Server','Storage'].includes(targets.get(k).kind)&&!targets.get(k).watts&&!demands.some(d=>d.target===k&&d.source)))issues.push('One or more active equipment AC inputs are not verified.');
-      return {...f,rack:pdu.rack,loadW,plannedW,va,currentA,issues};});
+      for(const k of devices){const p=s.profiles.find(p=>p.target===k);if(p?.demandW&&targets.get(k).watts)issues.push(targets.get(k).label+': verify non-PoE AC load is not double counted.');}
+      if(demands.some(d=>!d.source)||devices.some(k=>sources.some(o=>o.target===k&&o.issues.length)))issues.push('PoE allocation has unresolved or over-budget requirements; power estimate is incomplete or not feasible.');
+      if(devices.some(k=>['Switch','Router','Firewall','Server','Storage'].includes(targets.get(k).kind)&&!targets.get(k).watts&&!demands.some(d=>d.target===k&&d.source)))issues.push('One or more active equipment AC inputs are not verified.');
+      const worstW=Math.max(plannedW,...power.scenarios.flatMap(o=>o.feeds.filter(v=>v.id===f.id).map(v=>v.plannedW)));if(power.scenarios.some(o=>o.feeds.some(v=>v.id===f.id&&v.over)))issues.push('Surviving feed overloaded in a single-feed outage.');return {...f,rack:pdu.rack,loadW,plannedW,va,currentA,worstW,issues};});
     const assigned=new Set(feeds.flatMap(f=>f.devices)),unassigned=[...targets.values()].filter(t=>t.rack&&!['PDU','UPS'].includes(t.kind)&&(!['Patch panel','Blank panel','Cable manager'].includes(t.kind)||t.watts>0)&&!assigned.has(t.key)).map(t=>({label:t.label,watts:watts(t.key)}));
     const ups=s.ups.map(u=>{const load=feeds.filter(f=>f.ups===u.target),w=load.reduce((n,f)=>n+f.plannedW,0),va=load.reduce((n,f)=>n+f.va,0),issues=[];
       if(!load.length)issues.push('No PDU feed assigned to this UPS.');if(w>u.ratedW||va>u.ratedVA)issues.push('Planned load exceeds entered UPS W or VA rating.');
       if(load.some(f=>f.issues.length))issues.push('Associated feed has unresolved limits or load review.');
       const runtimeMin=w>0&&w<=u.ratedW&&va<=u.ratedVA?u.usableWh*u.efficiency/100/w*60:null;if(runtimeMin!==null&&runtimeMin<u.targetMin)issues.push('Estimated runtime below entered target.');
-      return {...u,label:targets.get(u.target).label,loadW:w,loadVA:va,runtimeMin,issues};});
+      const cases=power.scenarios.flatMap(o=>o.ups.filter(v=>v.target===u.target)),worstW=Math.max(w,...cases.map(v=>v.loadW));if(cases.some(v=>v.over||v.short))issues.push('Surviving UPS overload or runtime shortfall in an outage.');return {...u,label:targets.get(u.target).label,loadW:w,loadVA:va,runtimeMin,worstW,issues};});
     const missingUps=feeds.filter(f=>f.ups&&!s.ups.some(u=>u.target===f.ups)).map(f=>f.label);
     const rackReviews=(b.coordination?.racks||[]).map(r=>{const keys=[...targets.values()].filter(t=>t.rack===r.id),baseW=keys.reduce((n,t)=>n+t.watts,0),localSources=sources.filter(o=>targets.get(o.target).rack===r.id),localDemand=demands.filter(d=>targets.get(d.target).rack===r.id&&d.source),poeAC=localSources.reduce((n,o)=>n+o.extraACW,0),poeOutput=localSources.reduce((n,o)=>n+o.requestedW,0),poeIn=localDemand.reduce((n,d)=>n+d.demandW,0),heatW=baseW+poeAC-poeOutput+poeIn,loadW=baseW+poeAC;
       const issues=[];if(loadW>r.maxW)issues.push('Configured AC estimate exceeds entered rack power budget.');if(localSources.some(o=>o.issues.length)||demands.some(d=>!d.source||targets.get(d.target).rack===r.id&&d.issues.length))issues.push('PoE path or budget review remains; heat may be incomplete.');if(keys.some(t=>['Switch','Router','Firewall','Server','Storage','UPS'].includes(t.kind)&&!t.watts&&!demands.some(d=>d.target===t.key&&d.source)))issues.push('One or more active equipment AC or UPS overhead inputs are not verified.');if(demands.some(d=>targets.get(d.target).rack===r.id&&targets.get(d.target).watts))issues.push('Verify PD watts are non-PoE AC load, not duplicate PoE output.');
@@ -1063,7 +1064,56 @@
       if(cfg){if(plannedHeatW>cfg.coolingW)issues.push('Planned heat exceeds entered sensible cooling allocation.');if(outletC>cfg.maxOutletC)issues.push('Screened outlet temperature exceeds entered limit.');}
       return {id:r.id,label:r.label,baseW,loadW,poeAC,poeOutput,poeIn,heatW,btuH:heatW*3.412141633,cfg,plannedHeatW,outletC,issues};});
     const connections=s.connections.map(c=>({...c,fromLabel:portLabel(c.from),toLabel:portLabel(c.to),medium:medium(c.from.port)}));
-    return {profiles:s.profiles.map(p=>({...p,label:targets.get(p.target).label,kind:targets.get(p.target).kind,used:profilePorts(p,targets.get(p.target)).filter(port=>peer.has(key({profile:p.id,port}))).length,ports:profilePorts(p,targets.get(p.target)).length})),connections,sources,demands,feeds,unassigned,ups,missingUps,racks:rackReviews};
+    return {profiles:s.profiles.map(p=>({...p,label:targets.get(p.target).label,kind:targets.get(p.target).kind,used:profilePorts(p,targets.get(p.target)).filter(port=>peer.has(key({profile:p.id,port}))).length,ports:profilePorts(p,targets.get(p.target)).length})),connections,sources,demands,feeds,unassigned,ups,missingUps,racks:rackReviews,power};
+  }
+  // Deterministic, explicit-target allocator. The preview is advisory; only the
+  // normal project validator and history transaction may commit cable records.
+  function suggestPortAllocation(value,options){
+    const b=buildingSettings(value),s=b.systems;if(!s)throw Error('Add port profiles first.');
+    const map=new Map(s.profiles.map(p=>[p.id,p])),targets=new Map(systemTargets(b).map(t=>[t.key,t])),source=map.get(options?.source),panel=options?.panel?map.get(options.panel):null,kind=options?.kind;
+    if(!source||targets.get(source.target).kind==='Patch panel'||!['poe','copper','fibre'].includes(kind)||kind==='poe'&&!source.poePorts||options.panel&&(!panel||targets.get(panel.target).kind!=='Patch panel'||panel.id===source.id)||!Array.isArray(options.targets)||!options.targets.length||options.targets.length>100||new Set(options.targets).size!==options.targets.length||options.targets.some(id=>!map.has(id)||id===source.id||targets.get(map.get(id).target).kind==='Patch panel'))throw Error('Choose a valid source, optional passive panel and distinct destination profiles.');
+    const used=new Set(s.connections.flatMap(c=>[c.from,c.to].map(e=>e.profile+'/'+e.port))),free=(p,port)=>!used.has(p.id+'/'+port),occupy=(p,port)=>used.add(p.id+'/'+port),pfx=kind==='fibre'?'F':'C',rear=pfx==='F'?'R':'B',num=p=>pfx==='F'?p.fibre:p.copper,range=(from,to)=>Array.from({length:Math.max(0,to-from+1)},(_,i)=>from+i);
+    const review=rackSystemsReview(b),existing=review.sources.find(o=>o.id===source.id),rows=[],links=[];let budget=existing?Math.max(0,existing.budgetW-existing.requestedW):0;
+    const requested=options.targets.map(id=>map.get(id)).sort((a,c)=>(kind==='poe'?c.demandW-a.demandW:0)||(a.id<c.id?-1:a.id>c.id?1:0));
+    for(const dst of requested){
+      const label=targets.get(dst.target).label,entry={target:dst.id,label,links:[],reason:''};rows.push(entry);
+      const fail=reason=>{entry.reason=reason;};
+      if(kind==='poe'&&(!dst.demandW||!dst.inputPort)){fail('No configured PD input or request.');continue;}
+      if(kind==='poe'&&(dst.demandW>source.portW||dst.demandW>budget)){fail('Insufficient entered per-port or remaining PoE budget.');continue;}
+      const dPorts=kind==='poe'?[dst.inputPort]:range(1,num(dst)).filter(i=>pfx==='F'||i!==dst.inputPort&&i>dst.poePorts),dp=dPorts.find(i=>free(dst,pfx+i));
+      const sp=(kind==='poe'?range(1,source.poePorts):range(pfx==='C'?source.poePorts+1:1,num(source))).find(i=>free(source,pfx+i)&&(pfx!=='C'||kind==='poe'||i!==source.inputPort));
+      const pp=panel?range(1,num(panel)).find(i=>free(panel,pfx+i)&&free(panel,rear+i)):undefined;
+      if(dp===undefined){fail('No eligible free destination port.');continue;}
+      if(sp===undefined){fail('No eligible free source port.');continue;}
+      if(panel&&pp===undefined){fail('No free paired front/rear panel ports.');continue;}
+      if(s.connections.length+links.length+(panel?2:1)>240){fail('Connection record limit reached.');continue;}
+      const link=(a,ap,c,cp)=>{occupy(a,ap);occupy(c,cp);const item={from:{profile:a.id,port:ap},to:{profile:c.id,port:cp},label:'Suggested '+a.id.slice(0,24)+' '+ap+' – '+c.id.slice(0,24)+' '+cp,lengthM:0};entry.links.push(item);links.push(item);};
+      if(panel){link(source,pfx+sp,panel,pfx+pp);link(panel,rear+pp,dst,pfx+dp);}else link(source,pfx+sp,dst,pfx+dp);
+      if(kind==='poe')budget-=dst.demandW;
+    }
+    return {rows,links,remainingW:kind==='poe'?budget:null};
+  }
+  // Single PDU and upstream UPS outage screens. Normal A/B sharing is explicit,
+  // but a surviving feed takes 100% of the entered equipment demand.
+  function powerScenarios(s,targets,watts){
+    const pairs=s.redundancy||[],pairMap=new Map(pairs.map(p=>[p.target,p])),feedMap=new Map(s.feeds.map(f=>[f.id,f])),upsMap=new Map(s.ups.map(u=>[u.target,u]));
+    const primary=s.feeds.flatMap(f=>f.devices.map(target=>({target,primary:f.id,pair:pairMap.get(target)})));
+    const calc=(failed,kind)=>{
+      const active=f=>kind==='pdu'?f.id!==failed:kind==='ups'?f.ups!==failed:true,
+        totals=new Map(s.feeds.filter(active).map(f=>[f.id,watts(f.pdu)])),lost=[];
+      const put=(id,w)=>totals.set(id,totals.get(id)+w);
+      for(const row of primary){const a=totals.has(row.primary),b=row.pair&&totals.has(row.pair.secondary),w=watts(row.target);
+        if(a&&b){put(row.primary,w*row.pair.primaryPct/100);put(row.pair.secondary,w*(1-row.pair.primaryPct/100));}
+        else if(a)put(row.primary,w);else if(b)put(row.pair.secondary,w);else lost.push(row.target);
+      }
+      const feeds=s.feeds.filter(active).map(f=>{const loadW=totals.get(f.id),plannedW=loadW*(1+f.reservePct/100),va=plannedW/f.pf,currentA=va/f.volts;return {id:f.id,label:f.label,loadW,plannedW,va,currentA,over:plannedW>f.maxW||va>f.maxVA||currentA>f.maxA};});
+      const upsIds=[...new Set(s.feeds.filter(active).map(f=>f.ups).filter(Boolean))];
+      const ups=upsIds.map(target=>{const members=feeds.filter(f=>feedMap.get(f.id).ups===target),loadW=members.reduce((n,f)=>n+f.plannedW,0),loadVA=members.reduce((n,f)=>n+f.va,0),u=upsMap.get(target),over=!!u&&(loadW>u.ratedW||loadVA>u.ratedVA),runtimeMin=u&&loadW>0&&!over?u.usableWh*u.efficiency/100/loadW*60:null;return {target,label:targets.get(target).label,loadW,loadVA,over,unrated:!u,runtimeMin,short:runtimeMin!==null&&runtimeMin<u.targetMin};});
+      return {kind,failed,label:kind==='pdu'?feedMap.get(failed).label:kind==='ups'?targets.get(failed).label:'Normal',feeds,ups,lost,lostLabels:lost.map(k=>targets.get(k).label)};
+    };
+    const normal=calc('','normal'),scenarios=pairs.length?[...s.feeds.map(f=>calc(f.id,'pdu')),...new Set(s.feeds.map(f=>f.ups).filter(Boolean))].map(x=>typeof x==='string'?calc(x,'ups'):x):[];
+    const records=pairs.map(p=>{const a=feedMap.get(p.primary),b=feedMap.get(p.secondary),issues=[];if(!p.independent)issues.push('Independent upstream circuits and dual-PSU capability not confirmed.');if(a.ups&&a.ups===b.ups)issues.push('Both feeds share an upstream UPS (common failure point).');if(!watts(p.target))issues.push('Equipment input watts not verified.');return {...p,label:targets.get(p.target).label,primaryLabel:a.label,secondaryLabel:b.label,issues};});
+    return {normal,scenarios,records};
   }
   function modelObjects(plan,b){
     const f=floorGeometry(plan),out=[];
@@ -1536,5 +1586,5 @@
     // Private blueprints are omitted. Custom icons are bounded raw RGBA pixels, never URLs or executable image markup.
     return {plan,drawings,notes};
   }
-  root.SriRangaPlanner=Object.freeze({modes,fields,groups,groupMap,defaults,normalize,calculate,diagrams,validateDiagrams,importProject,nodeTypes,shapeTypes,linkStyles,portIds,linkKey,diagramNames,disclaimer,floorGeometry,insideFloor,roomSize,measuredRoom,blueprintGeometry,roomOverlaps,iconSide,iconLimit,validIconPixels,engineeringSettings,engineeringAnalysis,detectWallCandidates,recognizeLayout,parseDxf,parseIfc,placeBuildingIfc,placeDxf,cadUnits,shapeLimit,officeProgram,officeLayout,layoutSummary,roomUses,furnitureKinds,suggestChannels,suggestApPlacement,linkedGeometry,parseOcrTsv,semanticOcr,buildingLimits,buildingSettings,captureStorey,buildingRoutes,bimMaterials,bimProps,hostedOpenings,reconcileBim,bimRoomSchedule,segmentSolid,buildingSolids,buildingRf,buildingClashes,serviceKinds,coordinationPrisms,coordinationAnalysis,prismDistance,suggestTrayAssignments,prismOverlap,cableSpec,bendReview,rfPathStudy,fittingKinds,rackKinds,fittingReview,segregationReview,rackReview,pullingReview,systemTargets,profilePorts,pruneSystems,rackSystemsReview,modelObjects,moveModelObject});
+  root.SriRangaPlanner=Object.freeze({modes,fields,groups,groupMap,defaults,normalize,calculate,diagrams,validateDiagrams,importProject,nodeTypes,shapeTypes,linkStyles,portIds,linkKey,diagramNames,disclaimer,floorGeometry,insideFloor,roomSize,measuredRoom,blueprintGeometry,roomOverlaps,iconSide,iconLimit,validIconPixels,engineeringSettings,engineeringAnalysis,detectWallCandidates,recognizeLayout,parseDxf,parseIfc,placeBuildingIfc,placeDxf,cadUnits,shapeLimit,officeProgram,officeLayout,layoutSummary,roomUses,furnitureKinds,suggestChannels,suggestApPlacement,linkedGeometry,parseOcrTsv,semanticOcr,buildingLimits,buildingSettings,captureStorey,buildingRoutes,bimMaterials,bimProps,hostedOpenings,reconcileBim,bimRoomSchedule,segmentSolid,buildingSolids,buildingRf,buildingClashes,serviceKinds,coordinationPrisms,coordinationAnalysis,prismDistance,suggestTrayAssignments,prismOverlap,cableSpec,bendReview,rfPathStudy,fittingKinds,rackKinds,fittingReview,segregationReview,rackReview,pullingReview,systemTargets,profilePorts,pruneSystems,rackSystemsReview,suggestPortAllocation,modelObjects,moveModelObject});
 })(globalThis);

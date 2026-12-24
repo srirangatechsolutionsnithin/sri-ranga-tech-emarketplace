@@ -321,3 +321,27 @@ test('rack and power workbench saves port paths, feeds, UPS and thermal inputs; 
   click('#sp-to-export');click('#sp-json');const {plan,drawings}=a.downloads[0],b=drawings.visual.building;assert.equal(b.systems.connections.length,2);assert.equal(b.systems.ups[0].usableWh,200);assert.ok(Math.abs(w.SriRangaPlanner.modelObjects(plan,b).find(o=>o.key===rack).x-4)<1e-7);assert.doesNotThrow(()=>w.SriRangaPlanner.importProject({version:1,mode:plan.mode,requirements:plan.r,diagrams:drawings}));assert.deepEqual(JSON.parse(JSON.stringify(plan.bom)),JSON.parse(JSON.stringify(w.SriRangaPlanner.calculate(plan.mode,plan.r).bom)));
  }finally{a.dom.window.close();}
 });
+
+test('visual patch ports, previewed allocation and redundant feeds save through validated project history',()=>{
+ const a=workspace('growing'),{$,click,submit,set,w}=a;
+ const fill=(form,values)=>{for(const [k,v] of Object.entries(values))set(form+' [name='+k+']',String(v));};
+ const match=(sel,label)=>[...$(sel).options].find(o=>o.value&&o.textContent.includes(label))?.value;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-engineering-workspace');click('[data-sp-side=building]');set('#sp-building-floor [name=label]','Ground');submit('#sp-building-floor');
+  click('[data-sp-side=coordination]');click('#sp-eng-tab-racks');set('#sp-rack-form [name=marker]',[...$('#sp-rack-form [name=marker]').options].find(o=>o.value).value);set('#sp-rack-form [name=label]','Rack A');submit('#sp-rack-form');
+  for(const [kind,label,startU,watts] of [['Switch','Edge switch',1,40],['Patch panel','Patch panel A',2,0],['PDU','PDU A',3,2],['PDU','PDU B',4,2],['Server','Server A',5,100]]){
+   set('#sp-rack-item-select','');fill('#sp-rack-item-form',{kind,label,startU,units:1,depthMm:300,kg:4,watts});submit('#sp-rack-item-form');
+  }
+  click('[data-sp-side=systems]');click('#sp-eng-tab-profiles');
+  const profile=(label,v)=>{set('#sp-system-profile','');set('#sp-system-target',match('#sp-system-target',label));fill('#sp-system-profile-form',v);submit('#sp-system-profile-form');return $('#sp-system-profile').value;};
+  const ps=profile('Edge switch',{copper:4,poePorts:2,portW:30,budgetW:60}),pp=profile('Patch panel A',{copper:48}),pd=profile('AP ',{copper:1,demandW:20,inputPort:1});
+  click('#sp-eng-tab-allocate');set('#sp-allocate-source',ps);set('#sp-allocate-panel',pp);click('#sp-allocate-targets input[value="'+pd+'"]');submit('#sp-allocate-form');assert.equal($('#sp-allocate-apply').disabled,false);click('#sp-allocate-apply');
+  click('#sp-eng-tab-rackfaces');set('#sp-face-rack',match('#sp-face-rack','Rack A'));set('#sp-face-device',match('#sp-face-device','Patch panel A'));set('#sp-face-side','rear');assert.equal(a.doc.querySelectorAll('[data-face-port]').length,16);click('[data-bank=next]');assert.ok($('[data-face-port=B17]'));click('[data-bank=prev]');click('[data-face-port=B1]');assert.match($('#sp-face-selection').textContent,/AP /);assert.equal($('#sp-face-remove').disabled,false);click('#sp-face-remove');assert.match($('[data-face-port=B1]').textContent,/Free/);click('#sp-eng-undo');assert.match($('[data-face-port=B1]').textContent,/Linked/);
+  click('#sp-eng-tab-feeds');for(const label of ['A','B']){
+   set('#sp-system-feed','');fill('#sp-system-feed-form',{label:'Feed '+label,pdu:match('#sp-feed-pdu','PDU '+label),volts:230,maxA:2,maxW:300,maxVA:300,pf:.8,reservePct:20});
+   if(label==='A')for(const c of a.doc.querySelectorAll('#sp-feed-devices input'))if(/Server A|Edge switch/.test(c.parentElement.textContent))c.checked=true;submit('#sp-system-feed-form');
+  }
+  click('#sp-eng-tab-redundancy');set('#sp-redundancy-target',match('#sp-redundancy-target','Server A'));set('#sp-redundancy-secondary',match('#sp-redundancy-secondary','Feed B'));set('#sp-redundancy-form [name=primaryPct]','50');click('#sp-redundancy-form [name=independent]');submit('#sp-redundancy-form');
+  click('#sp-to-export');click('#sp-json');const b=a.downloads[0].drawings.visual.building;assert.equal(b.systems.connections.length,2);assert.equal(b.systems.redundancy.length,1);assert.equal(b.systems.redundancy[0].primaryPct,50);assert.doesNotThrow(()=>w.SriRangaPlanner.buildingSettings(b));
+ }finally{a.dom.window.close();}
+});

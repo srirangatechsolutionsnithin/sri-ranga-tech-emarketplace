@@ -11,11 +11,13 @@ import { cdnManifest, cdnOrigin } from './cdn.js';
 
 const FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'sri-ranga-emarket.html');
 export const STORE_PATHS = ['/', '/marketplace', '/marketplace/']; // /marketplace/ is where earlier deployments published it
-export const STORE_CSP = "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:" + (cdnOrigin() ? ` ${cdnOrigin()}` : '') + "; connect-src 'self' https://formspree.io; frame-ancestors 'none'; base-uri 'none'";
+export const STORE_CSP = "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:" + (cdnOrigin() ? ` ${cdnOrigin()}` : '') + "; connect-src 'self' https://formspree.io; frame-ancestors 'none'; base-uri 'none'";
 
 // The page's own script and stylesheet. Only these names are served (no path from the URL reaches the filesystem).
 const STORE_ASSET_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'store');
 export const STORE_ASSETS = { 'store.css': 'text/css; charset=utf-8', 'store-theme.js': 'text/javascript; charset=utf-8', 'store.js': 'text/javascript; charset=utf-8', 'store-nav.js': 'text/javascript; charset=utf-8', 'store-live.js': 'text/javascript; charset=utf-8', 'logo.png': 'image/png', 'solution-workspace.css': 'text/css; charset=utf-8', 'solution-engine.js': 'text/javascript; charset=utf-8', 'solution-export.js': 'text/javascript; charset=utf-8', 'solution-systems-ui.js': 'text/javascript; charset=utf-8', 'solution-workspace.js': 'text/javascript; charset=utf-8' };
+// Reuse the repository's commercial-document fonts; requested only on PDF export.
+export const REPORT_FONTS = Object.freeze({'Carlito-Regular.ttf':'font/ttf','Carlito-Bold.ttf':'font/ttf','Caladea-Bold.ttf':'font/ttf'});
 // The OCR model is loaded only on explicit request. Keep the page CSP
 // unchanged: WebAssembly compilation is permitted solely in the dedicated
 // same-origin worker response, never in the storefront HTML.
@@ -36,8 +38,8 @@ export const OCR_ASSETS = Object.freeze({
 });
 export function mountStoreAssets(app, dir = STORE_ASSET_DIR) {
   app.get('/assets/store/:name', (req, res, next) => {
-    const type = Object.hasOwn(STORE_ASSETS, req.params.name) ? STORE_ASSETS[req.params.name] : Object.hasOwn(OCR_ASSETS, req.params.name) ? OCR_ASSETS[req.params.name] : null; if (!type) return next();
-    let body; try { body = fs.readFileSync(path.join(dir, req.params.name)); } catch { return next(); }
+    const type = Object.hasOwn(STORE_ASSETS, req.params.name) ? STORE_ASSETS[req.params.name] : Object.hasOwn(OCR_ASSETS, req.params.name) ? OCR_ASSETS[req.params.name] : Object.hasOwn(REPORT_FONTS, req.params.name) ? REPORT_FONTS[req.params.name] : null; if (!type) return next();
+    let body; try { body = fs.readFileSync(path.join(Object.hasOwn(REPORT_FONTS, req.params.name) ? path.join(dir, '..', 'fonts') : dir, req.params.name)); } catch { return next(); }
     res.set({ 'Content-Type': type, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', ...(req.params.name === OCR_WORKER ? { 'Content-Security-Policy': OCR_WORKER_CSP } : {}) }); res.send(body);
   });
 }
@@ -78,6 +80,7 @@ export function mountProductImages(app, dir = path.join(STORE_ASSET_DIR, 'produc
 export function buildId(rawHtml, dir = STORE_ASSET_DIR) {
   const h = crypto.createHash('sha256').update(rawHtml);
   for (const n of Object.keys(STORE_ASSETS)) { try { h.update(fs.readFileSync(path.join(dir, n))); } catch { h.update('missing:' + n); } }
+  for (const n of Object.keys(REPORT_FONTS)) { try { h.update(fs.readFileSync(path.join(dir, '..', 'fonts', n))); } catch { h.update('missing:' + n); } }
   return h.digest('hex').slice(0, 10);
 }
 export const stampBuild = (html, id) => html.replace('name="emarket-build" content=""', `name="emarket-build" content="${id}"`).replace(/(\/assets\/store\/[\w.-]+)"/g, `$1?v=${id}"`);

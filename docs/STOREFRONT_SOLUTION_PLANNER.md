@@ -496,3 +496,54 @@ PDF and DOCX include port-to-port, PoE, PDU, UPS and thermal schedules.
 The new local UI script is included in the storefront CSP allowlist,
 static asset manifest and build fingerprint. No new backend, external
 dependency, database migration or electrical approval is introduced.
+
+### Interactive rack faces, assisted allocation and A/B power
+
+In **Engineering → Rack & power**, use **Rack port view** to focus equipment
+by rack and U position or choose a saved floor device. Front C/F and rear
+passive B/R jack banks are schematic, based solely on configured port
+profiles; they are not OEM faceplate drawings. Port banks paginate in groups of 16
+to keep mobile editing compact. Select two free, compatible
+ports (including across racks/floors), name the connection and enter its
+measured length. Selecting a linked jack reveals its peer and allows
+confirmed removal; the project Undo/Redo history remains available.
+
+**Port allocation** previews explicit source/destination profiles, optional
+copper/fibre passive patch-panel pairs and medium. PoE requests use free
+PSE ports, largest entered demand first, within per-port and remaining
+aggregate output ratings. Data-only copper suggestions reserve configured
+PSE and PD input ports. The preview does not modify the project. Apply
+explicitly to save; unsatisfied targets and reasons remain visible in the
+preview. Length 0 means unmeasured. Review compatibility, VLANs, transceivers,
+cable paths and OEM port/PoE standards before installation.
+
+**Redundant power feeds** is optional. Configure each physical PDU and any
+upstream UPS; assign each device to its primary PDU, then add a distinct
+same-rack secondary and the normal primary load share (including 100%
+active/standby). Confirm dual PSU capability and upstream independence only
+from verified data. Normal power totals include each device once, with
+separate PDU self-loads. Single PDU and UPS-outage scenarios move the full
+device load to the survivor, list lost loads, screen reserved W/VA/A and
+UPS ratings/runtime, and flag a shared UPS. These are static single-failure
+estimates, not switching-transient or electrical-code compliance studies;
+unmodeled common upstream circuits, battery discharge curves, breakers,
+cable/PSU ratings and commissioning need qualified engineering verification.
+Removing a feed removes dependent A/B assignments, with Undo available.
+Older version-1 projects need no migration; the optional A/B records and
+schedules round-trip in existing JSON export/import.
+
+### Commercial-document aligned solution exports
+
+The report design follows the Sri Ranga Network Assessment Report v2.0
+and Quotation Master: A4 pages, Cambria-style 24 pt cover title and 11.5 pt
+section headings, Calibri-style 10 pt body and 9 pt schedules, dark green
+and gold recurring header/footer, maroon headings and pale gold labels.
+PDF uses the same bundled Carlito and Caladea fonts as the commercial PDF
+generator, loaded on demand from exact same-origin allowlisted names.
+The editable Word report uses native Cambria/Calibri style names, editable
+tables, page-number fields and recurring bands; HTML shares the typography
+and palette. The existing diagram artwork is rasterized without editor dots,
+and PDF report pages are still raster-based rather than searchable text.
+Word diagram images are not native editable shapes; use project JSON to
+edit the underlying geometry. No account, quotation, invoice, catalogue,
+pricing or deployment data migration is needed.

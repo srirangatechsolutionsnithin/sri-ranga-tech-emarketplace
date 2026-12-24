@@ -54,7 +54,7 @@ run_migrations() {
 
 # First 10 hex chars of the sha256 over the page and the storefront script/style files (same inputs as src/storefront.js buildId).
 storefront_build_id() {
-  local d="$SRS_APP_DIR/assets/store" f; { cat "$SRS_APP_DIR/sri-ranga-emarket.html"; for f in store.css store-theme.js store.js store-nav.js store-live.js logo.png solution-workspace.css solution-engine.js solution-export.js solution-systems-ui.js solution-workspace.js; do cat "$d/$f" 2>/dev/null || printf 'missing:%s' "$f"; done; } | sha256sum | cut -c1-10
+  local d="$SRS_APP_DIR/assets/store" f; { cat "$SRS_APP_DIR/sri-ranga-emarket.html"; for f in store.css store-theme.js store.js store-nav.js store-live.js logo.png solution-workspace.css solution-engine.js solution-export.js solution-systems-ui.js solution-workspace.js; do cat "$d/$f" 2>/dev/null || printf 'missing:%s' "$f"; done; for f in Carlito-Regular.ttf Carlito-Bold.ttf Caladea-Bold.ttf; do cat "$SRS_APP_DIR/assets/fonts/$f" 2>/dev/null || printf 'missing:%s' "$f"; done; } | sha256sum | cut -c1-10
 }
 
 publish_storefront() {
@@ -76,6 +76,8 @@ publish_storefront_assets() {
   [[ "$DRY_RUN" == 1 ]] && { log "[dry-run] would publish storefront assets to $STOREFRONT_DIR/assets/store"; return 0; }
   run install -d -m 0755 "$STOREFRONT_DIR/assets/store"
   local f; for f in "$src"/*; do [[ -f "$f" ]] && install -m 0644 "$f" "$STOREFRONT_DIR/assets/store/$(basename "$f")"; done
+  # Use the exact checked-in quotation/invoice fonts without duplicating repository assets.
+  for f in Carlito-Regular.ttf Carlito-Bold.ttf Caladea-Bold.ttf; do install -m 0644 "$SRS_APP_DIR/assets/fonts/$f" "$STOREFRONT_DIR/assets/store/$f"; done
   if [[ -d "$src/product-images" ]]; then   # product photos + manifest.json (flat folder, fixed file names)
     run install -d -m 0755 "$STOREFRONT_DIR/assets/store/product-images"
     for f in "$src"/product-images/*; do [[ -f "$f" ]] && install -m 0644 "$f" "$STOREFRONT_DIR/assets/store/product-images/$(basename "$f")"; done

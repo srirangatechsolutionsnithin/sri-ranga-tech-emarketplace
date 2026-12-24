@@ -181,7 +181,7 @@
     $('#sp-zoom-in').addEventListener('click',()=>zoomAt(s,1.25));$('#sp-zoom-out').addEventListener('click',()=>zoomAt(s,1/1.25));$('#sp-fit').addEventListener('click',()=>{s.camera={zoom:1,cx:500,cy:300};drawViewport(s);});
     $('#sp-file').addEventListener('change',loadBlueprint);$('#sp-cad-file').addEventListener('change',loadCad);
     $('#sp-remove-image').addEventListener('click',()=>{++loadToken;s.blueprint=null;s.blueprintSourceSize=null;s.blueprintName='';s.blueprintPlacement=null;s.wallCandidates=[];$('#sp-file').value='';paintView();status('Blueprint removed.');});
-    for(const [id,fmt] of [['sp-pdf','pdf'],['sp-docx','docx'],['sp-json','json'],['sp-dxf','dxf'],['sp-ifc','ifc'],['sp-building-ifc','building-ifc']])$('#'+id).addEventListener('click',()=>{if(s.dirty)return;try{E.exportFile(fmt,s.plan,s.drawings,s.notes,s.blueprint,s.blueprintPlacement);status('Draft '+fmt.toUpperCase()+' download requested.');}catch(err){status('Export failed: '+err.message);}});
+    for(const [id,fmt] of [['sp-pdf','pdf'],['sp-docx','docx'],['sp-json','json'],['sp-dxf','dxf'],['sp-ifc','ifc'],['sp-building-ifc','building-ifc']])$('#'+id).addEventListener('click',async()=>{if(s.dirty||s.exporting)return;s.exporting=true;try{const pending=E.exportFile(fmt,s.plan,s.drawings,s.notes,s.blueprint,s.blueprintPlacement);if(pending?.then)await pending;status('Draft '+fmt.toUpperCase()+' download requested.');}catch(err){status('Export failed: '+err.message);}finally{s.exporting=false;}});
     $('#sp-review').addEventListener('click',()=>handoff('review'));
     $('#sp-audit').addEventListener('click',()=>handoff('audit'));
     $('#sp-quote').addEventListener('click',()=>handoff('quote'));
@@ -822,7 +822,7 @@
   function organizeAdvanced(s,el){
     if(s.side==='reference'){organizeReference(s,el);return;}
     if(s.side==='engineering'){organizeEngineering(s,el);return;}
-    if(s.side==='systems'){partition(s,el,globalThis.SriRangaSystemsUI.tasks,e=>({'Port profiles':'profiles','Port connections':'ports','PoE review':'poe','Power distribution':'feeds','UPS runtime':'ups','Thermal review':'thermal'}[headingText(e)]||'profiles'));return;}
+    if(s.side==='systems'){partition(s,el,globalThis.SriRangaSystemsUI.tasks,e=>({'Port profiles':'profiles','Port connections':'ports','Rack port visualization':'rackfaces','Automatic port allocation':'allocate','Redundant power feeds':'redundancy','PoE review':'poe','Power distribution':'feeds','UPS runtime':'ups','Thermal review':'thermal'}[headingText(e)]||'profiles'));return;}
     const sharedItems=new Set([...el.children].slice(0,2).filter(e=>e.tagName==='P'||e.classList.contains('sp-advanced-head')));const shared=e=>sharedItems.has(e);
     if(s.side==='floor'){
       const programme=el.querySelector('.sp-office-summary'),regen=$('#sp-regenerate-floor'),regenNote=regen?.nextElementSibling,linked=el.querySelector('.sp-advanced-section');
