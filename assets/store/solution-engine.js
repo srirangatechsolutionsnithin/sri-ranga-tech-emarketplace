@@ -844,7 +844,8 @@
       if(Math.hypot(x2-x1,y2-y1)<.05||base+depthMm/1000>ceiling+1e-7)throw Error('Invalid tray length or vertical extent.');
       if(!Array.isArray(o.links)||o.links.length>24||new Set(o.links).size!==o.links.length||o.links.some(k=>!linkIds.has(k)))throw Error('Tray assignments must reference distinct existing inter-floor links.');
       return {...a,x1,y1,x2,y2,base,widthMm,depthMm,fillLimit,links:[...o.links]};});
-    return {solids,trays};
+    const clearanceMm=value.clearanceMm===undefined?undefined:num(value,'clearanceMm',0,2000);
+    return {solids,trays,...(clearanceMm===undefined?{}:{clearanceMm})};
   }
   function coordinationPrisms(plan,b){
     const f=floorGeometry(plan),byId=new Map(b.floors.map(v=>[v.id,v])),items=[];
@@ -864,6 +865,18 @@
     const axes=[[a.cs,a.sn],[-a.sn,a.cs],[b.cs,b.sn],[-b.sn,b.cs]],r=(s,x,y)=>(Math.abs(s.cs*x+s.sn*y)*s.w+Math.abs(-s.sn*x+s.cs*y)*s.d)/2;
     return axes.every(([x,y])=>r(a,x,y)+r(b,x,y)-Math.abs((a.x-b.x)*x+(a.y-b.y)*y)>1e-7);
   }
+  // Exact Euclidean surface distance for upright rectangular prisms: the
+  // Cartesian product of a convex XY rectangle and its vertical interval.
+  // The XY separation is the minimum vertex-to-edge distance when disjoint.
+  function prismDistance(a,b){
+    const axes=[[a.cs,a.sn],[-a.sn,a.cs],[b.cs,b.sn],[-b.sn,b.cs]],r=(s,x,y)=>(Math.abs(s.cs*x+s.sn*y)*s.w+Math.abs(-s.sn*x+s.cs*y)*s.d)/2;
+    const xyOverlap=axes.every(([x,y])=>Math.abs((a.x-b.x)*x+(a.y-b.y)*y)<=r(a,x,y)+r(b,x,y)+1e-9);
+    const pts=o=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>({x:o.x+u*o.w/2*o.cs-v*o.d/2*o.sn,y:o.y+u*o.w/2*o.sn+v*o.d/2*o.cs}));
+    let xy=0;
+    if(!xyOverlap){xy=Infinity;const au=pts(a),bu=pts(b);const distanceTo=(p,x,y)=>{const dx=y.x-x.x,dy=y.y-x.y,t=Math.max(0,Math.min(1,((p.x-x.x)*dx+(p.y-x.y)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(p.x-x.x-t*dx,p.y-x.y-t*dy);};
+      for(const [from,to] of [[au,bu],[bu,au]])for(const p of from)for(let i=0;i<4;i++)xy=Math.min(xy,distanceTo(p,to[i],to[(i+1)%4]));}
+    return Math.hypot(xy,Math.max(0,a.z1-b.z2,b.z1-a.z2));
+  }
   function cableSpec(link){return {diameterMm:link.diameterMm??(link.style==='Fibre'?6:7),bendMm:link.bendMm??(link.style==='Fibre'?60:28),count:link.count??1,assumed:link.diameterMm===undefined||link.bendMm===undefined};}
   // Circular-arc tangent geometry: the requested radius at each turn consumes
   // R*tan(turn/2) from BOTH straight segments. Adjacent bends share a segment.
@@ -877,15 +890,45 @@
   }
   function coordinationAnalysis(plan,value,paths){
     const b=buildingSettings(value),prisms=coordinationPrisms(plan,b),all=buildingSolids(plan,b),routes=paths??buildingRoutes(plan,value).routes,byRoute=new Map(routes.map(r=>[r.id,r])),byLink=new Map(b.links.map(l=>[l.id,l])),findings=[];
-    for(const [i,a] of prisms.entries())for(const c of all){if(c.type==='service'||a.id===c.id&&a.floor===c.floor)continue;if(prismOverlap(a,c))findings.push({floor:a.floor,route:a.id,label:a.label,object:c.label,kind:'Solid coordination overlap',point:{x:(a.x+c.x)/2,y:(a.y+c.y)/2,z:(Math.max(a.z1,c.z1)+Math.min(a.z2,c.z2))/2}});}
-    // Check each pair of explicit coordination objects (including service/tray).
-    for(let i=0;i<prisms.length;i++)for(let j=0;j<i;j++)if(prismOverlap(prisms[i],prisms[j])){const a=prisms[i],c=prisms[j];findings.push({floor:a.floor,route:a.id,label:a.label,object:c.label,kind:'Service / containment overlap',point:{x:(a.x+c.x)/2,y:(a.y+c.y)/2,z:(Math.max(a.z1,c.z1)+Math.min(a.z2,c.z2))/2}});}
+    const clearanceMm=b.coordination?.clearanceMm??0,seen=new Map();
+    const compare=(a,c,explicit)=>{
+      if(a.id===c.id&&a.floor===c.floor)return;
+      const hard=prismOverlap(a,c),gap=hard?0:clearanceMm?prismDistance(a,c):Infinity;
+      if(!hard&&gap*1000>=clearanceMm-1e-6)return;
+      const kind=hard?(explicit?'Service / containment overlap':'Solid coordination overlap'):'Clearance shortfall',key=a.floor+'/'+a.id+'/'+c.floor+'/'+c.id,prior=seen.get(key);
+      // A wall may be split at openings. Keep one worst finding per object pair.
+      if(prior&&(prior.hard||!hard&&prior.clearanceMm<=gap*1000))return;
+      const row={floor:a.floor,route:a.id,label:a.label,object:c.label,kind,hard,...(!hard?{clearanceMm:gap*1000,requiredMm:clearanceMm}:{}),point:{x:(a.x+c.x)/2,y:(a.y+c.y)/2,z:(Math.max(a.z1,c.z1)+Math.min(a.z2,c.z2))/2}};
+      seen.set(key,row);
+    };
+    for(const a of prisms)for(const c of all)if(c.type!=='service')compare(a,c,false);
+    for(let i=0;i<prisms.length;i++)for(let j=0;j<i;j++)compare(prisms[i],prisms[j],true);
+    findings.push(...[...seen.values()].sort((a,b)=>Number(b.hard)-Number(a.hard)||(a.clearanceMm??0)-(b.clearanceMm??0)));
     const bends=b.links.map(l=>{const r=byRoute.get(l.id),spec=cableSpec(l);return {id:l.id,label:r?.from?r.from+' → '+r.to:l.id,...spec,...(r?.path?bendReview(r.path,spec.bendMm):{unresolved:true})};});
     const trays=(b.coordination?.trays||[]).map(o=>{const p=prisms.find(s=>s.id===o.id),assigned=o.links.map(id=>{const spec=cableSpec(byLink.get(id)),r=byRoute.get(id);let inside=0;
       if(r?.path)for(let i=1;i<r.path.length;i++){const a=r.path[i-1],c=r.path[i],hit=segmentSolid(a,c,p,0,true);if(hit)inside+=(hit.end-hit.t)*Math.hypot(a.x-c.x,a.y-c.y,a.z-c.z);}
       return {id,...spec,area:Math.PI*spec.diameterMm**2/4*spec.count,inside,unresolved:!r?.path};});
       const area=assigned.reduce((n,l)=>n+l.area,0),capacity=o.widthMm*o.depthMm,fill=100*area/capacity;return {id:o.id,label:o.label,floor:o.floor,assigned,area,capacity,fill,limit:o.fillLimit,over:fill>o.fillLimit+1e-7};});
-    return {solids:prisms.length,findings:findings.slice(0,200),total:findings.length,bends,trays};
+    return {solids:prisms.length,findings:findings.slice(0,200),total:findings.length,hard:findings.filter(v=>v.hard).length,clearance:findings.filter(v=>!v.hard).length,clearanceMm,bends,trays};
+  }
+  function suggestTrayAssignments(plan,value,paths){
+    const b=buildingSettings(value),routes=paths??buildingRoutes(plan,value).routes,prisms=coordinationPrisms(plan,b),byLink=new Map(b.links.map(l=>[l.id,l])),trays=b.coordination?.trays||[];
+    if(!Array.isArray(routes)||routes.length>100||routes.some(r=>r.path&&(!Array.isArray(r.path)||r.path.length>300||r.path.some(p=>![p.x,p.y,p.z].every(Number.isFinite)))))throw Error('Too much or invalid 3D route geometry to review.');
+    const proposals=[],unresolved=[],capacity=new Map(trays.map(t=>[t.id,t.links.reduce((sum,id)=>{const spec=cableSpec(byLink.get(id));return sum+Math.PI*spec.diameterMm**2/4*spec.count;},0)]));
+    for(const l of b.links){const route=routes.find(r=>r.id===l.id),spec=cableSpec(l),area=Math.PI*spec.diameterMm**2/4*spec.count;if(!route?.path){unresolved.push(l.id);continue;}
+      for(const t of trays){if(t.links.includes(l.id))continue;
+        const p=prisms.find(p=>p.id===t.id&&p.type==='tray');let inside=0;
+        for(let i=1;i<route.path.length;i++){const a=route.path[i-1],c=route.path[i],length=Math.hypot(a.x-c.x,a.y-c.y,a.z-c.z);if(length<1e-7)continue;
+          // Only longitudinal, near-horizontal sections count; a cross-over
+          // or perpendicular tray crossing does not imply containment.
+          if(Math.abs(c.z-a.z)>1e-5||Math.abs((c.x-a.x)*p.cs+(c.y-a.y)*p.sn)/length<.995)continue;
+          const hit=segmentSolid(a,c,p,0,true);if(hit)inside+=(hit.end-hit.t)*length;}
+        if(inside<.1)continue;
+        const old=capacity.get(t.id),fill=100*(old+area)/(t.widthMm*t.depthMm),diameterFits=spec.diameterMm<=Math.min(t.widthMm,t.depthMm),fits=diameterFits&&fill<=t.fillLimit+1e-7;
+        if(fits)capacity.set(t.id,old+area);
+        proposals.push({trayId:t.id,tray:t.label,linkId:l.id,link:route.from+' → '+route.to,inside,fill,limit:t.fillLimit,fits,diameterFits,assumed:spec.assumed});
+      }}
+    return {proposals,unresolved};
   }
   function buildingSettings(value){
     if(!value||typeof value!=='object'||Array.isArray(value)||!Array.isArray(value.floors)||!Array.isArray(value.risers)||!Array.isArray(value.links)||value.floors.length>buildingLimits.floors||value.risers.length>buildingLimits.risers||value.links.length>buildingLimits.links)throw Error('Invalid building routing data.');
@@ -1190,5 +1233,5 @@
     // Private blueprints are omitted. Custom icons are bounded raw RGBA pixels, never URLs or executable image markup.
     return {plan,drawings,notes};
   }
-  root.SriRangaPlanner=Object.freeze({modes,fields,groups,groupMap,defaults,normalize,calculate,diagrams,validateDiagrams,importProject,nodeTypes,shapeTypes,linkStyles,portIds,linkKey,diagramNames,disclaimer,floorGeometry,insideFloor,roomSize,measuredRoom,blueprintGeometry,roomOverlaps,iconSide,iconLimit,validIconPixels,engineeringSettings,engineeringAnalysis,detectWallCandidates,recognizeLayout,parseDxf,parseIfc,placeBuildingIfc,placeDxf,cadUnits,shapeLimit,officeProgram,officeLayout,layoutSummary,roomUses,furnitureKinds,suggestChannels,suggestApPlacement,linkedGeometry,parseOcrTsv,semanticOcr,buildingLimits,buildingSettings,captureStorey,buildingRoutes,bimMaterials,bimProps,hostedOpenings,reconcileBim,bimRoomSchedule,segmentSolid,buildingSolids,buildingRf,buildingClashes,serviceKinds,coordinationPrisms,coordinationAnalysis,prismOverlap,cableSpec,bendReview,rfPathStudy});
+  root.SriRangaPlanner=Object.freeze({modes,fields,groups,groupMap,defaults,normalize,calculate,diagrams,validateDiagrams,importProject,nodeTypes,shapeTypes,linkStyles,portIds,linkKey,diagramNames,disclaimer,floorGeometry,insideFloor,roomSize,measuredRoom,blueprintGeometry,roomOverlaps,iconSide,iconLimit,validIconPixels,engineeringSettings,engineeringAnalysis,detectWallCandidates,recognizeLayout,parseDxf,parseIfc,placeBuildingIfc,placeDxf,cadUnits,shapeLimit,officeProgram,officeLayout,layoutSummary,roomUses,furnitureKinds,suggestChannels,suggestApPlacement,linkedGeometry,parseOcrTsv,semanticOcr,buildingLimits,buildingSettings,captureStorey,buildingRoutes,bimMaterials,bimProps,hostedOpenings,reconcileBim,bimRoomSchedule,segmentSolid,buildingSolids,buildingRf,buildingClashes,serviceKinds,coordinationPrisms,coordinationAnalysis,prismDistance,suggestTrayAssignments,prismOverlap,cableSpec,bendReview,rfPathStudy});
 })(globalThis);

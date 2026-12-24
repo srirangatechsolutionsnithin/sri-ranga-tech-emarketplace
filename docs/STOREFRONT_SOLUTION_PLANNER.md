@@ -260,3 +260,57 @@ relaxation or external service is necessary.
 |---|---|
 | kan.traineddata.gz | 3ce2f873f3a8371e82a85c204fcfae1635e01b5796be26df0610e6916cb54cf0 |
 | hin.traineddata.gz | f3b6a0d320df38d886178cdd727b90dbf9df3db053adb32bd9cf73f0463cda07 |
+
+## Responsive engineering workspace and clearance review
+
+After generating the analysis and entering Design, select **Floor layout →
+Engineering workspace**. Diagram editor remains a separate view with the
+original floor canvas, tools, properties and icon library. The engineering
+workspace has six direct categories, each with focused task tabs:
+
+- Floor & rooms: measurements, office programme, linked editing.
+- BIM properties: wall/obstacle parameters, hosted openings, room schedule,
+  full-width 3D review.
+- Floor analysis: cable routing, height and allowances, RF coverage, RF
+  interference, channel planning, AP placement, results (including a live
+  floor preview), height-aware 3D review. The shared routing/RF settings form
+  retains draft inputs while switching its four settings tabs. Apply to save the
+  settings; leaving the category with unsaved form changes asks before
+  discarding them.
+- Building systems: storeys, approved risers, inter-floor links, RF, clash
+  review and whole-building IFC exchange.
+- MEP & cables: service envelopes, tray sections, link specifications,
+  coordination review.
+- Imports & recognition: image/alignment, feature detection, local OCR, CAD
+  import. A live read-only floor preview shows candidate geometry without
+  changing the source board. Return to Diagram editor for direct editing.
+
+Engineering forms occupy the normal page width and reflow to two columns
+on tablets and one on narrow phones. Category and task subtabs wrap on tablets; narrow phones use compact labeled
+category and task selectors, synchronized with the same task selection. Long
+candidate and result lists display
+eight records per page, preserving checkbox state across pages. The
+engineering workspace shares the existing visual history, validation, saved
+project and export flow. No data is submitted automatically. All approval
+and site-survey boundaries remain in place.
+
+For coordination, set an optional minimum service-to-solid clearance in
+millimetres (0–2000). Zero retains hard-overlap-only behavior. Upright
+oriented rectangular prisms are compared using exact planar rectangle
+surface separation plus vertical interval separation. Hard overlaps and
+geometric clearance shortfalls are listed separately in the review and
+report; repeated intersections with segments of the same wall are
+deduplicated. The entered distance is a review threshold, not an electrical,
+fire, access or regulatory clearance standard.
+
+Tray **Preview tray matches** compares existing resolved near-horizontal
+longitudinal cable centreline segments with measured tray rectangular
+envelopes. It excludes perpendicular crossings and unresolved routes,
+checks entered remaining cross-sectional area and cable diameter against
+tray dimensions, and proposes new assignments in deterministic link order.
+Existing assignments are retained. Apply selected matches only after
+review; user may undo. An assignment never changes a cable route, site
+approval or BOM. The preview is not path generation along a tray network,
+physical bundle packing, cable segregation, fitting selection or regulatory
+certification. Native DWG and arbitrary mesh geometry/authoring remain
+outside the supported local parametric model.

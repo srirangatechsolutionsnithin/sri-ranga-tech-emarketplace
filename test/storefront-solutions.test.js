@@ -476,3 +476,24 @@ test('whole-building IFC geometry roundtrip retains common coordinate origin, le
  assert.equal(b.coordination.solids[0].kind,'HVAC duct');assert.ok(Math.abs(b.coordination.solids[0].angle-30)<.001);
  assert.equal(b.links.length,0);assert.equal(b.risers.length,0);assert.throws(()=>M.placeBuildingIfc(p,parsed,{originX:100,originY:0}),/footprint/);
 });
+
+test('coordination clearance distinguishes exact surface separation from hard overlaps and round-trips user settings',()=>{
+ const {p,d}=engineeringFixture({route3d:true});const floor={id:'g',label:'Ground',elevation:0,drawing:M.captureStorey({...d,nodes:[],links:[],shapes:[]})};
+ const part=(id,x,y,base,angle=0)=>({id,floor:'g',label:id,kind:'HVAC duct',x,y,base,length:2,width:1,height:.5,angle,rfLoss:0});
+ const a=part('a',5,5,1),b=part('b',7.2,5,1),value={floors:[floor],risers:[],links:[],coordination:{solids:[a,b],trays:[],clearanceMm:250}};
+ let result=M.coordinationAnalysis(p,value,[]);assert.equal(result.hard,0);assert.equal(result.clearance,1);assert.ok(Math.abs(result.findings[0].clearanceMm-200)<1e-6);
+ value.coordination.solids[1].base=1.6;result=M.coordinationAnalysis(p,value,[]);assert.ok(Math.abs(result.findings[0].clearanceMm-Math.hypot(200,100))<1e-6);
+ value.coordination.solids[1].x=6.9;value.coordination.solids[1].base=1;result=M.coordinationAnalysis(p,value,[]);assert.equal(result.hard,1);assert.equal(result.clearance,0);
+ value.coordination.solids[1].x=8;value.coordination.solids[1].angle=45;assert.equal(M.coordinationAnalysis(p,value,[]).total,0);
+ assert.equal(M.buildingSettings(value).coordination.clearanceMm,250);value.coordination.clearanceMm=-1;assert.throws(()=>M.buildingSettings(value),/clearanceMm/);
+});
+
+test('tray assignment previews follow longitudinal route overlap and available capacity without mutating the original',()=>{
+ const {p,d,at}=engineeringFixture({route3d:true});const floor=(id,elevation)=>({id,label:id,elevation,drawing:M.captureStorey({...d,nodes:['fit','over','cross','missing'].map((n,i)=>({id:n,type:'Switch',label:n,...at(3+i,10),mountHeight:1})),links:[],shapes:[]})});
+ const wire=(id,count)=>({id,from:{floor:'g',node:id},to:{floor:'u',node:id},style:'Cable',diameterMm:10,count,bendMm:50});
+ const tray={id:'t',floor:'g',label:'T',x1:5,y1:10,x2:15,y2:10,base:1.8,widthMm:100,depthMm:50,fillLimit:40,links:[]};
+ const value={floors:[floor('g',0),floor('u',3.5)],risers:[],links:[wire('fit',10),wire('over',30),wire('cross',1),wire('missing',1)],coordination:{solids:[],trays:[tray]}};
+ const path=[{x:5,y:10,z:1.82},{x:15,y:10,z:1.82}],cross=[{x:10,y:8,z:1.82},{x:10,y:12,z:1.82}];
+ const res=M.suggestTrayAssignments(p,value,[{id:'fit',from:'A',to:'B',path},{id:'over',from:'C',to:'D',path},{id:'cross',path:cross},{id:'missing'}]);
+ assert.equal(res.proposals.length,2);assert.equal(res.proposals[0].fits,true);assert.equal(res.proposals[1].fits,false);assert.ok(res.proposals[0].inside>9.99);assert.deepEqual(Array.from(res.unresolved),['missing']);assert.equal(tray.links.length,0);
+});

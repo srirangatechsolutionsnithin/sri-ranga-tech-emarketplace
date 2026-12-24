@@ -216,3 +216,37 @@ test('3D coordination uses saved floors, supports edit/history and building IFC 
   const entry=a.downloads.find(x=>x.format==='json')||a.downloads.at(-1);assert.equal(entry.drawings.visual.building.coordination.solids[0].angle,30);assert.equal(entry.drawings.visual.building.coordination.trays.length,1);assert.deepEqual(JSON.parse(JSON.stringify(entry.plan.bom)),JSON.parse(JSON.stringify(a.w.SriRangaPlanner.calculate(entry.plan.mode,entry.plan.r).bom)));
  }finally{a.dom.window.close();}
 });
+
+test('engineering workbench uses a full-width task surface, preserves draft settings between tabs and returns to the diagram',()=>{
+ const a=workspace('growing');const {$,click,set,submit,doc,w}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-engineering-workspace');
+  assert.equal($('#sp-advanced-workspace').hidden,false);assert.equal($('#sp-designer').hidden,true);
+  assert.equal(doc.querySelectorAll('#sp-advanced-controls > [data-eng-panel]:not([hidden])').length,1);
+  set('#sp-mobile-eng-category','engineering');assert.equal($('#sp-eng-tab-routing').getAttribute('aria-selected'),'true');assert.equal($('#sp-mobile-eng-task').value,'routing');
+  set('#sp-engineering-form [name=slack]','24');set('#sp-mobile-eng-task','wireless');set('#sp-engineering-form [name=target]','-65');
+  assert.equal($('#sp-engineering-form [name=slack]').value,'24');click('#sp-eng-tab-routing');assert.equal($('#sp-engineering-form [name=target]').value,'-65');
+  submit('#sp-engineering-form');click('#sp-eng-tab-results');assert.equal($('#sp-eng-panel-results').hidden,false);
+  click('[data-sp-side=building]');set('#sp-building-floor [name=label]','Ground');submit('#sp-building-floor');
+  click('[data-sp-side=coordination]');click('#sp-eng-tab-review');set('#sp-coord-clearance [name=clearanceMm]','150');submit('#sp-coord-clearance');assert.equal($('#sp-eng-tab-review').getAttribute('aria-selected'),'true');
+  click('#sp-eng-undo');assert.equal($('#sp-coord-clearance [name=clearanceMm]').value,'0');click('#sp-eng-redo');assert.equal($('#sp-coord-clearance [name=clearanceMm]').value,'150');
+  click('[data-sp-side=reference]');assert.equal($('#sp-reference-controls').hidden,false);assert.equal($('#sp-eng-panel-image').hidden,false);click('#sp-eng-tab-cad');assert.equal($('#sp-eng-panel-cad').hidden,false);assert.equal($('#sp-eng-panel-image').hidden,true);
+  click('#sp-diagram-workspace');assert.equal($('#sp-advanced-workspace').hidden,true);assert.equal($('#sp-designer').hidden,false);assert.ok($('#sp-canvas'));
+  click('#sp-engineering-workspace');assert.equal($('#sp-eng-tab-cad').getAttribute('aria-selected'),'true');assert.equal($('#sp-mobile-eng-task').value,'cad');
+  click('[data-sp-view=logical]');assert.equal($('#sp-advanced-workspace').hidden,true);assert.equal($('#sp-workspace-switch').hidden,true);
+  click('#sp-to-export');click('#sp-json');assert.equal(a.downloads[0].drawings.visual.engineering.slack,24);assert.equal(a.downloads[0].drawings.visual.building.coordination.clearanceMm,150);
+ }finally{a.dom.window.close();}
+});
+
+test('long engineering review lists paginate without removing records or losing selection',async()=>{
+ const a=workspace('growing');const {$,click,submit,doc}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-engineering-workspace');click('[data-sp-side=engineering]');click('#sp-eng-tab-results');
+  const list=doc.createElement('ul');list.className='sp-route-list';
+  for(let i=0;i<14;i++){const item=doc.createElement('li');item.innerHTML='<label><input type="checkbox">Route '+i+'</label>';list.append(item);}
+  $('#sp-eng-panel-results').append(list);await new Promise(r=>setTimeout(r,0));const records=[...list.querySelectorAll('li:not(.sp-data-pages)')];
+  assert.equal(records.length,14);assert.equal(records.filter(e=>!e.hidden).length,8);records[0].querySelector('input').checked=true;
+  list.querySelector('.sp-data-pages button:last-child').click();assert.equal(records.filter(e=>!e.hidden).length,6);assert.equal(records[0].hidden,true);
+  list.querySelector('.sp-data-pages button:first-child').click();assert.equal(records[0].querySelector('input').checked,true);
+ }finally{a.dom.window.close();}
+});
