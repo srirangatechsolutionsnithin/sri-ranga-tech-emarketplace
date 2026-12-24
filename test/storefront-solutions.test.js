@@ -792,3 +792,16 @@ test('spanning-tree topology treats a rated aggregation as a single logical adja
  plan.groups=[{id:'g1',label:'LAG',mode:'lacp',members:['lag2','lag3'],minLinks:1,demandMbps:1000,verified:true}];const x=A.context(plan,s.profiles,s.connections,ts);
  assert.equal(A.stpEdges(x).length,4);assert.equal(x.em.get('g/g1').members.length,2);assert.equal(x.em.get('g/g1').mbps,2000);assert.equal(x.em.has('c/lag2'),false);assert.equal(A.edgeCost(x.em.get('g/g1')),10000);
 });
+
+test('gateway screening distinguishes declared physical subinterface from another port on the same switch',()=>{
+ const A=ctx.SriRangaAdvancedNetwork,{s,plan,ts}=advancedNetworkFixture();
+ // F2 remains VLAN-bound but has no physical circuit. A path through F1
+ // cannot prove continuity for a router-on-a-stick attachment on F2.
+ s.connections=s.connections.filter(c=>c.id==='a'||c.id==='b');
+ const x=A.context(plan,s.profiles,s.connections,ts);
+ const g={vid:10,profile:'ps',port:'F2',type:'subinterface',zone:'Staff',l3Confirmed:true};
+ const check=A.routingReview({gateways:[g],policies:[],transits:[]},x,[]).gateways[0];
+ assert.equal(check.reachable,0);assert.ok(check.total>0);assert.match(check.issues.join(' '),/declared gateway attachment/);
+ g.port='F1';assert.equal(A.routingReview({gateways:[g],policies:[]},x,[]).gateways[0].reachable,check.total);
+ g.port='F2';g.type='svi';assert.equal(A.routingReview({gateways:[g],policies:[]},x,[]).gateways[0].reachable,check.total);
+});

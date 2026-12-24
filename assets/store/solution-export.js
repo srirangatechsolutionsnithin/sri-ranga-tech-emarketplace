@@ -110,7 +110,7 @@
     for(const sh of marks){
       const x=Math.min(sh.x1,sh.x2),y=Math.min(sh.y1,sh.y2),w=Math.abs(sh.x2-sh.x1),h=Math.abs(sh.y2-sh.y1);
       ctx.strokeStyle=selected===sh.id?'#CC8700':'#8B7751';ctx.fillStyle=selected===sh.id?'rgba(233,184,47,.15)':'rgba(240,233,211,.36)';ctx.lineWidth=selected===sh.id?3:1.5;
-      const rect=['Rectangle','Room','Obstacle'].includes(sh.type),scaled=key==='visual'&&drawing.scaled;
+      const rect=['Rectangle','Room','Obstacle'].includes(sh.type),roomMark=sh.type==='Room'||sh.type==='Rectangle'&&!!sh.roomUse,scaled=key==='visual'&&drawing.scaled;
       if(sh.type==='Obstacle'){ctx.fillStyle='rgba(155,66,45,.20)';ctx.strokeStyle=selected===sh.id?'#CC8700':'#9b422d';ctx.lineWidth=2;}
       if(rect){if(sh.roomUse){const fills={work:'rgba(218,226,206,.28)',meeting:'rgba(235,216,171,.30)',it:'rgba(202,218,222,.35)',reception:'rgba(237,209,172,.28)',circulation:'rgba(255,250,235,.18)',flex:'rgba(233,224,200,.22)'};ctx.fillStyle=fills[sh.roomUse]||'rgba(235,226,205,.28)';ctx.strokeStyle=selected===sh.id?'#CC8700':'rgba(145,122,82,.45)';}
         ctx.fillRect(x,y,w,h);ctx.strokeRect(x,y,w,h);if(sh.type==='Room'){ctx.lineWidth=2.5;ctx.strokeRect(x,y,w,h);}}
@@ -123,12 +123,24 @@
       }
       if(sh.type==='Door'||sh.type==='Window'){const dx=sh.x2-sh.x1,dy=sh.y2-sh.y1,len=Math.hypot(dx,dy);if(len>0){ctx.save();ctx.translate(sh.x1,sh.y1);ctx.rotate(Math.atan2(dy,dx));ctx.strokeStyle=sh.type==='Door'?'#947043':'#487b97';if(sh.proposed){ctx.strokeStyle='#fffdf4';ctx.lineWidth=scaled?Math.max(5,Math.min(12,M.floorGeometry(plan).scale*.22)):5;ctx.beginPath();ctx.moveTo(1,0);ctx.lineTo(len-1,0);ctx.stroke();ctx.strokeStyle=sh.type==='Door'?'#947043':'#487b97';}ctx.lineWidth=2;ctx.beginPath();if(sh.type==='Door'){const swing=sh.doorSwing===1?1:-1;ctx.moveTo(len,0);ctx.arc(0,0,len,0,swing*Math.PI/2,swing<0);ctx.lineTo(0,0);}else{ctx.moveTo(0,0);ctx.lineTo(len,0);ctx.moveTo(0,4);ctx.lineTo(len,4);ctx.moveTo(0,-4);ctx.lineTo(len,-4);}ctx.stroke();ctx.restore();}}
       if(sh.type==='Dimension'){const dx=sh.x2-sh.x1,dy=sh.y2-sh.y1,len=Math.hypot(dx,dy);if(len){ctx.save();ctx.translate(sh.x1,sh.y1);ctx.rotate(Math.atan2(dy,dx));ctx.beginPath();ctx.moveTo(0,-6);ctx.lineTo(0,6);ctx.moveTo(0,0);ctx.lineTo(len,0);ctx.moveTo(len,-6);ctx.lineTo(len,6);ctx.stroke();ctx.restore();}if(scaled){ctx.fillStyle=C.ink;ctx.font='bold 12px Arial';ctx.textAlign='center';ctx.fillText((len/M.floorGeometry(plan).scale).toFixed(2)+' m',(sh.x1+sh.x2)/2,(sh.y1+sh.y2)/2-7);ctx.textAlign='left';}}
-      if(rect&&scaled&&w>45&&h>35){const size=M.roomSize(plan,sh);ctx.font='11px Arial';ctx.fillStyle=C.muted;ctx.fillText((sh.type==='Rectangle'||sh.proposed?'≈ ':'')+size.width.toFixed(2)+' × '+size.depth.toFixed(2)+' m',x+7,y+30,Math.max(12,w-14));}
+      if(rect&&!roomMark&&scaled&&w>45&&h>35){const size=M.roomSize(plan,sh);ctx.font='11px Arial';ctx.fillStyle=C.muted;ctx.fillText((sh.type==='Rectangle'||sh.proposed?'≈ ':'')+size.width.toFixed(2)+' × '+size.depth.toFixed(2)+' m',x+7,y+30,Math.max(12,w-14));}
       if(sh.type==='Passage'){ctx.strokeStyle='#27815d';ctx.lineWidth=5;ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(sh.x1,sh.y1);ctx.lineTo(sh.x2,sh.y2);ctx.stroke();ctx.setLineDash([]);}
       if(sh.type==='Line'||sh.type==='Wall'){ctx.lineWidth=sh.type==='Wall'?Math.max(4,Math.min(18,(sh.wallThickness||0)*(scaled?M.floorGeometry(plan).scale:1))):2;if(sh.type==='Wall')ctx.strokeStyle=selected===sh.id?'#CC8700':sh.proposed?'#867457':'#514936';ctx.beginPath();ctx.moveTo(sh.x1,sh.y1);ctx.lineTo(sh.x2,sh.y2);ctx.stroke();}
-      if(sh.label){ctx.font='bold 12px Arial';ctx.fillStyle=C.ink;ctx.textAlign='left';const limit=rect?Math.max(16,w-14):210;
+      if(sh.label&&!roomMark){ctx.font='bold 12px Arial';ctx.fillStyle=C.ink;ctx.textAlign='left';const limit=rect?Math.max(16,w-14):210;
         const tx=rect?x+7:Math.max(10,Math.min(780,x+4)),ty=rect?y+16:Math.min(575,y-5);
         ctx.fillText(wrap(ctx,sh.label,limit)[0],tx,Math.max(38,ty),limit);}
+    }
+    // Room labels sit above furniture, not behind it. Use a compact backing
+    // and measured text width instead of horizontally compressing long names.
+    for(const sh of marks.filter(sh=>sh.type==='Room'||sh.type==='Rectangle'&&sh.roomUse)){
+      const x=Math.min(sh.x1,sh.x2),y=Math.min(sh.y1,sh.y2),w=Math.abs(sh.x2-sh.x1),h=Math.abs(sh.y2-sh.y1),limit=w-14;
+      if(limit<18||h<19)continue;ctx.save();ctx.textAlign='left';ctx.font='bold 12px Arial';
+      let name=sh.label||'Room';if(ctx.measureText(name).width>limit){while(name.length>1&&ctx.measureText(name+'…').width>limit)name=name.slice(0,-1);name+='…';}
+      const scaled=key==='visual'&&drawing.scaled,size=scaled?M.roomSize(plan,sh):null,dim=size?(sh.type==='Rectangle'||sh.proposed?'≈ ':'')+size.width.toFixed(2)+' × '+size.depth.toFixed(2)+' m':'';
+      let width=ctx.measureText(name).width;ctx.font='11px Arial';const showDim=!!dim&&h>=39&&ctx.measureText(dim).width<=limit;if(showDim)width=Math.max(width,ctx.measureText(dim).width);
+      ctx.fillStyle='rgba(255,253,248,.93)';ctx.fillRect(x+4,y+4,Math.min(w-8,width+6),showDim?31:17);
+      ctx.font='bold 12px Arial';ctx.fillStyle=C.ink;ctx.fillText(name,x+7,y+16,limit);
+      if(showDim){ctx.font='11px Arial';ctx.fillStyle=C.muted;ctx.fillText(dim,x+7,y+29,limit);}ctx.restore();
     }
     if(options.grid){ctx.fillStyle='rgba(106,91,63,.28)';for(let x=20;x<W;x+=20)for(let y=40;y<H;y+=20){ctx.beginPath();ctx.arc(x,y,1,0,Math.PI*2);ctx.fill();}}
     if(key==='visual'&&options.wallCandidates?.length){ctx.lineWidth=3;ctx.setLineDash([7,4]);for(const [i,c] of options.wallCandidates.entries()){ctx.strokeStyle=c.checked?'#27815d':'#a54d0b';ctx.beginPath();if(c.type==='Room')ctx.rect(c.x1,c.y1,c.x2-c.x1,c.y2-c.y1);else{ctx.moveTo(c.x1,c.y1);ctx.lineTo(c.x2,c.y2);}ctx.stroke();const x=(c.x1+c.x2)/2,y=(c.y1+c.y2)/2;ctx.font='bold 12px Arial';ctx.fillStyle='#fffdf8';ctx.fillRect(x-11,y-17,22,16);ctx.fillStyle='#703b15';ctx.textAlign='center';ctx.fillText(String(i+1),x,y-5);ctx.textAlign='left';}ctx.setLineDash([]);}

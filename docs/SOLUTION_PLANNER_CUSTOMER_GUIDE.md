@@ -1,0 +1,173 @@
+# Sri Ranga Tech eMarket — Solution planner customer and engineering guide
+
+**24 December 2026 · Usability and reliability refinement · preliminary planning**
+
+Sri Ranga Tech Solutions | Networking & security solutions
+
+## Purpose and what changed
+
+The storefront solution planner helps customers turn a business requirement into an indicative equipment schedule, a transparent capacity assessment, three architecture views and an editable project. The engineering workspace is optional: an engineer can refine that same project without requiring a small-office customer to complete every advanced technical form.
+
+This release deliberately stops expanding the engineering feature set. It preserves the existing sizing models, diagrams, history, project format, reports and quote-request handoff. The changes concentrate on:
+
+- Essential inputs shown first, with editable sizing assumptions in expandable sections. Project notes and room names are optional. Width and floor area show calculated depth; changing the user count offers an explicit example for related wired, wireless and VPN counts, never a hidden overwrite.
+- A single active engineering task with a short purpose statement. Large task families now have focused groups; selected saved optical, spanning-tree and gateway reviews present findings before expandable edit settings; phones use grouped options in the existing responsive category/task selectors. Unsaved inputs remain in the current category when switching tasks; applying a form warns before other unsaved forms are discarded.
+- A floor-first editor with primary drawing tools, a disclosure for less-used tools, a floor dimension/space-count summary and direct access to existing room, import, Wi-Fi, cable and storey tasks. Existing connection anchors, panning, wheel/pinch zoom, fit and history remain.
+- Improved room label legibility: labels are drawn over furniture with a compact light backing and dimensions only where they fit; narrow names truncate rather than squeeze. Full details remain in the room inspector/schedule. The dot grid is still an editing aid, not part of exported diagrams.
+- More accurate routing review: a path to a different physical port on a device is no longer sufficient to demonstrate continuity to a declared routed port or subinterface. The SVI screen remains a device-level model.
+
+The UI uses the existing Sri Ranga color, typography, control, spacing and responsive conventions. It does not reproduce another vendor's proprietary interface.
+
+## Choose the starting solution
+
+| Storefront solution | Customer's principal inputs | Typical planning results and customer value |
+|---|---|---|
+| Network infrastructure builder | Site/floor area, users, wired seats, other devices, Wi-Fi demand, cameras, WAN | Port and PoE estimates, switches, cabling, access points, security gateway and phased implementation. Useful for upgrades and new offices. |
+| Wireless planning assistant | Area, dimensions, floors, peak devices, expected AP coverage and client assumptions | Indicative AP count and equipment, conceptual placement, optional predicted RF coverage and channel analysis. Useful for weak coverage and high-density spaces. |
+| Server and storage sizing | Users, live data, growth, workload vCPU/RAM, usable disk fraction, backup copies, RPO/RTO | Three-year capacity, raw/usable storage requirements, compute guidance and backup/recovery considerations. Useful for growth and refresh planning. |
+| CCTV storage calculator | Camera count, retention, bitrate, recording activity, camera power | Estimated usable recording capacity, recorder, camera switching and power guidance. Useful for storage and network sizing. |
+| Firewall selection assistant | Internet throughput, WAN links, remote users, VPN traffic, HA preference | Indicative security appliance class, security feature/licence considerations, WAN and VPN sizing and zone plan. Useful for protecting offices and remote access. |
+| Small office | Representative 10–25-user site; all relevant counts and requirements | Integrated starter network, Wi-Fi, server/storage, CCTV and firewall concept; equipment schedule and phased deployment. |
+| Growing business | Representative 25–100-user requirements and growth | Capacity reserve, segmentation, rack/uplink and equipment planning for expansion. |
+| Enterprise or multi-site | Representative 100+ users, locations, floors and availability requirements | Integrated design and security architecture; optional building/rack/network workbench, redundancy and engineering review. Identical-site estimate is not a bespoke per-site capacity calculation. |
+
+Business-size defaults are examples, not restrictions. Requirements are for one representative site, multiplied for identical locations where applicable. For non-identical sites, prepare separate projects and review the combined design with Sri Ranga.
+
+## Customer workflow — no engineering background required
+
+1. **Requirements** — choose the solution, replace example site counts and measurements, then review each relevant category. The suggested device counts are only a starting point; actual peak and wired-device counts matter. Check the technical assumptions, especially recording bitrates, storage/workloads, recovery objectives, AP coverage and VPN bandwidth. The plan will not generate if a required value or cross-field relationship is invalid.
+2. **Analysis** — inspect the metrics and indicative equipment schedule. Read assumptions, security architecture and the acceptance checklist. Confirm whether the assumptions match your operational requirement. The schedule is not a priced quotation or an automatic SKU selection.
+3. **Design** — start with the generated logical, physical and floor views. Use the untouched suggestion if sufficient. In Edit diagram, select and drag components, use connection anchors, change labels and adjust shapes. Use floor actions only when you need room precision, a reference image, RF or cable review. No need to use the advanced workbench for a quick estimate.
+4. **Export & review** — save an editable JSON project before refreshing; download PDF/Word documentation, drawings or supported CAD exchange as appropriate. Add project notes and use the quotation-review handoff for Sri Ranga to validate the proposed equipment and site requirements.
+
+Changing input requirements locks subsequent steps until analysis is regenerated. Regenerating the suggested plan can replace manually edited diagrams after confirmation; save a project first.
+
+## Understand the three architecture views
+
+| View | What it expresses | How it helps |
+|---|---|---|
+| Logical network | Internet/WAN, firewall, switching, client and service zones, guest and management separation, server/backup and CCTV flows | Explain trust boundaries and intended connectivity independently of physical placement. |
+| Physical infrastructure | Representative devices, infrastructure hierarchy, equipment connections and placement by floor/site | Discuss switches, rack and links, capacity, equipment selection and installation dependencies. |
+| Floor layout | Measured-scale representative envelope, proposed room programme, walls, doors/windows, furniture, obstacles and device markers | Review coverage, equipment placement and cable paths against the physical workspace. |
+
+The views are independent editable drawings, not a bidirectional live network digital twin. Changing annotations or drawing equipment does not automatically change the calculated equipment schedule. Reconcile any design changes with the requirement/analysis and final BOM.
+
+## Floor editor: interaction guide
+
+- **Select** — select a device, room or drawing; Properties/inspector gives labels, position, dimensions and object-specific fields. Use a pointer or the accessible component/connection controls.
+- **Pan** — move the viewport without changing geometry. Blank-canvas drag pans; wheel/trackpad and pinch zoom, dedicated zoom controls and Fit restore orientation. The viewport does not need inner scrollbars.
+- **Connect** — choose a start and destination anchor; change link types or labels in the connection inspector. An annotation link is not a declared rack-port circuit.
+- **Room, Wall, Door, Window** — primary architectural controls. Select a room or wall to adjust its dimensions/properties. Switch on metre scale for measured tools. Snap and orthogonal drawing help alignment; they do not validate construction.
+- **More tools** — rectangle/zone, furniture, dimension, approved passage, no-cable obstacle, line and text. These remain fully accessible; choose a tool, then follow the context hint. Custom device icons can be uploaded from supported image types; drag them from the component library or use the insert controls.
+- **Floor actions** — jump to Room dimensions, Import blueprint, Import CAD, Review Wi-Fi, Review cable routes or Add building storeys. Return to Diagram editor at any point.
+- **History** — undo/redo applied edits; resetting generated diagrams replaces custom edits after confirmation. Save copies of significant variants.
+
+The room programme is a proportional concept based on the entered area, width and room names; it is not an automated reading of building-code minimums, accessible egress or structural design. Actual rooms, wall construction and service routes must be surveyed.
+
+## Optional engineering features and sequencing
+
+Only open the tasks appropriate to your project. Do not treat every task as a required step. Save a building storey before opening MEP/rack workspaces. The existing conditional controls enforce prerequisites, and task guidance explains the next action.
+
+### Floor, BIM, imports and recognition
+
+| Function | What to do and what it produces | Customer value / verification |
+|---|---|---|
+| Room dimensions / office programme | Enter scale, generate or adjust a representative programme, edit dimensions and names | Rapid layout discussion; check room sizes against measured drawings. |
+| Linked/parametric editing | Move aligned room boundaries and wall grid lines together; edit wall thickness/loss and hosted openings | Keep adjacent geometry coordinated without manually redrawing every room. Not full parametric BIM authoring. |
+| BIM properties and schedules | Review wall/obstacle attributes, hosted openings, room boundary schedule and 3D projection | Share structured concept properties and quantities; confirm geometry and construction. |
+| Blueprint reference & scale | Choose a private image; supply a known width, align offsets and opacity | Trace an existing floor and place network devices against it. The image is not saved in project JSON. |
+| Feature detection | Find candidate strokes/walls or proposed layout features; review and select before applying | Reduce repetitive tracing; noise and ambiguous/complex drawings can create missed or false candidates. |
+| Embedded text recognition | Run local OCR where supported; review proposed text and dimension/room associations | Speed transcription, not automatic semantic BIM or reliable scale determination. |
+| CAD floor import | Select supported DXF or IFC entities/layers, confirm units, preview and apply editable supported geometry | Reuse a drawing without redrawing all supported entities. No native DWG or general-purpose CAD round-trip. |
+
+### Floor analysis (cable routes and wireless)
+
+| Function | What it does | Use and caution |
+|---|---|---|
+| Cable routing | Screens modeled paths around selected barriers and obstacles, using approved passages and clearance | Estimate cable runs, slack and unresolved routes. Real trays/penetrations and narrow passages require inspection. |
+| Height & allowances | Models mounting/tray/ceiling height, rise/drop and allowances | Improve procurement and cable-length screening. Not an installation-certified 3D cable route. |
+| Analysis results / 3D floor review | Summarizes resolved/unresolved routes and projected geometry | Explain horizontal and vertical assumptions; verify on site. |
+| Wireless coverage | Estimates sampled RSSI/coverage using declared access points, assumed power, wall loss and geometry | Compare placement alternatives, not measured coverage or capacity guarantees. |
+| RF interference and channels | Uses assumed interference/noise/activity, channel and signal settings; shows predictive comparisons | Identify candidate channel/placement improvements. Requires an actual spectrum and RF survey before installation. |
+| AP placement suggestions | Generates draft candidate placement from the existing layout and AP assumptions | A starting point; inspect and apply reviewed candidates only. |
+
+### Building systems
+
+| Function | Input / result | Why useful |
+|---|---|---|
+| Storeys | Capture/edit independent modeled floors and elevations | Organize a multi-floor project rather than treating a whole building as one diagram. |
+| Vertical risers | Mark modeled floor transitions | Identify proposed backbone pathways; confirm fire-stopping, approvals and physical access. |
+| Inter-floor links | Declare connections and calculate modeled horizontal/vertical routes | Estimate backbone lengths and route dependencies. |
+| Building RF propagation | Screen cross-floor propagation with entered materials/geometry/assumptions | Compare proposed placements across floors; not a calibrated RF survey. |
+| Collision review and interactive 3D editor | Inspect model envelopes and detected intersections; position supported objects in the project | Surface coordination conflicts earlier; does not guarantee construction clearance or clash-free BIM. |
+| IFC exchange | Preview supported IFC4 geometry and exchange supported model data | Collaborate using the implemented subset. It does not implement all IFC entities, parametric relationships or native BIM workflows. |
+
+### MEP & cable coordination
+
+| Function | Input / result | Customer benefit |
+|---|---|---|
+| Service solids | Model known structural and service envelopes | Visualize places where cabling may be obstructed. |
+| Cable trays, sections and network routes | Define physical tray sections, connected segments, fill and assignments | Estimate tray space and route feasibility. |
+| Parametric tray fittings | Enter fitting/radius geometry and compare with cable specifications | Screen bends, transitions and installation assumptions. |
+| Cable segregation | Review data and power separation using the project rules and measurements | Identify possible separation conflicts; not electrical or regulatory certification. |
+| Cable specifications | Enter manufacturer diameter, bend and directional installation limits | Improve fill/bend/pull screening with actual datasheet values. |
+| Rack elevations | Specify rack, U positions, depth, power and weights; review conflicts/free space | Plan physical accommodation and expansion; verify load, airflow and equipment clearances. |
+| Installation feasibility / coordination review | Review pulling limits, bend and modeled route/service conflicts | Plan a survey and installation method; verify the actual pathway, contractor method and code requirements. |
+
+### Equipment & networks: four focused task groups
+
+Use the existing equipment library and suggested layouts where they fit. Confirm real model numbers, revisions and datasheets before applying; templates are starter profiles, not a complete live OEM catalogue.
+
+| Group and task | Modelled capability | Prerequisite / practical value |
+|---|---|---|
+| Equipment & racks · Equipment library | Selected manufacturer-specific equipment templates | Saved building/rack; seed a device profile from reviewed OEM information. |
+| Rack placement | Suggested U placement for eligible modeled equipment | Defined rack/equipment; compare fit, then apply approved positions. |
+| Port profiles | Device media, port roles, port counts and power properties | Declared installed equipment; foundation for port-level design. |
+| Rack port view | Interactive front/rear port representations; exact supported template faceplates or generic profile views | Inspect occupied/free ports and map devices before installation. |
+| Connectivity · Port connections | Port-to-port and passive patch continuity | Connect declared compatible ports; verify cable identification. |
+| Port allocation | Suggest compatible available ports and complete passive paths | Review proposed assignments before applying; avoid unintended duplicate occupancy. |
+| Uplink capacity | Rated circuit speed, entered demand and capacity screening | Complete modeled circuits; check bottlenecks and manufacturer interface ceilings. |
+| Link aggregation | Model compatible member circuits and remaining capacity after a member loss | Complete rated parallel links; compare capacity, minimum links, LACP/static intent; not live configuration. |
+| Optical links | Verify entered fibre, optical form/rate/wavelength pairing, reach, worst-case loss, directional budget, reserve and overload | Complete fibre circuit; exact transceiver/host support, measured loss and vendor datasheets still required. |
+| Network redundancy | Review modeled alternative connectivity and shared failure points | Declared circuits/paths; identify common devices, links and racks. |
+| Segmentation & routing · VLAN & IP planning | Suggest non-overlapping private IPv4 allocations and reserve addressing; review/edit subnets and DHCP ranges | Confirm actual networks and host demand, especially existing ranges and conflicts. |
+| VLAN port assignments | Model access/trunk/native membership | Define VLANs and ports before evaluating reachability. |
+| Spanning tree | Draft STP/RSTP/MSTP single-domain forwarding topology, root/path costs and blocked links | Select actual switch links/aggregation, priorities and bridge details. Not a convergence or vendor interoperability simulation. |
+| Inter-VLAN gateways | Model ownership, SVI/subinterface/routed-port attachment and VLAN continuity | Review intended L3 owners and compatible port bindings; verify features and licenses. |
+| Routed transit & policy | Review explicitly defined direct L3 transit, candidate static return routes and allow/deny policy intent | Confirm L3 capability, transit addressing and least privilege. No ACL/firewall rules are pushed, tested or enforced. |
+| Power & environment · PoE review | Device demand, port and total PSE budget screening | Confirm PoE standards, negotiation, actual draw, temperature and model ratings. |
+| Power distribution | PDU/UPS feeds, equipment loads, electrical capacity estimates | Confirm feeds and circuit ratings; obtain qualified electrical review. |
+| Redundant power | Model separate A/B paths, shared sources and surviving load | Identify common failures; real supply independence must be verified. |
+| UPS runtime | Input load/battery assumptions to estimate runtime | Check vendor runtime curves, aging, temperature and actual load. |
+| Thermal review | Estimate equipment heat and capacity against entered cooling | Review room/rack cooling and airflow with a qualified engineer; not CFD. |
+
+## Outputs, privacy and professional review
+
+| Output | Use |
+|---|---|
+| Branded PDF | Share requirements, assumptions, indicative BOM, architecture, risks, applied engineering schedules and deployment checklist for review. |
+| Editable Word document | Adjust narrative, notes and tables for internal collaboration. Rendered diagram images are not fully editable Word vector drawings. |
+| JSON project | Re-open supported editable drawings, custom icons and model assumptions in the planner; save before leaving or refreshing. |
+| Diagram exports and supported CAD/IFC exports | Share clean visual output and the supported portions of floor/building geometry. Editor dot grid is omitted. CAD/IFC formats do not preserve every planner-specific semantic field; JSON is the authoritative editable plan. |
+| Quote handoff | Send the reviewed planning notes through the existing quote flow. Sri Ranga verifies availability, OEM specifications, costs and site requirements before any quote/order. |
+
+Reference images and working state are local during planning, not automatically uploaded to an external AI service. JSON excludes reference-image backgrounds; custom icon pixels can be retained. Download the project and keep confidential floor/RF/security information securely. The report reflects user-provided and applied planning settings. Results are estimates, not verified measurements or security/electrical/building approval.
+
+**Recommended acceptance sequence:** confirm actual requirement → site survey and measured scale → validate hardware/firmware/licensing and physical connectivity → review security zones, ACL and return paths → perform RF and cable certification/survey → validate power, cooling and installation with qualified personnel → approve actual BOM/quotation → test, document and hand over.
+
+## Design principles reviewed
+
+The following public references informed the workflow, not the visual implementation:
+
+- [Ubiquiti — Introducing the next generation of UniFi Design Center](https://blog.ui.com/article/introducing-the-next-generation-of-unifi-design-center): floor-first setup, input from a plan, zone/client context, proposed device placement and review.
+- [NetAlly — AirMapper survey guidance](https://www.netally.com/user-guides/link-live/Content/airmapper-surveys.htm): calibrated floor plans and the distinction between measured Wi-Fi surveys and planning assumptions.
+- [Cisco Meraki — Channel Planning Overview](https://documentation.meraki.com/Wireless/Operate_and_Maintain/User_Guides/Radio_Settings/Channel_Planning_Overview): separate channel planning from the general network configuration and present reviewable channel context.
+
+Sri Ranga's interface retains its original brand and implementation. The above are independent design references, not claims of feature parity or vendor endorsement.
+
+## Maintainer notes
+
+- The UX module changes the presentation of existing live input elements and navigation; FormData names and project schema are unchanged. No database migration, new external API, new infrastructure/service, payment, account, catalogue/image or quotation workflow change is needed.
+- New grouped task navigation keeps keyboard access and existing task IDs, including mobile task selection. Hidden invalid settings are revealed for correction; submitting a separate form warns if other drafts would be discarded.
+- The gateway fix uses the already modeled edge endpoints for routed-port and subinterface attachment, avoiding a device-only false positive. A declared physical attachment to an aggregation member is not treated as a verified routed logical bundle.
+- Prefer further usability and correctness fixes over additional feature development: validate real customer scenarios, review reports with engineers, measure workflow completion time and improve clearly documented uncertainty before expanding the scope.

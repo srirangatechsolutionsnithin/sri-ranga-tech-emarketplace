@@ -478,3 +478,61 @@
 #v-solutions .sp-net-item{display:grid;gap:.55rem;padding:.75rem;background:var(--glass-inner);border:1px solid var(--line);border-radius:var(--r-sm);min-width:0;overflow-wrap:anywhere}
 #v-solutions .sp-net-item .fg{margin:0;min-width:0}
 #v-solutions .sp-opt-custom[hidden]{display:none!important}
+
+/* Guided requirements and contextual engineering workbench. Existing brand
+   tokens, fonts, controls and surface styles; no new scrolling containers. */
+#v-solutions :is(.sp-ux-task-group,.sp-ux-more-tools,.sp-ux-floor-context,.sp-toolbar>.sp-tool-cluster,.sp-eng-task-nav button)[hidden]{display:none!important}
+#v-solutions .sp-ux-details{grid-column:1/-1;min-width:0;border:1px solid var(--line);border-radius:var(--r-md);padding:.85rem 1rem;background:var(--glass-inner);margin:0}
+#v-solutions .sp-ux-details>summary,#v-solutions .sp-ux-more-tools>summary{cursor:pointer;font-weight:600;color:var(--accent-ink);line-height:1.4}
+#v-solutions .sp-ux-details>summary:focus-visible,#v-solutions .sp-ux-more-tools>summary:focus-visible{outline:2px solid var(--focus);outline-offset:4px}
+#v-solutions .sp-ux-details[open]>summary{margin-bottom:.85rem}
+#v-solutions .sp-ux-details .sp-ux-values{font-size:.84rem;line-height:1.55;color:var(--ink-2);margin:0 0 .9rem;overflow-wrap:anywhere}
+#v-solutions .sp-ux-detail-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem 1rem}
+#v-solutions .sp-ux-details>.sp-context{margin:0}
+#v-solutions .sp-field-card{display:flex;flex-direction:column;gap:1rem}
+#v-solutions .sp-field-card[hidden]{display:none!important}
+#v-solutions .sp-field-card>h4,#v-solutions .sp-field-card>p{margin:0}
+#v-solutions .sp-field-card>.sp-fields{align-items:stretch;margin:0}
+#v-solutions .sp-field-card .fg label{display:flex;flex-direction:column;justify-content:flex-end;min-width:0;gap:.4rem}
+#v-solutions .sp-field-card .sp-ux-dimension{padding:.75rem .9rem;border-inline-start:3px solid var(--saffron);background:var(--lum-glass-2);border-radius:var(--r-sm)}
+#v-solutions .sp-ux-task-group{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.45rem;margin:.25rem 0 .65rem;padding:.4rem;border:1px solid var(--line);border-radius:var(--r-md);background:var(--glass-inner)}
+#v-solutions .sp-ux-task-group button{min-width:0;min-height:44px;font:inherit;font-size:.88rem;font-weight:600;white-space:normal;border:1px solid transparent;border-radius:var(--r-sm);background:transparent;color:var(--ink-2);padding:.55rem .65rem;cursor:pointer}
+#v-solutions .sp-ux-task-group button[aria-pressed=true]{background:var(--lum-tint);border-color:var(--lum-edge-hi);color:var(--accent-ink);box-shadow:inset 0 -2px var(--saffron)}
+#v-solutions .sp-ux-task-group button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+#v-solutions .sp-eng-task-nav{grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));margin-bottom:.65rem}
+#v-solutions .sp-ux-task-guide{margin:.65rem 0 1rem;padding:.75rem .9rem;background:var(--lum-glass-2);border-inline-start:3px solid var(--saffron);border-radius:var(--r-sm);color:var(--ink-2);font-size:.88rem;line-height:1.5;overflow-wrap:anywhere}
+#v-solutions .sp-ux-more-tools{border:1px solid var(--line);border-radius:var(--r-md);background:var(--glass-inner);padding:.45rem .65rem;min-width:0}
+#v-solutions .sp-ux-more-tools>summary{min-height:34px;align-content:center;font-size:.83rem;white-space:normal}
+#v-solutions .sp-ux-more-items{display:flex;flex-wrap:wrap;align-items:center;gap:.38rem;margin-top:.45rem}
+#v-solutions .sp-ux-more-items button[hidden]{display:none!important}
+#v-solutions .sp-toolbar{align-items:flex-start;gap:.65rem}
+#v-solutions .sp-ux-floor-context{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem;padding:.65rem .85rem;border-bottom:1px solid var(--line);background:var(--glass-inner)}
+#v-solutions .sp-ux-floor-info{min-width:0;font-size:.84rem;font-weight:600;line-height:1.4;color:var(--ink-2);margin:0}
+#v-solutions .sp-ux-floor-actions{display:flex;align-items:center;gap:.5rem;min-width:0;font-size:.8rem;color:var(--ink-2)}
+#v-solutions .sp-ux-floor-actions select{font:inherit;min-height:44px;max-width:100%;min-width:0;margin:0}
+#v-solutions .sp-advanced-workspace .sp-ux-details .fg{grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));margin:0}
+#v-solutions .sp-advanced-workspace .sp-ux-details{margin:.2rem 0}
+@media(max-width:760px){
+  #v-solutions .sp-ux-task-group{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #v-solutions .sp-ux-floor-context{align-items:stretch;gap:.55rem}
+  #v-solutions .sp-ux-floor-actions{width:100%;justify-content:space-between}
+  #v-solutions .sp-ux-floor-actions select{flex:1}
+}
+@media(max-width:640px){
+  #v-solutions .sp-ux-task-group{display:none!important}
+  #v-solutions .sp-ux-details{padding:.75rem}
+  #v-solutions .sp-ux-detail-fields,#v-solutions .sp-advanced-workspace .sp-ux-details .fg{grid-template-columns:minmax(0,1fr)}
+  #v-solutions .sp-ux-task-guide{font-size:.83rem;padding:.65rem .75rem}
+  #v-solutions .sp-toolbar{gap:.5rem}
+  #v-solutions .sp-ux-more-tools{flex:0 1 auto}
+  #v-solutions .sp-ux-floor-context{padding:.55rem .65rem}
+  #v-solutions .sp-ux-floor-actions>span{max-width:7rem}
+}
+#v-solutions .sp-ux-count-suggestion{display:flex;gap:.75rem;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px solid var(--line);border-radius:var(--r-md);padding:.75rem .85rem;background:var(--glass-inner)}
+#v-solutions .sp-ux-count-suggestion[hidden]{display:none!important}
+#v-solutions .sp-ux-count-suggestion>p{flex:1 1 13rem;margin:0}
+#v-solutions .sp-ux-count-suggestion>.btn{flex:none;white-space:normal;min-height:44px}
+@media(max-width:640px){#v-solutions .sp-ux-count-suggestion>.btn{width:100%}}
+#v-solutions .sp-advanced-workspace .sp-ux-saved-edit{margin:.2rem 0 .5rem}
+#v-solutions .sp-advanced-workspace .sp-ux-saved-edit>form{margin:.5rem 0 1rem}
+#v-solutions .sp-advanced-workspace .sp-ux-saved-edit>.btn{margin-block:.25rem 0}
