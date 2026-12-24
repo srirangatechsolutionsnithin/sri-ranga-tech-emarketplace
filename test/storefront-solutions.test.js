@@ -538,3 +538,53 @@ test('automatic tray capacity reservations are deterministic and do not double-c
  value.coordination.trays[0].links=['wire'];
  const t=M.coordinationAnalysis(p,value).trays[0];assert.equal(t.assigned.length,1);assert.ok(Math.abs(t.area-Math.PI*25*10)<1e-7);
 });
+
+test('parametric fittings derive tangent arcs, distinguish elbows, tees and reducers, and expose project conflicts',()=>{
+ const {p,value}=connectedTrayFixture(),t=value.coordination.trays;
+ t[1].x2=8;t[1].y2=14;
+ const fitting={id:'fit1',label:'90 degree elbow',kind:'Elbow',trays:['g1','g2'],radiusMm:300,lengthMm:150};value.coordination.fittings=[fitting];
+ let review=M.fittingReview(p,value,[]).rows[0];assert.equal(review.valid,true,review.issues.join(';'));assert.ok(Math.abs(review.pairs[0].turn-90)<1e-6);assert.ok(Math.abs(review.pairs[0].tangentM-.3)<1e-6);assert.equal(review.paths[0].length,17);assert.ok(Math.abs(review.paths[0][0].x-7.7)<1e-6);assert.ok(Math.abs(review.paths[0].at(-1).y-10.3)<1e-6);
+ t[1].base=2.4;assert.match(M.fittingReview(p,value,[]).rows[0].issues.join(' '),/same-storey/);t[1].base=2.475;
+ value.coordination.solids=[{id:'block',floor:'g',kind:'HVAC duct',label:'Duct',x:7.8,y:10.15,base:2.4,length:.1,width:.1,height:.2,angle:0,rfLoss:0}];assert.match(M.fittingReview(p,value,[]).rows[0].issues.join(' '),/clearance/);value.coordination.solids=[];
+ t.push({...t[0],id:'g3',label:'g3',x1:8,x2:12});fitting.kind='Tee';fitting.trays.push('g3');review=M.fittingReview(p,value,[]).rows[0];assert.equal(review.valid,true,review.issues.join(';'));assert.equal(review.pairs.length,3);
+ fitting.kind='Reducer';fitting.trays=['g1','g3'];t.at(-1).widthMm=150;assert.equal(M.fittingReview(p,value,[]).rows[0].valid,true);fitting.kind='Coupler';assert.match(M.fittingReview(p,value,[]).rows[0].issues.join(' '),/reducer/);
+ fitting.trays=['g1','missing'];assert.throws(()=>M.buildingSettings(value),/existing tray/);
+});
+
+test('optional fitting policy preserves prior routing and rejects missing or invalid same-floor junctions',()=>{
+ const {p,value}=connectedTrayFixture();assert.ok(M.buildingRoutes(p,value).routes[0].path);
+ value.coordination.requireFittings=true;assert.equal(M.buildingRoutes(p,value).routes[0].path,undefined);
+ value.coordination.fittings=[{id:'fit1',label:'Coupler',kind:'Coupler',trays:['g1','g2'],radiusMm:150,lengthMm:150}];let a=M.buildingRoutes(p,value);assert.ok(a.routes[0].path,a.routes[0].status);assert.deepEqual(Array.from(M.fittingReview(p,value).routes[0].matched),['Coupler']);
+ value.coordination.fittings[0].kind='Elbow';assert.equal(M.buildingRoutes(p,value).routes[0].path,undefined);
+ delete value.coordination.requireFittings;assert.ok(M.buildingRoutes(p,value).routes[0].path);
+});
+
+test('segregation classifies power and shared compartments, enforces data capacity and measured separation when configured',()=>{
+ const {p,value}=connectedTrayFixture(),t=value.coordination.trays;
+ t[0].use='power';t[0].links=['wire'];assert.equal(M.buildingRoutes(p,value).routes[0].path,undefined);assert.match(M.segregationReview(p,value).rows.map(r=>r.detail).join(' '),/power-only/);
+ t[0].use='shared';t[0].links=[];t[0].dataWidthMm=80;t[0].dividerConfirmed=false;assert.equal(M.buildingRoutes(p,value).routes[0].path,undefined);
+ t[0].dividerConfirmed=true;t[0].dataWidthMm=20;assert.equal(M.buildingRoutes(p,value).routes[0].path,undefined);t[0].dataWidthMm=80;assert.ok(M.buildingRoutes(p,value).routes[0].path);
+ assert.equal(M.coordinationAnalysis(p,value).trays[0].capacity,4000);
+ for(const tray of t)tray.use='data';delete t[0].dataWidthMm;delete t[0].dividerConfirmed;
+ t.push({...t[0],id:'power',label:'Power',use:'power',y1:10.2,y2:10.2,links:[]});value.coordination.segregationMm=200;
+ let r=M.segregationReview(p,value);assert.ok(r.rows.some(v=>Math.abs(v.gapMm-100)<1e-6));assert.equal(M.buildingRoutes(p,value).routes[0].path,undefined);
+ value.coordination.segregationMm=50;assert.ok(M.buildingRoutes(p,value).routes[0].path);assert.equal(M.segregationReview(p,value).rows.filter(v=>v.kind==='Separation review').length,0);
+});
+
+test('rack elevation validates referenced markers, U overlaps, depth, power and reserve and round-trips saved projects',()=>{
+ const {p,value}=connectedTrayFixture();value.floors[0].drawing.nodes[0].type='Rack';
+ const rack={id:'rack1',floor:'g',node:'a',label:'Rack A',capacityU:12,depthMm:600,maxKg:50,maxW:500,reserveU:9,items:[{id:'eq1',kind:'Switch',label:'Switch',startU:2,units:2,depthMm:500,kg:10,watts:300},{id:'eq2',kind:'UPS',label:'UPS',startU:3,units:2,depthMm:700,kg:45,watts:300}]};value.coordination.racks=[rack];
+ let r=M.rackReview(rack);assert.equal(r.used,3);assert.equal(r.free,9);assert.equal(r.kg,55);assert.equal(r.watts,600);assert.equal(r.slots[2].length,2);assert.ok(r.items.every(i=>i.issues.some(s=>s.includes('Overlaps'))));assert.match(r.items[1].issues.join(' '),/depth/);assert.equal(r.issues.length,2);
+ rack.items[1].startU=4;assert.match(M.rackReview(rack).issues.join(' '),/reserve/);rack.items[1].startU=12;assert.match(M.rackReview(rack).items[1].issues.join(' '),/capacity/);
+ const all=M.diagrams(p);all.visual.building=value;const round=M.importProject({version:1,mode:p.mode,requirements:p.r,diagrams:all});assert.equal(round.drawings.visual.building.coordination.racks[0].items[1].startU,12);
+ rack.node='b';assert.throws(()=>M.buildingSettings(value),/Rack component/);
+});
+
+test('installation screening uses entered per-cable directional limits, and exports all optional schedules',()=>{
+ const {p,value}=connectedTrayFixture();const wire=value.links[0],pull={kgM:.1,friction:.2,startN:10,limitN:50,sidewallLimit:200};wire.pull=pull;
+ const path=[{x:0,y:0,z:0},{x:10,y:0,z:0},{x:10,y:0,z:2}],paths=[{id:wire.id,from:'A',to:'B',path}];let r=M.pullingReview(p,value,paths)[0];assert.ok(Math.abs(r.forward.peakN-((10+.1*9.80665*.2*10)*Math.exp(.2*Math.PI/2)+.1*9.80665*2))<1e-8);assert.equal(r.forward.bends,1);assert.equal(r.forward.within,false);assert.equal(r.count,10);
+ assert.equal(M.pullingReview(p,value,[{id:wire.id}])[0].status,'Route unresolved');delete wire.pull;assert.match(M.pullingReview(p,value,paths)[0].status,/not entered/);wire.pull=pull;
+ value.coordination.fittings=[{id:'fit1',label:'Coupler',kind:'Coupler',trays:['g1','g2'],radiusMm:150,lengthMm:150}];value.coordination.segregationMm=100;value.floors[0].drawing.nodes[0].type='Rack';value.coordination.racks=[{id:'rack1',floor:'g',node:'a',label:'Rack A',capacityU:12,depthMm:600,maxKg:50,maxW:500,reserveU:4,items:[]}];
+ ctx.TextEncoder=TextEncoder;ctx.atob=atob;vm.runInContext(read('assets/store/solution-export.js'),ctx);const d=M.diagrams(p);d.visual.building=value;const report=ctx.SriRangaPlanExport.report(p,d,'');const headers=Array.from(report.rows.map(r=>r[0]));for(const name of ['Parametric tray fitting schedule','Data and power segregation','Rack elevation & equipment schedule','Installation feasibility screening'])assert.ok(headers.includes(name),name);
+ const copy=M.importProject({version:1,mode:p.mode,requirements:p.r,diagrams:d});assert.equal(copy.drawings.visual.building.links[0].pull.limitN,50);wire.pull.limitN=-1;assert.throws(()=>M.buildingSettings(value),/limitN/);
+});

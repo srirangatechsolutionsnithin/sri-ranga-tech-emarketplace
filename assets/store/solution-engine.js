@@ -843,10 +843,40 @@
     const trays=value.trays.map(o=>{const a=common(o),ceiling=byId.get(o.floor).drawing.engineering.ceilingHeight,x1=num(o,'x1',0,30000),y1=num(o,'y1',0,30000),x2=num(o,'x2',0,30000),y2=num(o,'y2',0,30000),base=num(o,'base',0,ceiling),widthMm=num(o,'widthMm',10,3000),depthMm=num(o,'depthMm',10,1000),fillLimit=num(o,'fillLimit',1,100);
       if(Math.hypot(x2-x1,y2-y1)<.05||base+depthMm/1000>ceiling+1e-7)throw Error('Invalid tray length or vertical extent.');
       if(!Array.isArray(o.links)||o.links.length>24||new Set(o.links).size!==o.links.length||o.links.some(k=>!linkIds.has(k)))throw Error('Tray assignments must reference distinct existing inter-floor links.');
-      return {...a,x1,y1,x2,y2,base,widthMm,depthMm,fillLimit,links:[...o.links]};});
+      const extra={};if(o.use!==undefined){if(!['unclassified','data','power','shared'].includes(o.use))throw Error('Invalid tray service classification.');extra.use=o.use;}
+      if(o.use==='shared'){extra.dataWidthMm=num(o,'dataWidthMm',1,widthMm-1);if(typeof o.dividerConfirmed!=='boolean')throw Error('Confirm or mark the divider unverified.');extra.dividerConfirmed=o.dividerConfirmed;}
+      return {...a,x1,y1,x2,y2,base,widthMm,depthMm,fillLimit,links:[...o.links],...extra};});
     const clearanceMm=value.clearanceMm===undefined?undefined:num(value,'clearanceMm',0,2000);
-    return {solids,trays,...(clearanceMm===undefined?{}:{clearanceMm})};
+    const segregationMm=value.segregationMm===undefined?undefined:num(value,'segregationMm',0,5000);
+    if(value.requireFittings!==undefined&&typeof value.requireFittings!=='boolean')throw Error('Invalid fitting routing policy.');
+    const fittings=value.fittings===undefined?undefined:validatedFittings(value.fittings,trays,ids);
+    const racks=value.racks===undefined?undefined:validatedRacks(value.racks,byId,ids);
+    return {solids,trays,...(clearanceMm===undefined?{}:{clearanceMm}),...(segregationMm===undefined?{}:{segregationMm}),...(fittings===undefined?{}:{fittings}),...(value.requireFittings===true?{requireFittings:true}:{}),...(racks===undefined?{}:{racks})};
   }
+  // Optional fabrication data. Values are manufacturer/project inputs, not
+  // regulatory defaults. The model remains backwards compatible.
+  const fittingKinds=Object.freeze(['Coupler','Elbow','Reducer','Tee']);
+  const rackKinds=Object.freeze(['Switch','Patch panel','Router','Firewall','Server','Storage','UPS','PDU','Cable manager','Blank panel','Other']);
+  function installNumber(o,k,min,max,integer=false){const x=o[k];if(typeof x!=='number'||!Number.isFinite(x)||x<min||x>max||(integer&&!Number.isInteger(x)))throw Error('Invalid installation '+k+'.');return x;}
+  function installId(o,ids){if(!o||!idOK(o.id)||ids.has(o.id)||typeof o.label!=='string'||!o.label.trim()||o.label.length>70)throw Error('Invalid installation record.');ids.add(o.id);}
+  function validatedFittings(value,trays,ids){
+    if(!Array.isArray(value)||value.length>40)throw Error('At most 40 tray fittings are supported.');
+    const keys=new Set();return value.map(o=>{installId(o,ids);if(!fittingKinds.includes(o.kind)||!Array.isArray(o.trays)||o.trays.length!==(o.kind==='Tee'?3:2)||new Set(o.trays).size!==o.trays.length||o.trays.some(id=>!trays.some(t=>t.id===id)))throw Error('Select distinct existing tray sections for the fitting.');
+      const key=[...o.trays].sort().join('|');if(keys.has(key))throw Error('A fitting already uses these tray sections.');keys.add(key);
+      return {id:o.id,label:o.label,kind:o.kind,trays:[...o.trays],radiusMm:installNumber(o,'radiusMm',1,3000),lengthMm:installNumber(o,'lengthMm',1,3000)};});
+  }
+  function validatedRacks(value,byId,ids){
+    if(!Array.isArray(value)||value.length>12)throw Error('At most 12 rack elevations are supported.');
+    const markers=new Set();return value.map(o=>{installId(o,ids);const key=o.floor+'/'+o.node;if(!byId.get(o.floor)?.drawing.nodes.some(n=>n.id===o.node&&n.type==='Rack')||markers.has(key))throw Error('Select a distinct Rack component on a saved floor.');markers.add(key);
+      if(!Array.isArray(o.items)||o.items.length>60)throw Error('At most 60 rack devices are supported per rack.');
+      return {id:o.id,label:o.label,floor:o.floor,node:o.node,capacityU:installNumber(o,'capacityU',1,60,true),depthMm:installNumber(o,'depthMm',50,2000),maxKg:installNumber(o,'maxKg',1,2000),maxW:installNumber(o,'maxW',1,50000),reserveU:installNumber(o,'reserveU',0,60,true),items:o.items.map(i=>{installId(i,ids);if(!rackKinds.includes(i.kind))throw Error('Invalid rack equipment type.');return {id:i.id,label:i.label,kind:i.kind,startU:installNumber(i,'startU',1,60,true),units:installNumber(i,'units',1,60,true),depthMm:installNumber(i,'depthMm',0,2000),kg:installNumber(i,'kg',0,500),watts:installNumber(i,'watts',0,50000)};})};});
+  }
+  function pullSettings(v){if(!v||typeof v!=='object'||Array.isArray(v))throw Error('Invalid pulling inputs.');return {kgM:installNumber(v,'kgM',.001,20),friction:installNumber(v,'friction',0,1),startN:installNumber(v,'startN',0,100000),limitN:installNumber(v,'limitN',1,100000),sidewallLimit:installNumber(v,'sidewallLimit',1,1000000)};}
+  function trayDataWidth(t){return t.use==='power'||t.use==='shared'&&!t.dividerConfirmed?0:t.use==='shared'?t.dataWidthMm:t.widthMm;}
+  function trayDataCapacity(t){return trayDataWidth(t)*t.depthMm;}
+  function powerEnvelope(p,c){return p.type==='service'&&p.discipline==='Electrical containment'||p.type==='tray'&&c.trays.find(t=>t.id===p.id)?.use==='power';}
+  function separationBlocked(t,prisms,c){if(c?.segregationMm===undefined)return false;if(!['data','shared'].includes(t.use))return true;const a=prisms.find(p=>p.id===t.id);return prisms.some(p=>p.floor===a.floor&&p.id!==a.id&&powerEnvelope(p,c)&&(prismOverlap(a,p)||prismDistance(a,p)*1000<c.segregationMm-1e-6));}
+
   function coordinationPrisms(plan,b){
     const f=floorGeometry(plan),byId=new Map(b.floors.map(v=>[v.id,v])),items=[];
     const add=(o,x,y,w,d,z1,z2,angle,type,loss=0)=>{const cs=Math.cos(angle),sn=Math.sin(angle),ex=(Math.abs(cs)*w+Math.abs(sn)*d)/2,ey=(Math.abs(sn)*w+Math.abs(cs)*d)/2;
@@ -908,7 +938,7 @@
     const trays=(b.coordination?.trays||[]).map(o=>{const p=prisms.find(s=>s.id===o.id),automatic=routes.filter(r=>r.path&&r.trayIds?.includes(o.id)).map(r=>r.id),assigned=[...new Set([...o.links,...automatic])].map(id=>{const spec=cableSpec(byLink.get(id)),r=byRoute.get(id);let inside=0;
       if(r?.path)for(let i=1;i<r.path.length;i++){const a=r.path[i-1],c=r.path[i],hit=segmentSolid(a,c,p,0,true);if(hit)inside+=(hit.end-hit.t)*Math.hypot(a.x-c.x,a.y-c.y,a.z-c.z);}
       return {id,...spec,area:Math.PI*spec.diameterMm**2/4*spec.count,inside,unresolved:!r?.path,automatic:automatic.includes(id)};});
-      const area=assigned.reduce((n,l)=>n+l.area,0),capacity=o.widthMm*o.depthMm,fill=100*area/capacity;return {id:o.id,label:o.label,floor:o.floor,assigned,area,capacity,fill,limit:o.fillLimit,over:fill>o.fillLimit+1e-7};});
+      const area=assigned.reduce((n,l)=>n+l.area,0),capacity=trayDataCapacity(o),fill=capacity?100*area/capacity:0;return {id:o.id,label:o.label,floor:o.floor,assigned,area,capacity,fill,limit:o.fillLimit,over:!capacity?area>0:fill>o.fillLimit+1e-7,...(o.use?{use:o.use}:{}),dataEligible:capacity>0};});
     return {solids:prisms.length,findings:findings.slice(0,200),total:findings.length,hard:findings.filter(v=>v.hard).length,clearance:findings.filter(v=>!v.hard).length,clearanceMm,bends,trays};
   }
   function suggestTrayAssignments(plan,value,paths){
@@ -916,7 +946,7 @@
     if(!Array.isArray(routes)||routes.length>100||routes.some(r=>r.path&&(!Array.isArray(r.path)||r.path.length>300||r.path.some(p=>![p.x,p.y,p.z].every(Number.isFinite)))))throw Error('Too much or invalid 3D route geometry to review.');
     const proposals=[],unresolved=[],capacity=new Map(trays.map(t=>[t.id,[...new Set([...t.links,...routes.filter(r=>r.path&&r.trayIds?.includes(t.id)).map(r=>r.id)])].reduce((sum,id)=>{const spec=cableSpec(byLink.get(id));return sum+Math.PI*spec.diameterMm**2/4*spec.count;},0)]));
     for(const l of b.links){const route=routes.find(r=>r.id===l.id),spec=cableSpec(l),area=Math.PI*spec.diameterMm**2/4*spec.count;if(!route?.path){unresolved.push(l.id);continue;}if(l.routeMode==='tray')continue;
-      for(const t of trays){if(t.links.includes(l.id))continue;
+      for(const t of trays){if(t.links.includes(l.id)||!trayDataCapacity(t)||separationBlocked(t,prisms,b.coordination))continue;
         const p=prisms.find(p=>p.id===t.id&&p.type==='tray');let inside=0;
         for(let i=1;i<route.path.length;i++){const a=route.path[i-1],c=route.path[i],length=Math.hypot(a.x-c.x,a.y-c.y,a.z-c.z);if(length<1e-7)continue;
           // Only longitudinal, near-horizontal sections count; a cross-over
@@ -924,7 +954,7 @@
           if(Math.abs(c.z-a.z)>1e-5||Math.abs((c.x-a.x)*p.cs+(c.y-a.y)*p.sn)/length<.995)continue;
           const hit=segmentSolid(a,c,p,0,true);if(hit)inside+=(hit.end-hit.t)*length;}
         if(inside<.1)continue;
-        const old=capacity.get(t.id),fill=100*(old+area)/(t.widthMm*t.depthMm),diameterFits=spec.diameterMm<=Math.min(t.widthMm,t.depthMm),fits=diameterFits&&fill<=t.fillLimit+1e-7;
+        const old=capacity.get(t.id),fill=100*(old+area)/trayDataCapacity(t),diameterFits=spec.diameterMm<=Math.min(trayDataWidth(t),t.depthMm),fits=diameterFits&&fill<=t.fillLimit+1e-7;
         if(fits)capacity.set(t.id,old+area);
         proposals.push({trayId:t.id,tray:t.label,linkId:l.id,link:route.from+' → '+route.to,inside,fill,limit:t.fillLimit,fits,diameterFits,assumed:spec.assumed});
       }}
@@ -952,10 +982,105 @@
     const endpoint=p=>{if(!p||!byId.has(p.floor)||!byId.get(p.floor).drawing.nodes.some(n=>n.id===p.node))throw Error('Unknown building route endpoint.');return {floor:p.floor,node:p.node};},seen=new Set();
     const links=value.links.map(l=>{if(!l||!idOK(l.id)||ids.has(l.id)||!['Cable','Fibre'].includes(l.style))throw Error('Invalid building cable.');const from=endpoint(l.from),to=endpoint(l.to),key=[from.floor+'/'+from.node,to.floor+'/'+to.node].sort().join('|');if(from.floor===to.floor||seen.has(key))throw Error('Select different floors and unique endpoint pairs.');seen.add(key);ids.add(l.id);const extra={};for(const [k,min,max] of [['diameterMm',1,100],['bendMm',1,2000],['count',1,1000]])if(l[k]!==undefined){if(!Number.isFinite(l[k])||l[k]<min||l[k]>max||k==='count'&&!Number.isInteger(l[k]))throw Error('Invalid cable specification.');extra[k]=l[k];}if(l.routeMode!==undefined){if(!['open','tray'].includes(l.routeMode))throw Error('Invalid cable route mode.');extra.routeMode=l.routeMode;}
       if(l.maxLeadM!==undefined){if(!Number.isFinite(l.maxLeadM)||l.maxLeadM<0||l.maxLeadM>30)throw Error('Maximum tray access lead must be between 0 and 30 m.');extra.maxLeadM=l.maxLeadM;}
-      return {id:l.id,from,to,style:l.style,...extra};});
+      if(l.pull!==undefined)extra.pull=pullSettings(l.pull);return {id:l.id,from,to,style:l.style,...extra};});
     const rfReview=value.rfReview;if(rfReview!==undefined&&(!rfReview||!byId.has(rfReview.floor)||!['2.4','5','6'].includes(rfReview.band)||rfReview.method!==undefined&&!['direct','paths'].includes(rfReview.method)))throw Error('Invalid building RF review selection.');
     const coordination=value.coordination===undefined?undefined:coordinationSettings(value.coordination,byId,ids,new Set(links.map(l=>l.id)));
     return {floors,risers,links,...(coordination?{coordination}:{}),...(rfReview?{rfReview:{floor:rfReview.floor,band:rfReview.band,...(rfReview.method?{method:rfReview.method}:{})}}:{})};
+  }
+  // Fittings are parametric same-level junctions, not arbitrary native CAD
+  // solids. Derive tangent centreline arcs from measured tray endpoints.
+  function fittingJunction(tables){
+    if(!tables.length||tables.some(t=>t.floor!==tables[0].floor))return null;
+    const ends=t=>[{x:t.x1,y:t.y1,z:t.base+t.depthMm/2000},{x:t.x2,y:t.y2,z:t.base+t.depthMm/2000}],same=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)<1e-6;
+    const p=ends(tables[0]).find(p=>tables.every(t=>ends(t).some(q=>same(p,q))));if(!p)return null;
+    return {point:{...p,floor:tables[0].floor},arms:tables.map(t=>{const q=ends(t).find(q=>!same(p,q)),length=Math.hypot(q.x-p.x,q.y-p.y);return {id:t.id,length,u:{x:(q.x-p.x)/length,y:(q.y-p.y)/length},width:t.widthMm,depth:t.depthMm};})};
+  }
+  function fittingPair(p,a,b,radius,length){
+    const phi=Math.acos(Math.max(-1,Math.min(1,a.u.x*b.u.x+a.u.y*b.u.y))),turn=Math.PI-phi;
+    if(phi<1e-5)return {turn:180,tangent:Infinity,path:[]};
+    const at=(arm,t)=>({...p,x:p.x+arm.u.x*t,y:p.y+arm.u.y*t});
+    if(turn<1e-5)return {turn:0,tangent:length/2,path:[at(a,length/2),at(b,length/2)]};
+    const t=radius/Math.tan(phi/2),norm=Math.hypot(a.u.x+b.u.x,a.u.y+b.u.y),c={x:p.x+(a.u.x+b.u.x)/norm*radius/Math.sin(phi/2),y:p.y+(a.u.y+b.u.y)/norm*radius/Math.sin(phi/2)};
+    const A=at(a,t),B=at(b,t),start=Math.atan2(A.y-c.y,A.x-c.x),end=Math.atan2(B.y-c.y,B.x-c.x),delta=Math.atan2(Math.sin(end-start),Math.cos(end-start));
+    return {turn:turn*180/Math.PI,tangent:t,path:Array.from({length:17},(_,i)=>({...p,x:c.x+radius*Math.cos(start+delta*i/16),y:c.y+radius*Math.sin(start+delta*i/16)}))};
+  }
+  function fittingReview(plan,value,paths){
+    const b=buildingSettings(value),trays=b.coordination?.trays||[],saved=b.coordination?.fittings||[],f=floorGeometry(plan),floorMap=new Map(b.floors.map(o=>[o.id,o])),solids=buildingSolids(plan,b),rows=[],used=new Map(),pairs=new Map();
+    for(const o of saved){
+      const tables=o.trays.map(id=>trays.find(t=>t.id===id)),j=fittingJunction(tables),row={...o,labels:tables.map(t=>t.label),issues:[],paths:[],pairs:[],valid:false};rows.push(row);
+      if(!j){row.issues.push('Sections do not share a same-storey, same-elevation endpoint.');continue;}
+      const {point,arms}=j;point.z+=floorMap.get(point.floor).elevation;row.point=point;const costs=new Map(),radius=o.radiusMm/1000,length=o.lengthMm/1000;
+      for(let i=0;i<arms.length;i++)for(let k=i+1;k<arms.length;k++){
+        const a=arms[i],c=arms[k],pair=fittingPair(point,a,c,radius,length),key=[a.id,c.id].sort().join('|');row.pairs.push({key,turn:pair.turn,tangentM:pair.tangent});if(!pairs.has(key))pairs.set(key,[]);pairs.get(key).push(row);
+        if(!Number.isFinite(pair.tangent)){row.issues.push('Overlapping / reversed arms do not form a supported junction.');continue;}
+        if(o.kind==='Elbow'&&pair.turn<.01||['Coupler','Reducer'].includes(o.kind)&&pair.turn>=.01)row.issues.push('Tray angle does not match fitting type.');
+        if(o.kind==='Coupler'&&(a.width!==c.width||a.depth!==c.depth))row.issues.push('Use a reducer for unequal straight sections.');
+        if(o.kind==='Reducer'&&a.width===c.width&&a.depth===c.depth)row.issues.push('Reducer requires different cross-sections.');
+        if(pair.turn>=.01&&o.radiusMm<=Math.max(a.width,c.width)/2)row.issues.push('Centreline radius is not greater than half the wider tray.');
+        for(const arm of [a,c])costs.set(arm.id,Math.max(costs.get(arm.id)||0,pair.tangent));
+        const pad=Math.max(a.width,c.width,a.depth,c.depth)/2000+floorMap.get(point.floor).drawing.engineering.clearance;
+        if(pair.path.some(p=>p.x-pad<0||p.y-pad<0||p.x+pad>f.width||p.y+pad>f.depth)||pair.path.slice(1).some((p,i)=>solids.some(s=>segmentSolid(pair.path[i],p,s,pad))))row.issues.push('Fitting swept-centreline clearance requires review.');
+        row.paths.push(pair.path);
+      }
+      if(o.kind==='Tee'&&row.pairs.filter(p=>p.turn<.01).length!==1)row.issues.push('Tee needs one straight through pair and one distinct branch.');
+      for(const arm of arms){const cost=costs.get(arm.id)||0;if(cost>arm.length+1e-7)row.issues.push('Insufficient straight length on '+trays.find(t=>t.id===arm.id).label+'.');if(!used.has(arm.id))used.set(arm.id,[]);used.get(arm.id).push({row,cost,length:arm.length,point});}
+    }
+    for(const records of used.values()){
+      if(records.length<2)continue;
+      if(records.some((r,i)=>records.slice(i+1).some(q=>Math.hypot(r.point.x-q.point.x,r.point.y-q.point.y)<1e-6)))for(const r of records)r.row.issues.push('Multiple fittings occupy the same tray end.');
+      if(records.reduce((n,r)=>n+r.cost,0)>records[0].length+1e-7)for(const r of records)r.row.issues.push('Opposite fittings exceed shared straight tray length.');
+    }
+    for(const row of rows){row.issues=[...new Set(row.issues)];row.valid=!row.issues.length;}
+    const routes=(paths??buildingRoutes(plan,value).routes).filter(r=>r.path&&r.trayIds?.length).map(r=>{
+      const link=b.links.find(l=>l.id===r.id),issues=[],matched=[];for(let i=1;i<r.trayIds.length;i++){
+        const a=trays.find(t=>t.id===r.trayIds[i-1]),c=trays.find(t=>t.id===r.trayIds[i]);if(!a||!c||a.floor!==c.floor)continue;
+        const key=[a.id,c.id].sort().join('|'),opts=pairs.get(key)||[],fitting=opts.find(v=>v.valid);
+        if(!fitting){issues.push(a.label+' → '+c.label+': '+(opts.length?'review modeled fitting':'no modeled fitting'));continue;}
+        matched.push(fitting.label);const pair=fitting.pairs.find(p=>p.key===key);if(pair.turn>.01&&fitting.radiusMm-Math.max(a.widthMm,c.widthMm)/2<cableSpec(link).bendMm)issues.push(fitting.label+': inside-edge radius below cable bend input.');
+      }return {id:r.id,label:r.from+' → '+r.to,matched,issues};
+    });return {rows,routes};
+  }
+  // Explicit segregation policy: data vs measured power envelopes only, not
+  // electrical code compliance or live voltage / electromagnetic analysis.
+  function segregationReview(plan,value,paths){
+    const b=buildingSettings(value),c=b.coordination||{trays:[],solids:[]},prisms=coordinationPrisms(plan,b),routes=paths??buildingRoutes(plan,value).routes,required=c.segregationMm,rows=[];
+    for(const t of c.trays){const ids=[...new Set([...t.links,...routes.filter(r=>r.path&&r.trayIds?.includes(t.id)).map(r=>r.id)])],name=t.label,issues=[];
+      if(!t.use||t.use==='unclassified'){if(required!==undefined||ids.length)issues.push('Tray service classification not verified.');}
+      if(t.use==='power'&&ids.length)issues.push('Data cables assigned to a power-only tray.');
+      if(t.use==='shared'&&!t.dividerConfirmed)issues.push('Shared containment divider is not confirmed; data routing excluded.');
+      if(t.use==='shared'&&t.dividerConfirmed)issues.push('Confirm installed divider specification, power loading and project separation; only data compartment capacity is modeled.');
+      if(issues.length)rows.push({label:name,detail:issues.join(' '),kind:'Classification / compartment'});
+    }
+    const power=prisms.filter(p=>powerEnvelope(p,c));
+    if(required!==undefined)for(const t of c.trays.filter(t=>t.use==='data'||t.use==='shared')){
+      const a=prisms.find(p=>p.id===t.id);for(const p of power){if(p.floor!==a.floor||p.id===a.id)continue;const gap=prismDistance(a,p)*1000;if(gap<required-1e-6||prismOverlap(a,p))rows.push({label:t.label+' / '+p.label,detail:gap.toFixed(1)+' mm geometric separation; '+required+' mm entered minimum.',kind:'Separation review',gapMm:gap,requiredMm:required});}
+    }
+    return {configured:required!==undefined,requiredMm:required,rows:rows.slice(0,200),total:rows.length};
+  }
+  function rackReview(rack){
+    const slots=Array.from({length:rack.capacityU},()=>[]),issues=[],items=rack.items.map(i=>({...i,endU:i.startU+i.units-1,issues:[]}));
+    for(const i of items){if(i.endU>rack.capacityU)i.issues.push('Exceeds rack U capacity.');if(i.depthMm>rack.depthMm)i.issues.push('Exceeds usable rack depth.');if(!i.depthMm||!i.kg)i.issues.push('Depth or mass not verified.');if(!i.watts&&['Switch','Router','Firewall','Server','Storage','UPS'].includes(i.kind))i.issues.push('Active equipment power not verified.');for(let u=i.startU;u<=Math.min(i.endU,rack.capacityU);u++)slots[u-1].push(i.id);}
+    const overlaps=new Set(slots.filter(s=>s.length>1).flat());for(const i of items)if(overlaps.has(i.id))i.issues.push('Overlaps another equipment position.');
+    const used=slots.filter(s=>s.length).length,free=rack.capacityU-used,kg=items.reduce((n,i)=>n+i.kg,0),watts=items.reduce((n,i)=>n+i.watts,0);
+    if(free<rack.reserveU)issues.push('Free U below entered reserve.');if(kg>rack.maxKg)issues.push('Equipment mass above entered rack load.');if(watts>rack.maxW)issues.push('Entered equipment power above rack budget.');
+    return {items,slots,used,free,kg,watts,issues};
+  }
+  // Indicative single-cable / pull direction screening. The capstan factor is
+  // applied after each straight segment; no reel, pulling grip or bundle model.
+  function pullingReview(plan,value,paths){
+    const b=buildingSettings(value),routes=paths??buildingRoutes(plan,value).routes;
+    const direction=(path,v,radius)=>{
+      const pts=path.filter((p,i)=>!i||Math.hypot(p.x-path[i-1].x,p.y-path[i-1].y,p.z-path[i-1].z)>1e-7);
+      let force=v.startN,peak=force,sidewall=0;const bends=[];
+      for(let i=1;i<pts.length;i++){const a=pts[i-1],p=pts[i],h=Math.hypot(p.x-a.x,p.y-a.y),dz=p.z-a.z;force+=v.kgM*9.80665*(v.friction*h+Math.max(0,dz));peak=Math.max(peak,force);
+        if(i===pts.length-1)continue;const q=pts[i+1],u=[p.x-a.x,p.y-a.y,p.z-a.z],w=[q.x-p.x,q.y-p.y,q.z-p.z],turn=Math.acos(Math.max(-1,Math.min(1,u.reduce((n,x,j)=>n+x*w[j],0)/(Math.hypot(...u)*Math.hypot(...w)))));if(turn<1e-6)continue;
+        force=Math.min(1e12,force*Math.exp(v.friction*turn));peak=Math.max(peak,force);sidewall=Math.max(sidewall,force/(radius/1000));bends.push(turn*180/Math.PI);
+      }return {peakN:peak,sidewallNPerM:sidewall,bends:bends.length,within:peak<=v.limitN&&sidewall<=v.sidewallLimit};
+    };
+    return b.links.map(l=>{const r=routes.find(r=>r.id===l.id),label=r?.from?r.from+' → '+r.to:l.id;if(!l.pull||!r?.path)return {id:l.id,label,status:!l.pull?'Manufacturer pulling inputs not entered':'Route unresolved'};
+      const radius=cableSpec(l).bendMm,forward=direction(r.path,l.pull,radius),reverse=direction([...r.path].reverse(),l.pull,radius);
+      return {id:l.id,label,status:'Indicative single-cable screening',forward,reverse,limitN:l.pull.limitN,sidewallLimit:l.pull.sidewallLimit,radiusMm:radius,count:cableSpec(l).count};
+    });
   }
   function captureStorey(drawing){
     if(!drawing.scaled)throw Error('Enable floor scale first.');
@@ -974,6 +1099,8 @@
     const results=new Map(),links=b.links.filter(l=>l.routeMode==='tray');if(!links.length)return results;
     const f=floorGeometry(plan),floors=new Map(b.floors.map(v=>[v.id,v])),trays=b.coordination?.trays||[],prisms=coordinationPrisms(plan,b),solids=buildingSolids(plan,b),specs=new Map(b.links.map(l=>[l.id,cableSpec(l)]));
     const area=id=>{const q=specs.get(id);return Math.PI*q.diameterMm**2/4*q.count;};
+    const fittingPolicy=b.coordination?.requireFittings?fittingReview(plan,b,[]).rows.filter(r=>r.valid):null;
+    const fittingOK=(parts,spec)=>!fittingPolicy||parts.every((e,i)=>{const prev=parts[i-1];if(e.kind!=='tray'||prev?.kind!=='tray')return true;const key=[e.id,prev.id].sort().join('|'),a=trays.find(t=>t.id===e.id),c=trays.find(t=>t.id===prev.id);return fittingPolicy.some(f=>f.pairs.some(p=>p.key===key&&(p.turn<.01||f.radiusMm-Math.max(a.widthMm,c.widthMm)/2>=spec.bendMm)));});
     const reserved=new Map(trays.map(t=>[t.id,new Set(t.links)])),distance3=(a,c)=>Math.hypot(c.x-a.x,c.y-a.y,c.z-a.z),same=(a,c)=>a.floor===c.floor&&distance3(a,c)<1e-6;
     const compact=path=>path.filter((p,i)=>!i||distance3(p,path[i-1])>1e-7),length=path=>path.slice(1).reduce((n,p,i)=>n+distance3(p,path[i]),0);
     function simplify(points){const out=[];for(const p of compact(points)){out.push(p);while(out.length>=3){const [a,c,d]=out.slice(-3);if(a.floor!==c.floor||c.floor!==d.floor)break;const u=[c.x-a.x,c.y-a.y,c.z-a.z],v=[d.x-c.x,d.y-c.y,d.z-c.z];if(u.reduce((n,x,i)=>n+x*v[i],0)/(distance3(a,c)*distance3(c,d))<1-1e-9)break;out.splice(out.length-2,1);}}return out;}
@@ -997,12 +1124,12 @@
       const edge=(a,c,path,kind,id)=>{if(a===c)return;const p=compact(path),cost=length(p),key=edgeSeq.n++;adj[a].push({to:c,path:p,cost,kind,id,key});adj[c].push({to:a,path:[...p].reverse(),cost,kind,id,key});};
       for(const t of trays){
         const ids=reserved.get(t.id),used=[...ids].reduce((n,id)=>n+area(id),0)+(ids.has(l.id)?0:area(l.id));
-        if(spec.diameterMm>Math.min(t.widthMm,t.depthMm)||used>t.widthMm*t.depthMm*t.fillLimit/100+1e-7||!envelopeClear(t))continue;
+        if(spec.diameterMm>Math.min(trayDataWidth(t),t.depthMm)||used>trayDataCapacity(t)*t.fillLimit/100+1e-7||!envelopeClear(t)||separationBlocked(t,prisms,b.coordination))continue;
         const floor=floors.get(t.floor),z=floor.elevation+t.base+t.depthMm/2000,a=point(t.floor,t.x1,t.y1,z),c=point(t.floor,t.x2,t.y2,z);
         if(!clear([a,c],spec))continue;
         const u=node(a),v=node(c);edge(u,v,[a,c],'tray',t.id);trayEdges.push(t.id);
       }
-      if(!trayEdges.length){results.set(l.id,{...base,status:'No eligible tray section (capacity, dimensions or solid interference)'});continue;}
+      if(!trayEdges.length){results.set(l.id,{...base,status:'No eligible tray section (capacity, dimensions, segregation or solid interference)'});continue;}
       const count=vertices.length;
       for(const r of b.risers){
         const A=floors.get(r.from),B=floors.get(r.to),low=A.elevation<B.elevation?A:B,high=low===A?B:A,
@@ -1032,12 +1159,12 @@
           for(const e of adj[u])if(e.key!==excluded&&queue.has(e.to)&&d+e.cost<(best.get(e.to)??Infinity)-1e-9){best.set(e.to,d+e.cost);prev.set(e.to,{u,e});}}
         if(!best.has(finish))return null;const parts=[];for(let k=finish;k!==start;){const p=prev.get(k);if(!p)return null;parts.unshift(p.e);k=p.u;}
         const path=simplify(parts.flatMap(p=>p.path)),ids=[...new Set(parts.filter(p=>p.kind==='tray').map(p=>p.id))];
-        return {parts,path,ids,cost:best.get(finish),feasible:ids.length>0&&path.length<=300&&bendReview(path,spec.bendMm).feasible};
+        return {parts,path,ids,cost:best.get(finish),feasible:ids.length>0&&path.length<=300&&bendReview(path,spec.bendMm).feasible&&fittingOK(parts,spec)};
       }
       const first=shortest(),candidates=first?[first]:[];
       if(first&&!first.feasible)for(const e of first.parts.slice(0,16)){const alternate=shortest(e.key);if(alternate)candidates.push(alternate);}
       const route=candidates.filter(c=>c.feasible).sort((a,c)=>a.cost-c.cost)[0];
-      if(!route){results.set(l.id,{...base,status:first?'Bounded candidates have no tray traversal or feasible bend allowance':'No connected tray route through approved risers within access lead limit'});continue;}
+      if(!route){results.set(l.id,{...base,status:first?'Bounded candidates have no permitted tray traversal, fitting or feasible bend allowance':'No connected tray route through approved risers within access lead limit'});continue;}
       for(const id of route.ids)reserved.get(id).add(l.id);
       const path=route.path,horizontal=path.slice(1).reduce((n,p,i)=>n+Math.hypot(p.x-path[i].x,p.y-path[i].y),0),vertical=path.slice(1).reduce((n,p,i)=>n+Math.abs(p.z-path[i].z),0);
       const a=fromFloor.drawing.engineering,c=toFloor.drawing.engineering,allowance=(horizontal+vertical+Math.max(a.riseDrop,c.riseDrop))*(1+Math.max(a.slack,c.slack)/100);
@@ -1315,5 +1442,5 @@
     // Private blueprints are omitted. Custom icons are bounded raw RGBA pixels, never URLs or executable image markup.
     return {plan,drawings,notes};
   }
-  root.SriRangaPlanner=Object.freeze({modes,fields,groups,groupMap,defaults,normalize,calculate,diagrams,validateDiagrams,importProject,nodeTypes,shapeTypes,linkStyles,portIds,linkKey,diagramNames,disclaimer,floorGeometry,insideFloor,roomSize,measuredRoom,blueprintGeometry,roomOverlaps,iconSide,iconLimit,validIconPixels,engineeringSettings,engineeringAnalysis,detectWallCandidates,recognizeLayout,parseDxf,parseIfc,placeBuildingIfc,placeDxf,cadUnits,shapeLimit,officeProgram,officeLayout,layoutSummary,roomUses,furnitureKinds,suggestChannels,suggestApPlacement,linkedGeometry,parseOcrTsv,semanticOcr,buildingLimits,buildingSettings,captureStorey,buildingRoutes,bimMaterials,bimProps,hostedOpenings,reconcileBim,bimRoomSchedule,segmentSolid,buildingSolids,buildingRf,buildingClashes,serviceKinds,coordinationPrisms,coordinationAnalysis,prismDistance,suggestTrayAssignments,prismOverlap,cableSpec,bendReview,rfPathStudy});
+  root.SriRangaPlanner=Object.freeze({modes,fields,groups,groupMap,defaults,normalize,calculate,diagrams,validateDiagrams,importProject,nodeTypes,shapeTypes,linkStyles,portIds,linkKey,diagramNames,disclaimer,floorGeometry,insideFloor,roomSize,measuredRoom,blueprintGeometry,roomOverlaps,iconSide,iconLimit,validIconPixels,engineeringSettings,engineeringAnalysis,detectWallCandidates,recognizeLayout,parseDxf,parseIfc,placeBuildingIfc,placeDxf,cadUnits,shapeLimit,officeProgram,officeLayout,layoutSummary,roomUses,furnitureKinds,suggestChannels,suggestApPlacement,linkedGeometry,parseOcrTsv,semanticOcr,buildingLimits,buildingSettings,captureStorey,buildingRoutes,bimMaterials,bimProps,hostedOpenings,reconcileBim,bimRoomSchedule,segmentSolid,buildingSolids,buildingRf,buildingClashes,serviceKinds,coordinationPrisms,coordinationAnalysis,prismDistance,suggestTrayAssignments,prismOverlap,cableSpec,bendReview,rfPathStudy,fittingKinds,rackKinds,fittingReview,segregationReview,rackReview,pullingReview});
 })(globalThis);

@@ -270,3 +270,30 @@ test('connected tray mode is optional, supports engineering history and previews
   assert.deepEqual(JSON.parse(JSON.stringify(plan.bom)),JSON.parse(JSON.stringify(a.w.SriRangaPlanner.calculate(plan.mode,plan.r).bom)));
  }finally{a.dom.window.close();}
 });
+
+test('installation workbench edits fittings, segregation, rack positions and pulling inputs with undo, review and editable project export',()=>{
+ const a=workspace('growing');const {$,click,submit,set,w}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-engineering-workspace');click('[data-sp-side=building]');
+  set('#sp-building-floor [name=label]','Ground');submit('#sp-building-floor');set('#sp-building-floor [name=label]','First');set('#sp-building-floor [name=elevation]','3.5');submit('#sp-building-floor');
+  const ends=[...$('#sp-building-link [name=from]').options].filter(o=>o.value),start=ends[0].value,finish=ends.find(o=>o.value.split('/')[0]!==start.split('/')[0]).value;
+  set('#sp-building-link [name=from]',start);set('#sp-building-link [name=to]',finish);submit('#sp-building-link');
+  click('[data-sp-side=coordination]');click('#sp-eng-tab-trays');
+  set('#sp-coord-tray [name=label]','Data A');set('#sp-coord-tray [name=x1]','2');set('#sp-coord-tray [name=x2]','4');set('#sp-coord-tray [name=y1]','2');set('#sp-coord-tray [name=y2]','2');set('#sp-coord-tray [name=use]','shared');assert.equal($('#sp-tray-divider-fields').hidden,false);set('#sp-coord-tray [name=dataWidthMm]','150');click('#sp-coord-tray [name=dividerConfirmed]');submit('#sp-coord-tray');
+  set('#sp-coord-tray-select','');set('#sp-coord-tray [name=label]','Data B');set('#sp-coord-tray [name=x1]','4');set('#sp-coord-tray [name=x2]','6');set('#sp-coord-tray [name=y1]','2');set('#sp-coord-tray [name=y2]','2');set('#sp-coord-tray [name=use]','data');submit('#sp-coord-tray');
+  click('#sp-eng-tab-fittings');const trays=[...$('#sp-fitting-form [name=a]').options].filter(o=>o.value);assert.equal(trays.length,2);
+  set('#sp-fitting-form [name=label]','Coupler A');set('#sp-fitting-form [name=kind]','Coupler');set('#sp-fitting-form [name=a]',trays[0].value);set('#sp-fitting-form [name=b]',trays[1].value);submit('#sp-fitting-form');
+  assert.ok($('#sp-fitting-canvas'));click('#sp-fitting-review');assert.match($('#sp-fitting-results').textContent,/1\/1 modeled fittings/);
+  click('#sp-fitting-policy [name=requireFittings]');submit('#sp-fitting-policy');click('#sp-eng-undo');assert.equal($('#sp-fitting-policy [name=requireFittings]').checked,false);click('#sp-eng-redo');assert.equal($('#sp-fitting-policy [name=requireFittings]').checked,true);
+  set('#sp-mobile-eng-task','segregation');set('#sp-segregation-form [name=segregationMm]','120');submit('#sp-segregation-form');click('#sp-segregation-review');assert.match($('#sp-segregation-results').textContent,/120 mm/);
+  click('#sp-eng-tab-racks');const marker=[...$('#sp-rack-form [name=marker]').options].find(o=>o.value);assert.ok(marker);
+  set('#sp-rack-form [name=label]','Rack 1');set('#sp-rack-form [name=marker]',marker.value);submit('#sp-rack-form');assert.ok($('#sp-rack-canvas'));
+  set('#sp-rack-item-form [name=label]','Switch 1');set('#sp-rack-item-form [name=kg]','4');set('#sp-rack-item-form [name=watts]','50');set('#sp-rack-item-form [name=depthMm]','350');submit('#sp-rack-item-form');assert.match($('#sp-rack-results').textContent,/1\/24 U occupied/);
+  click('#sp-eng-undo');assert.match($('#sp-rack-results').textContent,/0\/24 U occupied/);click('#sp-eng-redo');assert.match($('#sp-rack-results').textContent,/1\/24 U occupied/);
+  click('#sp-eng-tab-pulling');for(const [k,v] of Object.entries({kgM:.1,friction:.2,startN:10,limitN:50,sidewallLimit:200}))set('#sp-pull-form [name='+k+']',String(v));submit('#sp-pull-form');click('#sp-pull-review');assert.match($('#sp-pull-results').textContent,/Route unresolved/);
+  click('#sp-to-export');click('#sp-json');const {plan,drawings}=a.downloads[0],b=drawings.visual.building;assert.equal(b.coordination.fittings[0].label,'Coupler A');assert.equal(b.coordination.requireFittings,true);assert.equal(b.coordination.segregationMm,120);assert.equal(b.coordination.racks[0].items[0].watts,50);assert.equal(b.links[0].pull.limitN,50);
+  assert.equal(w.SriRangaPlanner.importProject({version:1,mode:plan.mode,requirements:plan.r,diagrams:drawings}).drawings.visual.building.coordination.racks[0].label,'Rack 1');
+  assert.deepEqual(JSON.parse(JSON.stringify(plan.bom)),JSON.parse(JSON.stringify(w.SriRangaPlanner.calculate(plan.mode,plan.r).bom)));
+  click('#sp-back-design');click('[data-sp-view=visual]');click('#sp-engineering-workspace');click('[data-sp-side=coordination]');click('#sp-eng-tab-trays');set('#sp-coord-tray-select',trays[0].value);click('#sp-coord-tray-remove');click('#sp-eng-tab-fittings');assert.equal($('#sp-fitting-form'),null);click('#sp-eng-undo');assert.ok($('#sp-fitting-form'));
+ }finally{a.dom.window.close();}
+});
