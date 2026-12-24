@@ -7,6 +7,7 @@ import { NAME, magic, sha } from '../scripts/product-images.js';
 import { processFingerprint } from './config.js';
 import { atomicWrite, ensureDir, exists, freeBytes, log, readJson, safeJoin, sha256File } from './fsutil.js';
 import { isExtra, loadCatalogue } from './catalogue.js';
+import { autoMirror } from './mirror.js';
 import { acquireLock, isApproved, loadApprovals, loadLedger, recordJob, saveApprovals, saveLedger } from './state.js';
 
 const run = promisify(execFile);
@@ -168,8 +169,9 @@ export async function publish(cfg, { dryRun = false, source = cfg.originalsDir }
     atomicWrite(path.join(cfg.publishedDir, 'releases', `${id}.json`), text);
     atomicWrite(path.join(cfg.publishedDir, 'manifest.json'), text);              // the only moment customers can see the new release
     ledger.current_release = id; recordJob(cfg, ledger, { type: 'publish', ...summary });
-    return summary;
   } finally { release(); }
+  const mirror = await autoMirror(cfg);                                             // optional Cloud Storage copy; never fails the publish
+  return mirror ? { ...summary, mirror } : summary;
 }
 
 // Every manifest reference must resolve to real bytes whose checksum prefix matches (files not in files/ must be in the bundled folder).
@@ -193,7 +195,8 @@ export async function rollback(cfg, releaseId) {
   const release = acquireLock(cfg, 'publish');
   try { atomicWrite(path.join(cfg.publishedDir, 'manifest.json'), fs.readFileSync(f)); const l = loadLedger(cfg); l.current_release = releaseId; recordJob(cfg, l, { type: 'rollback', release: releaseId }); }
   finally { release(); }
-  return { release: releaseId, skus: Object.keys(m.i).length };
+  const mirror = await autoMirror(cfg);
+  return { release: releaseId, skus: Object.keys(m.i).length, ...(mirror ? { mirror } : {}) };
 }
 
 // Lists (and, only with apply=true, removes) published files that no retained release references and that are older than the retention period.

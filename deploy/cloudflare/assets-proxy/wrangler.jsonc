@@ -1,0 +1,11 @@
+{
+  // Deploy with the Cloudflare dashboard (Workers & Pages > Create > Worker > paste worker.js) or `npx wrangler deploy` from this folder.
+  // The custom domain below creates the DNS record for assets.sri-ranga.com for you; no manual DNS entry is needed.
+  "name": "sri-ranga-assets-proxy",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "assets.sri-ranga.com", "custom_domain": true }],
+  "vars": { "BUCKET": "sri-ranga-tech-solutions-assets", "PREFIX": "product-images/" }
+}
