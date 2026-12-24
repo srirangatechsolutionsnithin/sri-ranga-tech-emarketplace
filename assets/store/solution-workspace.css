@@ -473,3 +473,8 @@
 #v-solutions .sp-net-body{display:grid;gap:.8rem;min-width:0}
 #v-solutions .sp-net-body>.btn{justify-self:start}
 @media(max-width:640px){#v-solutions .sp-net-body>.btn{width:100%;justify-self:stretch}}
+/* Advanced network engineering follows existing card and form spacing. */
+#v-solutions .sp-advanced-network-list{display:grid;gap:.65rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));min-width:0}
+#v-solutions .sp-net-item{display:grid;gap:.55rem;padding:.75rem;background:var(--glass-inner);border:1px solid var(--line);border-radius:var(--r-sm);min-width:0;overflow-wrap:anywhere}
+#v-solutions .sp-net-item .fg{margin:0;min-width:0}
+#v-solutions .sp-opt-custom[hidden]{display:none!important}

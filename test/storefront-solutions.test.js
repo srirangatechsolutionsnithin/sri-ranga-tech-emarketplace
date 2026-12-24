@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
-const ctx=vm.createContext({});vm.runInContext(read('assets/store/solution-engine.js'),ctx);vm.runInContext(read('assets/store/solution-network.js'),ctx);
+const ctx=vm.createContext({});vm.runInContext(read('assets/store/solution-engine.js'),ctx);vm.runInContext(read('assets/store/solution-network.js'),ctx);vm.runInContext(read('assets/store/solution-advanced-network.js'),ctx);
 const M=ctx.SriRangaPlanner;
 const modes=['network','wireless','server','cctv','firewall','small','growing','enterprise'];
 test('all eight menu selections are distinct deep links and route to the solutions workspace',()=>{
@@ -56,7 +56,7 @@ test('editable project roundtrip validates mode, text, node positions, IDs and e
 });
 
 test('document encoder creates A4 PDF object graph and an editable Word OpenXML ZIP',()=>{
- const c=vm.createContext({TextEncoder,atob});vm.runInContext(read('assets/store/solution-engine.js'),c);vm.runInContext(read('assets/store/solution-network.js'),c);vm.runInContext(read('assets/store/solution-export.js'),c);
+ const c=vm.createContext({TextEncoder,atob});vm.runInContext(read('assets/store/solution-engine.js'),c);vm.runInContext(read('assets/store/solution-network.js'),c);vm.runInContext(read('assets/store/solution-advanced-network.js'),c);vm.runInContext(read('assets/store/solution-export.js'),c);
  const E=c.SriRangaPlanExport,P=c.SriRangaPlanner.calculate('small',c.SriRangaPlanner.defaults('small')),D=c.SriRangaPlanner.diagrams(P);
  const p=Buffer.from(E.pdfBytes([{width:1190,height:1684,data:new Uint8Array([255,216,255,217])}])).toString('latin1');
  assert.match(p,/^%PDF-1\.4/);assert.match(p,/MediaBox \[0 0 595\.28 841\.89\]/);assert.match(p,/\/Count 1/);assert.match(p,/startxref\n\d+\n%%EOF/);
@@ -107,7 +107,7 @@ test('floor zones, new icon types and drawing/connection metadata survive a vali
 });
 
 test('renderer uses icons and draws the dot grid only in the editor, not exports',()=>{
- const c=vm.createContext({TextEncoder,atob});vm.runInContext(read('assets/store/solution-engine.js'),c);vm.runInContext(read('assets/store/solution-network.js'),c);vm.runInContext(read('assets/store/solution-export.js'),c);
+ const c=vm.createContext({TextEncoder,atob});vm.runInContext(read('assets/store/solution-engine.js'),c);vm.runInContext(read('assets/store/solution-network.js'),c);vm.runInContext(read('assets/store/solution-advanced-network.js'),c);vm.runInContext(read('assets/store/solution-export.js'),c);
  const E=c.SriRangaPlanExport,P=c.SriRangaPlanner.calculate('small',c.SriRangaPlanner.defaults('small')),D=c.SriRangaPlanner.diagrams(P);
  let dots=0,icons=0;
  const ctx=new Proxy({arc(x,y,r){if(r===1)dots++;},scale(){icons++;},measureText(s){return {width:s.length*6}}},{get(o,k){return k in o?o[k]:()=>{};}});
@@ -149,7 +149,7 @@ test('custom artwork is bounded inert RGBA data with validated references and no
 });
 
 test('eight perimeter anchors stay attached after moving nodes and roundtrip in project v1',()=>{
- const c=vm.createContext({TextEncoder,atob});vm.runInContext(read('assets/store/solution-engine.js'),c);vm.runInContext(read('assets/store/solution-network.js'),c);vm.runInContext(read('assets/store/solution-export.js'),c);
+ const c=vm.createContext({TextEncoder,atob});vm.runInContext(read('assets/store/solution-engine.js'),c);vm.runInContext(read('assets/store/solution-network.js'),c);vm.runInContext(read('assets/store/solution-advanced-network.js'),c);vm.runInContext(read('assets/store/solution-export.js'),c);
  const P=c.SriRangaPlanner,E=c.SriRangaPlanExport,p=P.calculate('growing',P.defaults('growing')),d=P.diagrams(p),a=d.logical.nodes.find(n=>n.id==='wan'),b=d.logical.nodes.find(n=>n.id==='fw'),edge=d.logical.links[0];
  assert.equal(P.portIds.length,8);assert.equal(new Set(P.portIds.map(id=>{const pt=E.nodePort('logical',a,id);return pt.x+':'+pt.y;})).size,8);
  edge.fromPort='ne';edge.toPort='sw';const route=E.edgeRoute('logical',a,b,edge);assert.equal(route[0].x,E.nodePort('logical',a,'ne').x);assert.equal(route.at(-1).y,E.nodePort('logical',b,'sw').y);
@@ -219,7 +219,7 @@ test('raster stroke candidates require explicit review; transparent pixels and b
  assert.throws(()=>M.detectWallCandidates(pixels,641,80));
 });
 test('CAD draft DXF metre units and line entities; reports distinguish estimate and unresolved links',()=>{
- const c=vm.createContext({TextEncoder,atob});vm.runInContext(read('assets/store/solution-engine.js'),c);vm.runInContext(read('assets/store/solution-network.js'),c);vm.runInContext(read('assets/store/solution-export.js'),c);const E=c.SriRangaPlanExport;
+ const c=vm.createContext({TextEncoder,atob});vm.runInContext(read('assets/store/solution-engine.js'),c);vm.runInContext(read('assets/store/solution-network.js'),c);vm.runInContext(read('assets/store/solution-advanced-network.js'),c);vm.runInContext(read('assets/store/solution-export.js'),c);const E=c.SriRangaPlanExport;
  const {p,d,mark}=engineeringFixture();const drawings=M.diagrams(p);drawings.visual=d;
  const file=E.dxf(p,d);assert.match(file,/\$INSUNITS\r\n70\r\n6/);assert.match(file,/DRAFT_FLOOR/);assert.match(file,/DRAFT_CABLE/);assert.match(file,/\r\nEOF\r\n$/);assert.ok(!file.includes('blueprint'));
  assert.throws(()=>E.dxf(p,{...d,scaled:false}));
@@ -309,7 +309,7 @@ test('semantic raster candidates recognise rectangular enclosed space without na
  data.fill(255);assert.equal(M.recognizeLayout(data,w,h).length,0);assert.throws(()=>M.recognizeLayout(data,641,h));
 });
 test('IFC4 coordination exports and imports editable rectangular elements with metre units, explicit single-storey and malformed data rejection',()=>{
- const ctx=vm.createContext({TextEncoder,atob});vm.runInContext(read('assets/store/solution-engine.js'),ctx);vm.runInContext(read('assets/store/solution-network.js'),ctx);vm.runInContext(read('assets/store/solution-export.js'),ctx);const E=ctx.SriRangaPlanExport;
+ const ctx=vm.createContext({TextEncoder,atob});vm.runInContext(read('assets/store/solution-engine.js'),ctx);vm.runInContext(read('assets/store/solution-network.js'),ctx);vm.runInContext(read('assets/store/solution-advanced-network.js'),ctx);vm.runInContext(read('assets/store/solution-export.js'),ctx);const E=ctx.SriRangaPlanExport;
  const {p,d,mark}=engineeringFixture({route3d:true});d.shapes.push({...mark('wall','Wall',5,2,10,2),height:2,wallThickness:.2}, {...mark('room','Room',2,3,7,7),height:3});
  const file=E.ifc(p,d);assert.match(file,/FILE_SCHEMA\(\('IFC4'\)\)/);assert.match(file,/IFCCABLESEGMENT/);
  const parsed=M.parseIfc(file);assert.equal(parsed.units,'6');assert.equal(parsed.parts.length,2);assert.equal(parsed.parts.find(v=>v.kind==='Wall').height,2);assert.ok(parsed.skipped.some(v=>v.type==='IFCCABLESEGMENT'));
@@ -741,4 +741,54 @@ test('private IPv4 VLSM avoids existing ranges, reserves gateway and static addr
  ctx.TextEncoder=TextEncoder;ctx.atob=atob;vm.runInContext(read('assets/store/solution-export.js'),ctx);const report=ctx.SriRangaPlanExport.report(p,d,'');
  for(const title of ['Uplink capacity screening','Link aggregation screening','VLAN and IPv4 address plan'])assert.ok(report.rows.some(row=>row[0]===title),title);
  const doc=Buffer.from(ctx.SriRangaPlanExport.docx(report,[],''));assert.ok(doc.includes('10.20.0.64/26'));
+});
+
+function advancedNetworkFixture(){
+ const {p,value}=rackSystemsFixture(),s=value.systems,rack=value.coordination.racks[0],N=ctx.SriRangaNetworkPlanner,A=ctx.SriRangaAdvancedNetwork;
+ for(const [id,u] of [['sw2',7],['sw3',8]])rack.items.push({...rack.items[0],id,label:id,startU:u});
+ const base={...s.profiles[0],poePorts:0,portW:0,budgetW:0,demandW:0,inputPort:0};for(const [id,target] of [['s2','sw2'],['s3','sw3']])s.profiles.push({...base,id,target:'rack/rack1/'+target});
+ const link=(id,a,ap,b,bp)=>({id,label:id,from:{profile:a,port:ap},to:{profile:b,port:bp},lengthM:100});
+ s.connections=[link('a','ps','F1','s2','F1'),link('b','s2','F2','s3','F1'),link('c','s3','F2','ps','F2')];
+ const ts=M.systemTargets(value),plan=N.blank();plan.vlans=N.suggest('10.30.0.0/24',[{vid:10,label:'Staff',hosts:20},{vid:20,label:'Guest',hosts:20},{vid:99,label:'Transit',hosts:1}],[],[],0,2);
+ // Dedicated transit /28: no DHCP; address planning retains its gateway.
+ const vr=plan.vlans.find(v=>v.vid===99);vr.dhcpStart='';vr.dhcpEnd='';
+ for(const c of s.connections)for(const e of [c.from,c.to])plan.bindings.push({...e,mode:'trunk',vlans:[10,20,99],native:0});
+ plan.rates=N.circuits(s.profiles,s.connections,ts).map(c=>({circuit:c.id,signature:c.signature,mbps:1000,demandMbps:100,verified:true}));s.networkPlan=plan;
+ return {p,value,s,plan,ts,x:A.context(plan,s.profiles,s.connections,ts)};
+}
+test('optical directional budgeting screens loss, overload, reach, BiDi pairing, host ceiling and stale records',()=>{
+ const A=ctx.SriRangaAdvancedNetwork,{value,s,plan,ts,x}=advancedNetworkFixture(),c=x.cm.get('a');
+ const o={circuit:c.id,signature:c.signature,fibre:'OM3',lengthM:100,attenuation:3.5,connectors:2,connectorDb:.3,splices:0,spliceDb:.1,otherDb:0,reserveDb:1,minLossDb:0,hostA:true,hostB:true,lengthVerified:true,channelVerified:true,a:{template:'sx'},b:{template:'sx'}};
+ plan.optics=[o];let v=M.buildingSettings(value).systems.networkPlan,r=A.opticalReview(v.optics[0],x);assert.ok(Math.abs(r.loss-.95)<1e-8);assert.ok(Math.abs(r.ab.margin-3.05)<1e-8);assert.equal(r.ab.overload,false);
+ o.reserveDb=5;assert.ok(A.opticalReview(o,x).ab.margin<0);o.reserveDb=1;o.b={template:'lr'};r=A.opticalReview(o,x);assert.match(r.issues.join(' '),/mismatch/);assert.match(r.issues.join(' '),/Fibre class/);o.b={template:'sx'};
+ o.fibre='OS2';o.a={template:'bxu'};o.b={template:'bxd'};r=A.opticalReview(o,x);assert.ok(!r.issues.some(n=>n.includes('wavelengths mismatch')));o.b={template:'bxu'};assert.match(A.opticalReview(o,x).issues.join(' '),/wavelengths mismatch/);
+ o.a={template:'lr'};o.b={template:'lr'};o.fibre='OS2';o.lengthM=10001;assert.match(A.opticalReview(o,x).issues.join(' '),/exceeds modeled module reach/);o.lengthM=100;
+ o.a={template:'sx'};o.b={template:'sx'};o.fibre='OM3';o.minLossDb=10;assert.throws(()=>M.buildingSettings(value),/channel budget/);o.minLossDb=0;
+ s.connections=s.connections.filter(c=>c.id!=='a');M.pruneSystems(value);assert.equal(s.networkPlan.optics.length,0);assert.doesNotThrow(()=>M.buildingSettings(value));
+});
+test('spanning tree elects root, blocks triangle link, honors costs, collapses aggregation, rejects overlapping MSTIs',()=>{
+ const A=ctx.SriRangaAdvancedNetwork,{value,s,plan,ts,x}=advancedNetworkFixture();
+ const review={id:'tree',label:'Core',mode:'mstp',instance:0,region:'Campus',revision:1,vlans:[],links:A.stpEdges(x).map(e=>({edge:e.id,signature:e.signature,cost:20000})),bridges:[{profile:'ps',priority:4096,mac:'02:00:00:00:00:01'},{profile:'s2',priority:32768,mac:'02:00:00:00:00:02'},{profile:'s3',priority:32768,mac:'02:00:00:00:00:03'}]};
+ plan.spanning=[review];assert.doesNotThrow(()=>M.buildingSettings(value));let r=A.stpReview(review,x);assert.equal(r.blocked,1);assert.equal(r.bridges.find(b=>b.profile==='s2').root,'Rack A / sw1');assert.equal(r.rows.find(e=>e.id==='c/b').forwarding,false);
+ review.links.find(l=>l.edge==='c/c').cost=100000;r=A.stpReview(review,x);assert.equal(r.rows.find(e=>e.id==='c/c').forwarding,false);
+ plan.spanning.push({...review,id:'mst1',instance:1,vlans:[10]},{...review,id:'mst2',instance:2,vlans:[10]});assert.throws(()=>M.buildingSettings(value),/only one MST instance/);plan.spanning.pop();assert.doesNotThrow(()=>M.buildingSettings(value));
+ review.bridges[1].priority=100;assert.throws(()=>M.buildingSettings(value),/multiple of 4096/);review.bridges[1].priority=32768;
+ s.connections=s.connections.filter(c=>c.id!=='b');M.pruneSystems(value);assert.equal(s.networkPlan.spanning.length,0);assert.doesNotThrow(()=>M.buildingSettings(value));
+});
+test('gateway attachment, VLAN continuity and direct transit produce reviewed static route candidates only for valid distinct owners',()=>{
+ const A=ctx.SriRangaAdvancedNetwork,{p,value,s,plan,x}=advancedNetworkFixture(),e=x.em.get('c/a'),vl=plan.vlans.find(v=>v.vid===99),a=vl.gateway,b=a.split('.').slice(0,3).join('.')+'.'+(+a.split('.')[3]+1);
+ const routing={gateways:[{vid:10,profile:'ps',port:'F1',type:'svi',zone:'Staff',l3Confirmed:true},{vid:20,profile:'s2',port:'F1',type:'svi',zone:'Guest',l3Confirmed:true}],transits:[{id:'tr',edge:e.id,signature:e.signature,vid:99,ipA:a,ipB:b,confirmed:true}],policies:[{id:'pol',from:10,to:20,service:'HTTPS',action:'allow',reviewed:true}]};
+ plan.routing=routing;const checked=M.buildingSettings(value).systems.networkPlan,r=A.routingReview(checked.routing,x,[]);assert.match(r.policies[0].state,/static route candidate/);assert.match(r.policies[0].issues.join(' '),/ via /);assert.equal(r.transits[0].ready,true);
+ routing.transits[0].ipB=a;assert.throws(()=>M.buildingSettings(value),/conflict/);routing.transits[0].ipB=b;
+ routing.transits[0].confirmed=false;assert.match(A.routingReview(routing,x,[]).policies[0].state,/Unresolved/);routing.transits[0].confirmed=true;
+ routing.gateways[1].profile='ps';routing.gateways[1].port='F2';assert.match(A.routingReview(routing,x,[]).policies[0].state,/Same L3 owner/);routing.gateways[1].profile='s2';routing.gateways[1].port='F1';
+ const d=M.diagrams(p);d.visual.building=value;const reopened=M.importProject({version:1,mode:p.mode,requirements:p.r,diagrams:d});assert.equal(reopened.drawings.visual.building.systems.networkPlan.routing.transits.length,1);
+ ctx.TextEncoder=TextEncoder;ctx.atob=atob;vm.runInContext(read('assets/store/solution-export.js'),ctx);assert.ok(ctx.SriRangaPlanExport.report(p,d,'').rows.some(r=>r[0]==='Inter-VLAN gateway ownership and policy intent'));
+});
+test('spanning-tree topology treats a rated aggregation as a single logical adjacency',()=>{
+ const A=ctx.SriRangaAdvancedNetwork,N=ctx.SriRangaNetworkPlanner,{s,plan,ts}=advancedNetworkFixture();
+ for(let i=2;i<=3;i++)s.connections.push({id:'lag'+i,label:'Member '+i,from:{profile:'ps',port:'C'+i},to:{profile:'s2',port:'C'+i},lengthM:2});
+ const cs=N.circuits(s.profiles,s.connections,ts);for(const c of cs.filter(c=>c.id.startsWith('lag')))plan.rates.push({circuit:c.id,signature:c.signature,mbps:1000,demandMbps:0,verified:true});
+ plan.groups=[{id:'g1',label:'LAG',mode:'lacp',members:['lag2','lag3'],minLinks:1,demandMbps:1000,verified:true}];const x=A.context(plan,s.profiles,s.connections,ts);
+ assert.equal(A.stpEdges(x).length,4);assert.equal(x.em.get('g/g1').members.length,2);assert.equal(x.em.get('g/g1').mbps,2000);assert.equal(x.em.has('c/lag2'),false);assert.equal(A.edgeCost(x.em.get('g/g1')),10000);
 });

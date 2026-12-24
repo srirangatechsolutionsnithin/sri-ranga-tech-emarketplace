@@ -16,13 +16,13 @@
   const values=(form,keys)=>Object.fromEntries(keys.map(k=>[k,+form.get(k)]));
   const section=(el,heading,html)=>{const e=document.createElement('section');e.className='sp-advanced-section';e.innerHTML='<h4>'+esc(heading)+'</h4>'+html;el.append(e);return e;};
   const update=(list,obj,key='id')=>list.filter(v=>v[key]!==obj[key]).concat(obj);
-  const tasks=[['profiles','Port profiles'],['library','Equipment library'],['placement','Rack placement'],['resilience','Network redundancy'],['ports','Port connections'],['rackfaces','Rack port view'],['allocate','Port allocation'],['uplinks','Uplink capacity'],['aggregation','Link aggregation'],['vlans','VLAN & IP planning'],['bindings','VLAN port assignments'],['poe','PoE review'],['feeds','Power distribution'],['redundancy','Redundant power'],['ups','UPS runtime'],['thermal','Thermal review']];
+  const tasks=[['profiles','Port profiles'],['library','Equipment library'],['placement','Rack placement'],['resilience','Network redundancy'],['ports','Port connections'],['rackfaces','Rack port view'],['allocate','Port allocation'],['uplinks','Uplink capacity'],['aggregation','Link aggregation'],['vlans','VLAN & IP planning'],['bindings','VLAN port assignments'],['optical','Optical links'],['spanning','Spanning tree'],['routing','Inter-VLAN gateways'],['routepolicy','Routed transit & policy'],['poe','PoE review'],['feeds','Power distribution'],['redundancy','Redundant power'],['ups','UPS runtime'],['thermal','Thermal review']];
   function renderSystems({s,el,raw,save,rerender,status,newId}){
     if(!raw?.floors?.length){section(el,'Port profiles','<p class="note">Save a storey in Building systems to begin. Add rack equipment in MEP & cables → Rack elevations.</p>');return;}
     const $=q=>el.querySelector(q),sys=raw.systems||blank(),targets=M.systemTargets(raw),byTarget=new Map(targets.map(t=>[t.key,t])),
       byProfile=new Map(sys.profiles.map(p=>[p.id,p])),profileName=p=>byTarget.get(p.target)?.label||p.target,
       r=M.rackSystemsReview(raw),profile=sys.profiles.find(p=>p.id===s.sysProfile),
-      edit=(msg,fn)=>save(msg,b=>{b.systems=b.systems||blank();fn(b.systems);if(b.systems.networkPlan){const old=b.systems.networkPlan,next=N.prune(old,b.systems.profiles,b.systems.connections,M.systemTargets(b));if(['rates','groups','bindings'].some(k=>next[k].length!==old[k].length)&&!confirm('This change removes dependent network ratings, aggregation groups or port assignments. Continue? Undo is available.'))throw Error('Network change cancelled.');b.systems.networkPlan=next;}}),
+      edit=(msg,fn)=>save(msg,b=>{b.systems=b.systems||blank();fn(b.systems);if(b.systems.networkPlan){const old=b.systems.networkPlan,next=N.prune(old,b.systems.profiles,b.systems.connections,M.systemTargets(b));if((['rates','groups','bindings'].some(k=>next[k].length!==old[k].length)||root.SriRangaAdvancedNetwork.dependentChanged(old,next))&&!confirm('This change removes dependent network ratings, aggregation groups, port assignments or advanced engineering reviews. Continue? Undo is available.'))throw Error('Network change cancelled.');b.systems.networkPlan=next;}}),
       listen=(id,key)=>$('#'+id)?.addEventListener('change',ev=>{s[key]=ev.target.value;rerender();}),
       bind=(id,fn)=>$('#'+id)?.addEventListener('submit',ev=>{ev.preventDefault();fn(new FormData(ev.target));}),
       options=(items,selected,id,label)=>items.map(v=>option(id(v),label(v),selected)).join(''),
@@ -83,9 +83,10 @@
     renderRackAdvanced({s,el,raw,edit,newId,targets,sys,r,byTarget,byProfile,profileName,sectionTools:{options,pick,values,rerender}});
     renderEngineeringLibrary({s,el,raw,save,newId,targets,sys,byProfile,profileName,rerender});
     renderNetworkPlanning({s,el,raw,save,newId,targets,sys,byProfile,byTarget,profileName,rerender});
+    root.SriRangaAdvancedNetworkUI.render({s,el,raw,save,newId,sys,targets,rerender});
   }
   function renderNetworkPlanning({s,el,raw,save,newId,targets,sys,byProfile,byTarget,profileName,rerender}){
-    const plan=sys.networkPlan||N.blank(),r=N.review(plan,sys.profiles,sys.connections,targets),cs=r.circuits,savePlan=(msg,fn)=>save(msg,b=>{b.systems=b.systems||blank();const p=b.systems.networkPlan||N.blank();fn(p);b.systems.networkPlan=p;}),
+    const plan=sys.networkPlan||N.blank(),r=N.review(plan,sys.profiles,sys.connections,targets),cs=r.circuits,savePlan=(msg,fn)=>save(msg,b=>{b.systems=b.systems||blank();const p=b.systems.networkPlan||N.blank();fn(p);const next=root.SriRangaAdvancedNetwork.prune(p,b.systems.profiles,b.systems.connections,M.systemTargets(b));if(root.SriRangaAdvancedNetwork.dependentChanged(p,next)&&!confirm('This change removes dependent optical, spanning-tree or routing records. Continue? Undo is available.'))throw Error('Network change cancelled.');b.systems.networkPlan=next;}),
       task=(key,title,html)=>{const e=section(el,title,html);e.dataset.spTask=key;return q=>e.querySelector(q);},
       opts=(list,id,title,chosen)=>list.map(o=>option(id(o),title(o),chosen)).join(''),
       field=(name,title,value='',placeholder='')=>'<label><span>'+esc(title)+'</span><input name="'+name+'" maxlength="80" required value="'+esc(value)+'" placeholder="'+esc(placeholder)+'"></label>',

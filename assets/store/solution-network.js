@@ -85,14 +85,14 @@
     const vlans=plan.vlans.map(v=>{const o=vlan(v),c=cidr(o.cidr);if(unique.has(o.vid)||blocked.some(b=>overlaps(c,b)))fail('VLAN ID is duplicated or subnet overlaps another planned/excluded network.');unique.add(o.vid);blocked.push(c);return o;});
     const vids=new Set(vlans.map(v=>v.vid));unique.clear();
     const bindings=plan.bindings.map(b=>{const p=pm.get(b?.profile);if(!b||!p||tm.get(p.target)?.kind==='Patch panel'||!M.profilePorts(p,tm.get(p.target)).includes(b.port)||unique.has(key(b))||!['access','trunk'].includes(b.mode)||!Array.isArray(b.vlans)||!b.vlans.length||b.vlans.length>128||new Set(b.vlans).size!==b.vlans.length||b.vlans.some(v=>!vids.has(v))||!integer(b.native,0,4094)||b.mode==='access'&&(b.vlans.length!==1||b.native!==b.vlans[0])||b.mode==='trunk'&&b.native!==0&&!b.vlans.includes(b.native))fail('Port binding must reference a real active port and existing VLANs; access uses one untagged VLAN, trunk native must be allowed or 0.');unique.add(key(b));return {profile:b.profile,port:b.port,mode:b.mode,vlans:[...b.vlans].sort((a,b)=>a-b),native:b.native};});
-    return {rates,groups,vlans,bindings,avoid};
+    const base={rates,groups,vlans,bindings,avoid};return {...base,...root.SriRangaAdvancedNetwork.validate(plan,base,profiles,connections,targets)};
   }
   function prune(plan,profiles,connections,targets){
     const cm=new Map(circuits(profiles,connections,targets).map(c=>[c.id,c])),pm=new Map(profiles.map(p=>[p.id,p])),tm=new Map(targets.map(t=>[t.key,t]));
     const rates=plan.rates.filter(r=>{const c=cm.get(r.circuit);return c&&r.signature===c.signature&&(c.maxMbps===null||r.mbps<=c.maxMbps);}),rm=new Map(rates.map(r=>[r.circuit,r]));
     const groups=plan.groups.filter(g=>g.members.every(id=>rm.has(id)&&[cm.get(id).from,cm.get(id).to].every(e=>['Switch','Router','Firewall','Server','Storage','NAS'].includes(tm.get(pm.get(e.profile).target)?.kind)))&&new Set(g.members.map(id=>rm.get(id).mbps)).size===1);
     const bindings=plan.bindings.filter(b=>{const p=pm.get(b.profile),t=p&&tm.get(p.target);return p&&t&&t.kind!=='Patch panel'&&M.profilePorts(p,t).includes(b.port);});
-    return {...plan,rates,groups,bindings};
+    return root.SriRangaAdvancedNetwork.prune({...plan,rates,groups,bindings},profiles,connections,targets);
   }
   function suggest(pool,requests,existing,avoid,growth,reserve){
     const range=cidr(pool);
@@ -123,6 +123,7 @@
       ['Uplink capacity screening',[['Scope','Rated directional line rate, not measured throughput; known OEM endpoint ceilings only. Passive continuity excludes unconnected segments. Aggregated member demand counted at group level.'],...r.circuits.map(c=>[c.label,(c.rate?c.rate.mbps+' Mbps '+(c.rate.verified?'user-confirmed':'assumed')+'; '+(c.inGroup?'group member':c.rate.demandMbps+' Mbps directional demand; '+c.utilizationPct.toFixed(1)+'% utilization; '+c.headroomMbps+' Mbps headroom'):'No rate entered')+'; '+c.cables.length+' cable(s); '+msg(c.issues)])]],
       ['Link aggregation screening',[['Scope','Equal-speed parallel members between two devices; ideal aggregate capacity and single-member loss, not guaranteed hashing, multi-chassis LAG, protocol negotiation or actual throughput.'],...r.groups.flatMap(g=>[[g.label,g.mode.toUpperCase()+'; '+g.normal+' Mbps normal, '+g.failover+' Mbps after one member loss, '+g.singleFlow+' Mbps single-flow ceiling; demand '+g.demandMbps+' Mbps; min '+g.minLinks+' links; '+msg(g.issues)],...g.labelledMembers.map(m=>['Member',m])])]],
       ['VLAN and IPv4 address plan',[['Scope','One private IPv4 routing domain, no overlapping subnets; address reservations and tagging intentions only. No switch/firewall configuration or security policy applied.'],...plan.avoid.map(c=>['Excluded existing network',c]),...r.vlans.map(v=>['VLAN '+v.vid+' · '+v.label,v.cidr+'; network '+v.network+'; broadcast '+v.broadcast+'; gateway '+v.gateway+'; DHCP '+(v.dhcpStart?v.dhcpStart+'–'+v.dhcpEnd:'not entered')+'; '+v.hosts+' hosts, '+v.available+' assignable after gateway; '+msg(v.issues)]),...plan.bindings.map(b=>{const p=s.profiles.find(p=>p.id===b.profile),t=targets.find(t=>t.key===p.target);return [t.label+' / '+b.port,b.mode+' VLAN '+b.vlans.join(', ')+'; '+(b.native?'untagged '+b.native:'tagged only')];}),...r.circuits.filter(c=>c.vlanWarning).map(c=>['Tagging review · '+c.label,c.vlanIssue])]]
+      ,...root.SriRangaAdvancedNetwork.reportRows(value)
     ];
   }
   root.SriRangaNetworkPlanner=Object.freeze({faceplate,circuits,blank,speeds,validate,prune,suggest,review,reportRows});
