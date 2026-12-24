@@ -17,6 +17,28 @@ export function atomicWrite(file, data) {
   fs.renameSync(tmp, file);
 }
 
+// Move a verified file into place without exposing a partial destination. Docker bind mounts can
+// reject rename across mount points (EXDEV), even when they share the underlying filesystem.
+export function moveVerifiedFile(src, dest) {
+  try { fs.renameSync(src, dest); return; }
+  catch (e) { if (e.code !== 'EXDEV') throw e; }
+
+  // The temporary copy lives on the destination mount, so its final rename is atomic.
+  // A private, unique directory also avoids collisions with stale partial files or symlinks.
+  const scratch = fs.mkdtempSync(path.join(path.dirname(dest), '.asset-move-'));
+  const tmp = path.join(scratch, 'file');
+  try {
+    fs.copyFileSync(src, tmp, fs.constants.COPYFILE_EXCL);
+    const fd = fs.openSync(tmp, 'r');
+    try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    fs.renameSync(tmp, dest);
+    fs.unlinkSync(src);                  // only after the destination has been committed
+  } finally {
+    try { fs.rmSync(scratch, { recursive: true, force: true }); }
+    catch (e) { log('warn', 'temporary move cleanup failed', { code: e.code, error: e.message }); }
+  }
+}
+
 // A path built from an untrusted name must stay inside its folder and may not be a link.
 export function safeJoin(dir, name) {
   if (typeof name !== 'string' || !name || name.includes('\0') || /[\\/]/.test(name) || name === '.' || name === '..') throw new Error(`unsafe file name: ${JSON.stringify(String(name).slice(0, 80))}`);
