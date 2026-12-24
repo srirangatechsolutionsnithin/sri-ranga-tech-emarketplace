@@ -79,8 +79,16 @@ test('performance budgets for storefront assets', () => {
   assert.ok(kb('assets/store/store.css') < 90, 'store.css over 90 KB');
   assert.ok(kb('assets/store/store.js') < 120, 'store.js over 120 KB');
   assert.ok(kb('sri-ranga-emarket.html') < 220, 'storefront HTML over 220 KB');
+  // OCR's two large, pinned data files are requested only by an explicitly
+  // started same-origin worker. Keep the original limit for every other asset.
+  const lazy = { 'tesseract-core-lstm.wasm': 3 * 1024, 'eng.traineddata.gz': 2 * 1024 };
+  const html = read('sri-ranga-emarket.html');
   for (const f of readdirSync(join(root, 'assets/store'))) {
-    assert.ok(kb(`assets/store/${f}`) < 200, `${f} over 200 KB`);
+    const max = Object.hasOwn(lazy, f) ? lazy[f] : 200;
+    assert.ok(kb(`assets/store/${f}`) < max, `${f} over ${max} KB`);
+  }
+  for (const f of ['planner-ocr-worker-v7.js', 'tesseract-core-lstm.js', ...Object.keys(lazy)]) {
+    assert.ok(!html.includes(f), `${f}: OCR must not load on ordinary storefront navigation`);
   }
 });
 
@@ -91,3 +99,4 @@ test('external scripts are not loaded from third-party origins', () => {
     }
   }
 });
+

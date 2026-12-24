@@ -117,3 +117,84 @@ Select `blueprint.tsv` via Import local OCR results. TSV parsing is bounded to 2
 Enter approved riser endpoints between adjacent saved storeys only; the entered shared X/Y coordinate represents an explicitly approved vertical opening, not one inferred from a door or blueprint. Add inter-floor copper/fibre connections between actual saved device endpoints. Calculate inter-floor routes: the bounded graph uses the existing height-aware floor solver on each tray plane, excludes blocked riser columns and checks wall/obstacle clearance at each endpoint. The shortest feasible route through approved adjacent-level transitions includes device rises/drops, intermediate tray spans and elevation differences. The endpoint-floor maximum configured extra rise/drop and slack allowances are applied once; copper is reviewed against the stricter endpoint threshold. No route through an unapproved riser is drawn; unresolved routes are excluded from totals. Proposed walls remain excluded unless explicitly opted in on that snapshot. Unmodelled walls, false geometry, unseen services, missing/incorrect approved shaft positions, insufficient clearances and activities between floors still require physical verification. A path may fail when bounded sampling misses a tight passage. No arbitrary 3D collision solver, slab penetration placement, cable-tray capacity, conduit bend-radius or fire-stop certification is included. The rotatable full-size 3D review is read-only; edit individual floors on the existing canvas. PDF/Word include the multi-storey schedule and review projection, JSON includes editable storeys/risers/links, and existing DXF/IFC exports intentionally remain working-floor coordination files (not a multi-storey BIM export).
 
 Staging checks: toggle linked edits, resize an internal room against its adjacent room and wall, verify an invalid boundary edit is rejected, undo/redo and reopen JSON; ensure moved approved passages become review annotations. Import OCR results of a known blueprint and verify name/matching/dimension text versus measured geometry, unchecked defaults, and text correction. Save two or three measured floors, approve a shaft on each adjacent pair and add inter-floor fibre or copper; compare horizontal plus vertical lengths against known dimensions. Remove an intermediate riser or block its column and check that the route is unresolved, not drawn. Rotate the review and open the branded PDF/Word, reopen JSON, and confirm existing single-floor IFC/DXF and quote handoff still work. SR drawing and network designs remain preliminary until reviewed by a qualified Sri Ranga engineer.
+
+## Advanced engineering: parametric BIM, offline OCR, building RF and 3D coordination
+
+These additions use the existing Sri Ranga wizard, editor inspector, project v1
+JSON, floor metre scale and report styles; they do not change sizing or quotation
+submission. Existing projects without BIM/slab properties retain their geometry.
+The new options appear only in the measured visual layout.
+
+- **Floor → Parametric BIM properties:** select a wall or obstacle, enter a
+  material, base elevation, height and wall thickness. Add a wall-hosted door
+  or window by measured offset, width, height and sill; edit or detach it from
+  the wall. Hosted positions regenerate when their host geometry changes;
+  invalid height, overlap, orphaning and out-of-envelope edits are rejected.
+  The room schedule shows area, volume and coincident wall coverage on four
+  sides. Rotate the read-only 3D preview to inspect the openings. Geometry is
+  still edited on the measured board/inspector. The editable JSON includes
+  host IDs, parameters and storey snapshots; IFC4 export includes extruded
+  openings, void relationships and indicative material assignments. IFC import
+  remains the prior rectangular geometry subset and does not recreate the new
+  parametric relationships; JSON is the lossless editable round trip. Neither
+  arbitrary solid/mesh editing, native DWG, full IFC authoring/import, structural
+  design nor building-code compliance is claimed. Hosted openings do not
+  approve cable penetrations; retain explicit approved Passage marks.
+- **Blueprint → Apply alignment → Recognise text on this device:** embedded,
+  English printed-text OCR uses Tesseract.js 7.0.0 LSTM-only WebAssembly and
+  the English fast model. Recognition is opt-in; no customer blueprint, image
+  data or text is transmitted. It downloads same-origin worker/core/model only
+  when requested, then terminates the worker after completion, cancellation or
+  timeout. Reviewed TSV import remains available. Users approve edited text
+  before it becomes annotations/room labels; measured geometry is unchanged.
+  Low-quality scans, rotated text, other languages, handwriting and semantic
+  room/wall recognition may need manual review. Do not infer dimensions from
+  OCR, or treat recognised text as authoritative.
+- **Engineering → Saved building floors:** set storey elevations, slab
+  thickness (default 0.2 m) and nominal attenuation (default 18 dB). Capture or
+  update each floor, then select receiver floor and 2.4/5/6 GHz band. The
+  bounded model evaluates 3D distance, configured wall/slab attenuation,
+  per-AP EIRP, channel width/frequency/activity, aggregate co-channel energy
+  and the receiver-floor noise assumption. Review strongest RSSI, SINR and
+  strongest-serving-floor heatmaps, with sampled coverage percentages.
+  A common footprint and near-1.1 m receiver height are assumed. Explicit
+  confirmed walls (or opt-in proposed walls) are used conservatively as
+  continuous RF barriers; obstacle attenuation, reflections, diffraction,
+  antenna patterns, traffic and surveys are not modeled. Grouped AP symbols
+  remain one transmitter each. The selection persists in project JSON and
+  the report uses the saved floor snapshots; update snapshots after edits.
+- **3D collision review:** run the explicit model check after estimating
+  routes. Segment/oriented-prism tests check estimated inter-storey cable
+  paths against wall/obstacle solids with clearance and storey slabs. Only
+  a matching approved adjacent-storey vertical riser exempts a slab crossing.
+  Device marker positions inside modelled solids are reported. Unresolved
+  paths are counted separately, not marked clear. Red markers show the first
+  intersection of each reported route/object pair. Reports are bounded to
+  200 detailed findings and the projection to 50 markers. It is a preliminary
+  coordination check, not a construction-certified clash model: other trades,
+  exact device envelopes, cable bend radius, tray fills, MEP services and
+  arbitrary 3D mesh collisions are not included.
+
+### Bundled OCR provenance and hosting
+
+The four runtime files are unmodified distributable artifacts from Tesseract.js
+7.0.0, Tesseract.js-core 7.0.0 and the Debian-distributed English tessdata_fast
+model (gzip-compressed). Apache-2.0 and bundled third-party notices are under
+`assets/store/planner-ocr-*.txt`. SHA-256:
+
+| Artifact | SHA-256 |
+|---|---|
+| planner-ocr-worker-v7.js | 576b7df7e3393e137e51849357c9adb53fe7ac1bb69bfa06cf3d61520f182c6d |
+| tesseract-core-lstm.js | 6510efc4e8b45c5465df30679b9911ffe0071cd2ee982fa064e6f5136ef2de85 |
+| tesseract-core-lstm.wasm | 66b17df6e20c5329a17ffa9c202a47eaa3e32500b253d4c7f38e7f2bc01457c3 |
+| eng.traineddata.gz | 4c2eca50c078bff5714711eec96f229a5ee4d1eeae063bb67409a0e214d6e376 |
+
+The runtime is lazy-loaded (~5 MB); no new npm runtime dependency or external
+OCR API is needed. The page CSP remains unchanged. Only the exact worker
+response gets `script-src 'self' 'wasm-unsafe-eval'` and `connect-src 'self'`.
+The Node asset route and both Nginx templates serve the pinned assets with
+explicit content types. Publish the new assets with the existing deployment
+process, validate Nginx configuration and reload it through that process;
+check actual response headers on staging. Do not add `unsafe-eval` or
+`wasm-unsafe-eval` to the storefront page. If worker execution fails, retain
+the reviewed local TSV workflow.

@@ -183,3 +183,21 @@ test('building workflow captures independent floors, adds reviewed risers and li
   click('#sp-to-export');click('#sp-json');const {plan,drawings}=a.downloads[0];assert.equal(drawings.visual.building.floors.length,2);assert.equal(drawings.visual.building.links.length,1);assert.equal(drawings.visual.parametric,true);assert.equal(drawings.logical.building,undefined);assert.deepEqual(JSON.parse(JSON.stringify(plan.bom)),JSON.parse(JSON.stringify(a.w.SriRangaPlanner.calculate(plan.mode,plan.r).bom)));
  }finally{a.dom.window.close();}
 });
+
+test('BIM hosted openings, undo/redo, building RF and collision review stay optional and export with the working project',()=>{
+ const a=workspace('growing');const {$,click,submit,set}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('#sp-editor-toggle');click('[data-sp-view=visual]');click('[data-sp-side=floor]');click('#sp-bim-open');
+  assert.ok($('#sp-bim-preview'));submit('#sp-bim-opening-form');
+  assert.equal($('#sp-bim-opening').options.length,2);assert.match($('#sp-bim-opening-form').textContent,/Update hosted opening/);
+  click('#sp-undo');assert.equal($('#sp-bim-opening').options.length,1);click('#sp-redo');assert.equal($('#sp-bim-opening').options.length,2);
+  click('#sp-bim-back');click('[data-sp-side=engineering]');click('#sp-building-open');
+  set('#sp-building-floor [name=label]','Ground');submit('#sp-building-floor');
+  set('#sp-building-floor [name=label]','First');set('#sp-building-floor [name=elevation]','3.5');submit('#sp-building-floor');
+  submit('#sp-building-rf');assert.ok($('#sp-building-rf-canvas')||/No eligible/.test($('#sp-building-rf-results').textContent));
+  click('#sp-building-clash');assert.ok($('#sp-clash-canvas'));assert.match($('#sp-building-clash-results').textContent,/finding/);
+  click('#sp-to-export');click('#sp-json');const {plan,drawings}=a.downloads[0];
+  assert.ok(drawings.visual.shapes.some(s=>s.bim?.host));assert.ok(drawings.visual.building.rfReview);assert.equal(drawings.visual.building.floors.length,2);
+  assert.deepEqual(JSON.parse(JSON.stringify(plan.bom)),JSON.parse(JSON.stringify(a.w.SriRangaPlanner.calculate(plan.mode,plan.r).bom)));
+ }finally{a.dom.window.close();}
+});

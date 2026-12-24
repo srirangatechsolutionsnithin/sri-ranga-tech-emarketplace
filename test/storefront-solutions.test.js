@@ -387,3 +387,47 @@ test('multi-floor routes use explicit adjacent approved risers, count vertical l
  const overlap=JSON.parse(before);overlap.floors[1].elevation=2;assert.throws(()=>M.buildingSettings(overlap),/overlap/);
  const all=M.diagrams(p);all.visual.building=base;const round=M.importProject({version:1,mode:p.mode,requirements:p.r,diagrams:all});assert.equal(round.drawings.visual.building.floors.length,3);assert.equal(M.buildingRoutes(p,round.drawings.visual.building).routes[0].status,'Estimated');
 });
+
+test('parametric BIM openings follow hosts, reject overlaps and retain valid room boundary schedules',()=>{
+ const {p,d,mark,at}=engineeringFixture();
+ const wall={...mark('w','Wall',10,0,10,20),height:2.8,wallThickness:.2,bim:{material:'brick',base:0}};
+ const door={...mark('door','Door',10,0,10,1),bim:{host:'w',offset:2,width:.9,height:2.1,sill:0}};
+ const window={...mark('win','Window',10,0,10,1),bim:{host:'w',offset:4,width:1.2,height:1,sill:.9}};
+ d.shapes=[wall,door,window,{id:'room',type:'Room',label:'Office',...M.measuredRoom(p,{left:0,top:0,width:10,depth:20})}];
+ M.reconcileBim(p,d);assert.equal(door.y1,at(10,2).y);assert.equal(door.y2,at(10,2.9).y);
+ assert.equal(M.bimRoomSchedule(p,d)[0].sides.find(s=>s.side==='East').covered,1);
+ wall.x1=wall.x2=at(11,0).x;M.reconcileBim(p,d);assert.equal(door.x1,wall.x1);assert.equal(window.x2,wall.x2);
+ window.bim.offset=2;assert.throws(()=>M.reconcileBim(p,d),/overlap/);window.bim.offset=4;
+ wall.height=1;assert.throws(()=>M.reconcileBim(p,d),/fit/);wall.height=2.8;
+ const all=M.diagrams(p);all.visual=d;const round=M.importProject({version:1,mode:p.mode,requirements:p.r,diagrams:all});
+ assert.equal(round.drawings.visual.shapes.find(s=>s.id==='door').bim.host,'w');
+ assert.equal(round.drawings.visual.shapes.find(s=>s.id==='w').bim.material,'brick');
+ ctx.TextEncoder=TextEncoder;ctx.atob=atob;vm.runInContext(read('assets/store/solution-export.js'),ctx);const ifc=ctx.SriRangaPlanExport.ifc(p,d);assert.match(ifc,/IFCOPENINGELEMENT/);assert.match(ifc,/IFCRELVOIDSELEMENT/);assert.match(ifc,/IFCMATERIAL/);
+ d.shapes=d.shapes.filter(s=>s.id!=='w');assert.throws(()=>M.reconcileBim(p,d),/parent wall/);
+});
+test('building RF includes slab loss, cross-floor servers and overlapping-channel interference',()=>{
+ const {p,d,at}=engineeringFixture({frequency:5180,activity:100});
+ const floor=(id,elevation,nodes,slabLoss)=>({id,label:id,elevation,slabLoss,drawing:M.captureStorey({...d,nodes,links:[]})});
+ const ap={id:'ap',type:'Access point',label:'AP',...at(10,10),mountHeight:2.5,rfFrequency:5180};
+ const value={floors:[floor('ground',0,[ap],0),floor('upper',3.5,[],0)],risers:[],links:[]};
+ const a=M.buildingRf(p,value,'upper','5');assert.equal(a.aps,1);assert.equal(a.crossFloor,100);
+ value.floors[1].slabLoss=40;const b=M.buildingRf(p,value,'upper','5');
+ assert.ok(Math.abs(a.cells[0].signal-b.cells[0].signal-40)<1e-6);assert.equal(M.buildingRf(p,value,'upper','6').coverage,null);
+ value.floors[1].slabLoss=0;value.floors[1].drawing.nodes=[{...ap,id:'ap2'}];const same=M.buildingRf(p,value,'upper','5');
+ value.floors[0].drawing.nodes[0].rfFrequency=5500;const separated=M.buildingRf(p,value,'upper','5');
+ assert.ok(same.cells.some((c,i)=>c.sinr<separated.cells[i].sinr));
+});
+test('3D collision review respects elevated obstacles, identifies entry points and exempts only matching approved slab risers',()=>{
+ const {p,d,mark}=engineeringFixture({clearance:.1,route3d:true});
+ const floor=(id,elevation,shapes)=>({id,label:id,elevation,drawing:M.captureStorey({...d,nodes:[],links:[],shapes})});
+ const box={...mark('ob','Obstacle',8,8,12,12),height:.5,bim:{material:'metal',base:1.5}};
+ const value={floors:[floor('g',0,[box]),floor('u',3.5,[])],risers:[],links:[]};
+ const paths=[{id:'clear',path:[{x:1,y:10,z:1},{x:19,y:10,z:1}]},{id:'hit',path:[{x:1,y:10,z:1.8},{x:19,y:10,z:1.8}]},{id:'slab',path:[{x:4,y:5,z:2.7},{x:4,y:5,z:6.2}]},{id:'missing'}];
+ const a=M.buildingClashes(p,value,paths);assert.equal(a.checked,3);assert.equal(a.unresolved,1);
+ assert.equal(a.findings.some(x=>x.route==='clear'),false);const hit=a.findings.find(x=>x.route==='hit');assert.ok(hit&&Math.abs(hit.point.x-7.9)<1e-6);
+ assert.ok(a.findings.some(x=>x.route==='slab'&&x.kind==='Slab intersection'));
+ value.risers=[{id:'r',label:'Riser',from:'g',to:'u',x:4,y:5,approved:true}];
+ const tray=d.engineering.trayHeight;paths[2].path=[{x:4,y:5,z:tray},{x:4,y:5,z:3.5+tray}];
+ assert.equal(M.buildingClashes(p,value,paths).findings.some(x=>x.route==='slab'),false);
+ paths[2].path[1].x=4.1;assert.ok(M.buildingClashes(p,value,paths).findings.some(x=>x.route==='slab'));
+});

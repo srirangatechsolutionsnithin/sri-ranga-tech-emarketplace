@@ -177,6 +177,7 @@
       ['Deployment and acceptance plan',plan.actions.map((x,i)=>[String(i+1),x])],
       ['Customer / engineer notes',[['Notes',notes||'No additional notes.'],...(blueprintPlacement&&drawings.visual.scaled?[['Reference image alignment','User-supplied width '+blueprintPlacement.width+' m; offsets '+blueprintPlacement.left+' m, '+blueprintPlacement.top+' m; not surveyed.']]:[]),...M.roomOverlaps(drawings.visual).map(([a,b])=>['Room overlap to review',a+' / '+b])]],
       ...layoutRows(plan,drawings.visual),
+      ...bimRows(plan,drawings.visual),
       ...engineeringRows(plan,drawings.visual),
       ...buildingRows(plan,drawings.visual),
       ['Diagram schedules',Object.entries(drawings).flatMap(([key,d])=>d.nodes.map(n=>[M.diagramNames[key]+' / '+n.type,n.label+' (X '+Math.round(n.x)+', Y '+Math.round(n.y)+')'+(n.iconId?' — custom icon: '+(d.icons||[]).find(a=>a.id===n.iconId)?.name:'')]).concat(d.links.map(l=>[M.diagramNames[key]+' / connection',d.nodes.find(n=>n.id===l.from).label+' ↔ '+d.nodes.find(n=>n.id===l.to).label+(l.label?' — '+l.label:'')+(l.style?' ('+l.style+')':'')+(l.fromPort||l.toPort?' · '+(l.fromPort||'auto').toUpperCase()+' → '+(l.toPort||'auto').toUpperCase():'')])).concat((d.shapes||[]).map(sh=>[M.diagramNames[key]+' / '+sh.type,(sh.label||'Drawing annotation')+(key==='visual'&&d.scaled&&['Room','Rectangle'].includes(sh.type)?' — '+(sh.type==='Rectangle'?'estimated ':'')+M.roomSize(plan,sh).width.toFixed(2)+' × '+M.roomSize(plan,sh).depth.toFixed(2)+' m':key==='visual'&&d.scaled&&sh.type==='Dimension'?' — '+(Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)/M.floorGeometry(plan).scale).toFixed(2)+' m':'')])))],
@@ -192,7 +193,7 @@
     try{const c=document.createElement('canvas');c.width=180;c.height=180;c.getContext('2d').drawImage(img,0,0,180,180);return c.toDataURL('image/png');}catch{return '';}
   }
   function diagramImages(plan,drawings,blueprint,blueprintPlacement){
-    const images=Object.keys(M.diagramNames).map(k=>{const c=document.createElement('canvas');diagram(c,k,drawings[k],plan,k==='visual'?blueprint:null,null,{blueprintPlacement});return {key:k,canvas:c,url:c.toDataURL('image/png')};});if(drawings.visual.engineering?.routing&&drawings.visual.engineering?.route3d&&drawings.visual.scaled){const c=document.createElement('canvas');diagram3d(c,drawings.visual,plan);images.push({key:'tray3d',title:'Height-aware cable review',canvas:c,url:c.toDataURL('image/png')});}if(drawings.visual.building?.floors.length){const c=document.createElement('canvas');building3d(c,plan,drawings.visual.building);images.push({key:'building3d',title:'Multi-floor cable routing review',canvas:c,url:c.toDataURL('image/png')});}return images;
+    const images=Object.keys(M.diagramNames).map(k=>{const c=document.createElement('canvas');diagram(c,k,drawings[k],plan,k==='visual'?blueprint:null,null,{blueprintPlacement});return {key:k,canvas:c,url:c.toDataURL('image/png')};});if(drawings.visual.engineering?.routing&&drawings.visual.engineering?.route3d&&drawings.visual.scaled){const c=document.createElement('canvas');diagram3d(c,drawings.visual,plan);images.push({key:'tray3d',title:'Height-aware cable review',canvas:c,url:c.toDataURL('image/png')});}if(drawings.visual.building?.floors.length){const c=document.createElement('canvas');building3d(c,plan,drawings.visual.building,{clashes:true});images.push({key:'building3d',title:'Multi-floor cable routing review',canvas:c,url:c.toDataURL('image/png')});const cfg=drawings.visual.building.rfReview;if(cfg){const a=M.buildingRf(plan,drawings.visual.building,cfg.floor,cfg.band),rf=document.createElement('canvas');buildingRfView(rf,plan,drawings.visual.building,a);images.push({key:'buildingrf',title:'Multi-floor RF propagation review',canvas:rf,url:rf.toDataURL('image/png')});}}return images;
   }
   function htmlDoc(rep,images,logo){
     return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; img-src data:; style-src &apos;unsafe-inline&apos;; base-uri &apos;none&apos;"><title>'+esc(rep.title)+'</title><style>body{font:14px Calibri,Carlito,Arial,sans-serif;color:#1f2a22;margin:24px auto;max-width:900px;padding:0 18px}header,footer{background:#103d27;color:#fbf3d5;padding:18px;border-bottom:4px solid #e9b82f}header img{width:55px;float:left;margin-right:14px}h1,h2{font-family:Cambria,Caladea,Georgia,serif;color:#6b1409}header strong{font-size:19px}header small{display:block;color:#e9b82f}table{width:100%;border-collapse:collapse}td,th{border:1px solid #e2d4a0;padding:8px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{width:30%;background:#fbf3d5;color:#6b1409}section{margin:22px 0}img{max-width:100%}figure{margin:20px 0;break-inside:avoid}@media print{body{margin:0}header,footer,th{print-color-adjust:exact;-webkit-print-color-adjust:exact}tr{break-inside:avoid}}</style></head><body><header>'+(logo?'<img alt="Sri Ranga logo" src="'+logo+'">':'')+'<strong>SRI RANGA TECH SOLUTIONS</strong><small>NETWORKING &amp; SECURITY SOLUTIONS</small><p>PRELIMINARY SOLUTION PLAN | '+esc(rep.date)+'</p></header><main contenteditable="true"><h1>'+esc(rep.title)+'</h1><p>'+esc(rep.disclaimer)+'</p>'+rep.rows.slice(0,-1).map(([section,rows])=>'<section><h2>'+esc(section)+'</h2><table>'+rows.map(([a,b])=>'<tr><th>'+esc(a)+'</th><td>'+esc(b).replace(/\n/g,'<br>')+'</td></tr>').join('')+'</table></section>').join('')+images.map(im=>'<figure><h2>'+esc((im.title||M.diagramNames[im.key]))+'</h2><img alt="'+esc((im.title||M.diagramNames[im.key]))+'" src="'+im.url+'"><figcaption>Concept only; validate placement and connections.</figcaption></figure>').join('')+'<section><h2>Diagram schedules</h2><table>'+rep.rows.at(-1)[1].map(([a,b])=>'<tr><th>'+esc(a)+'</th><td>'+esc(b)+'</td></tr>').join('')+'</table></section></main><footer>'+footer+'</footer></body></html>';
@@ -311,15 +312,18 @@
     const building=add('IFCBUILDING',guid(),'$',str('Representative building'),'$','$',place,'$','$','.ELEMENT.','$','$','$');
     const floor=add('IFCBUILDINGSTOREY',guid(),'$',str('Representative floor'),'$','$',place,'$','$','.ELEMENT.','0.');
     const aggregate=(a,b)=>add('IFCRELAGGREGATES',guid(),'$','$','$',a,list(b));aggregate(project,[site]);aggregate(site,[building]);aggregate(building,[floor]);
-    const children=[],spaces=[],xy=(x,y)=>({x:(x-f.x)/f.scale,y:(f.y+f.h-y)/f.scale});
+    const children=[],spaces=[],hostRecords=new Map(),materialRecords=new Map(),xy=(x,y)=>({x:(x-f.x)/f.scale,y:(f.y+f.h-y)/f.scale});
     const representation=(kind,identifier,item)=>add('IFCPRODUCTDEFINITIONSHAPE','$','$',list([add('IFCSHAPEREPRESENTATION',ctx,str(identifier),str(kind),list([item]))]));
     for(const sh of drawing.shapes||[]){
       if(!['Wall','Room','Obstacle'].includes(sh.type)&&!(sh.type==='Rectangle'&&sh.roomUse))continue;
       const a=xy(sh.x1,sh.y1),b=xy(sh.x2,sh.y2),wall=sh.type==='Wall',w=wall?Math.hypot(b.x-a.x,b.y-a.y):Math.abs(b.x-a.x),d=wall?(sh.wallThickness||.1):Math.abs(b.y-a.y),height=sh.height??v.ceilingHeight;if(w<.0001||d<.0001)continue;
-      const placement=add('IFCLOCALPLACEMENT',place,axis((a.x+b.x)/2,(a.y+b.y)/2,0,wall?Math.atan2(b.y-a.y,b.x-a.x):0)),profile=add('IFCRECTANGLEPROFILEDEF','.AREA.','$','$',num(w),num(d)),solid=add('IFCEXTRUDEDAREASOLID',profile,origin,dir(0,0,1),num(height)),rep=representation('SweptSolid','Body',solid),common=[guid(),'$',str((sh.proposed?'Proposed: ':'')+(sh.label||sh.type)),'$','$',placement,rep,'$'];
+      const placement=add('IFCLOCALPLACEMENT',place,axis((a.x+b.x)/2,(a.y+b.y)/2,sh.bim?.base??0,wall?Math.atan2(b.y-a.y,b.x-a.x):0)),profile=add('IFCRECTANGLEPROFILEDEF','.AREA.','$','$',num(w),num(d)),solid=add('IFCEXTRUDEDAREASOLID',profile,origin,dir(0,0,1),num(height)),rep=representation('SweptSolid','Body',solid),common=[guid(),'$',str((sh.proposed?'Proposed: ':'')+(sh.label||sh.type)),'$','$',placement,rep,'$'];
       if(sh.type==='Room'||sh.type==='Rectangle')spaces.push(add('IFCSPACE',...common.slice(0,7),'$','.ELEMENT.','.NOTDEFINED.','$'));
-      else children.push(add(wall?'IFCWALL':'IFCBUILDINGELEMENTPROXY',...common,'.NOTDEFINED.'));
+      else {const id=add(wall?'IFCWALL':'IFCBUILDINGELEMENTPROXY',...common,'.NOTDEFINED.');children.push(id);if(wall)hostRecords.set(sh.id,{id,shape:sh});
+        if(sh.bim?.material){let m=materialRecords.get(sh.bim.material);if(!m){m=add('IFCMATERIAL',str(M.bimMaterials[sh.bim.material].label),'$',str('Indicative material'));materialRecords.set(sh.bim.material,m);}add('IFCRELASSOCIATESMATERIAL',guid(),'$','$','$',list([id]),m);}
+      }
     }
+    for(const o of M.hostedOpenings(plan,drawing)){const parent=hostRecords.get(o.host);if(!parent)continue;const a=xy(o.x1,o.y1),b=xy(o.x2,o.y2),w=o.bim.width,d=(parent.shape.wallThickness||.1)+.02,placement=add('IFCLOCALPLACEMENT',place,axis((a.x+b.x)/2,(a.y+b.y)/2,o.base,Math.atan2(b.y-a.y,b.x-a.x))),profile=add('IFCRECTANGLEPROFILEDEF','.AREA.','$','$',num(w),num(d)),solid=add('IFCEXTRUDEDAREASOLID',profile,origin,dir(0,0,1),num(o.bim.height)),rep=representation('SweptSolid','Body',solid),opening=add('IFCOPENINGELEMENT',guid(),'$',str(o.label||o.type),'$',str('Proposed '+o.type+' opening'),placement,rep,'$','.OPENING.');add('IFCRELVOIDSELEMENT',guid(),'$','$','$',parent.id,opening);}
     const a=M.engineeringAnalysis(plan,drawing);
     for(const r of a?.routes||[])if(r.path3d){const points=r.path3d.map(p=>{const q=xy(p.x,p.y);return [q.x,q.y,p.z];}).filter((p,i,a)=>!i||p.some((v,j)=>Math.abs(v-a[i-1][j])>1e-8));if(points.length<2)continue;const line=add('IFCPOLYLINE',list(points.map(p=>point(...p)))),rep=representation('Curve3D','Axis',line);children.push(add('IFCCABLESEGMENT',guid(),'$',str(r.from+' - '+r.to),'$','$',place,rep,'$','.NOTDEFINED.'));}
     if(spaces.length)aggregate(floor,spaces);if(children.length)add('IFCRELCONTAINEDINSPATIALSTRUCTURE',guid(),'$','$','$',list(children),floor);
@@ -337,8 +341,8 @@
     poly(corners(f.x,f.y,f.x+f.w,f.y+f.h),'rgba(231,215,167,.36)','#a99564');
     for(const sh of drawing.shapes||[]){const h=sh.height??v.ceilingHeight;
       if(sh.type==='Room'||sh.type==='Rectangle'&&sh.roomUse)poly(corners(sh.x1,sh.y1,sh.x2,sh.y2),'rgba(238,215,155,.35)','#a99564');
-      if(sh.type==='Wall')poly([project(sh.x1,sh.y1),project(sh.x2,sh.y2),project(sh.x2,sh.y2,h),project(sh.x1,sh.y1,h)],'rgba(170,139,84,.32)','#9b8053');
-      if(sh.type==='Obstacle'){const low=corners(sh.x1,sh.y1,sh.x2,sh.y2),high=corners(sh.x1,sh.y1,sh.x2,sh.y2,h);for(let i=0;i<4;i++)poly([low[i],low[(i+1)%4],high[(i+1)%4],high[i]],'rgba(155,66,45,.16)','#9b422d');poly(high,'rgba(155,66,45,.24)','#9b422d');}}
+      if(sh.type==='Wall')for(const p of wallPanels(plan,sh,drawing.shapes||[],h))poly([project(p.a.x,p.a.y,p.low),project(p.b.x,p.b.y,p.low),project(p.b.x,p.b.y,p.high),project(p.a.x,p.a.y,p.high)],'rgba(170,139,84,.32)','#9b8053');
+      if(sh.type==='Obstacle'){const low=corners(sh.x1,sh.y1,sh.x2,sh.y2,sh.bim?.base??0),high=corners(sh.x1,sh.y1,sh.x2,sh.y2,(sh.bim?.base??0)+h);for(let i=0;i<4;i++)poly([low[i],low[(i+1)%4],high[(i+1)%4],high[i]],'rgba(155,66,45,.16)','#9b422d');poly(high,'rgba(155,66,45,.24)','#9b422d');}}
     for(const r of a?.routes||[])if(r.path3d)poly(r.path3d.map(p=>project(p.x,p.y,p.z)),null,r.style==='Fibre'?'#386d91':'#99700d',2.5);
     for(const n of drawing.nodes){const p=project(n.x,n.y,n.mountHeight??v.deviceHeight);ctx.fillStyle='#fffdf8';ctx.strokeStyle='#a99564';ctx.beginPath();ctx.arc(p.x,p.y,11,0,Math.PI*2);ctx.fill();ctx.stroke();icon(ctx,n.type,p.x,p.y,17,symbolColor(n.type));}
     ctx.font='bold 14px Arial';ctx.fillStyle=C.ink;ctx.fillText('Sri Ranga · single-floor height and cable review',20,23);ctx.font='12px Arial';ctx.fillText('Read-only projection · proposed walls are not surveyed · not clash-certified',20,42);ctx.fillText('Tray '+v.trayHeight+' m · ceiling '+v.ceilingHeight+' m · gold: copper · blue: fibre',20,588);
@@ -356,25 +360,60 @@
       for(const sh of floor.drawing.shapes||[]){
         const [x1,y1]=metres(sh.x1,sh.y1),[x2,y2]=metres(sh.x2,sh.y2),h=Math.min(floor.drawing.engineering.ceilingHeight,sh.height??floor.drawing.engineering.ceilingHeight);
         if(sh.type==='Room'||sh.type==='Rectangle'&&sh.roomUse)poly(rect(x1,y1,x2,y2,z),'rgba(224,207,165,.19)','#c9b78d');
-        if(sh.type==='Wall')poly([project(x1,y1,z),project(x2,y2,z),project(x2,y2,z+h),project(x1,y1,z+h)],sh.proposed?'rgba(166,141,90,.07)':'rgba(166,141,90,.23)','#b6a67d');
-        if(sh.type==='Obstacle')poly(rect(x1,y1,x2,y2,z+h),'rgba(155,66,45,.22)','#9b422d');
+        if(sh.type==='Wall')for(const p of wallPanels(plan,sh,floor.drawing.shapes||[],h)){const [a,b]=metres(p.a.x,p.a.y),[c,d]=metres(p.b.x,p.b.y);poly([project(a,b,z+p.low),project(c,d,z+p.low),project(c,d,z+p.high),project(a,b,z+p.high)],sh.proposed?'rgba(166,141,90,.07)':'rgba(166,141,90,.23)','#b6a67d');}
+        if(sh.type==='Obstacle')poly(rect(x1,y1,x2,y2,z+(sh.bim?.base??0)+h),'rgba(155,66,45,.22)','#9b422d');
       }
       const p=project(0,0,z);ctx.font='bold 12px Arial';ctx.fillStyle=C.ink;ctx.fillText(floor.label.slice(0,28)+' · '+z+' m',Math.max(12,Math.min(800,p.x+8)),p.y-5);
     }
     for(const r of a.routes)if(r.path)poly(r.path.map(p=>project(p.x,p.y,p.z)),null,r.style==='Fibre'?'#386d91':'#99700d',3);
     for(const floor of a.floors)for(const n of floor.drawing.nodes){const [x,y]=metres(n.x,n.y),p=project(x,y,floor.elevation+(n.mountHeight??floor.drawing.engineering.deviceHeight));ctx.fillStyle='#fffdf8';ctx.strokeStyle='#9c895d';ctx.beginPath();ctx.arc(p.x,p.y,6,0,Math.PI*2);ctx.fill();ctx.stroke();}
+    if(options.clashes){const clash=M.buildingClashes(plan,value);for(const [i,r] of clash.findings.slice(0,50).entries()){const p=project(r.point.x,r.point.y,r.point.z);ctx.fillStyle='#ac3838';ctx.beginPath();ctx.arc(p.x,p.y,8,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 10px Arial';ctx.fillText(String(i+1),p.x-3,p.y+3);}}
     ctx.fillStyle=C.ink;ctx.font='bold 16px Arial';ctx.fillText('Sri Ranga · multi-floor cable routing review',20,24);ctx.font='12px Arial';ctx.fillText('Explicit saved levels and approved risers only · preliminary coordination, not clash-certified',20,42);
     ctx.fillText('Blue: fibre · gold: copper · '+a.routes.filter(r=>r.path).length+'/'+a.routes.length+' estimated links · unresolved links not shown',20,580);
   }
+  function buildingRfView(canvas,plan,value,a,view='signal'){
+    canvas.width=1000;canvas.height=600;const ctx=canvas.getContext('2d'),f=M.floorGeometry(plan),b=M.buildingSettings(value),level=b.floors.find(x=>x.id===a.floor),palette=['#527d75','#b68432','#547da6','#9777a6','#b86b52','#778847'];
+    ctx.fillStyle='#fffdf8';ctx.fillRect(0,0,1000,600);
+    for(const c of a.cells){const n=view==='sinr'?c.sinr:c.signal,target=view==='sinr'?a.sinrTarget:a.target;ctx.fillStyle=view==='source'?palette[b.floors.findIndex(v=>v.id===c.sourceFloor)%palette.length]:n>=target?'#9fc8b0':n>=target-10?'#ebcb83':'#dba39b';ctx.fillRect(c.x,c.y,c.w+.3,c.h+.3);}
+    ctx.strokeStyle='#9b875c';ctx.lineWidth=2;ctx.strokeRect(f.x,f.y,f.w,f.h);
+    for(const sh of level.drawing.shapes||[]){
+      if(sh.type==='Wall'){ctx.strokeStyle=sh.proposed?'#9f8e6d':'#554635';ctx.lineWidth=sh.proposed?1.5:3;ctx.beginPath();ctx.moveTo(sh.x1,sh.y1);ctx.lineTo(sh.x2,sh.y2);ctx.stroke();}
+      if(sh.type==='Room'||sh.type==='Rectangle'&&sh.roomUse){ctx.strokeStyle='#9f8e6d';ctx.lineWidth=.8;ctx.strokeRect(sh.x1,sh.y1,sh.x2-sh.x1,sh.y2-sh.y1);ctx.font='11px Arial';ctx.fillStyle='#342d20';ctx.fillText(sh.label.slice(0,25),Math.min(sh.x1,sh.x2)+4,Math.min(sh.y1,sh.y2)+13);}
+    }
+    for(const n of level.drawing.nodes.filter(n=>n.type==='Access point')){ctx.fillStyle='#fffdf8';ctx.beginPath();ctx.arc(n.x,n.y,10,0,Math.PI*2);ctx.fill();icon(ctx,n.type,n.x,n.y,16,symbolColor(n.type));}
+    ctx.font='bold 15px Arial';ctx.fillStyle=C.ink;ctx.fillText('Sri Ranga · building RF · '+level.label+' · '+a.band+' GHz',20,24);ctx.font='12px Arial';ctx.fillText('Receiver height '+a.receiverHeight.toFixed(2)+' m · indicative direct-path, wall and slab loss model',20,42);
+    if(!a.cells.length){ctx.fillText('No eligible AP markers in selected band.',20,565);return;}
+    if(view==='source'){let x=20;for(const [i,l] of b.floors.entries()){ctx.fillStyle=palette[i];ctx.fillRect(x,555,12,12);ctx.fillStyle=C.ink;ctx.fillText(l.label.slice(0,16),x+16,565);x+=160;}}
+    else{ctx.fillText((view==='sinr'?'SINR '+a.sinrCoverage.toFixed(1)+'% at target':'RSSI '+a.coverage.toFixed(1)+'% at target')+' · green meets target · amber within 10 dB · red below · '+a.crossFloor.toFixed(1)+'% served strongest by another floor',20,575);}
+  }
+  function bimRows(plan,drawing){
+    const shapes=(drawing.shapes||[]).filter(s=>s.bim);if(!shapes.length)return [];
+    const rows=[['Scope','Editable wall-hosted openings, typed solids and inferred rectilinear room boundary coverage. Verify all material, structural and clearance assumptions. Architectural openings do not approve cable penetration.']];
+    for(const s of shapes){const b=s.bim;if(b.host)rows.push([s.label||s.id,s.type+' · host '+b.host+' · '+b.offset.toFixed(2)+' m offset, '+b.width.toFixed(2)+' × '+b.height.toFixed(2)+' m, sill '+b.sill.toFixed(2)+' m']);else rows.push([s.label||s.id,s.type+' · '+M.bimMaterials[b.material].label+' · base '+b.base+' m, height '+(s.height??M.engineeringSettings(drawing.engineering).ceilingHeight)+' m'+(s.type==='Wall'?', thickness '+(s.wallThickness||.1)+' m':'')]);}
+    for(const r of M.bimRoomSchedule(plan,drawing))rows.push([r.label||r.id,r.area.toFixed(2)+' m² · '+r.volume.toFixed(2)+' m³ · '+r.sides.map(x=>x.side+' '+Math.round(x.covered*100)+'% wall coverage').join(', ')]);
+    return [['BIM object and boundary schedule',rows]];
+  }
+  // Render visual wall panels separated by hosted openings. This does not
+  // change engineering barriers: no cable passage authorization is assumed.
+  function wallPanels(plan,sh,shapes,height){
+    const f=M.floorGeometry(plan),length=Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)/f.scale,base=sh.bim?.base??0,openings=shapes.filter(o=>o.bim?.host===sh.id).map(o=>o.bim);
+    if(length<1e-7)return [];
+    const xs=[0,length,...openings.flatMap(o=>[o.offset,o.offset+o.width])].sort((a,b)=>a-b),zs=[0,height,...openings.flatMap(o=>[o.sill,o.sill+o.height])].sort((a,b)=>a-b),at=t=>({x:sh.x1+(sh.x2-sh.x1)*t/length,y:sh.y1+(sh.y2-sh.y1)*t/length}),result=[];
+    for(let i=1;i<xs.length;i++)for(let j=1;j<zs.length;j++){const lo=xs[i-1],hi=xs[i],low=zs[j-1],high=zs[j],x=(lo+hi)/2,z=(low+high)/2;if(hi-lo<1e-6||high-low<1e-6||openings.some(o=>x>o.offset&&x<o.offset+o.width&&z>o.sill&&z<o.sill+o.height))continue;result.push({a:at(lo),b:at(hi),low:base+low,high:base+high});}
+    return result;
+  }
+
   function buildingRows(plan,drawing){
     const a=M.buildingRoutes(plan,drawing.building);if(!a?.floors.length)return [];
     const rows=[['Scope','Aligned common footprint; explicit saved storeys and adjacent approved risers. Preliminary tray-plane and vertical approach estimates. Snapshots do not track unsaved board edits. Working-floor DXF/IFC exclude building routes. Verify true elevations, clearances, structural/fire penetrations and containment.']];
-    for(const floor of a.floors){const v=floor.drawing.engineering;rows.push([floor.label,'Elevation '+floor.elevation+' m; ceiling '+v.ceilingHeight+' m; tray '+v.trayHeight+' m; '+floor.drawing.nodes.length+' components; proposed walls '+(v.useProposedWalls?'included':'excluded')]);}
+    for(const floor of a.floors){const v=floor.drawing.engineering;rows.push([floor.label,'Elevation '+floor.elevation+' m; ceiling '+v.ceilingHeight+' m; tray '+v.trayHeight+' m; slab '+floor.slabThickness+' m / '+floor.slabLoss+' dB assumed loss; '+floor.drawing.nodes.length+' components; proposed walls '+(v.useProposedWalls?'included':'excluded')]);}
     for(const r of a.risers)rows.push(['Approved riser · '+r.label,a.floors.find(v=>v.id===r.from).label+' ↔ '+a.floors.find(v=>v.id===r.to).label+'; '+r.x.toFixed(2)+' m from left, '+r.y.toFixed(2)+' m from top (user-confirmed, not independently verified).']);
     for(const w of a.warnings)rows.push(['Review',w]);
     for(const r of a.routes)rows.push([r.style+' · '+r.from+' → '+r.to,r.path?r.horizontal.toFixed(2)+' m horizontal + '+r.vertical.toFixed(2)+' m vertical; '+r.allowance.toFixed(2)+' m with endpoint-floor allowance'+(r.review?' — copper review required':''):r.status+' — no length assumed']);
     for(const style of ['Cable','Fibre'])rows.push([style+' inter-floor subtotal',a.routes.filter(r=>r.style===style&&r.path).reduce((n,r)=>n+r.allowance,0).toFixed(2)+' m (excludes unresolved; separate from indicative equipment BOM).']);
-    return [['Multi-floor routing coordination',rows]];
+    const clash=M.buildingClashes(plan,drawing.building),checks=[['Scope',clash.checked+' resolved links checked, '+clash.unresolved+' unresolved links not checked; '+clash.solids+' solids; '+clash.total+' findings. Bounded segment/prism check only; no clash certification.'],...clash.findings.map(r=>[r.kind,r.label+' · '+r.object+' · '+(a.floors.find(f=>f.id===r.floor)?.label||r.floor)])];
+    const rf=drawing.building.rfReview?M.buildingRf(plan,drawing.building,drawing.building.rfReview.floor,drawing.building.rfReview.band):null;
+    return [['Multi-floor routing coordination',rows],['3D coordination clash review',checks],...(rf?[['Building RF propagation',[['Scope',a.floors.find(f=>f.id===rf.floor).label+' · '+rf.band+' GHz · '+rf.aps+' AP markers; wall/slab attenuation assumptions, not survey results.'],['Sampled coverage',rf.coverage===null?'No eligible APs':rf.coverage.toFixed(1)+'% RSSI at target; '+rf.sinrCoverage.toFixed(1)+'% SINR at target; '+rf.crossFloor.toFixed(1)+'% strongest AP from another floor']]]]:[])];
   }
 
   function layoutRows(plan,drawing){
@@ -409,5 +448,5 @@
     else if(format==='html')download(new Blob([htmlDoc(rep,images,logo)],{type:'text/html;charset=utf-8'}),filename+'.html');
     else throw Error('Unknown document format.');
   }
-  root.SriRangaPlanExport=Object.freeze({diagram,icon,customIcon,nodeBounds,nodePort,nearestPort,edgeRoute,editorBackground,report,exportFile,pdfBytes,docx,htmlDoc,dxf,ifc,diagram3d,engineeringRows,building3d,buildingRows});
+  root.SriRangaPlanExport=Object.freeze({diagram,icon,customIcon,nodeBounds,nodePort,nearestPort,edgeRoute,editorBackground,report,exportFile,pdfBytes,docx,htmlDoc,dxf,ifc,diagram3d,engineeringRows,building3d,buildingRows,buildingRfView});
 })(globalThis);
