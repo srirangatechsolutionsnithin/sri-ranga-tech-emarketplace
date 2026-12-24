@@ -198,3 +198,65 @@ process, validate Nginx configuration and reload it through that process;
 check actual response headers on staging. Do not add `unsafe-eval` or
 `wasm-unsafe-eval` to the storefront page. If worker execution fails, retain
 the reviewed local TSV workflow.
+
+## Whole-building coordination, RF paths and multilingual OCR
+
+In the physical plan, save the floor snapshots and open **Engineering → Multi-floor
+cable routing → Open 3D coordination**. Add upright rectangular service
+envelopes (duct, pipe, beam, equipment, or other) and trays, specify their
+floor-relative position, dimensions, height and rotation, and inspect the
+rotatable building view. Edit cable outer diameter, minimum bend radius and
+parallel count, and explicitly assign cable routes to trays. The reports
+include hard solid overlaps, route/device interference, cross-sectional fill
+and geometric bend feasibility. Unresolved routes and missing assignments
+are not cleared by the analysis. Tray fill is an area budget, not a packing,
+ampacity, installation or manufacturer certification; bend results use
+tangent allowance on adjacent straight segments, not manufactured fittings.
+The route search uses conservative service bounding boxes. The model covers
+upright rectangular parametric solids rather than arbitrary CAD/MEP meshes.
+Coordination objects do not change the network sizing or equipment BOM.
+
+The building inspector supports whole-building IFC import with preview and
+explicit replacement confirmation. **Building IFC** exports saved storeys,
+local elevations, supported architectural geometry, hosted openings, materials,
+slabs, and rectangular service/tray envelopes in a common model coordinate
+system. Supported imports are a bounded subset of IFC rectangular extrusions
+and local placements, not a general IFC geometry kernel. Floor footprints
+share a rectangular planning extent; unsupported/omitted geometry and
+unassigned entities require review. Imported geometry is proposed, not
+approved. Estimated route axes are not network connectivity, and IFC does
+not restore approvals or tray assignments. Editable project JSON remains
+the lossless planner format. The previous single-floor IFC path is unchanged.
+Native DWG, arbitrary mesh authoring and general IFC geometry editing still
+require an appropriate CAD/BIM geometry kernel.
+
+For RF review, choose **Direct** (existing baseline) or the optional path
+study (strongest direct, single specular reflection, or approximate
+single-edge diffraction). The extra view shows the selected path type
+rather than coherent field strength. Explicit service attenuation can be
+entered. The study limits candidate faces and sample cells; it uses assumed
+reflection loss and knife-edge attenuation, not a calibrated full-wave
+solver, multiple reflections, antenna patterns, or measured materials.
+The baseline remains available for comparison. Validate real coverage
+with an on-site RF survey and verified device specifications.
+
+The local blueprint OCR supports English, Kannada + English, and Hindi +
+English. Choose the script before recognition; room labels that cannot be
+automatically classified can be reviewed and classified manually. OCR
+suggestions never change dimensions without review. Unicode text is kept
+in the editable workspace/project; the existing built-in PDF fonts may
+not render all Indic glyphs. Use editable documents or project JSON for
+those labels, and verify the output before issue.
+
+The additional unmodified compressed models are from the
+`@tesseract.js-data/kan@1.0.0` and
+`@tesseract.js-data/hin@1.0.0` packages, `4.0.0_best_int` variants.
+Their provenance is in `assets/store/planner-ocr-indic-NOTICE.txt`; each
+model is loaded only for the chosen recognition operation. Node and both
+Nginx templates serve them same-origin under exact asset names; no page CSP
+relaxation or external service is necessary.
+
+| Artifact | SHA-256 |
+|---|---|
+| kan.traineddata.gz | 3ce2f873f3a8371e82a85c204fcfae1635e01b5796be26df0610e6916cb54cf0 |
+| hin.traineddata.gz | f3b6a0d320df38d886178cdd727b90dbf9df3db053adb32bd9cf73f0463cda07 |
