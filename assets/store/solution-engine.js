@@ -905,17 +905,17 @@
     for(let i=0;i<prisms.length;i++)for(let j=0;j<i;j++)compare(prisms[i],prisms[j],true);
     findings.push(...[...seen.values()].sort((a,b)=>Number(b.hard)-Number(a.hard)||(a.clearanceMm??0)-(b.clearanceMm??0)));
     const bends=b.links.map(l=>{const r=byRoute.get(l.id),spec=cableSpec(l);return {id:l.id,label:r?.from?r.from+' → '+r.to:l.id,...spec,...(r?.path?bendReview(r.path,spec.bendMm):{unresolved:true})};});
-    const trays=(b.coordination?.trays||[]).map(o=>{const p=prisms.find(s=>s.id===o.id),assigned=o.links.map(id=>{const spec=cableSpec(byLink.get(id)),r=byRoute.get(id);let inside=0;
+    const trays=(b.coordination?.trays||[]).map(o=>{const p=prisms.find(s=>s.id===o.id),automatic=routes.filter(r=>r.path&&r.trayIds?.includes(o.id)).map(r=>r.id),assigned=[...new Set([...o.links,...automatic])].map(id=>{const spec=cableSpec(byLink.get(id)),r=byRoute.get(id);let inside=0;
       if(r?.path)for(let i=1;i<r.path.length;i++){const a=r.path[i-1],c=r.path[i],hit=segmentSolid(a,c,p,0,true);if(hit)inside+=(hit.end-hit.t)*Math.hypot(a.x-c.x,a.y-c.y,a.z-c.z);}
-      return {id,...spec,area:Math.PI*spec.diameterMm**2/4*spec.count,inside,unresolved:!r?.path};});
+      return {id,...spec,area:Math.PI*spec.diameterMm**2/4*spec.count,inside,unresolved:!r?.path,automatic:automatic.includes(id)};});
       const area=assigned.reduce((n,l)=>n+l.area,0),capacity=o.widthMm*o.depthMm,fill=100*area/capacity;return {id:o.id,label:o.label,floor:o.floor,assigned,area,capacity,fill,limit:o.fillLimit,over:fill>o.fillLimit+1e-7};});
     return {solids:prisms.length,findings:findings.slice(0,200),total:findings.length,hard:findings.filter(v=>v.hard).length,clearance:findings.filter(v=>!v.hard).length,clearanceMm,bends,trays};
   }
   function suggestTrayAssignments(plan,value,paths){
     const b=buildingSettings(value),routes=paths??buildingRoutes(plan,value).routes,prisms=coordinationPrisms(plan,b),byLink=new Map(b.links.map(l=>[l.id,l])),trays=b.coordination?.trays||[];
     if(!Array.isArray(routes)||routes.length>100||routes.some(r=>r.path&&(!Array.isArray(r.path)||r.path.length>300||r.path.some(p=>![p.x,p.y,p.z].every(Number.isFinite)))))throw Error('Too much or invalid 3D route geometry to review.');
-    const proposals=[],unresolved=[],capacity=new Map(trays.map(t=>[t.id,t.links.reduce((sum,id)=>{const spec=cableSpec(byLink.get(id));return sum+Math.PI*spec.diameterMm**2/4*spec.count;},0)]));
-    for(const l of b.links){const route=routes.find(r=>r.id===l.id),spec=cableSpec(l),area=Math.PI*spec.diameterMm**2/4*spec.count;if(!route?.path){unresolved.push(l.id);continue;}
+    const proposals=[],unresolved=[],capacity=new Map(trays.map(t=>[t.id,[...new Set([...t.links,...routes.filter(r=>r.path&&r.trayIds?.includes(t.id)).map(r=>r.id)])].reduce((sum,id)=>{const spec=cableSpec(byLink.get(id));return sum+Math.PI*spec.diameterMm**2/4*spec.count;},0)]));
+    for(const l of b.links){const route=routes.find(r=>r.id===l.id),spec=cableSpec(l),area=Math.PI*spec.diameterMm**2/4*spec.count;if(!route?.path){unresolved.push(l.id);continue;}if(l.routeMode==='tray')continue;
       for(const t of trays){if(t.links.includes(l.id))continue;
         const p=prisms.find(p=>p.id===t.id&&p.type==='tray');let inside=0;
         for(let i=1;i<route.path.length;i++){const a=route.path[i-1],c=route.path[i],length=Math.hypot(a.x-c.x,a.y-c.y,a.z-c.z);if(length<1e-7)continue;
@@ -950,7 +950,9 @@
       ids.add(r.id);return {id:r.id,label:r.label,from:r.from,to:r.to,x:r.x,y:r.y,approved:true};
     });
     const endpoint=p=>{if(!p||!byId.has(p.floor)||!byId.get(p.floor).drawing.nodes.some(n=>n.id===p.node))throw Error('Unknown building route endpoint.');return {floor:p.floor,node:p.node};},seen=new Set();
-    const links=value.links.map(l=>{if(!l||!idOK(l.id)||ids.has(l.id)||!['Cable','Fibre'].includes(l.style))throw Error('Invalid building cable.');const from=endpoint(l.from),to=endpoint(l.to),key=[from.floor+'/'+from.node,to.floor+'/'+to.node].sort().join('|');if(from.floor===to.floor||seen.has(key))throw Error('Select different floors and unique endpoint pairs.');seen.add(key);ids.add(l.id);const extra={};for(const [k,min,max] of [['diameterMm',1,100],['bendMm',1,2000],['count',1,1000]])if(l[k]!==undefined){if(!Number.isFinite(l[k])||l[k]<min||l[k]>max||k==='count'&&!Number.isInteger(l[k]))throw Error('Invalid cable specification.');extra[k]=l[k];}return {id:l.id,from,to,style:l.style,...extra};});
+    const links=value.links.map(l=>{if(!l||!idOK(l.id)||ids.has(l.id)||!['Cable','Fibre'].includes(l.style))throw Error('Invalid building cable.');const from=endpoint(l.from),to=endpoint(l.to),key=[from.floor+'/'+from.node,to.floor+'/'+to.node].sort().join('|');if(from.floor===to.floor||seen.has(key))throw Error('Select different floors and unique endpoint pairs.');seen.add(key);ids.add(l.id);const extra={};for(const [k,min,max] of [['diameterMm',1,100],['bendMm',1,2000],['count',1,1000]])if(l[k]!==undefined){if(!Number.isFinite(l[k])||l[k]<min||l[k]>max||k==='count'&&!Number.isInteger(l[k]))throw Error('Invalid cable specification.');extra[k]=l[k];}if(l.routeMode!==undefined){if(!['open','tray'].includes(l.routeMode))throw Error('Invalid cable route mode.');extra.routeMode=l.routeMode;}
+      if(l.maxLeadM!==undefined){if(!Number.isFinite(l.maxLeadM)||l.maxLeadM<0||l.maxLeadM>30)throw Error('Maximum tray access lead must be between 0 and 30 m.');extra.maxLeadM=l.maxLeadM;}
+      return {id:l.id,from,to,style:l.style,...extra};});
     const rfReview=value.rfReview;if(rfReview!==undefined&&(!rfReview||!byId.has(rfReview.floor)||!['2.4','5','6'].includes(rfReview.band)||rfReview.method!==undefined&&!['direct','paths'].includes(rfReview.method)))throw Error('Invalid building RF review selection.');
     const coordination=value.coordination===undefined?undefined:coordinationSettings(value.coordination,byId,ids,new Set(links.map(l=>l.id)));
     return {floors,risers,links,...(coordination?{coordination}:{}),...(rfReview?{rfReview:{floor:rfReview.floor,band:rfReview.band,...(rfReview.method?{method:rfReview.method}:{})}}:{})};
@@ -964,20 +966,99 @@
     if(shapes.length>180)throw Error('Simplify floor geometry to 180 drawings before saving a storey.');
     return {scaled:true,nodes:drawing.nodes.map(({iconId,...n})=>({...n})),links:drawing.links.map(l=>({...l})),shapes:shapes.map(s=>({...s})),engineering:engineeringSettings({...drawing.engineering,routing:true,route3d:true,heatmap:false}),...(drawing.parametric?{parametric:true}:{})};
   }
+  // Explicit connected tray routing. The network consists only of coincident
+  // section ends and user-approved adjacent-level risers. No mid-span crossing
+  // or unapproved penetration is inferred. Keep route geometry derived from the
+  // measured model, not from cached/untrusted imported path coordinates.
+  function trayNetworkRoutes(plan,b){
+    const results=new Map(),links=b.links.filter(l=>l.routeMode==='tray');if(!links.length)return results;
+    const f=floorGeometry(plan),floors=new Map(b.floors.map(v=>[v.id,v])),trays=b.coordination?.trays||[],prisms=coordinationPrisms(plan,b),solids=buildingSolids(plan,b),specs=new Map(b.links.map(l=>[l.id,cableSpec(l)]));
+    const area=id=>{const q=specs.get(id);return Math.PI*q.diameterMm**2/4*q.count;};
+    const reserved=new Map(trays.map(t=>[t.id,new Set(t.links)])),distance3=(a,c)=>Math.hypot(c.x-a.x,c.y-a.y,c.z-a.z),same=(a,c)=>a.floor===c.floor&&distance3(a,c)<1e-6;
+    const compact=path=>path.filter((p,i)=>!i||distance3(p,path[i-1])>1e-7),length=path=>path.slice(1).reduce((n,p,i)=>n+distance3(p,path[i]),0);
+    function simplify(points){const out=[];for(const p of compact(points)){out.push(p);while(out.length>=3){const [a,c,d]=out.slice(-3);if(a.floor!==c.floor||c.floor!==d.floor)break;const u=[c.x-a.x,c.y-a.y,c.z-a.z],v=[d.x-c.x,d.y-c.y,d.z-c.z];if(u.reduce((n,x,i)=>n+x*v[i],0)/(distance3(a,c)*distance3(c,d))<1-1e-9)break;out.splice(out.length-2,1);}}return out;}
+
+    const point=(floor,x,y,z)=>({floor,x,y,z}),within=p=>p.x>=-1e-7&&p.y>=-1e-7&&p.x<=f.width+1e-7&&p.y<=f.depth+1e-7;
+    const terminal=e=>{const floor=floors.get(e.floor),n=floor.drawing.nodes.find(n=>n.id===e.node);return point(floor.id,(n.x-f.x)/f.scale,(n.y-f.y)/f.scale,floor.elevation+(n.mountHeight??floor.drawing.engineering.deviceHeight));};
+    // Device lead and containment centerlines avoid modeled solid geometry
+    // using floor clearance plus the cable radius. Slabs are exempted only for
+    // the matching approved vertical rise at the configured tray elevations.
+    const clear=(path,spec,approvedSlab=null)=>path.every(within)&&path.slice(1).every((c,i)=>solids.every(o=>{
+      if(o.type==='slab'&&o.floor===approvedSlab)return true;
+      const pad=o.type==='slab'?0:floors.get(o.floor).drawing.engineering.clearance+spec.diameterMm/2000;
+      return !segmentSolid(path[i],c,o,pad);
+    }));
+    const envelopeClear=t=>{const p=prisms.find(v=>v.type==='tray'&&v.id===t.id);return !solids.some(o=>prismOverlap(p,o));};
+    for(const l of links){
+      const fromFloor=floors.get(l.from.floor),toFloor=floors.get(l.to.floor),from=terminal(l.from),to=terminal(l.to),spec=specs.get(l.id),maxLead=l.maxLeadM??5;
+      const base={id:l.id,style:l.style,from:fromFloor.label+' / '+fromFloor.drawing.nodes.find(n=>n.id===l.from.node).label,to:toFloor.label+' / '+toFloor.drawing.nodes.find(n=>n.id===l.to.node).label,routeMode:'tray'};
+      const vertices=[],adj=[],trayEdges=[],edgeSeq={n:0};
+      const node=p=>{let i=vertices.findIndex(v=>same(v,p));if(i<0){i=vertices.length;vertices.push(p);adj.push([]);}return i;};
+      const edge=(a,c,path,kind,id)=>{if(a===c)return;const p=compact(path),cost=length(p),key=edgeSeq.n++;adj[a].push({to:c,path:p,cost,kind,id,key});adj[c].push({to:a,path:[...p].reverse(),cost,kind,id,key});};
+      for(const t of trays){
+        const ids=reserved.get(t.id),used=[...ids].reduce((n,id)=>n+area(id),0)+(ids.has(l.id)?0:area(l.id));
+        if(spec.diameterMm>Math.min(t.widthMm,t.depthMm)||used>t.widthMm*t.depthMm*t.fillLimit/100+1e-7||!envelopeClear(t))continue;
+        const floor=floors.get(t.floor),z=floor.elevation+t.base+t.depthMm/2000,a=point(t.floor,t.x1,t.y1,z),c=point(t.floor,t.x2,t.y2,z);
+        if(!clear([a,c],spec))continue;
+        const u=node(a),v=node(c);edge(u,v,[a,c],'tray',t.id);trayEdges.push(t.id);
+      }
+      if(!trayEdges.length){results.set(l.id,{...base,status:'No eligible tray section (capacity, dimensions or solid interference)'});continue;}
+      const count=vertices.length;
+      for(const r of b.risers){
+        const A=floors.get(r.from),B=floors.get(r.to),low=A.elevation<B.elevation?A:B,high=low===A?B:A,
+          p=point(low.id,r.x,r.y,low.elevation+low.drawing.engineering.trayHeight),q=point(high.id,r.x,r.y,high.elevation+high.drawing.engineering.trayHeight);
+        const a=vertices.findIndex(v=>same(v,p)),c=vertices.findIndex(v=>same(v,q));
+        if(a<0||c<0||!clear([p,q],spec,high.id))continue;
+        // Preserve the existing conservative rule that a shaft column must be
+        // outside walls/services over its whole storey, even if its segment
+        // would pass above or below a modeled obstruction.
+        const blocked=solids.some(o=>o.type!=='slab'&&(o.floor===low.id||o.floor===high.id)&&segmentSolid({x:r.x,y:r.y,z:o.z1},{x:r.x,y:r.y,z:o.z2},o,floors.get(o.floor).drawing.engineering.clearance+spec.diameterMm/2000));
+        if(!blocked)edge(a,c,[p,q],'riser',r.id);
+      }
+      // Separate device terminals, even when exactly coincident with a tray.
+      const start=vertices.length;vertices.push(from);adj.push([]);const finish=vertices.length;vertices.push(to);adj.push([]);
+      for(const [key,p] of [[start,from],[finish,to]])for(let i=0;i<count;i++){
+        const c=vertices[i];if(c.floor!==p.floor)continue;
+        for(const path of [[p,point(p.floor,p.x,p.y,c.z),c],[p,point(p.floor,c.x,c.y,p.z),c]]){
+          const points=compact(path),d=length(points);if(d>maxLead+1e-7||!clear(points,spec))continue;
+          edge(key,i,points,'lead',null);
+        }
+      }
+      // Bounded shortest path plus at most 16 single-edge exclusions to
+      // try alternatives if the first route has an infeasible shared bend.
+      function shortest(excluded=-1){
+        const best=new Map([[start,0]]),prev=new Map(),queue=new Set(vertices.map((_,i)=>i));
+        while(queue.size){let u=-1,d=Infinity;for(const v of queue)if((best.get(v)??Infinity)<d){u=v;d=best.get(v);}if(u<0||u===finish)break;queue.delete(u);
+          for(const e of adj[u])if(e.key!==excluded&&queue.has(e.to)&&d+e.cost<(best.get(e.to)??Infinity)-1e-9){best.set(e.to,d+e.cost);prev.set(e.to,{u,e});}}
+        if(!best.has(finish))return null;const parts=[];for(let k=finish;k!==start;){const p=prev.get(k);if(!p)return null;parts.unshift(p.e);k=p.u;}
+        const path=simplify(parts.flatMap(p=>p.path)),ids=[...new Set(parts.filter(p=>p.kind==='tray').map(p=>p.id))];
+        return {parts,path,ids,cost:best.get(finish),feasible:ids.length>0&&path.length<=300&&bendReview(path,spec.bendMm).feasible};
+      }
+      const first=shortest(),candidates=first?[first]:[];
+      if(first&&!first.feasible)for(const e of first.parts.slice(0,16)){const alternate=shortest(e.key);if(alternate)candidates.push(alternate);}
+      const route=candidates.filter(c=>c.feasible).sort((a,c)=>a.cost-c.cost)[0];
+      if(!route){results.set(l.id,{...base,status:first?'Bounded candidates have no tray traversal or feasible bend allowance':'No connected tray route through approved risers within access lead limit'});continue;}
+      for(const id of route.ids)reserved.get(id).add(l.id);
+      const path=route.path,horizontal=path.slice(1).reduce((n,p,i)=>n+Math.hypot(p.x-path[i].x,p.y-path[i].y),0),vertical=path.slice(1).reduce((n,p,i)=>n+Math.abs(p.z-path[i].z),0);
+      const a=fromFloor.drawing.engineering,c=toFloor.drawing.engineering,allowance=(horizontal+vertical+Math.max(a.riseDrop,c.riseDrop))*(1+Math.max(a.slack,c.slack)/100);
+      results.set(l.id,{...base,status:'Estimated connected tray route',path,horizontal,vertical,allowance,review:l.style==='Cable'&&allowance>Math.min(a.copperLimit,c.copperLimit),trayIds:route.ids,risers:[...new Set(route.parts.filter(p=>p.kind==='riser').map(p=>p.id))]});
+    }
+    return results;
+  }
   // Build a small graph of approved riser ends and actual device terminals.
   // Reuse the existing height-aware floor A* solver for each pair on a floor.
   const buildingCache=new WeakMap();
   function buildingRoutes(plan,value){
     if(!value)return null;const signature=JSON.stringify([plan.r.width,plan.r.area,value]),cached=buildingCache.get(value);if(cached?.signature===signature)return cached.result;
     const b=buildingSettings(value),f=floorGeometry(plan),floors=new Map(b.floors.map(v=>[v.id,v])),result={...b,routes:[],warnings:[]};
-    const vertices=new Map(),edges=new Map(),at=(x,y)=>({x:f.x+x*f.scale,y:f.y+y*f.scale}),within=p=>p.x>=0&&p.y>=0&&p.x<=f.width&&p.y<=f.depth;
+    const trayRoutes=trayNetworkRoutes(plan,b),openLinks=b.links.filter(l=>l.routeMode!=='tray'),vertices=new Map(),edges=new Map(),at=(x,y)=>({x:f.x+x*f.scale,y:f.y+y*f.scale}),within=p=>p.x>=0&&p.y>=0&&p.x<=f.width&&p.y<=f.depth;
     function addVertex(key,floor,node,kind,label){vertices.set(key,{key,floor,node,kind,label});edges.set(key,[]);}
     function edge(a,b,cost,path){edges.get(a).push({to:b,cost,path});edges.get(b).push({to:a,cost,path:[...path].reverse()});}
     const riseKey=(r,id)=>'r/'+r.id+'/'+id,devKey=p=>'d/'+p.floor+'/'+p.node;
     for(const r of b.risers){if(!within(r)){result.warnings.push(r.label+': outside floor envelope.');continue;}
       for(const id of [r.from,r.to]){const floor=floors.get(id),v=floor.drawing.engineering;addVertex(riseKey(r,id),id,{...at(r.x,r.y),mountHeight:v.trayHeight},'riser',r.label);}
     }
-    for(const l of b.links)for(const p of [l.from,l.to])if(!vertices.has(devKey(p))){const n=floors.get(p.floor).drawing.nodes.find(n=>n.id===p.node);addVertex(devKey(p),p.floor,n,'device',n.label);}
+    for(const l of openLinks)for(const p of [l.from,l.to])if(!vertices.has(devKey(p))){const n=floors.get(p.floor).drawing.nodes.find(n=>n.id===p.node);addVertex(devKey(p),p.floor,n,'device',n.label);}
     const validRiserEnds=new Set(),servicePrisms=coordinationPrisms(plan,b).filter(p=>p.type==='service');
     for(const floor of b.floors){
       const v=floor.drawing.engineering,items=[...vertices.values()].filter(p=>p.floor===floor.id),nodes=items.map((p,i)=>({...p.node,id:'b'+i,label:p.label,type:'Other'})),links=[],pairs=[];
@@ -1000,6 +1081,7 @@
     }
     for(const r of b.risers){const a=riseKey(r,r.from),c=riseKey(r,r.to);if(!validRiserEnds.has(a)||!validRiserEnds.has(c))continue;const A=floors.get(r.from),B=floors.get(r.to),z1=A.elevation+A.drawing.engineering.trayHeight,z2=B.elevation+B.drawing.engineering.trayHeight;edge(a,c,Math.abs(z2-z1),[{x:r.x,y:r.y,z:z1,floor:A.id},{x:r.x,y:r.y,z:z2,floor:B.id}]);}
     for(const l of b.links){
+      if(l.routeMode==='tray'){result.routes.push(trayRoutes.get(l.id));continue;}
       const start=devKey(l.from),finish=devKey(l.to),best=new Map([[start,0]]),prev=new Map(),queue=new Set(vertices.keys()),a=floors.get(l.from.floor),c=floors.get(l.to.floor),base={id:l.id,from:a.label+' / '+vertices.get(start).label,to:c.label+' / '+vertices.get(finish).label,style:l.style};
       while(queue.size){let u=null,d=Infinity;for(const k of queue)if((best.get(k)??Infinity)<d){u=k;d=best.get(k);}if(u===null||u===finish)break;queue.delete(u);if(u!==start&&vertices.get(u).kind==='device')continue;for(const e of edges.get(u))if(queue.has(e.to)&&d+e.cost<(best.get(e.to)??Infinity)){best.set(e.to,d+e.cost);prev.set(e.to,{u,e});}}
       if(!best.has(finish)){result.routes.push({...base,status:'No clear route through approved adjacent-storey risers'});continue;}

@@ -497,3 +497,44 @@ test('tray assignment previews follow longitudinal route overlap and available c
  const res=M.suggestTrayAssignments(p,value,[{id:'fit',from:'A',to:'B',path},{id:'over',from:'C',to:'D',path},{id:'cross',path:cross},{id:'missing'}]);
  assert.equal(res.proposals.length,2);assert.equal(res.proposals[0].fits,true);assert.equal(res.proposals[1].fits,false);assert.ok(res.proposals[0].inside>9.99);assert.deepEqual(Array.from(res.unresolved),['missing']);assert.equal(tray.links.length,0);
 });
+
+function connectedTrayFixture(){
+ const {p,d,at}=engineeringFixture({route3d:true,ceilingHeight:3,trayHeight:2.5,clearance:.05});
+ const floor=(id,elevation)=>({id,label:id,elevation,drawing:M.captureStorey({...d,nodes:[{id:'a',type:'Switch',label:'A',...at(3,10),mountHeight:1},{id:'b',type:'Switch',label:'B',...at(17,10),mountHeight:1}],shapes:[],links:[]})});
+ const tray=(id,floor,x1,x2)=>({id,floor,label:id,x1,y1:10,x2,y2:10,base:2.475,widthMm:100,depthMm:50,fillLimit:40,links:[]});
+ const wire={id:'wire',from:{floor:'g',node:'a'},to:{floor:'u',node:'b'},style:'Cable',diameterMm:10,count:10,bendMm:50,routeMode:'tray',maxLeadM:2};
+ return {p,value:{floors:[floor('g',0),floor('u',3.5)],risers:[{id:'r',label:'Approved shaft',from:'g',to:'u',x:12,y:10,approved:true}],links:[wire],coordination:{solids:[],trays:[tray('g1','g',3,8),tray('g2','g',8,12),tray('u1','u',12,17)]}}};
+}
+test('connected tray routing follows coincident ends and approved risers, reserves capacity, and exports real path',()=>{
+ const {p,value}=connectedTrayFixture(),before=JSON.stringify(value),a=M.buildingRoutes(p,value),r=a.routes[0];
+ assert.equal(r.routeMode,'tray');assert.ok(r.path,r.status);assert.deepEqual(Array.from(r.trayIds),['g1','g2','u1']);assert.deepEqual(Array.from(r.risers),['r']);assert.ok(Math.abs(r.horizontal-14)<1e-6);assert.ok(Math.abs(r.vertical-6.5)<1e-6);
+ assert.equal(M.buildingClashes(p,value).total,0);assert.equal(M.coordinationAnalysis(p,value).trays.every(t=>t.assigned.length===1&&t.assigned[0].automatic&&t.assigned[0].inside>0),true);assert.equal(M.suggestTrayAssignments(p,value).proposals.length,0);
+ assert.equal(JSON.stringify(value),before);
+ const all=M.diagrams(p);all.visual.building=value;const saved=M.importProject({version:1,mode:p.mode,requirements:p.r,diagrams:all});assert.equal(saved.drawings.visual.building.links[0].routeMode,'tray');assert.equal(saved.drawings.visual.building.links[0].maxLeadM,2);
+ ctx.TextEncoder=TextEncoder;ctx.atob=atob;vm.runInContext(read('assets/store/solution-export.js'),ctx);assert.match(ctx.SriRangaPlanExport.ifc(p,all.visual,{building:true}),/IFCCABLESEGMENT|SRS_CABLE|Cable/);
+});
+test('tray network rejects disconnected or crossing geometry, misaligned riser heights, blocked envelopes, full trays and excessive bends without falling back',()=>{
+ const {p,value}=connectedTrayFixture(),clone=()=>JSON.parse(JSON.stringify(value)),cases=[];
+ let v=clone();v.coordination.trays[1].x1=8.1;cases.push(v);
+ v=clone();v.coordination.trays[1].x1=7;cases.push(v);
+ v=clone();v.coordination.trays[2].base=2.4;cases.push(v);
+ v=clone();v.risers=[];cases.push(v);
+ v=clone();v.coordination.trays[1].fillLimit=1;cases.push(v);
+ v=clone();v.links[0].maxLeadM=1;cases.push(v);
+ v=clone();v.links[0].bendMm=2000;cases.push(v);
+ v=clone();v.coordination.solids=[{id:'block',floor:'g',kind:'HVAC duct',label:'Duct',x:10,y:10,base:2.4,length:1,width:1,height:.2,angle:0,rfLoss:0}];cases.push(v);
+ for(const testValue of cases){const r=M.buildingRoutes(p,testValue).routes[0];assert.equal(r.path,undefined,JSON.stringify(testValue));assert.equal(r.routeMode,'tray');}
+ v=clone();delete v.links[0].routeMode;delete v.links[0].maxLeadM;assert.ok(M.buildingRoutes(p,v).routes[0].path);
+ v=clone();v.links[0].maxLeadM=31;assert.throws(()=>M.buildingSettings(v),/access lead/);
+});
+test('automatic tray capacity reservations are deterministic and do not double-count a manual assignment',()=>{
+ const {p,value}=connectedTrayFixture();
+ for(const floor of value.floors)floor.drawing.nodes.push(...floor.drawing.nodes.map(n=>({...n,id:n.id+'2'})));
+ const first=value.links[0],second={...first,id:'second',from:{floor:'g',node:'a2'},to:{floor:'u',node:'b2'},count:20};
+ assert.ok(M.buildingRoutes(p,{...value,links:[second]}).routes[0].path);
+ value.links.push(second);
+ let a=M.buildingRoutes(p,value);assert.ok(a.routes[0].path);assert.equal(a.routes[1].path,undefined);
+ a=M.buildingRoutes(p,{...value,links:[second,first]});assert.ok(a.routes[0].path);assert.equal(a.routes[1].path,undefined);
+ value.coordination.trays[0].links=['wire'];
+ const t=M.coordinationAnalysis(p,value).trays[0];assert.equal(t.assigned.length,1);assert.ok(Math.abs(t.area-Math.PI*25*10)<1e-7);
+});
