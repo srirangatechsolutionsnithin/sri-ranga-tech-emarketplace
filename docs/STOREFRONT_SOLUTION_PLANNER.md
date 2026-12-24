@@ -354,3 +354,79 @@ form rows and review actions share a scoped spacing rhythm. Narrow phone
 layouts retain the existing category/task selectors and use full-width
 standalone actions; the diagram toolbar and other storefront workflows
 are unaffected.
+
+### Parametric installation coordination
+
+The MEP & cables category adds four focused, responsive tasks. Existing
+projects without these optional fields retain their existing routing, layout
+and sizing behavior. JSON stores editable installation records; undo/redo
+and the existing branded PDF/DOCX report flow preserve their schedules.
+
+**Tray fittings.** Add a coupler, elbow, reducer or tee by selecting measured
+tray sections with a common same-storey, same-centre-height endpoint. Enter
+the actual fitting centreline radius and straight transition length.
+The preview derives turn angle, circular tangent arc samples and tangent
+length, checks compatible cross-sections/types, shared straight length at
+opposite ends, multiple fittings occupying the same end and a conservative
+swept-centreline clearance against modeled solids. The floor and 3D views
+illustrate the fitting centreline; the connection review identifies missing
+or incompatible same-floor fittings and checks the estimated inside-edge
+radius against the cable bend input. Optionally **Require reviewed fittings**
+in connected tray routing. The bounded search then excludes candidates using
+unmatched or incompatible same-floor tray junctions. Existing open-space
+routes are unchanged. The router remains a centreline/polyline estimator:
+curved fitting solids, vertical fittings, offsets, exact conduit/reducer
+profiles, fittings at risers, fixings and manufacturer geometry are not
+fabricated or exported as native IFC fitting entities. Fitting references
+are removed with deleted trays/storeys (undoable).
+
+**Cable segregation.** Classify measured trays as data-only, power-only,
+shared/divided or unclassified. Power-only and unverified shared trays
+exclude data routing. For verified shared trays, enter the usable data
+compartment width; fill and diameter use this width rather than total tray
+width. No power-cable bundle capacity or thermal calculation is inferred.
+An optional entered minimum separation checks explicit data/shared trays
+against power-only trays and measured electrical containment envelopes using
+upright prism surface distance. When configured, connected routing and
+suggested matches exclude unclassified and conflicting trays. Existing manual
+assignments are retained and flagged; open-space routing is not changed.
+Clear the threshold to return to classification-only checks. This is not an
+electrical code, EMC, voltage-class, divider rating, power loading or
+fire-safety compliance model. Confirm physical separation and specifications
+with qualified site professionals.
+
+**Rack elevations.** Associate up to 12 editable rack schedules with unique
+Rack symbols on saved storeys. Enter usable U count, depth, static equipment
+mass and power budgets, and reserved U. Add/edit/remove up to 60 equipment
+records per rack, specifying lowest occupied U (numbered bottom-up), height,
+depth, mass and power. The visual front elevation and schedule flag U
+overlaps, out-of-range placement, depth, reserve, load and power conflicts,
+plus unverified zero inputs. Initial rack budgets are examples and must be
+replaced by verified specifications. Branded PDF/DOCX include front elevation
+images with preserved aspect ratios and editable schedules in DOCX; JSON
+retains all parametric data. No rack thermal simulation, rear rail fit, port
+wiring, dynamic load or PDU circuit design is implied; rack schedule items
+do not alter the quotation/BOM or saved device markers. Storey deletion
+removes associated racks; replacing a storey must retain referenced Rack
+markers or remove their elevation first.
+
+**Installation feasibility.** Enter verified single-cable mass per metre,
+assumed friction, initial feed tension, manufacturer pulling tension limit
+and sidewall-pressure limit per inter-floor link. Resolved paths are screened
+in both directions: straight segments add horizontal friction and uphill
+weight; the capstan factor increases tension at turns, and tension divided
+by the entered minimum bend radius gives a conservative **assumed-radius**
+sidewall estimate. Downhill assistance is omitted. Results compare to entered
+limits and explicitly distinguish missing inputs or unresolved paths. This is
+a bounded, simplified screen using the model polyline, not an approved
+installation calculation: actual fitting radii, simultaneous bundle pulls,
+supports, actual pulling setup, reel friction, dynamic forces and OEM
+instructions require independent review. Extremely high computed tensions
+are capped at 10^12 N for numerical stability (far above allowed inputs).
+No approval, price, product order, route specification or equipment quantity
+changes automatically.
+
+These tasks use the existing responsive category/task navigation and the
+shared Sri Ranga spacing and typography. No new backend route, network
+dependency, database migration, product catalogue change or production
+deployment is required by this implementation.

@@ -378,3 +378,13 @@
   #v-solutions .sp-advanced-workspace :is(.sp-eng-task-panel,.sp-advanced-section,.sp-candidate-panel,.sp-programme-row,#sp-building-results,#sp-coord-route-results,#sp-coord-suggestions,#sp-channel-preview,#sp-ap-proposal,#sp-ocr-results)>.btn{width:100%}
   #v-solutions .sp-advanced-workspace #sp-engineering-form>.btn{width:100%}
 }
+
+/* Installation design tasks inherit the engineering spacing and glass theme. */
+#v-solutions .sp-advanced-workspace :is(#sp-fitting-results,#sp-segregation-results,#sp-rack-results,#sp-pull-results):not(:empty){display:flex;flex-direction:column;gap:var(--sp-component-gap);min-width:0}
+#v-solutions .sp-advanced-workspace :is(#sp-fitting-results,#sp-segregation-results,#sp-rack-results,#sp-pull-results)>:where(p,.sp-programme-row){margin:0}
+#v-solutions .sp-rack-figure{margin:0;border:1px solid var(--line);border-radius:var(--r-md);background:var(--glass-inner);overflow:hidden}
+#v-solutions .sp-rack-figure figcaption{padding:.65rem;font-size:.85rem;font-weight:600;color:var(--ink-2)}
+#v-solutions .sp-rack-figure canvas{display:block;width:min(100%,42rem);height:auto;margin:0 auto;object-fit:contain}
+#v-solutions #sp-fitting-third{min-width:0}
+#v-solutions #sp-tray-divider-fields{margin:0;padding:.6rem;border:1px solid var(--line);border-radius:var(--r-sm)}
+#v-solutions .sp-advanced-workspace .sp-programme-row{overflow-wrap:anywhere}
