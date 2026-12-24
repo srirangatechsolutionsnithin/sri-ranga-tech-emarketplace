@@ -250,3 +250,23 @@ test('long engineering review lists paginate without removing records or losing 
   list.querySelector('.sp-data-pages button:first-child').click();assert.equal(records[0].querySelector('input').checked,true);
  }finally{a.dom.window.close();}
 });
+
+test('connected tray mode is optional, supports engineering history and previews unresolved links without changing BOM',()=>{
+ const a=workspace('growing');const {$,click,submit,set}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-engineering-workspace');
+  click('[data-sp-side=building]');set('#sp-building-floor [name=label]','Ground');submit('#sp-building-floor');
+  set('#sp-building-floor [name=label]','First');set('#sp-building-floor [name=elevation]','3.5');submit('#sp-building-floor');
+  const ends=[...$('#sp-building-link [name=from]').options].filter(o=>o.value),start=ends[0].value,finish=ends.find(o=>o.value.split('/')[0]!==start.split('/')[0]).value;
+  set('#sp-building-link [name=from]',start);set('#sp-building-link [name=to]',finish);submit('#sp-building-link');
+  click('[data-sp-side=coordination]');click('#sp-eng-tab-specs');
+  assert.equal($('#sp-coord-cable [name=routeMode]').value,'open');
+  set('#sp-coord-cable [name=routeMode]','tray');set('#sp-coord-cable [name=maxLeadM]','2');submit('#sp-coord-cable');
+  click('#sp-eng-undo');assert.equal($('#sp-coord-cable [name=routeMode]').value,'open');
+  click('#sp-eng-redo');assert.equal($('#sp-coord-cable [name=routeMode]').value,'tray');assert.equal($('#sp-coord-cable [name=maxLeadM]').value,'2');
+  click('#sp-eng-tab-network');click('#sp-coord-route-preview');assert.match($('#sp-coord-route-results').textContent,/0\/1 tray-network links estimated/);assert.ok($('#sp-tray-network-canvas'));
+  click('#sp-to-export');click('#sp-json');const {plan,drawings}=a.downloads[0];
+  assert.equal(drawings.visual.building.links[0].routeMode,'tray');assert.equal(drawings.visual.building.links[0].maxLeadM,2);
+  assert.deepEqual(JSON.parse(JSON.stringify(plan.bom)),JSON.parse(JSON.stringify(a.w.SriRangaPlanner.calculate(plan.mode,plan.r).bom)));
+ }finally{a.dom.window.close();}
+});

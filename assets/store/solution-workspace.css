@@ -329,3 +329,52 @@
 #v-solutions .sp-analysis-figure figcaption{padding:.65rem;font-size:.85rem;font-weight:600;color:var(--ink-2)}
 #v-solutions .sp-analysis-figure canvas{display:block;width:100%;height:auto;aspect-ratio:5/3;max-height:34rem;object-fit:contain}
 #v-solutions .sp-advanced-workspace input[type=checkbox]{accent-color:var(--saffron)}
+
+/* Planning actions need explicit breathing room, including after a dynamic
+   result is populated. Scope the rhythm to the planner, not the storefront
+   header, icon grid, canvas toolbar, quote basket or account screens. */
+#v-solutions .sp-advanced-workspace{
+  --sp-component-gap:.875rem;
+  --sp-action-gap:.625rem;
+}
+#v-solutions .sp-advanced-workspace :is(#sp-advanced-controls,.sp-eng-task-panel,.sp-advanced-section,.sp-candidate-panel,.sp-eng-settings,#sp-blueprint-placement,#sp-cad-panel,#sp-building-results,#sp-building-rf-results,#sp-building-clash-results,#sp-building-ifc-preview,#sp-coord-results,#sp-coord-route-results,#sp-coord-suggestions,#sp-channel-preview,#sp-ap-proposal,#sp-ocr-results):not(:empty){
+  display:flex;flex-direction:column;gap:var(--sp-component-gap);min-width:0;
+}
+#v-solutions .sp-advanced-workspace :is(#sp-advanced-controls,.sp-eng-task-panel,.sp-advanced-section,.sp-candidate-panel,.sp-eng-settings,#sp-blueprint-placement,#sp-cad-panel,#sp-building-results,#sp-building-rf-results,#sp-building-clash-results,#sp-building-ifc-preview,#sp-coord-results,#sp-coord-route-results,#sp-coord-suggestions,#sp-channel-preview,#sp-ap-proposal,#sp-ocr-results)>:where(h4,p,form,figure,.sp-programme-row,.sp-advanced-section,.sp-eng-task-panel,.sp-reference-actions,.sp-eng-assumptions,.btn){
+  margin-block:0;
+}
+#v-solutions .sp-advanced-workspace .sp-eng-task-panel:not(.sp-reference-task){
+  padding:clamp(.85rem,1.5vw,1.25rem);
+}
+#v-solutions .sp-advanced-workspace .sp-advanced-section+.sp-advanced-section{
+  margin-block-start:0;padding-block-start:var(--sp-component-gap);
+}
+#v-solutions .sp-advanced-workspace .sp-eng-settings #sp-engineering-form{
+  display:flex;flex-direction:column;gap:var(--sp-component-gap);
+}
+#v-solutions .sp-advanced-workspace #sp-engineering-form>.btn{margin:0;align-self:flex-start}
+#v-solutions .sp-advanced-workspace :is(.sp-eng-task-panel,.sp-advanced-section,.sp-candidate-panel,.sp-programme-row,#sp-building-results,#sp-coord-route-results,#sp-coord-suggestions,#sp-channel-preview,#sp-ap-proposal,#sp-ocr-results)>.btn{
+  align-self:flex-start;margin:0;
+}
+#v-solutions .sp-advanced-workspace .sp-reference-actions{
+  gap:var(--sp-action-gap);row-gap:var(--sp-action-gap);
+}
+#v-solutions .sp-advanced-workspace .sp-reference-actions>.btn{margin:0}
+#v-solutions .sp-advanced-workspace :is(.fg,.sp-fields){row-gap:var(--sp-component-gap)}
+#v-solutions .sp-advanced-workspace .fg>.btn{margin-block-start:.25rem}
+#v-solutions .sp-advanced-workspace .sp-programme-row{gap:.5rem;padding:.85rem}
+#v-solutions .sp-advanced-workspace .sp-programme-row>.btn{margin-block-start:.25rem}
+#v-solutions .sp-advanced-workspace .sp-building-canvas{margin-block:0}
+#v-solutions .sp-advanced-workspace .sp-blueprint>label+.btn,
+#v-solutions .sp-advanced-workspace .sp-blueprint>p+.btn,
+#v-solutions .sp-advanced-workspace .sp-blueprint>label+label{margin-block-start:var(--sp-component-gap)}
+#v-solutions .sp-advanced-workspace .sp-blueprint-row{margin-block:var(--sp-component-gap)}
+#v-solutions .sp-advanced-workspace .sp-data-pages{gap:var(--sp-action-gap);padding-block:.65rem .25rem}
+#v-solutions #sp-edit-controls>.btn{margin-block:.45rem}
+#v-solutions #sp-edit-controls .sp-inspector-actions,#v-solutions #sp-edit-controls .sp-library-actions{gap:.65rem;margin-block-start:.75rem}
+#v-solutions .sp-export-card{gap:.75rem}
+@media(max-width:640px){
+  #v-solutions .sp-advanced-workspace{--sp-component-gap:.875rem;--sp-action-gap:.625rem}
+  #v-solutions .sp-advanced-workspace :is(.sp-eng-task-panel,.sp-advanced-section,.sp-candidate-panel,.sp-programme-row,#sp-building-results,#sp-coord-route-results,#sp-coord-suggestions,#sp-channel-preview,#sp-ap-proposal,#sp-ocr-results)>.btn{width:100%}
+  #v-solutions .sp-advanced-workspace #sp-engineering-form>.btn{width:100%}
+}

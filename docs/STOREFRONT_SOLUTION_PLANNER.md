@@ -314,3 +314,43 @@ approval or BOM. The preview is not path generation along a tray network,
 physical bundle packing, cable segregation, fitting selection or regulatory
 certification. Native DWG and arbitrary mesh geometry/authoring remain
 outside the supported local parametric model.
+
+### Connected tray-network routing
+
+MEP & cables → Cable specifications offers an opt-in **Connected tray
+network** mode per inter-floor link. Existing projects and links continue to
+use open-space routing unless the user explicitly saves the new mode. Enter
+the maximum access lead length from each device to a tray endpoint (0–30 m).
+Under **Tray network routes**, recalculate and review the path lengths,
+selected tray section order, riser and 3D projection. Trays and approved
+adjacent-storey risers are editable in their existing tasks.
+
+- Join measured tray ends at coincident X/Y and centre elevations (within
+  floating-point tolerance). A crossing or overlapping midspan is not a
+  junction. Split sections at actual fittings where needed.
+- Vertical connections use only an approved adjacent-storey riser whose
+  X/Y aligns with tray endpoints at the saved storey tray heights.
+- Check entered cable diameters, fill capacity, clearances, modeled
+  solid/slab intersections and shared bend allowance. A shortest-path
+  search and bounded single-edge alternatives seek a feasible path.
+- Resolved tray paths reserve capacity in saved link order; manually
+  assigned bundles are included and not counted twice when automatically
+  routed in the same tray. Recalculate after editing. Failure to find a
+  path is explicit and never silently falls back to open space.
+- Preview does not change manual assignments, approval status, equipment
+  requirements or BOM. Automatic reservations appear in coordination
+  results, and actual route geometry is used in the 3D and IFC output.
+  Save/undo/redo and editable project export preserve the optional mode.
+
+This is indicative centreline routing on a bounded parametric graph, not
+an exhaustive path optimizer or a model of actual tray fittings, riser
+packing, electrical segregation, cable pulling tension or installation
+approval. A failed bounded search does not prove that no physical route
+exists. Validate dimensions, permitted penetrations, real fitting radii,
+manufacturer specifications and installation constraints before work.
+
+Engineering task panels, direct action buttons, dynamic result sections,
+form rows and review actions share a scoped spacing rhythm. Narrow phone
+layouts retain the existing category/task selectors and use full-width
+standalone actions; the diagram toolbar and other storefront workflows
+are unaffected.
