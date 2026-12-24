@@ -6,6 +6,7 @@
 //   status                                 counts, flagged images, current release
 //   approve --by NAME --sku SKU            approve the processed images of a SKU for storefront use (exact files + checksums are recorded)
 //   approve --by NAME --all-reviewed       same for every unflagged processed image;  add --original to approve the verified ORIGINAL of --sku, or --all-originals --confirm
+//   mirror [--dry-run] [--full]            copy the current published release into the Cloud Storage bucket (needs ASSET_GCS_BUCKET); publish and rollback do this automatically
 //   extras [--source DIR] [--write]        find extra photos named <main-file>__2 ... __6 (e.g. cisco__cw9162__2.jpg); list them, --write records them as gallery candidates (still unapproved)
 //   report                                 write staging/review.html: original vs processed (checkerboard/white/dark), flags, approve commands
 //   reject --sku SKU                       withdraw every approval of a SKU (the storefront then shows the category illustration)
@@ -22,6 +23,7 @@ import { loadLedger } from './state.js';
 import { approve, gc, processAll, publish, report, rollback, validateRelease } from './pipeline.js';
 import { syncDrive } from './sync.js';
 import { scanExtras, writeExtras } from './catalogue.js';
+import { mirrorClient, mirrorRelease } from './mirror.js';
 import { DriveClient, makeAuth } from './drive.js';
 
 const run = promisify(execFile);
@@ -44,6 +46,10 @@ async function doctor() {
   if (cfg.sync.enabled && flag('online')) {
     try { const d = new DriveClient({ token: makeAuth(cfg.sync) }); let n = 0; for await (const _ of d.listFiles(cfg.sync.folderId, { recursive: false })) { if (++n >= 3) break; } add(true, `Drive folder readable (${n}+ items)`); } catch (e) { add(false, 'Drive folder readable', `${e.message}; share the folder with the service account as Viewer`); }
   } else add(true, cfg.sync.enabled ? 'Drive check skipped (add --online)' : 'Drive sync disabled (ASSET_SYNC_ENABLED=false)');
+  if (cfg.mirror.bucket) {
+    if (flag('online')) { try { const h = await mirrorClient(cfg).head(`${cfg.mirror.prefix}manifest.json`); add(true, `Cloud Storage bucket ${cfg.mirror.bucket} reachable (${h ? 'manifest present' : 'no manifest copied yet'})`); } catch (e) { add(false, `Cloud Storage bucket ${cfg.mirror.bucket}`, `${e.message}: check the VM service account / key and the bucket name`); } }
+    else add(true, `Cloud Storage configured (${cfg.mirror.bucket}); check skipped (add --online)`);
+  } else add(true, 'Cloud Storage copy disabled (ASSET_GCS_BUCKET not set)');
   for (const r of rows) console.log(r.join('  ').trim());
   return rows.every(r => r[0] === 'OK  ') ? 0 : 1;
 }
@@ -67,6 +73,7 @@ try {
     case 'reject': console.log(`rejected ${approve(cfg, { sku: opt('sku'), reject: true })}`); break;
     case 'publish': console.log(JSON.stringify(await publish(cfg, { dryRun: flag('dry-run'), source: opt('source') ? path.resolve(opt('source')) : cfg.originalsDir }))); break;
     case 'rollback': console.log(JSON.stringify(await rollback(cfg, opt('release')))); break;
+    case 'mirror': console.log(JSON.stringify(await mirrorRelease(cfg, { dryRun: flag('dry-run'), full: flag('full') }))); break;
     case 'extras': {
       const r = scanExtras(cfg, opt('source') ? path.resolve(opt('source')) : cfg.originalsDir);
       if (flag('write') && r.changed.length) writeExtras(cfg, Object.fromEntries(r.changed.map(id => [id, r.add[id]])));

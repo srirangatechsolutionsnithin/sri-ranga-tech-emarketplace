@@ -7,10 +7,11 @@ import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
 import { withSeo, robotsTxt, sitemapXml } from './seo.js';
 import { NAME as IMAGE_NAME, MIME as IMAGE_MIME } from '../scripts/product-images.js';
+import { cdnManifest, cdnOrigin } from './cdn.js';
 
 const FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'sri-ranga-emarket.html');
 export const STORE_PATHS = ['/', '/marketplace', '/marketplace/']; // /marketplace/ is where earlier deployments published it
-export const STORE_CSP = "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://formspree.io; frame-ancestors 'none'; base-uri 'none'";
+export const STORE_CSP = "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:" + (cdnOrigin() ? ` ${cdnOrigin()}` : '') + "; connect-src 'self' https://formspree.io; frame-ancestors 'none'; base-uri 'none'";
 
 // The page's own script and stylesheet. Only these names are served (no path from the URL reaches the filesystem).
 const STORE_ASSET_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'store');
@@ -55,7 +56,7 @@ export function mountProductImages(app, dir = path.join(STORE_ASSET_DIR, 'produc
   const read = (n, isManifest) => {
     const pub = pubDir(), pm = pub && path.join(pub, 'manifest.json');
     const active = pm && refs(pm) ? pm : path.join(dir, 'manifest.json');
-    if (isManifest) { try { return fs.readFileSync(active); } catch { return null; } }
+    if (isManifest) { try { const buf = fs.readFileSync(active); const t = active === pm ? cdnManifest(buf, pub) : null; return t ? Buffer.from(t) : buf; } catch { return null; } }
     if (!refs(active)?.has(n)) return null;
     for (const f of pub ? [path.join(pub, 'files', n), path.join(dir, n)] : [path.join(dir, n)]) { try { return fs.readFileSync(f); } catch { /* next */ } }
     return null;

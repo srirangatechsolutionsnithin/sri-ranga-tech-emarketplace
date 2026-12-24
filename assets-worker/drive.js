@@ -9,7 +9,7 @@ const SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
 const API = 'https://www.googleapis.com/drive/v3';
 const b64 = b => Buffer.from(b).toString('base64url');
 
-export function makeAuth(cfg, { fetchImpl = fetch, now = () => Date.now() } = {}) {
+export function makeAuth(cfg, { fetchImpl = fetch, now = () => Date.now(), scope = SCOPE, label = 'Drive' } = {}) {
   let tok = null;
   return async function token(force = false) {
     if (!force && tok && tok.exp - now() > 60_000) return tok.value;
@@ -20,11 +20,11 @@ export function makeAuth(cfg, { fetchImpl = fetch, now = () => Date.now() } = {}
       const key = JSON.parse(fs.readFileSync(cfg.credentialsFile, 'utf8'));
       if (!key.client_email || !key.private_key) throw new Error('credentials file is not a service account key');
       const iat = Math.floor(now() / 1000), head = b64(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
-      const claim = b64(JSON.stringify({ iss: key.client_email, scope: SCOPE, aud: key.token_uri || 'https://oauth2.googleapis.com/token', iat, exp: iat + 3600 }));
+      const claim = b64(JSON.stringify({ iss: key.client_email, scope, aud: key.token_uri || 'https://oauth2.googleapis.com/token', iat, exp: iat + 3600 }));
       const sig = crypto.sign('RSA-SHA256', Buffer.from(`${head}.${claim}`), key.private_key).toString('base64url');
       r = await fetchImpl(key.token_uri || 'https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${head}.${claim}.${sig}` }) });
     }
-    if (!r.ok) throw Object.assign(new Error(`Drive authentication failed (HTTP ${r.status})`), { category: 'auth' });
+    if (!r.ok) throw Object.assign(new Error(`${label} authentication failed (HTTP ${r.status})`), { category: 'auth' });
     const j = await r.json();
     tok = { value: j.access_token, exp: now() + (j.expires_in || 3000) * 1000 };
     return tok.value;
@@ -32,7 +32,7 @@ export function makeAuth(cfg, { fetchImpl = fetch, now = () => Date.now() } = {}
 }
 
 export class DriveClient {
-  constructor({ token, fetchImpl = fetch, sleep = ms => new Promise(r => setTimeout(r, ms)), maxAttempts = 5 }) { Object.assign(this, { token, fetchImpl, sleep, maxAttempts }); }
+  constructor({ token, fetchImpl = fetch, sleep = ms => new Promise(r => setTimeout(r, ms)), maxAttempts = 5, label = 'Drive' }) { Object.assign(this, { token, fetchImpl, sleep, maxAttempts, label }); }
 
   async request(url, init = {}) {
     let refreshed = false;
@@ -42,7 +42,7 @@ export class DriveClient {
       if (res.status === 401 && !refreshed) { refreshed = true; continue; }
       const body = await res.text().catch(() => '');
       const rate = res.status === 429 || res.status >= 500 || (res.status === 403 && /rateLimit|userRateLimit|backendError/i.test(body));
-      if (!rate || a >= this.maxAttempts) throw Object.assign(new Error(`Drive API HTTP ${res.status}`), { status: res.status, category: res.status === 401 || res.status === 403 ? 'auth_or_access' : rate ? 'rate_limit' : 'request' });
+      if (!rate || a >= this.maxAttempts) throw Object.assign(new Error(`${this.label} API HTTP ${res.status}`), { status: res.status, category: res.status === 401 || res.status === 403 ? 'auth_or_access' : rate ? 'rate_limit' : 'request' });
       await this.sleep(Math.min(30_000, 500 * 2 ** (a - 1)) * (0.5 + Math.random() / 2));
     }
   }

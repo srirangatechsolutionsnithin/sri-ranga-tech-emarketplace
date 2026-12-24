@@ -30,6 +30,13 @@ export function loadConfig(env = process.env) {
       intervalMinutes: int(env.ASSET_SYNC_INTERVAL_MINUTES, 15, 5, 1440),
       fullReconcileHours: int(env.ASSET_SYNC_FULL_RECONCILE_HOURS, 24, 1, 720),   // a complete listing at least this often, even when the changes feed reports nothing
     },
+    mirror: {                                                    // optional copy of each published release into a Google Cloud Storage bucket (served through the CDN domain)
+      bucket: env.ASSET_GCS_BUCKET || '',
+      prefix: env.ASSET_GCS_PREFIX === undefined || env.ASSET_GCS_PREFIX === '' ? 'product-images/' : env.ASSET_GCS_PREFIX,
+      authMode: env.ASSET_GCS_AUTH_MODE || 'metadata',            // metadata (the VM's service account) | service_account_file
+      credentialsFile: env.ASSET_GCS_CREDENTIALS_FILE || '',     // path of a mounted file, never a value
+      concurrency: int(env.ASSET_GCS_CONCURRENCY, 6, 1, 16),
+    },
     limits: {
       maxFileBytes: int(env.ASSET_MAX_FILE_SIZE_MB, 25, 1, 200) * 1048576,
       maxPixels: int(env.ASSET_MAX_IMAGE_PIXELS, 50_000_000, 1_000_000, 200_000_000),
@@ -51,6 +58,12 @@ export function loadConfig(env = process.env) {
   if (!['none', 'edge-flood', 'rembg'].includes(cfg.process.provider)) errors.push(`ASSET_BG_PROVIDER must be none, edge-flood or rembg (got ${cfg.process.provider})`);
   if (!cfg.process.sizes.length) errors.push('ASSET_VARIANT_SIZES has no valid size');
   if (!/^[A-Za-z0-9._-]{1,64}$/.test(cfg.process.model)) errors.push('ASSET_BG_MODEL has unsafe characters');
+  if (cfg.mirror.bucket) {
+    if (!/^[a-z0-9][a-z0-9._-]{1,220}[a-z0-9]$/.test(cfg.mirror.bucket)) errors.push('ASSET_GCS_BUCKET is not a valid bucket name');
+    if (!/^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)*\/$/.test(cfg.mirror.prefix) || cfg.mirror.prefix.includes('..')) errors.push('ASSET_GCS_PREFIX must look like product-images/ (letters, digits . _ - and / ; ending with /)');
+    if (!['metadata', 'service_account_file'].includes(cfg.mirror.authMode)) errors.push('ASSET_GCS_AUTH_MODE must be metadata or service_account_file');
+    if (cfg.mirror.authMode === 'service_account_file' && !cfg.mirror.credentialsFile) errors.push('ASSET_GCS_CREDENTIALS_FILE is required for service_account_file');
+  }
   if (cfg.sync.enabled) {
     if (!['service_account_file', 'metadata'].includes(cfg.sync.authMode)) errors.push('ASSET_DRIVE_AUTH_MODE must be service_account_file or metadata when ASSET_SYNC_ENABLED=true');
     if (cfg.sync.authMode === 'service_account_file' && !cfg.sync.credentialsFile) errors.push('ASSET_DRIVE_CREDENTIALS_FILE is required for service_account_file');

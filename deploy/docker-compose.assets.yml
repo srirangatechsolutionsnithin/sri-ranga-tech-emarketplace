@@ -32,6 +32,10 @@ services:
       ASSET_DRIVE_CREDENTIALS_FILE: ${ASSET_DRIVE_CREDENTIALS_FILE:-}
       ASSET_DRIVE_FOLDER_ID: ${ASSET_DRIVE_FOLDER_ID:-}
       ASSET_RETAIN_RELEASES: ${ASSET_RETAIN_RELEASES:-10}
+      ASSET_GCS_BUCKET: ${ASSET_GCS_BUCKET:-}               # optional Cloud Storage copy of each published release (docs/assets/CLOUD_STORAGE.md)
+      ASSET_GCS_PREFIX: ${ASSET_GCS_PREFIX:-product-images/}
+      ASSET_GCS_AUTH_MODE: ${ASSET_GCS_AUTH_MODE:-metadata}
+      ASSET_GCS_CREDENTIALS_FILE: ${ASSET_GCS_CREDENTIALS_FILE:-}
     user: "1000:1000"
     read_only: true
     tmpfs: ["/tmp:size=512m"]
