@@ -656,3 +656,37 @@ test('A/B feed outage review models full surviving demand, shared UPS failure an
  s.redundancy[0].secondary='feed1';assert.throws(()=>M.buildingSettings(value));s.redundancy[0].secondary='feedB';
  rack.items=rack.items.filter(i=>i.id!=='pdu2');M.pruneSystems(value);assert.equal(s.redundancy.length,0);assert.ok(s.feeds[0].devices.includes(rk('srv1')));
 });
+
+test('OEM starter templates preserve source identity and rack placement is deterministic, fixed, bounded and non-mutating',()=>{
+ const {p,value}=rackSystemsFixture(),rack=value.coordination.racks[0],original=JSON.stringify(value);
+ assert.equal(M.equipmentLibrary.length,8);for(const m of M.equipmentLibrary){assert.match(m.source,/^https:\/\//);assert.ok(m.brand&&m.model&&m.revision);}
+ const m=M.equipmentLibrary.find(o=>o.id==='ubi-usw-24-poe');assert.equal(m.poePorts,16);assert.equal(m.budgetW,95);assert.equal(m.kg,3.1);
+ const a=M.suggestRackPlacement(value,rack.id,['pp1']);assert.ok(a.valid,a.issues.join(';'));assert.equal(a.rack.items.find(i=>i.id==='pp1').startU,2);
+ assert.equal(a.rack.items.find(i=>i.id==='ups1').startU,1);assert.equal(a.rack.items.find(i=>i.id==='sw1').startU,24);assert.equal(a.rack.items.length,rack.items.length);assert.equal(JSON.stringify(value),original);
+ assert.equal(JSON.stringify(a),JSON.stringify(M.suggestRackPlacement(value,rack.id,['pp1'])));
+ const newItem={id:'newSwitch',label:m.model,kind:m.kind,units:m.units,depthMm:m.depthMm,kg:m.kg,watts:m.watts,modelRef:{brand:m.brand,model:m.model,revision:m.revision,template:m.id,reference:'OEM review'}};
+ const insert=M.suggestRackPlacement(value,rack.id,rack.items.map(i=>i.id),newItem);assert.ok(insert.valid);assert.equal(insert.rack.items.find(i=>i.id===newItem.id).modelRef.model,m.model);assert.equal(rack.items.length,5);
+ value.coordination.racks[0]=insert.rack;const d=M.diagrams(p);d.visual.building=value;const imported=M.importProject({version:1,mode:p.mode,requirements:p.r,diagrams:d});assert.equal(imported.drawings.visual.building.coordination.racks[0].items.at(-1).modelRef.template,m.id);
+ assert.equal(imported.drawings.visual.building.systems.connections.length,2);
+ value.coordination.racks[0].reserveU=24;assert.equal(M.suggestRackPlacement(value,rack.id).valid,false);value.coordination.racks[0].reserveU=0;
+ value.coordination.racks[0].maxW=160;assert.match(M.suggestRackPlacement(value,rack.id).issues.join(' '),/PoE/);
+ value.coordination.racks[0].items.at(-1).modelRef.model='incorrect';assert.throws(()=>M.buildingSettings(value),/template/);
+});
+
+test('physical network paths distinguish independent links, shared forwarding devices, paired patch panels and rack loss',()=>{
+ const {p,value}=rackSystemsFixture(),s=value.systems,r=value.coordination.racks[0],rk=id=>'rack/rack1/'+id;
+ r.items.push({...r.items[0],id:'sw2',label:'Backup switch',startU:7},{...r.items[0],id:'sw3',label:'Forward A',startU:8},{...r.items[0],id:'sw4',label:'Forward B',startU:9});
+ s.profiles=s.profiles.filter(o=>o.id!=='pd');const template={...s.profiles[0],poePorts:0,portW:0,budgetW:0,demandW:0,inputPort:0};
+ for(const [id,target] of [['dst','sw2'],['a','sw3'],['b','sw4']])s.profiles.push({...template,id,target:rk(target)});
+ const cable=(id,a,ap,b,bp)=>({id,label:id,from:{profile:a,port:ap},to:{profile:b,port:bp},lengthM:0});
+ s.connections=[cable('c1','ps','C1','patch','C1'),cable('c2','patch','B1','a','C1'),cable('c3','a','C2','dst','C1'),cable('c4','ps','C2','b','C1'),cable('c5','b','C2','dst','C2')];
+ const q={id:'review1',label:'Core path',from:'ps',to:'dst',transit:['a','b']},original=JSON.stringify(value),review=M.networkPathReview(value,q);
+ assert.equal(JSON.stringify(value),original);assert.ok(review.baseline);assert.equal(review.cableResilient,true);assert.equal(review.deviceResilient,true);assert.equal(review.rackResilient,false);assert.ok(review.critical.some(c=>c.kind==='rack'));
+ assert.equal(M.networkPathReview(value,{...q,transit:[]}).baseline,null);
+ let single=M.networkPathReview(value,{...q,transit:['a']});assert.equal(single.deviceResilient,false);assert.equal(single.cableResilient,false);assert.ok(single.baseline.devices.includes('patch'));
+ s.connections[1].from.port='B2';assert.equal(M.networkPathReview(value,{...q,transit:['a']}).baseline,null);s.connections[1].from.port='B1';
+ s.pathReviews=[q];assert.doesNotThrow(()=>M.buildingSettings(value));const d=M.diagrams(p);d.visual.building=value;assert.equal(M.importProject({version:1,mode:p.mode,requirements:p.r,diagrams:d}).drawings.visual.building.systems.pathReviews[0].label,'Core path');
+ ctx.TextEncoder=TextEncoder;ctx.atob=atob;vm.runInContext(read('assets/store/solution-export.js'),ctx);assert.ok(ctx.SriRangaPlanExport.report(p,d,'').rows.some(x=>x[0]==='Network physical path redundancy'));
+ s.pathReviews[0].transit.push('patch');assert.throws(()=>M.buildingSettings(value),/forwarding/);s.pathReviews[0].transit.pop();
+ r.items=r.items.filter(i=>i.id!=='sw4');M.pruneSystems(value);assert.deepEqual(Array.from(s.pathReviews[0].transit),['a']);assert.doesNotThrow(()=>M.buildingSettings(value));
+});

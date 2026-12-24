@@ -443,3 +443,15 @@
 @font-face{font-family:"SRS Report Sans";src:url("/assets/store/Carlito-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap}
 @font-face{font-family:"SRS Report Sans";src:url("/assets/store/Carlito-Bold.ttf") format("truetype");font-weight:700;font-style:normal;font-display:swap}
 @font-face{font-family:"SRS Report Serif";src:url("/assets/store/Caladea-Bold.ttf") format("truetype");font-weight:700;font-style:normal;font-display:swap}
+
+/* OEM library & network assurance: use existing planner controls and cards. */
+#v-solutions .sp-lib-source{display:grid;gap:.55rem;padding:.85rem;border:1px solid var(--line);border-radius:var(--r-md);background:var(--glass-inner);overflow-wrap:anywhere}
+#v-solutions .sp-lib-source .btn{justify-self:start;white-space:normal}
+#v-solutions .sp-placement-figures:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;align-items:start;margin-block:1rem}
+#v-solutions .sp-placement-figures figure{min-width:0;margin:0}
+#v-solutions .sp-placement-figures canvas{width:100%;height:auto;display:block}
+#v-solutions #sp-path-results .sp-programme-row{overflow-wrap:anywhere}
+@media(max-width:640px){#v-solutions .sp-placement-figures:not([hidden]){grid-template-columns:minmax(0,1fr)}}
+#v-solutions #sp-lib-form .sp-lib-heading{grid-column:1/-1;margin:.35rem 0 0;padding:.6rem 0 .15rem;border-top:1px solid var(--line);font-size:.95rem;color:var(--accent-ink)}
+#v-solutions #sp-lib-form>.sp-lib-source{grid-column:1/-1}
+#v-solutions #sp-lib-form>label.col-all{grid-column:1/-1}
