@@ -201,3 +201,18 @@ test('BIM hosted openings, undo/redo, building RF and collision review stay opti
   assert.deepEqual(JSON.parse(JSON.stringify(plan.bom)),JSON.parse(JSON.stringify(a.w.SriRangaPlanner.calculate(plan.mode,plan.r).bom)));
  }finally{a.dom.window.close();}
 });
+
+test('3D coordination uses saved floors, supports edit/history and building IFC export without modifying sizing',()=>{
+ const a=workspace('growing');const {$,click,submit,set}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('#sp-editor-toggle');click('[data-sp-view=visual]');click('[data-sp-side=engineering]');click('#sp-building-open');
+  set('#sp-building-floor [name=label]','Ground');submit('#sp-building-floor');set('#sp-building-floor [name=label]','First');set('#sp-building-floor [name=elevation]','3.5');submit('#sp-building-floor');
+  assert.ok($('#sp-building-ifc-file'));set('#sp-building-rf [name=method]','paths');submit('#sp-building-rf');assert.match($('#sp-building-rf-results').textContent,/alternative path|No eligible/);
+  click('#sp-coordination-open');set('#sp-coord-solid [name=label]','Duct');set('#sp-coord-solid [name=angle]','30');submit('#sp-coord-solid');assert.equal($('#sp-coord-solid-select').options.length,2);
+  click('#sp-undo');assert.equal($('#sp-coord-solid-select').options.length,1);click('#sp-redo');assert.equal($('#sp-coord-solid-select').options.length,2);
+  set('#sp-coord-tray [name=label]','Tray section');submit('#sp-coord-tray');assert.equal($('#sp-coord-tray-select').options.length,2);
+  click('#sp-coord-check');assert.match($('#sp-coord-results').textContent,/fill/);assert.ok($('#sp-coord-canvas'));
+  click('#sp-to-export');assert.equal($('#sp-building-ifc').disabled,false);click('#sp-building-ifc');click('#sp-json');
+  const entry=a.downloads.find(x=>x.format==='json')||a.downloads.at(-1);assert.equal(entry.drawings.visual.building.coordination.solids[0].angle,30);assert.equal(entry.drawings.visual.building.coordination.trays.length,1);assert.deepEqual(JSON.parse(JSON.stringify(entry.plan.bom)),JSON.parse(JSON.stringify(a.w.SriRangaPlanner.calculate(entry.plan.mode,entry.plan.r).bom)));
+ }finally{a.dom.window.close();}
+});

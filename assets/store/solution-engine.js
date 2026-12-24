@@ -494,7 +494,8 @@
   }
   // IFC4 coordination subset. Rectangular vertical extrusions only. No external
   // references, mesh approximation, guessed units, or silent storey combination.
-  function parseIfc(source){
+  function parseIfc(source,options={}){
+    const multi=options.multiStorey===true;
     if(typeof source!=='string'||source.length>2*1024*1024||!/^\s*ISO-10303-21;/i.test(source)||! /FILE_SCHEMA\s*\(\s*\(\s*'IFC4'\s*\)\s*\)/i.test(source))throw Error('Use a plain IFC4 STEP file (up to 2 MB). IFC2X3, IFC4X3 and binary formats are not supported.');
     const re=/\s+|\/\*[\s\S]*?\*\/|'(?:''|[^'])*'|#\d+|\.[A-Z_][A-Z_0-9]*\.|[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:E[+-]?\d+)?|[A-Z_][A-Z_0-9]*|[(),;=*$-]/igy;
     const tokens=[];let match,pos=0;
@@ -523,7 +524,14 @@
     const storeys=new Map([...entities].filter(([,e])=>e.type==='IFCBUILDINGSTOREY')),parents=new Map();
     for(const e of entities.values()){if(e.type==='IFCRELCONTAINEDINSPATIALSTRUCTURE'&&Array.isArray(e.a[4]))for(const id of e.a[4])parents.set(id,e.a[5]);if(e.type==='IFCRELAGGREGATES'&&Array.isArray(e.a[5]))for(const id of e.a[5])parents.set(id,e.a[4]);}
     function storey(id){for(let i=0;i<12&&id;i++){if(storeys.has(id))return id;id=parents.get(id);}return 'Unassigned';}
-    const parts=[],skipped=new Map(),layers=new Map(),classMap={IFCWALL:'Wall',IFCWALLSTANDARDCASE:'Wall',IFCSPACE:'Room',IFCBUILDINGELEMENTPROXY:'Obstacle'};
+    const parts=[],skipped=new Map(),layers=new Map(),classMap={IFCWALL:'Wall',IFCWALLSTANDARDCASE:'Wall',IFCSPACE:'Room',IFCBUILDINGELEMENTPROXY:'Obstacle'},voidHosts=new Map(),materials=new Map();
+    if(multi){
+      Object.assign(classMap,{IFCOPENINGELEMENT:'Opening',IFCSLAB:'Slab',IFCDUCTSEGMENT:'Service',IFCPIPESEGMENT:'Service',IFCCABLECARRIERSEGMENT:'Service',IFCBEAM:'Service',IFCCOLUMN:'Service'});
+      for(const e of entities.values()){
+        if(e.type==='IFCRELVOIDSELEMENT'){voidHosts.set(e.a[5],e.a[4]);parents.set(e.a[5],e.a[4]);}
+        if(e.type==='IFCRELASSOCIATESMATERIAL'&&Array.isArray(e.a[4])&&entities.get(e.a[5])?.type==='IFCMATERIAL')for(const id of e.a[4])materials.set(id,entities.get(e.a[5]).a[0]);
+      }
+    }
     const clean=s=>String(s??'').replace(/[\u0000-\u001f\u007f]/g,' ').slice(0,70);
     for(const [id,e] of entities){
       if(!Object.hasOwn(classMap,e.type)){if(/^IFC(DOOR|WINDOW|SLAB|COLUMN|BEAM|CABLE|DISTRIBUTION|FURNISHING|FURNITURE|ROOF|STAIR)/.test(e.type)&&e.a[0]&&e.a[6])skipped.set(e.type,(skipped.get(e.type)||0)+1);continue;}
@@ -535,19 +543,68 @@
         const pose=combine(combine(placement(e.a[5]),axis(solid[1])),axis(profile[2])),sid=storey(id);
         // Only objects starting at the chosen storey datum are supported.
         const elevation=sid==='Unassigned'?0:placement(storeys.get(sid).a[5]).z;
-        if(Math.abs((pose.z-elevation)*factor)>.005)throw Error('Elevated or below-floor element.');
+        const base=(pose.z-elevation)*factor;if(!multi&&Math.abs(base)>.005)throw Error('Elevated or below-floor element.');
+        if(multi&&(sid==='Unassigned'||base<-.005&&e.type!=='IFCSLAB'))throw Error('Unassigned or below-floor element.');
         const xy=(x,y)=>({x:pose.x*factor+pose.c*x-pose.s*y,y:pose.y*factor+pose.s*x+pose.c*y}),corners=[xy(-w/2,-d/2),xy(w/2,-d/2),xy(w/2,d/2),xy(-w/2,d/2)],bounds={x1:Math.min(...corners.map(p=>p.x)),y1:Math.min(...corners.map(p=>p.y)),x2:Math.max(...corners.map(p=>p.x)),y2:Math.max(...corners.map(p=>p.y))};
-        const kind=classMap[e.type];let coords=bounds,wallThickness;
+        let kind=classMap[e.type],serviceKind;
+        if(multi&&e.type==='IFCBUILDINGELEMENTPROXY'&&typeof e.a[4]==='string'&&e.a[4].startsWith('SRS_SERVICE:')){kind='Service';serviceKind=e.a[4].slice(12);}
+        if(multi&&e.type==='IFCBUILDINGELEMENTPROXY'&&e.a[4]==='SRS_TRAY')kind='Tray';
+        if(kind==='Service'&&!serviceKind)serviceKind=({IFCDUCTSEGMENT:'HVAC duct',IFCPIPESEGMENT:'Pipe envelope',IFCCABLECARRIERSEGMENT:'Electrical containment',IFCBEAM:'Structural beam',IFCCOLUMN:'Structural beam'})[e.type]||'Generic solid';
+        let coords=bounds,wallThickness;
         if(kind==='Wall'){wallThickness=Math.min(w,d);if(wallThickness>2)throw Error('Unsupported wall thickness.');const a=w>=d?xy(-w/2,0):xy(0,-d/2),b=w>=d?xy(w/2,0):xy(0,d/2);coords={x1:a.x,y1:a.y,x2:b.x,y2:b.y};}
-        else if(Math.abs(pose.c*pose.s)>1e-7)throw Error('Rotated room or obstacle unsupported.');
+        else if((!multi||['Room','Obstacle','Slab'].includes(kind))&&Math.abs(pose.c*pose.s)>1e-7)throw Error('Rotated room or obstacle unsupported.');
         const layer=clean('IFC '+sid+' / '+kind),label=clean(e.a[2]||kind);
-        parts.push({...coords,bounds,kind,layer,label,height,wallThickness,storey:sid});layers.set(layer,{name:layer,count:(layers.get(layer)?.count||0)+1,role:kind,storey:sid,storeyName:clean(storeys.get(sid)?.a[2]||sid)});
+        parts.push({...coords,bounds,kind,layer,label,height,wallThickness,storey:sid,...(multi?{entity:id,base,center:{x:pose.x*factor,y:pose.y*factor},length:w,width:d,angle:Math.atan2(pose.s,pose.c),host:voidHosts.get(id),material:materials.get(id),serviceKind,openingType:typeof e.a[4]==='string'&&e.a[4].includes('Window')?'Window':'Door'}:{})});layers.set(layer,{name:layer,count:(layers.get(layer)?.count||0)+1,role:kind,storey:sid,storeyName:clean(storeys.get(sid)?.a[2]||sid)});
         }catch(err){skipped.set(e.type,(skipped.get(e.type)||0)+1);}
       if(parts.length>3000)throw Error('IFC geometry limit exceeded.');
     }
     if(parts.length>3000)throw Error('IFC geometry limit exceeded.');
     if(!parts.length)throw Error('No supported rectangular, vertical, storey-aligned IFC4 wall/space/proxy extrusions. Export simplified coordination geometry.');
-    return {format:'ifc',units:'6',parts,layers:[...layers.values()],skipped:[...skipped].map(([type,count])=>({type,count}))};
+    return {format:'ifc',units:'6',parts,layers:[...layers.values()],skipped:[...skipped].map(([type,count])=>({type,count})),...(multi?{storeys:[...storeys].map(([id,e])=>({id,label:clean(e.a[2]||id),elevation:placement(e.a[5]).z*factor})).sort((a,b)=>a.elevation-b.elevation)}:{})};
+  }
+  // Building exchange keeps a single explicit coordinate origin for all
+  // storeys. No per-floor normalization, rescaling, or automatic approvals.
+  function placeBuildingIfc(plan,parsed,options={}){
+    if(parsed?.format!=='ifc'||!Array.isArray(parsed.storeys)||!parsed.storeys.length||parsed.storeys.length>buildingLimits.floors)throw Error('Choose an IFC4 file with 1–6 explicitly assigned storeys.');
+    const f=floorGeometry(plan),originX=options.originX??0,originY=options.originY??0;if(![originX,originY].every(Number.isFinite))throw Error('Enter finite IFC origin coordinates.');
+    const local=(x,y)=>({x:x-originX,y:f.depth-(y-originY)}),canvas=p=>({x:f.x+p.x*f.scale,y:f.y+p.y*f.scale}),inBounds=p=>p.x>=-1e-5&&p.y>=-1e-5&&p.x<=f.width+1e-5&&p.y<=f.depth+1e-5,at=(x,y)=>canvas(local(x,y)),warnings=[],coordination={solids:[],trays:[]},floors=[];
+    const reject=(name)=>{throw Error(name+': outside the shared floor footprint. Adjust the measured footprint or IFC origin.');};
+    for(const [i,level] of parsed.storeys.entries()){
+      const id='ifc-floor-'+(i+1),all=parsed.parts.filter(p=>p.storey===level.id),shapes=[],hostMap=new Map(),gap=(parsed.storeys[i+1]?.elevation??(level.elevation+20.05))-level.elevation;
+      const modelTop=Math.max(.5,...all.filter(p=>p.kind!=='Slab').map(p=>Math.max(0,p.base)+p.height)),ceilingHeight=Math.max(modelTop,Math.min(3,gap-.05));
+      if(ceilingHeight>20||gap<ceilingHeight+.05-1e-6)throw Error(level.label+': incompatible storey heights. Check elevations and extrusions.');
+      const engineering=engineeringSettings({routing:true,route3d:true,ceilingHeight,trayHeight:Math.min(2.7,ceilingHeight),deviceHeight:Math.min(2.4,ceilingHeight)}),slabs=all.filter(p=>p.kind==='Slab'),slab=slabs.find(p=>Math.abs(p.base+p.height)<.005&&p.height>=.05&&p.height<=2);
+      if(slabs.length&&!slab)warnings.push(level.label+': slab geometry omitted; default thickness used.');
+      for(const p of all.filter(p=>p.kind!=='Opening'&&p.kind!=='Slab')){
+        const a=at(p.x1,p.y1),b=at(p.x2,p.y2),ref='ifc-'+p.entity.slice(1),base=Math.max(0,p.base),material=Object.keys(bimMaterials).find(k=>bimMaterials[k].label===p.material)||'unspecified';
+        if(p.kind==='Service'||p.kind==='Tray'){
+          const center=local(p.center.x,p.center.y),angle=-p.angle*180/Math.PI;
+          if(p.kind==='Tray'){const rad=angle*Math.PI/180,dx=Math.cos(rad)*p.length/2,dy=Math.sin(rad)*p.length/2;coordination.trays.push({id:ref,floor:id,label:p.label,x1:center.x-dx,y1:center.y-dy,x2:center.x+dx,y2:center.y+dy,base,widthMm:p.width*1000,depthMm:p.height*1000,fillLimit:40,links:[]});}
+          else coordination.solids.push({id:ref,floor:id,label:p.label,kind:serviceKinds.includes(p.serviceKind)?p.serviceKind:'Generic solid',x:center.x,y:center.y,base,length:p.length,width:p.width,height:p.height,angle,rfLoss:0});
+          continue;
+        }
+        if(!inBounds(local(p.x1,p.y1))||!inBounds(local(p.x2,p.y2)))reject(p.label);
+        const sh={id:ref,type:p.kind,label:p.label,x1:a.x,y1:a.y,x2:b.x,y2:b.y,height:p.height,proposed:true};
+        if(p.kind==='Room'||p.kind==='Obstacle'){sh.x1=Math.min(a.x,b.x);sh.x2=Math.max(a.x,b.x);sh.y1=Math.min(a.y,b.y);sh.y2=Math.max(a.y,b.y);}
+        if(p.kind==='Room'){if(base>.005){warnings.push(p.label+': elevated room omitted.');continue;}sh.roomUse='other';}
+        else sh.bim={material,base};
+        if(p.kind==='Wall'){sh.wallThickness=p.wallThickness;hostMap.set(p.entity,sh);}
+        shapes.push(sh);
+      }
+      for(const p of all.filter(p=>p.kind==='Opening')){
+        const wall=hostMap.get(p.host);if(!wall){warnings.push(p.label+': unsupported or missing opening host.');continue;}
+        const dx=wall.x2-wall.x1,dy=wall.y2-wall.y1,len=Math.hypot(dx,dy),q=at(p.center.x,p.center.y),projection=((q.x-wall.x1)*dx+(q.y-wall.y1)*dy)/len/f.scale,width=p.length,sill=p.base-(wall.bim?.base??0),offset=projection-width/2,perp=Math.abs((q.x-wall.x1)*dy-(q.y-wall.y1)*dx)/len/f.scale;
+        const align=Math.abs((dx*Math.cos(-p.angle)+dy*Math.sin(-p.angle))/len);
+        if(offset<-.002||offset+width>len/f.scale+.002||sill<-.002||sill+p.height>wall.height+.002||perp>.025||align<.999){warnings.push(p.label+': opening does not fit the supported wall profile.');continue;}
+        const shape={id:'ifc-'+p.entity.slice(1),type:sill>.002||p.openingType==='Window'?'Window':'Door',label:p.label,x1:wall.x1,y1:wall.y1,x2:wall.x2,y2:wall.y2,proposed:true,bim:{host:wall.id,offset:Math.max(0,offset),width:Math.min(width,len/f.scale-Math.max(0,offset)),height:Math.min(p.height,wall.height-Math.max(0,sill)),sill:Math.max(0,sill)}};
+        shapes.push(shape);try{hostedOpenings(plan,{scaled:true,nodes:[],links:[],shapes,engineering});}catch(err){shapes.pop();warnings.push(p.label+': '+err.message);}
+      }
+      if(shapes.length>180)throw Error(level.label+': exceeds 180 editable drawings; simplify the IFC file.');
+      const drawing={scaled:true,nodes:[],links:[],shapes,engineering};reconcileBim(plan,drawing);
+      floors.push({id,label:level.label||id,elevation:level.elevation,slabThickness:slab?.height??.2,slabLoss:18,drawing});
+    }
+    const building=buildingSettings({floors,risers:[],links:[],coordination});coordinationPrisms(plan,building);
+    return {building,warnings:[...parsed.skipped.map(r=>r.type+' × '+r.count+' omitted'),...warnings],objects:floors.reduce((n,l)=>n+l.drawing.shapes.length,0)+coordination.solids.length+coordination.trays.length};
   }
   function placeDxf(plan,parsed,options){
     const unit=cadUnits[options.unit];if(!Object.hasOwn(cadUnits,options.unit)||!unit)throw Error('Select the original DXF units.');
@@ -766,13 +823,70 @@
       const unit=/\b\d+(?:\.\d+)?\s*(?:mm|cm|m|ft|feet|inch|inches)\b|\b\d+(?:\.\d+)?\s*[x×]\s*\d/i.test(text);
       const rules=[['it',/\b(server|telecom|mdf|idf|rack|it room|network room)\b/i],['meeting',/\b(meeting|conference|boardroom|training)\b/i],['work',/\b(workstation|work area|open office|operations|workspace|staff|desks)\b/i],['reception',/\b(reception|waiting|lobby)\b/i],['office',/\b(office|manager|director|cabin)\b/i],['pantry',/\b(pantry|kitchen|break room)\b/i],['washroom',/\b(wc|toilet|washroom|restroom)\b/i],['storage',/\b(store|storage|utility)\b/i],['circulation',/\b(corridor|hallway|circulation)\b/i],['focus',/\b(focus|quiet room|phone booth)\b/i]];
       const use=rules.find(([,re])=>re.test(text))?.[0];const kind=unit?'Dimension text':use?'Room label':/\b(ap\d*|camera|switch|router|cctv|ups|patch panel)\b/i.test(text)?'Equipment label':'Annotation';
-      return [{text,kind,use:kind==='Room label'?use:undefined,roomId:kind==='Room label'&&roomMatches.length===1?roomMatches[0].id:undefined,roomLabel:roomMatches.length===1?roomMatches[0].label:undefined,confidence:Number.isFinite(l.confidence)?Math.max(0,Math.min(100,l.confidence)):null,...p}];
+      return [{text,kind,use:kind==='Room label'?use:undefined,roomId:kind==='Room label'&&roomMatches.length===1?roomMatches[0].id:undefined,candidateRoomId:roomMatches.length===1?roomMatches[0].id:undefined,roomLabel:roomMatches.length===1?roomMatches[0].label:undefined,confidence:Number.isFinite(l.confidence)?Math.max(0,Math.min(100,l.confidence)):null,...p}];
     });
   }
 
   // A building is a set of explicit same-footprint storey snapshots. The
   // drawing board remains the working floor; saved levels never mutate it.
   const buildingLimits=Object.freeze({floors:6,risers:6,links:24});
+  // Optional, measured coordination objects use a common building datum.
+  // They are not purchased devices and never modify equipment sizing.
+  const serviceKinds=Object.freeze(['HVAC duct','Pipe envelope','Electrical containment','Structural beam','Equipment envelope','Generic solid']);
+  function coordinationSettings(value,byId,ids,linkIds){
+    if(!value||typeof value!=='object'||Array.isArray(value)||!Array.isArray(value.solids)||!Array.isArray(value.trays)||value.solids.length>80||value.trays.length>40)throw Error('Invalid or excessive coordination objects (80 solids, 40 trays maximum).');
+    const common=o=>{if(!o||!idOK(o.id)||ids.has(o.id)||!byId.has(o.floor)||typeof o.label!=='string'||!o.label.trim()||o.label.length>70)throw Error('Invalid coordination object or floor.');ids.add(o.id);return {id:o.id,floor:o.floor,label:o.label};};
+    const num=(o,k,min,max)=>{const n=o[k];if(typeof n!=='number'||!Number.isFinite(n)||n<min||n>max)throw Error('Invalid coordination '+k+'.');return n;};
+    const solids=value.solids.map(o=>{const a=common(o),ceiling=byId.get(o.floor).drawing.engineering.ceilingHeight;if(!serviceKinds.includes(o.kind))throw Error('Invalid service discipline.');
+      const x=num(o,'x',0,30000),y=num(o,'y',0,30000),base=num(o,'base',0,ceiling),length=num(o,'length',.01,30000),width=num(o,'width',.01,30000),height=num(o,'height',.01,20),angle=num(o,'angle',-180,180),rfLoss=num(o,'rfLoss',0,80);
+      if(base+height>ceiling+1e-7)throw Error('Solid extends above its storey ceiling.');return {...a,kind:o.kind,x,y,base,length,width,height,angle,rfLoss};});
+    const trays=value.trays.map(o=>{const a=common(o),ceiling=byId.get(o.floor).drawing.engineering.ceilingHeight,x1=num(o,'x1',0,30000),y1=num(o,'y1',0,30000),x2=num(o,'x2',0,30000),y2=num(o,'y2',0,30000),base=num(o,'base',0,ceiling),widthMm=num(o,'widthMm',10,3000),depthMm=num(o,'depthMm',10,1000),fillLimit=num(o,'fillLimit',1,100);
+      if(Math.hypot(x2-x1,y2-y1)<.05||base+depthMm/1000>ceiling+1e-7)throw Error('Invalid tray length or vertical extent.');
+      if(!Array.isArray(o.links)||o.links.length>24||new Set(o.links).size!==o.links.length||o.links.some(k=>!linkIds.has(k)))throw Error('Tray assignments must reference distinct existing inter-floor links.');
+      return {...a,x1,y1,x2,y2,base,widthMm,depthMm,fillLimit,links:[...o.links]};});
+    return {solids,trays};
+  }
+  function coordinationPrisms(plan,b){
+    const f=floorGeometry(plan),byId=new Map(b.floors.map(v=>[v.id,v])),items=[];
+    const add=(o,x,y,w,d,z1,z2,angle,type,loss=0)=>{const cs=Math.cos(angle),sn=Math.sin(angle),ex=(Math.abs(cs)*w+Math.abs(sn)*d)/2,ey=(Math.abs(sn)*w+Math.abs(cs)*d)/2;
+      if(x-ex< -1e-6||y-ey< -1e-6||x+ex>f.width+1e-6||y+ey>f.depth+1e-6)throw Error(o.label+': rotated envelope exceeds the measured floor.');
+      items.push({floor:o.floor,id:o.id,label:o.label,type,discipline:o.kind||'Cable tray',x,y,w,d,cs,sn,z1,z2,loss});};
+    for(const o of b.coordination?.solids||[]){const z=byId.get(o.floor).elevation+o.base;add(o,o.x,o.y,o.length,o.width,z,z+o.height,o.angle*Math.PI/180,'service',o.rfLoss);}
+    for(const o of b.coordination?.trays||[]){const z=byId.get(o.floor).elevation+o.base;add(o,(o.x1+o.x2)/2,(o.y1+o.y2)/2,Math.hypot(o.x2-o.x1,o.y2-o.y1),o.widthMm/1000,z,z+o.depthMm/1000,Math.atan2(o.y2-o.y1,o.x2-o.x1),'tray');}
+    return items;
+  }
+  // Strict intersection of two upright oriented rectangular prisms using the
+  // four separating axes in XY and the vertical interval. Touching faces are
+  // not hard clashes. The review point is the midpoint of the overlap of their
+  // bounding centres, not a computed mesh intersection centroid.
+  function prismOverlap(a,b){
+    if(Math.min(a.z2,b.z2)-Math.max(a.z1,b.z1)<=1e-7)return false;
+    const axes=[[a.cs,a.sn],[-a.sn,a.cs],[b.cs,b.sn],[-b.sn,b.cs]],r=(s,x,y)=>(Math.abs(s.cs*x+s.sn*y)*s.w+Math.abs(-s.sn*x+s.cs*y)*s.d)/2;
+    return axes.every(([x,y])=>r(a,x,y)+r(b,x,y)-Math.abs((a.x-b.x)*x+(a.y-b.y)*y)>1e-7);
+  }
+  function cableSpec(link){return {diameterMm:link.diameterMm??(link.style==='Fibre'?6:7),bendMm:link.bendMm??(link.style==='Fibre'?60:28),count:link.count??1,assumed:link.diameterMm===undefined||link.bendMm===undefined};}
+  // Circular-arc tangent geometry: the requested radius at each turn consumes
+  // R*tan(turn/2) from BOTH straight segments. Adjacent bends share a segment.
+  // This is a feasibility upper bound, not a guarantee of actual tray fittings.
+  function bendReview(path,radiusMm){
+    const pts=path.filter((p,i)=>!i||Math.hypot(p.x-path[i-1].x,p.y-path[i-1].y,p.z-path[i-1].z)>1e-7),len=pts.slice(1).map((p,i)=>Math.hypot(p.x-pts[i].x,p.y-pts[i].y,p.z-pts[i].z)),need=pts.map(()=>0),bends=[];
+    for(let i=1;i<pts.length-1;i++){const a=pts[i-1],b=pts[i],c=pts[i+1],u=[b.x-a.x,b.y-a.y,b.z-a.z],v=[c.x-b.x,c.y-b.y,c.z-b.z],angle=Math.acos(Math.max(-1,Math.min(1,u.reduce((n,x,j)=>n+x*v[j],0)/(len[i-1]*len[i]))));
+      if(angle<1e-6)continue;need[i]=radiusMm/1000*Math.tan(angle/2);bends.push({index:i,angle:angle*180/Math.PI,requiredMm:radiusMm,availableMm:1000*Math.min(len[i-1],len[i])/Math.tan(angle/2)});}
+    const failed=[];for(let i=0;i<len.length;i++)if(need[i]+need[i+1]>len[i]+1e-7)failed.push(i);
+    return {bends,failed,feasible:!failed.length};
+  }
+  function coordinationAnalysis(plan,value,paths){
+    const b=buildingSettings(value),prisms=coordinationPrisms(plan,b),all=buildingSolids(plan,b),routes=paths??buildingRoutes(plan,value).routes,byRoute=new Map(routes.map(r=>[r.id,r])),byLink=new Map(b.links.map(l=>[l.id,l])),findings=[];
+    for(const [i,a] of prisms.entries())for(const c of all){if(c.type==='service'||a.id===c.id&&a.floor===c.floor)continue;if(prismOverlap(a,c))findings.push({floor:a.floor,route:a.id,label:a.label,object:c.label,kind:'Solid coordination overlap',point:{x:(a.x+c.x)/2,y:(a.y+c.y)/2,z:(Math.max(a.z1,c.z1)+Math.min(a.z2,c.z2))/2}});}
+    // Check each pair of explicit coordination objects (including service/tray).
+    for(let i=0;i<prisms.length;i++)for(let j=0;j<i;j++)if(prismOverlap(prisms[i],prisms[j])){const a=prisms[i],c=prisms[j];findings.push({floor:a.floor,route:a.id,label:a.label,object:c.label,kind:'Service / containment overlap',point:{x:(a.x+c.x)/2,y:(a.y+c.y)/2,z:(Math.max(a.z1,c.z1)+Math.min(a.z2,c.z2))/2}});}
+    const bends=b.links.map(l=>{const r=byRoute.get(l.id),spec=cableSpec(l);return {id:l.id,label:r?.from?r.from+' → '+r.to:l.id,...spec,...(r?.path?bendReview(r.path,spec.bendMm):{unresolved:true})};});
+    const trays=(b.coordination?.trays||[]).map(o=>{const p=prisms.find(s=>s.id===o.id),assigned=o.links.map(id=>{const spec=cableSpec(byLink.get(id)),r=byRoute.get(id);let inside=0;
+      if(r?.path)for(let i=1;i<r.path.length;i++){const a=r.path[i-1],c=r.path[i],hit=segmentSolid(a,c,p,0,true);if(hit)inside+=(hit.end-hit.t)*Math.hypot(a.x-c.x,a.y-c.y,a.z-c.z);}
+      return {id,...spec,area:Math.PI*spec.diameterMm**2/4*spec.count,inside,unresolved:!r?.path};});
+      const area=assigned.reduce((n,l)=>n+l.area,0),capacity=o.widthMm*o.depthMm,fill=100*area/capacity;return {id:o.id,label:o.label,floor:o.floor,assigned,area,capacity,fill,limit:o.fillLimit,over:fill>o.fillLimit+1e-7};});
+    return {solids:prisms.length,findings:findings.slice(0,200),total:findings.length,bends,trays};
+  }
   function buildingSettings(value){
     if(!value||typeof value!=='object'||Array.isArray(value)||!Array.isArray(value.floors)||!Array.isArray(value.risers)||!Array.isArray(value.links)||value.floors.length>buildingLimits.floors||value.risers.length>buildingLimits.risers||value.links.length>buildingLimits.links)throw Error('Invalid building routing data.');
     const ids=new Set(),textOK=t=>typeof t==='string'&&t.trim()&&t.length<=70;
@@ -793,9 +907,10 @@
       ids.add(r.id);return {id:r.id,label:r.label,from:r.from,to:r.to,x:r.x,y:r.y,approved:true};
     });
     const endpoint=p=>{if(!p||!byId.has(p.floor)||!byId.get(p.floor).drawing.nodes.some(n=>n.id===p.node))throw Error('Unknown building route endpoint.');return {floor:p.floor,node:p.node};},seen=new Set();
-    const links=value.links.map(l=>{if(!l||!idOK(l.id)||ids.has(l.id)||!['Cable','Fibre'].includes(l.style))throw Error('Invalid building cable.');const from=endpoint(l.from),to=endpoint(l.to),key=[from.floor+'/'+from.node,to.floor+'/'+to.node].sort().join('|');if(from.floor===to.floor||seen.has(key))throw Error('Select different floors and unique endpoint pairs.');seen.add(key);ids.add(l.id);return {id:l.id,from,to,style:l.style};});
-    const rfReview=value.rfReview;if(rfReview!==undefined&&(!rfReview||!byId.has(rfReview.floor)||!['2.4','5','6'].includes(rfReview.band)))throw Error('Invalid building RF review selection.');
-    return {floors,risers,links,...(rfReview?{rfReview:{floor:rfReview.floor,band:rfReview.band}}:{})};
+    const links=value.links.map(l=>{if(!l||!idOK(l.id)||ids.has(l.id)||!['Cable','Fibre'].includes(l.style))throw Error('Invalid building cable.');const from=endpoint(l.from),to=endpoint(l.to),key=[from.floor+'/'+from.node,to.floor+'/'+to.node].sort().join('|');if(from.floor===to.floor||seen.has(key))throw Error('Select different floors and unique endpoint pairs.');seen.add(key);ids.add(l.id);const extra={};for(const [k,min,max] of [['diameterMm',1,100],['bendMm',1,2000],['count',1,1000]])if(l[k]!==undefined){if(!Number.isFinite(l[k])||l[k]<min||l[k]>max||k==='count'&&!Number.isInteger(l[k]))throw Error('Invalid cable specification.');extra[k]=l[k];}return {id:l.id,from,to,style:l.style,...extra};});
+    const rfReview=value.rfReview;if(rfReview!==undefined&&(!rfReview||!byId.has(rfReview.floor)||!['2.4','5','6'].includes(rfReview.band)||rfReview.method!==undefined&&!['direct','paths'].includes(rfReview.method)))throw Error('Invalid building RF review selection.');
+    const coordination=value.coordination===undefined?undefined:coordinationSettings(value.coordination,byId,ids,new Set(links.map(l=>l.id)));
+    return {floors,risers,links,...(coordination?{coordination}:{}),...(rfReview?{rfReview:{floor:rfReview.floor,band:rfReview.band,...(rfReview.method?{method:rfReview.method}:{})}}:{})};
   }
   function captureStorey(drawing){
     if(!drawing.scaled)throw Error('Enable floor scale first.');
@@ -820,11 +935,12 @@
       for(const id of [r.from,r.to]){const floor=floors.get(id),v=floor.drawing.engineering;addVertex(riseKey(r,id),id,{...at(r.x,r.y),mountHeight:v.trayHeight},'riser',r.label);}
     }
     for(const l of b.links)for(const p of [l.from,l.to])if(!vertices.has(devKey(p))){const n=floors.get(p.floor).drawing.nodes.find(n=>n.id===p.node);addVertex(devKey(p),p.floor,n,'device',n.label);}
-    const validRiserEnds=new Set();
+    const validRiserEnds=new Set(),servicePrisms=coordinationPrisms(plan,b).filter(p=>p.type==='service');
     for(const floor of b.floors){
       const v=floor.drawing.engineering,items=[...vertices.values()].filter(p=>p.floor===floor.id),nodes=items.map((p,i)=>({...p.node,id:'b'+i,label:p.label,type:'Other'})),links=[],pairs=[];
       if(items.length>20){result.warnings.push(floor.label+': too many routing terminals; reduce links.');continue;}
       const original=floor.drawing,wallData=engineeringWalls(plan,original,v);
+      for(const p of servicePrisms.filter(p=>p.floor===floor.id)){const ex=(Math.abs(p.cs)*p.w+Math.abs(p.sn)*p.d)/2,ey=(Math.abs(p.sn)*p.w+Math.abs(p.cs)*p.d)/2;wallData.obstacles.push({id:p.id,label:p.label,x1:p.x-ex,y1:p.y-ey,x2:p.x+ex,y2:p.y+ey,base:p.z1-floor.elevation,height:p.z2-p.z1});}
       if(wallData.barriers.length>180||wallData.obstacles.length>60||wallData.openings.length>100){result.warnings.push(floor.label+': geometry exceeds building routing limit.');continue;}
       // Check the whole vertical approach in the riser's own floor, not only
       // tray height. A wall/obstacle intersecting its column blocks the riser.
@@ -914,7 +1030,7 @@
       const d=B[axis]-A[axis];if(Math.abs(d)<1e-10){if(A[axis]<min||A[axis]>max)return false;continue;}
       const u=(min-A[axis])/d,v=(max-A[axis])/d;lo=Math.max(lo,Math.min(u,v));hi=Math.min(hi,Math.max(u,v));if(lo>hi)return false;
     }
-    return entry?{t:lo}:true;
+    return entry?{t:lo,end:hi}:true;
   }
   function buildingSolids(plan,b){
     const solids=[],f=floorGeometry(plan);
@@ -924,12 +1040,50 @@
       for(const o of wd.obstacles){const base=o.base??0,H=o.height??v.ceilingHeight;solids.push({floor:level.id,id:o.id,label:o.label||'Obstacle',type:'obstacle',x:(o.x1+o.x2)/2,y:(o.y1+o.y2)/2,cs:1,sn:0,w:o.x2-o.x1,d:o.y2-o.y1,z1:z+base,z2:z+base+H,loss:0});}
       solids.push({floor:level.id,id:'slab-'+level.id,label:level.label+' slab',type:'slab',x:f.width/2,y:f.depth/2,cs:1,sn:0,w:f.width,d:f.depth,z1:z-level.slabThickness,z2:z,loss:level.slabLoss});
     }
+    solids.push(...coordinationPrisms(plan,b).filter(p=>p.type==='service'));
     if(solids.length>1200)throw Error('Building geometry exceeds the 3D analysis limit. Simplify the model.');
     return solids;
   }
-  function buildingRf(plan,value,floorId,band='5'){
+  // Bounded first-order path study. Direct power remains the baseline; the
+  // strongest alternative is reported, not phase-coherent summation. Specular
+  // reflection on finite, vertical wall faces and a single edge detour use
+  // user-entered attenuation with explicit additional loss assumptions.
+  function rfPathStudy(a,p,solids,settings,advanced=false){
+    const len=(u,v)=>Math.hypot(u.x-v.x,u.y-v.y,u.z-v.z),key=s=>s.floor+'/'+s.id;
+    const losses=(u,v,ignore)=>{let loss=0;const seen=new Set();for(const s of solids){const k=key(s);if(k===ignore||seen.has(k)||!segmentSolid(u,v,s))continue;seen.add(k);loss+=s.loss;}return loss;};
+    const power=(dist,loss)=>a.eirp-(32.4+20*Math.log10(a.freq)-60)-10*settings.exponent*Math.log10(Math.max(1,dist))-loss+settings.calibration;
+    const directDistance=len(a,p),direct=power(directDistance,losses(a,p));let best={signal:direct,method:'direct',direct};
+    if(!advanced)return best;
+    const walls=solids.filter(s=>s.type==='wall'&&s.loss>0&&s.floor===a.floor).sort((s,t)=>Math.hypot(s.x-a.x,s.y-a.y)+Math.hypot(s.x-p.x,s.y-p.y)-Math.hypot(t.x-a.x,t.y-a.y)-Math.hypot(t.x-p.x,t.y-p.y)).slice(0,6);
+    const candidate=(point,s,method,extra)=>{const d=len(a,point)+len(point,p);if(d<directDistance-1e-6)return;
+      const signal=power(d,losses(a,point,key(s))+losses(point,p,key(s))+extra);
+      if(signal>best.signal)best={signal,method,direct};};
+    for(const s of walls){
+      const normal={x:-s.sn,y:s.cs},dot=q=>(q.x-s.x)*normal.x+(q.y-s.y)*normal.y,along=q=>(q.x-s.x)*s.cs+(q.y-s.y)*s.sn,sa=dot(a),sp=dot(p);
+      // Reflect from the same physical face. A mirrored source defines a ray
+      // to the receiver; bounce point must lie on the finite wall surface.
+      for(const face of [-s.d/2,s.d/2])if((sa-face)*(sp-face)>0&&(sa-face)*face>0){
+        const image={x:a.x-2*(sa-face)*normal.x,y:a.y-2*(sa-face)*normal.y,z:a.z},t=(face-dot(image))/(sp-dot(image));
+        const q={x:image.x+(p.x-image.x)*t,y:image.y+(p.y-image.y)*t,z:image.z+(p.z-image.z)*t};
+        if(t>0&&t<1&&Math.abs(along(q))<=s.w/2&&q.z>=s.z1&&q.z<=s.z2)candidate(q,s,'reflection',12);
+      }
+      if(!segmentSolid(a,p,s))continue;
+      // One finite vertical edge, slightly outside the wall footprint.
+      for(const side of [-1,1]){
+        const q={x:s.x+side*(s.w/2+.05)*s.cs,y:s.y+side*(s.w/2+.05)*s.sn,z:0},ab=Math.hypot(q.x-a.x,q.y-a.y),bc=Math.hypot(q.x-p.x,q.y-p.y);
+        q.z=Math.max(s.z1,Math.min(s.z2,a.z+(p.z-a.z)*ab/Math.max(1e-8,ab+bc)));
+        // Do not excuse a path that actually passes through this wall body.
+        if(segmentSolid(a,q,s)||segmentSolid(q,p,s))continue;
+        const excess=Math.max(0,len(a,q)+len(q,p)-directDistance),lambda=299.792458/a.freq,v=Math.sqrt(4*excess/lambda);
+        const loss=6.9+20*Math.log10(Math.sqrt((v-.1)**2+1)+v-.1);
+        candidate(q,s,'diffraction',Math.max(0,loss));
+      }
+    }
+    return best;
+  }
+  function buildingRf(plan,value,floorId,band='5',method=value?.rfReview?.method||'direct'){
     const b=buildingSettings(value),floor=b.floors.find(x=>x.id===floorId);
-    if(!floor||!['2.4','5','6'].includes(band))throw Error('Choose a saved storey and frequency band.');
+    if(!floor||!['2.4','5','6'].includes(band)||!['direct','paths'].includes(method))throw Error('Choose a saved storey and frequency band.');
     const f=floorGeometry(plan),v=floor.drawing.engineering,solids=buildingSolids(plan,b).filter(s=>s.type!=='obstacle'),freqBand=n=>n<3000?'2.4':n<5925?'5':'6',aps=[];
     for(const level of b.floors)for(const n of level.drawing.nodes)if(n.type==='Access point'){
       const s=level.drawing.engineering,freq=n.rfFrequency??s.frequency,point={x:(n.x-f.x)/f.scale,y:(n.y-f.y)/f.scale,z:level.elevation+(n.mountHeight??s.deviceHeight)};
@@ -938,22 +1092,20 @@
     }
     if(!aps.length)return {floor:floorId,band,aps:0,cells:[],coverage:null,sinrCoverage:null,crossFloor:0,receiverHeight:Math.min(1.1,v.ceilingHeight-.05)};
     if(aps.length>60)throw Error('Limit building RF analysis to 60 eligible AP markers.');
-    const res=Math.max(6,Math.min(18,Math.floor(Math.sqrt(1800000/Math.max(1,aps.length*solids.length))))),step=Math.max(f.width,f.depth)/res,nx=Math.max(1,Math.ceil(f.width/step)),ny=Math.max(1,Math.ceil(f.depth/step)),w=f.width/nx,h=f.depth/ny,cells=[],receiverHeight=Math.min(1.1,v.ceilingHeight-.05);
+    const advanced=method==='paths';if(advanced&&(aps.length>24||solids.length>100))throw Error('First-order path study supports up to 24 APs and 100 solids. Use direct-path review for a larger building.');
+    const res=Math.max(6,Math.min(advanced?10:18,Math.floor(Math.sqrt(1800000/Math.max(1,aps.length*solids.length))))),step=Math.max(f.width,f.depth)/res,nx=Math.max(1,Math.ceil(f.width/step)),ny=Math.max(1,Math.ceil(f.depth/step)),w=f.width/nx,h=f.depth/ny,cells=[],receiverHeight=Math.min(1.1,v.ceilingHeight-.05);
     let good=0,quality=0,crossFloor=0;
     for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
       const p={x:(x+.5)*w,y:(y+.5)*h,z:floor.elevation+receiverHeight};
       const powers=aps.map(a=>{
-        let loss=0;const seen=new Set();
-        for(const s of solids){const key=s.floor+'/'+s.id;if(seen.has(key)||!segmentSolid(a,p,s))continue;seen.add(key);loss+=s.loss;}
-        const dist=Math.max(1,Math.hypot(a.x-p.x,a.y-p.y,a.z-p.z)),signal=a.eirp-(32.4+20*Math.log10(a.freq)-60)-10*v.exponent*Math.log10(dist)-loss+v.calibration;
-        return {a,signal};
+        const result=rfPathStudy(a,p,solids,v,advanced);return {a,...result};
       }).sort((a,b)=>b.signal-a.signal);
       const strongest=powers[0],linear=db=>10**(db/10),overlap=(a,b)=>Math.max(0,Math.min(a.freq+a.width/2,b.freq+b.width/2)-Math.max(a.freq-a.width/2,b.freq-b.width/2))/b.width;
       const noise=linear(v.noiseFloor)+powers.slice(1).reduce((sum,t)=>sum+linear(t.signal)*overlap(strongest.a,t.a)*t.a.activity,0),sinr=strongest.signal-10*Math.log10(noise);
       if(strongest.signal>=v.target)good++;if(sinr>=v.sinrTarget)quality++;if(strongest.a.floor!==floorId)crossFloor++;
-      cells.push({x:f.x+x*w*f.scale,y:f.y+y*h*f.scale,w:w*f.scale,h:h*f.scale,signal:strongest.signal,sinr,sourceFloor:strongest.a.floor});
+      cells.push({x:f.x+x*w*f.scale,y:f.y+y*h*f.scale,w:w*f.scale,h:h*f.scale,signal:strongest.signal,sinr,sourceFloor:strongest.a.floor,pathMethod:strongest.method,directSignal:strongest.direct});
     }
-    return {floor:floorId,band,aps:aps.length,cells,coverage:100*good/cells.length,sinrCoverage:100*quality/cells.length,crossFloor:100*crossFloor/cells.length,receiverHeight,target:v.target,sinrTarget:v.sinrTarget};
+    return {floor:floorId,band,method,aps:aps.length,cells,alternativeShare:100*cells.filter(c=>c.pathMethod!=='direct').length/cells.length,coverage:100*good/cells.length,sinrCoverage:100*quality/cells.length,crossFloor:100*crossFloor/cells.length,receiverHeight,target:v.target,sinrTarget:v.sinrTarget};
   }
   // Audit actual estimated or supplied 3D paths against physical prisms and
   // floor slabs. A slab is exempt ONLY for a matching approved riser column.
@@ -1033,10 +1185,10 @@
     const plan=calculate(v.mode,v.requirements), drawings=validateDiagrams(v.diagrams);
     const floor=drawings.visual;if(floor.scaled){for(const sh of floor.shapes||[])if(['Room','Obstacle','Furniture'].includes(sh.type)&&!insideFloor(plan,sh))throw Error('Room is outside the scaled floor or has no area.');}
     if(floor.building){const f=floorGeometry(plan);for(const r of floor.building.risers)if(r.x>f.width||r.y>f.depth)throw Error('Building riser is outside the supplied floor envelope.');for(const level of floor.building.floors)for(const sh of level.drawing.shapes||[])if(['Room','Obstacle','Furniture'].includes(sh.type)&&!insideFloor(plan,sh))throw Error('Saved floor geometry is outside the supplied envelope.');}
-    reconcileBim(plan,floor);for(const level of floor.building?.floors||[])reconcileBim(plan,level.drawing);
+    if(floor.building)coordinationPrisms(plan,floor.building);reconcileBim(plan,floor);for(const level of floor.building?.floors||[])reconcileBim(plan,level.drawing);
     const notes=v.notes??'';if(typeof notes!=='string'||notes.length>4000)throw Error('Invalid notes.');
     // Private blueprints are omitted. Custom icons are bounded raw RGBA pixels, never URLs or executable image markup.
     return {plan,drawings,notes};
   }
-  root.SriRangaPlanner=Object.freeze({modes,fields,groups,groupMap,defaults,normalize,calculate,diagrams,validateDiagrams,importProject,nodeTypes,shapeTypes,linkStyles,portIds,linkKey,diagramNames,disclaimer,floorGeometry,insideFloor,roomSize,measuredRoom,blueprintGeometry,roomOverlaps,iconSide,iconLimit,validIconPixels,engineeringSettings,engineeringAnalysis,detectWallCandidates,recognizeLayout,parseDxf,parseIfc,placeDxf,cadUnits,shapeLimit,officeProgram,officeLayout,layoutSummary,roomUses,furnitureKinds,suggestChannels,suggestApPlacement,linkedGeometry,parseOcrTsv,semanticOcr,buildingLimits,buildingSettings,captureStorey,buildingRoutes,bimMaterials,bimProps,hostedOpenings,reconcileBim,bimRoomSchedule,segmentSolid,buildingSolids,buildingRf,buildingClashes});
+  root.SriRangaPlanner=Object.freeze({modes,fields,groups,groupMap,defaults,normalize,calculate,diagrams,validateDiagrams,importProject,nodeTypes,shapeTypes,linkStyles,portIds,linkKey,diagramNames,disclaimer,floorGeometry,insideFloor,roomSize,measuredRoom,blueprintGeometry,roomOverlaps,iconSide,iconLimit,validIconPixels,engineeringSettings,engineeringAnalysis,detectWallCandidates,recognizeLayout,parseDxf,parseIfc,placeBuildingIfc,placeDxf,cadUnits,shapeLimit,officeProgram,officeLayout,layoutSummary,roomUses,furnitureKinds,suggestChannels,suggestApPlacement,linkedGeometry,parseOcrTsv,semanticOcr,buildingLimits,buildingSettings,captureStorey,buildingRoutes,bimMaterials,bimProps,hostedOpenings,reconcileBim,bimRoomSchedule,segmentSolid,buildingSolids,buildingRf,buildingClashes,serviceKinds,coordinationPrisms,coordinationAnalysis,prismOverlap,cableSpec,bendReview,rfPathStudy});
 })(globalThis);

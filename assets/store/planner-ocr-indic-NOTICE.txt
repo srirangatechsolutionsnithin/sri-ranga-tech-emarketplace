@@ -1,0 +1,13 @@
+Sri Ranga Planner – Kannada and Hindi local OCR model provenance
+Unmodified compressed LSTM language files from the npm packages:
+@tesseract.js-data/kan@1.0.0, package/4.0.0_best_int/kan.traineddata.gz
+@tesseract.js-data/hin@1.0.0, package/4.0.0_best_int/hin.traineddata.gz
+Distributor repository: https://github.com/naptha/tessdata
+Package metadata declares MIT. The original Tesseract language data is
+distributed under Apache License 2.0; see planner-ocr-LICENSE.txt and
+https://github.com/tesseract-ocr/tessdata_best.
+Original npm package authors/contributors listed in metadata:
+Balearica, jeromewu. No package wrapper code is embedded.
+SHA-256:
+kan.traineddata.gz 3ce2f873f3a8371e82a85c204fcfae1635e01b5796be26df0610e6916cb54cf0
+hin.traineddata.gz f3b6a0d320df38d886178cdd727b90dbf9df3db053adb32bd9cf73f0463cda07

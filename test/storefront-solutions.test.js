@@ -431,3 +431,48 @@ test('3D collision review respects elevated obstacles, identifies entry points a
  assert.equal(M.buildingClashes(p,value,paths).findings.some(x=>x.route==='slab'),false);
  paths[2].path[1].x=4.1;assert.ok(M.buildingClashes(p,value,paths).findings.some(x=>x.route==='slab'));
 });
+
+test('coordination solids validate rotated footprint, report intersections, check actual cable path and assigned tray fill',()=>{
+ const {p,d,at}=engineeringFixture({clearance:.1,route3d:true});
+ const floor=(id,elevation)=>({id,label:id,elevation,drawing:M.captureStorey({...d,nodes:[{id:'a',type:'Switch',label:id,...at(3,10),mountHeight:1}],links:[],shapes:[]})});
+ const service={id:'svc',floor:'g',label:'HVAC duct',kind:'HVAC duct',x:10,y:10,base:1.5,length:4,width:1,height:.6,angle:45,rfLoss:10};
+ const tray={id:'tray',floor:'g',label:'Tray A',x1:5,y1:10,x2:15,y2:10,base:1.8,widthMm:100,depthMm:50,fillLimit:40,links:['wire']};
+ const value={floors:[floor('g',0),floor('u',3.5)],risers:[],links:[{id:'wire',from:{floor:'g',node:'a'},to:{floor:'u',node:'a'},style:'Cable',diameterMm:10,bendMm:50,count:30}],coordination:{solids:[service],trays:[tray]}};
+ const path=[{id:'wire',path:[{x:5,y:10,z:1.82},{x:15,y:10,z:1.82},{x:15,y:12,z:1.82}]}],a=M.coordinationAnalysis(p,value,path);
+ assert.equal(a.total,1);assert.equal(a.findings[0].kind,'Service / containment overlap');assert.ok(a.trays[0].over);assert.ok(Math.abs(a.trays[0].fill-Math.PI*100/4*30/5000*100)<1e-8);assert.ok(a.trays[0].assigned[0].inside>9.9);assert.ok(a.bends[0].feasible);
+ assert.ok(M.buildingClashes(p,value,path).findings.some(r=>r.object==='HVAC duct'));
+ assert.equal(M.coordinationAnalysis(p,value,[{id:'wire'}]).trays[0].assigned[0].unresolved,true);
+ const out=JSON.parse(JSON.stringify(value));out.coordination.solids[0].x=.1;assert.throws(()=>M.coordinationPrisms(p,M.buildingSettings(out)),/measured floor/);
+ out.coordination.solids[0].x=10;out.coordination.trays[0].links=['missing'];assert.throws(()=>M.buildingSettings(out),/assignments/);
+ const v=M.diagrams(p);v.visual.building=value;const round=M.importProject({version:1,mode:p.mode,requirements:p.r,diagrams:v});assert.equal(round.drawings.visual.building.coordination.solids[0].angle,45);assert.equal(round.drawings.visual.building.links[0].count,30);
+});
+test('bend radius uses shared tangent budget, not independent per-corner length checks',()=>{
+ const path=[{x:0,y:0,z:1},{x:1,y:0,z:1},{x:1,y:.15,z:1},{x:2,y:.15,z:1}];
+ const a=M.bendReview(path,100);assert.equal(a.bends.length,2);assert.deepEqual(Array.from(a.failed),[1]);assert.equal(a.feasible,false);
+ assert.equal(M.bendReview(path,60).feasible,true);assert.equal(M.bendReview([path[0],path[0],path[1]],100).bends.length,0);
+});
+test('bounded RF alternative paths preserve direct baseline and model a real specular reflection around an absorber',()=>{
+ const a={x:2,y:2,z:1.5,floor:'g',freq:5180,eirp:20},p={x:8,y:2,z:1.5},v=M.engineeringSettings();
+ const absorber={floor:'g',id:'block',type:'wall',x:5,y:2,cs:0,sn:1,w:1,d:.1,z1:0,z2:3,loss:40};
+ const reflector={floor:'g',id:'reflect',type:'wall',x:5,y:5,cs:1,sn:0,w:10,d:.1,z1:0,z2:3,loss:10};
+ const direct=M.rfPathStudy(a,p,[absorber,reflector],v,false),advanced=M.rfPathStudy(a,p,[absorber,reflector],v,true);
+ assert.equal(direct.method,'direct');assert.ok(advanced.signal>direct.signal);assert.equal(advanced.direct,direct.signal);assert.notEqual(advanced.method,'direct');
+ const transparent=M.rfPathStudy(a,p,[],v,true);assert.equal(transparent.method,'direct');
+ const edge=M.rfPathStudy(a,p,[absorber],v,true);assert.equal(edge.method,'diffraction');
+});
+test('whole-building IFC geometry roundtrip retains common coordinate origin, levels, materials, openings and service envelopes',()=>{
+ const {p,d,mark,at}=engineeringFixture({route3d:true});const wall={...mark('w','Wall',5,2,5,12),label:'Brick wall',height:2.8,wallThickness:.15,bim:{material:'brick',base:0}};
+ const door={...mark('o','Door',5,4,5,5),label:'Door',bim:{host:'w',offset:2,width:.9,height:2.1,sill:0}};
+ const upper={...mark('up','Obstacle',10,8,12,10),label:'Elevated',height:.4,bim:{material:'metal',base:1.6}};
+ const lower={...d,nodes:[],links:[],shapes:[wall,door]},higher={...d,nodes:[],links:[],shapes:[upper]};M.reconcileBim(p,lower);
+ const value={floors:[{id:'g',label:'Ground',elevation:0,slabThickness:.25,drawing:M.captureStorey(lower)},{id:'u',label:'First',elevation:3.5,drawing:M.captureStorey(higher)}],risers:[],links:[],coordination:{solids:[{id:'svc',floor:'u',label:'Duct',kind:'HVAC duct',x:8,y:9,base:2,length:2,width:.4,height:.3,angle:30,rfLoss:0}],trays:[]}};
+ ctx.TextEncoder=TextEncoder;ctx.atob=atob;vm.runInContext(read('assets/store/solution-export.js'),ctx);const ifc=ctx.SriRangaPlanExport.ifc(p,{...lower,building:value},{building:true});
+ assert.equal((ifc.match(/IFCBUILDINGSTOREY\(/g)||[]).length,2);assert.match(ifc,/IFCSLAB/);assert.match(ifc,/SRS_SERVICE:HVAC duct/);
+ const parsed=M.parseIfc(ifc,{multiStorey:true}),review=M.placeBuildingIfc(p,parsed,{originX:0,originY:0}),b=review.building;
+ assert.equal(b.floors.length,2);assert.equal(b.floors[1].elevation,3.5);assert.ok(Math.abs(b.floors[0].slabThickness-.25)<1e-6);
+ const shapes=b.floors[0].drawing.shapes,w=shapes.find(x=>x.type==='Wall'),o=shapes.find(x=>x.type==='Door');
+ assert.equal(w.bim.material,'brick');assert.ok(w.proposed);assert.equal(o.bim.host,w.id);assert.ok(Math.abs(o.bim.width-.9)<1e-6);assert.ok(Math.abs(w.x1-at(5,2).x)<1e-5);
+ assert.ok(Math.abs(b.floors[1].drawing.shapes.find(x=>x.type==='Obstacle').bim.base-1.6)<1e-6);
+ assert.equal(b.coordination.solids[0].kind,'HVAC duct');assert.ok(Math.abs(b.coordination.solids[0].angle-30)<.001);
+ assert.equal(b.links.length,0);assert.equal(b.risers.length,0);assert.throws(()=>M.placeBuildingIfc(p,parsed,{originX:100,originY:0}),/footprint/);
+});
