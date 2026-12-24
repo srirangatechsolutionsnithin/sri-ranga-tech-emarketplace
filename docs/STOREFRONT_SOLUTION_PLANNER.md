@@ -641,3 +641,64 @@ dependent ratings and whole invalid aggregation groups, never invent links.
 Physical edits that invalidate saved network records prompt review in the
 rack workbench. No database migration, pricing/quote calculation, device
 configuration, external API, or production deployment is required.
+
+### Optical transceivers, spanning tree and inter-VLAN routing
+
+Rack systems now includes four focused tasks: Optical links, Spanning tree,
+Inter-VLAN gateways, and Routed transit & policy. All records are optional
+and saved through the existing validated project history. They do not change
+the BOM, quote, existing physical port IDs, catalogue or database.
+
+**Optical links:** Complete fibre circuits use the existing passive patch
+continuity model. Select source-linked Cisco SX/LX, SR/LR or complementary
+BX examples, or enter custom manufacturer, part/reference, form, rate,
+fibre class, nominal Tx/Rx wavelengths, Tx/Rx power ranges, reach and
+maximum channel loss. Examples are optical specifications, not an assertion
+of vendor-lock, firmware or host support. LX/LR/BX examples are limited to
+single-mode classes with underlying G.652 compatibility to be verified;
+SR uses source-listed OM1–OM4 distances and a conservative 2.6 dB power
+screen, LR 6.2 dB. See Cisco gigabit and 10G SFP datasheets linked in the
+workspace. Use worst-case attenuation across both wavelengths, total optical
+path length, mated connector pairs, splices, other loss and reserve. Each
+direction uses the tighter of endpoint channel limits and Tx minimum minus
+receiver sensitivity, subtracting modeled loss and reserve. Receiver
+overload is separately checked with Tx maximum and minimum channel loss.
+No DOM telemetry, laser safety approval, measured fibre channel test,
+transceiver vendor compatibility matrix, dispersion modeling or guaranteed
+optical performance. Validate exact hardware, encoding, fibre standard,
+polarity, connector type, path loss and manufacturer's operating limits.
+
+**STP/RSTP/MSTP:** Select point-to-point switch circuits or collapsed,
+explicitly modeled LAGs; enter positive symmetric costs, per-bridge
+priorities in 4096 steps and optional actual MACs. Compute deterministic
+per-component root, minimum-cost forwarding tree, designated/root and
+blocking/discarding role candidates. An equal-cost planned link tie is not
+an actual port-priority/port-ID election. All MST records share a region
+name/revision; each MSTI has unique mapped VLANs, common instance 0 covers
+unmapped VLANs. Check omitted switch links, unknown MACs, disconnected
+components and MSTI tagging. One region only, no boundary/PVST, shared LAN,
+timers, BPDU security, actual convergence or live spanning-tree state.
+See Cisco Business 350 spanning-tree guide:
+https://www.cisco.com/c/en/us/td/docs/switches/lan/csbms/CBS_250_350/Administration-Guide/cbs-350/spanning-tree.html
+
+**Inter-VLAN gateways and routed transit:** Plan one gateway owner per
+existing private IPv4 VLAN, bound to an explicit matching active L3 port.
+SVIs, tagged subinterfaces and routed access interfaces require verified
+device forwarding/licence support. Review logical path candidates across
+matching VLAN tagging and selected spanning-tree states. Assigned remote
+device reachability is a topology screen, not reachability of all attached
+clients. A same-owner connected-route candidate needs firewall/ACL review.
+Different L3 owners require a single reviewed direct transit on a shared
+transit VLAN distinct from the source/destination; distinct static peer IPs
+must be usable, outside DHCP, and not conflict with gateway ownership or
+other saved transit addresses. Suggest forward/return static routes only
+after explicit reviewed input; no multi-hop, dynamic routing, VRF or actual
+route installation. Directional allow/deny service text is default-deny
+policy intent, not a parsed firewall policy or actual enforcement. Review
+stateful return traffic, rule precedence and existing ACLs.
+
+Branded PDF/DOCX reports and JSON round trips preserve the new optical,
+spanning and routing reviews. Wires, LAG membership, VLAN IDs and port
+bindings are dependencies; removal or rewiring prunes stale reviews with
+the existing workbench review/undo flow. No new external API or deployment
+configuration is required.

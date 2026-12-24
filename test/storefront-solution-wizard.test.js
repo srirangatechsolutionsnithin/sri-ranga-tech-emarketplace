@@ -10,7 +10,7 @@ function workspace(mode='network'){
  w.HTMLCanvasElement.prototype.getContext=()=>ctx;
  w.HTMLElement.prototype.scrollIntoView=()=>{};
  w.confirm=()=>true;w.TextEncoder=TextEncoder;
- w.eval(source('solution-engine.js'));w.eval(source('solution-network.js'));w.eval(source('solution-export.js'));
+ w.eval(source('solution-engine.js'));w.eval(source('solution-network.js'));w.eval(source('solution-advanced-network.js'));w.eval(source('solution-advanced-network-ui.js'));w.eval(source('solution-export.js'));
  w.SriRangaPlanExport={...w.SriRangaPlanExport,exportFile:(format,plan,drawings,notes)=>downloads.push({format,plan,drawings:JSON.parse(JSON.stringify(drawings)),notes})};
  w.eval(source('solution-systems-ui.js'));w.eval(source('solution-workspace.js'));
  const $=s=>doc.querySelector(s),click=s=>$(s).click(),set=(s,value)=>{const el=$(s);el.value=value;el.dispatchEvent(new w.Event('input',{bubbles:true}));el.dispatchEvent(new w.Event('change',{bubbles:true}));};
@@ -383,5 +383,24 @@ test('OEM faceplate, uplink aggregation and VLAN wizard save reviewed records an
   click('#sp-eng-undo');assert.equal($('#sp-net-bind-remove'),null);click('#sp-eng-redo');assert.ok($('#sp-net-bind-remove'));
   click('#sp-to-export');click('#sp-json');const {plan,drawings}=a.downloads[0],n=drawings.visual.building.systems.networkPlan;assert.equal(n.rates.length,2);assert.equal(n.groups.length,1);assert.equal(n.vlans.length,4);assert.equal(n.bindings.length,1);
   assert.doesNotThrow(()=>w.SriRangaPlanner.importProject({version:1,mode:plan.mode,requirements:plan.r,diagrams:drawings}));assert.deepEqual(JSON.parse(JSON.stringify(plan.bom)),JSON.parse(JSON.stringify(w.SriRangaPlanner.calculate(plan.mode,plan.r).bom)));
+ }finally{a.dom.window.close();}
+});
+
+test('optical, spanning-tree, gateway and routed transit tasks persist through history and branded project export',()=>{
+ const a=workspace('growing'),{$,click,submit,set,w}=a,match=(sel,label)=>[...$(sel).options].find(o=>o.value&&o.textContent.includes(label))?.value,fill=(form,values)=>{for(const [k,v] of Object.entries(values))set(form+' [name='+k+']',String(v));};
+ try{
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-engineering-workspace');click('[data-sp-side=building]');set('#sp-building-floor [name=label]','Ground');submit('#sp-building-floor');click('[data-sp-side=coordination]');click('#sp-eng-tab-racks');fill('#sp-rack-form',{marker:[...$('#sp-rack-form [name=marker]').options].find(o=>o.value).value,label:'Rack A'});submit('#sp-rack-form');
+  click('[data-sp-side=systems]');click('#sp-eng-tab-library');
+  for(const [model,label] of [['ubi-usw-24-poe','Edge A'],['hpe-jl682a','Edge B']]){set('#sp-lib-rack',match('#sp-lib-rack','Rack A'));set('#sp-lib-model',model);set('#sp-lib-form [name=label]',label);click('#sp-lib-form [name=reviewed]');submit('#sp-lib-form');assert.equal($('#sp-lib-apply').disabled,false);click('#sp-lib-apply');}
+  click('#sp-eng-tab-ports');const from=match('#sp-port-from','Edge A'),to=match('#sp-port-to','Edge B');fill('#sp-system-port-form',{label:'Fibre uplink',from,fromPort:'F1',to,toPort:'F1',lengthM:100});submit('#sp-system-port-form');
+  click('#sp-eng-tab-uplinks');fill('#sp-net-rate-form',{mbps:1000,demandMbps:500});click('#sp-net-rate-form [name=verified]');submit('#sp-net-rate-form');
+  set('#sp-mobile-eng-task','optical');fill('#sp-opt-form',{lengthM:100,attenuation:3.5,connectors:2,connectorDb:.3,reserveDb:1});submit('#sp-opt-form');assert.match($('#sp-eng-panel-optical').textContent,/3.05 dB/);
+  click('#sp-eng-tab-vlans');submit('#sp-net-suggest-form');assert.equal($('#sp-net-suggest-apply').disabled,false);click('#sp-net-suggest-apply');set('#sp-net-vlan','');fill('#sp-net-vlan-form',{vid:99,label:'Transit',cidr:'10.20.1.0/29',gateway:'10.20.1.1',hosts:0});submit('#sp-net-vlan-form');
+  click('#sp-eng-tab-bindings');for(const pr of [from,to]){set('#sp-net-profile',pr);set('#sp-net-port','F1');set('#sp-net-bind-mode','trunk');for(const e of a.doc.querySelectorAll('#sp-net-bind-form [name=vlan]'))e.checked=true;submit('#sp-net-bind-form');}
+  click('#sp-eng-tab-spanning');fill('#sp-stp-form',{label:'Core RSTP',mode:'rstp',instance:0});submit('#sp-stp-form');assert.match($('#sp-eng-panel-spanning').textContent,/0 blocked link\(s\)/);
+  click('#sp-eng-tab-routing');for(const [vid,device] of [[10,from],[20,to]]){set('#sp-route-vlan',String(vid));set('#sp-route-attach',device+'/F1');click('#sp-route-gateway-form [name=confirmed]');submit('#sp-route-gateway-form');}
+  click('#sp-eng-tab-routepolicy');fill('#sp-route-transit-form',{vid:99,ipA:'10.20.1.2',ipB:'10.20.1.3'});click('#sp-route-transit-form [name=confirmed]');submit('#sp-route-transit-form');fill('#sp-route-policy-form',{from:10,to:20,service:'HTTPS (TCP 443)',action:'allow'});click('#sp-route-policy-form [name=reviewed]');submit('#sp-route-policy-form');assert.match($('#sp-eng-panel-routepolicy').textContent,/Direct transit · static route candidate/);
+  click('#sp-eng-undo');assert.doesNotMatch($('#sp-eng-panel-routepolicy').textContent,/Direct transit · static route candidate/);click('#sp-eng-redo');assert.match($('#sp-eng-panel-routepolicy').textContent,/Direct transit · static route candidate/);
+  click('#sp-to-export');click('#sp-json');const {plan,drawings}=a.downloads[0],n=drawings.visual.building.systems.networkPlan;assert.equal(n.optics.length,1);assert.equal(n.spanning.length,1);assert.equal(n.routing.gateways.length,2);assert.equal(n.routing.transits.length,1);assert.equal(n.routing.policies.length,1);assert.doesNotThrow(()=>w.SriRangaPlanner.importProject({version:1,mode:plan.mode,requirements:plan.r,diagrams:drawings}));assert.deepEqual(JSON.parse(JSON.stringify(plan.bom)),JSON.parse(JSON.stringify(w.SriRangaPlanner.calculate(plan.mode,plan.r).bom)));
  }finally{a.dom.window.close();}
 });
