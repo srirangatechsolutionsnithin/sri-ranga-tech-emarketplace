@@ -388,3 +388,26 @@
 #v-solutions #sp-fitting-third{min-width:0}
 #v-solutions #sp-tray-divider-fields{margin:0;padding:.6rem;border:1px solid var(--line);border-radius:var(--r-sm)}
 #v-solutions .sp-advanced-workspace .sp-programme-row{overflow-wrap:anywhere}
+
+/* Rack & power task panels and the local 3D object editor. */
+#v-solutions .sp-system-results:not(:empty){display:flex;flex-direction:column;gap:var(--sp-component-gap,.875rem);min-width:0}
+#v-solutions .sp-system-results>.sp-programme-row{margin:0}
+#v-solutions .sp-port-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,5rem),1fr));gap:.4rem;padding:.6rem 0}
+#v-solutions .sp-port-chip{border:1px solid var(--line);border-radius:var(--r-sm);padding:.35rem .45rem;color:var(--ink-2);font-size:.8rem;text-align:center}
+#v-solutions .sp-port-used{background:var(--lum-tint);border-color:var(--lum-edge-hi);font-weight:600;color:var(--accent-ink)}
+#v-solutions .sp-port-pair{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:.75rem;overflow-wrap:anywhere}
+#v-solutions .sp-port-pair>span:not([aria-hidden]){border:1px solid var(--line);border-radius:var(--r-sm);padding:.65rem;background:var(--glass-inner)}
+#v-solutions .sp-system-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem}
+#v-solutions .sp-system-metrics>div{display:flex;flex-direction:column;gap:.25rem;padding:.8rem;min-width:0;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--glass-inner)}
+#v-solutions .sp-system-metrics strong{font-size:1.2rem;overflow-wrap:anywhere;color:var(--accent-ink)}
+#v-solutions .sp-system-metrics span{font-size:.85rem;color:var(--ink-2)}
+#v-solutions .sp-feed-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.6rem}
+#v-solutions .sp-feed-grid label{min-width:0;overflow-wrap:anywhere}
+#v-solutions #sp-model-canvas{touch-action:none;cursor:grab}
+#v-solutions #sp-model-canvas:active{cursor:grabbing}
+@media(max-width:640px){
+ #v-solutions .sp-system-metrics{grid-template-columns:minmax(0,1fr);gap:.55rem}
+ #v-solutions .sp-system-metrics>div{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem}
+ #v-solutions .sp-port-pair{grid-template-columns:minmax(0,1fr);gap:.35rem;text-align:center}
+ #v-solutions .sp-port-pair>span[aria-hidden]{transform:rotate(90deg)}
+}
