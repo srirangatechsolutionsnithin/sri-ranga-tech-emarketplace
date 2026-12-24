@@ -16,11 +16,26 @@ export const STORE_CSP = "default-src 'self'; script-src 'self'; style-src 'self
 // The page's own script and stylesheet. Only these names are served (no path from the URL reaches the filesystem).
 const STORE_ASSET_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'store');
 export const STORE_ASSETS = { 'store.css': 'text/css; charset=utf-8', 'store-theme.js': 'text/javascript; charset=utf-8', 'store.js': 'text/javascript; charset=utf-8', 'store-nav.js': 'text/javascript; charset=utf-8', 'store-live.js': 'text/javascript; charset=utf-8', 'logo.png': 'image/png', 'solution-workspace.css': 'text/css; charset=utf-8', 'solution-engine.js': 'text/javascript; charset=utf-8', 'solution-export.js': 'text/javascript; charset=utf-8', 'solution-workspace.js': 'text/javascript; charset=utf-8' };
+// The OCR model is loaded only on explicit request. Keep the page CSP
+// unchanged: WebAssembly compilation is permitted solely in the dedicated
+// same-origin worker response, never in the storefront HTML.
+export const OCR_WORKER = 'planner-ocr-worker-v7.js';
+export const OCR_WORKER_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'";
+export const OCR_ASSETS = Object.freeze({
+  [OCR_WORKER]: 'text/javascript; charset=utf-8',
+  'tesseract-core-lstm.js': 'text/javascript; charset=utf-8',
+  'tesseract-core-lstm.wasm': 'application/wasm',
+  'eng.traineddata.gz': 'application/gzip',
+  'planner-ocr-worker-v7.js.LICENSE.txt': 'text/plain; charset=utf-8',
+  'planner-ocr-LICENSE.txt': 'text/plain; charset=utf-8',
+  'planner-ocr-core-LICENSE.txt': 'text/plain; charset=utf-8',
+  'planner-ocr-eng-NOTICE.txt': 'text/plain; charset=utf-8',
+});
 export function mountStoreAssets(app, dir = STORE_ASSET_DIR) {
   app.get('/assets/store/:name', (req, res, next) => {
-    const type = Object.hasOwn(STORE_ASSETS, req.params.name) ? STORE_ASSETS[req.params.name] : null; if (!type) return next();
+    const type = Object.hasOwn(STORE_ASSETS, req.params.name) ? STORE_ASSETS[req.params.name] : Object.hasOwn(OCR_ASSETS, req.params.name) ? OCR_ASSETS[req.params.name] : null; if (!type) return next();
     let body; try { body = fs.readFileSync(path.join(dir, req.params.name)); } catch { return next(); }
-    res.set({ 'Content-Type': type, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' }); res.send(body);
+    res.set({ 'Content-Type': type, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', ...(req.params.name === OCR_WORKER ? { 'Content-Security-Policy': OCR_WORKER_CSP } : {}) }); res.send(body);
   });
 }
 
