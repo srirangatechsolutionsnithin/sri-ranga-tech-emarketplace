@@ -43,3 +43,12 @@ test('extra (gallery) photos are not product rows; they are counted per product 
   const r = assetOverview(opts), a = r.items.find(i => i.sku === 'A');
   assert.equal(r.counts.catalogue, 7); assert.ok(!r.items.some(i => /\.g\d$/.test(i.sku))); assert.equal(r.extra_photos_live, 2); assert.equal(a.extra_live, 2); assert.equal(a.extra_candidates, 3);
 });
+test('Drive uploads: new products from Drive appear as waiting, replacements show why, and unmatched uploads are listed with the reason', () => {
+  const { opts } = world(), L = path.join(opts.stateDir, 'ledger.json'), led = JSON.parse(fs.readFileSync(L, 'utf8'));
+  led.drive = { d1: { name: 'random.png', status: 'UNMAPPED', reason: 'name_is_not_a_product_id', by: 'a@x.test', modified: '2026-12-24T10:00:00Z' }, d2: { name: 'b.png', status: 'CHECKSUM_MISMATCH', reason: 'replacement_waiting_for_accept', itemId: 'B', by: 'c@x.test', modified: '2026-12-24T11:00:00Z' }, d3: { name: 'ok.png', status: 'SYNCED' } };
+  fs.writeFileSync(L, JSON.stringify(led)); w(path.join(opts.stateDir, 'drive-items.json'), { v: 1, items: { NEW1: { alt: 'Brand new' }, 'A.g2': { alt: 'x' } } });
+  const r = assetOverview(opts), by = Object.fromEntries(r.items.map(i => [i.sku, i]));
+  assert.equal(by.NEW1.state, 'pending'); assert.match(by.NEW1.reason, /waiting for processing/); assert.equal(by.NEW1.name, 'Brand new'); assert.ok(!by['A.g2']);
+  assert.match(by.B.reason, /waiting for accept/); assert.equal(r.counts.catalogue, 8);
+  assert.deepEqual(r.uploads.map(u => u.name), ['b.png', 'random.png'], 'newest first; synced files are not listed'); assert.equal(r.uploads[1].reason, 'name_is_not_a_product_id');
+});

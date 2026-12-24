@@ -1,5 +1,7 @@
 # Product photo assets: deployment and operations
 
+> Overview and map of the whole photo system: [README.md](README.md). Staff upload rules and Drive setup: [DRIVE_WORKFLOW.md](DRIVE_WORKFLOW.md).
+
 The website container stays **read-only**. A separate one-shot **assets worker** container verifies the original photos, makes tight, consistent copies, and publishes a release into a host folder. The website mounts that folder **read-only** and reads the release manifest from it. Routine photo updates need no `docker cp`, no rebuild and no website restart.
 
 ```

@@ -55,7 +55,7 @@ export class DriveClient {
       let pageToken = '';
       do {
         const u = new URL(`${API}/files`);
-        u.search = new URLSearchParams({ q: `'${dir}' in parents and trashed=false`, fields: 'nextPageToken,files(id,name,mimeType,md5Checksum,size,modifiedTime,parents)', pageSize: '1000', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true', ...(pageToken && { pageToken }) });
+        u.search = new URLSearchParams({ q: `'${dir}' in parents and trashed=false`, fields: 'nextPageToken,files(id,name,mimeType,md5Checksum,size,modifiedTime,parents,lastModifyingUser(emailAddress))', pageSize: '1000', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true', ...(pageToken && { pageToken }) });
         const j = await (await this.request(u)).json();
         for (const f of j.files || []) { if (f.mimeType === 'application/vnd.google-apps.folder') { if (recursive) queue.push(f.id); } else yield { ...f, parent: dir }; }
         pageToken = j.nextPageToken || '';

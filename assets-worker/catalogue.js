@@ -10,16 +10,54 @@ export const GALLERY = /^(.+)\.g([2-6])$/;
 export const isExtra = id => GALLERY.test(id);
 const stem = f => f.replace(/\.[^.]+$/, '');
 
+// Layers on top of the committed catalogue, all kept in the worker's state folder (never in git):
+//   drive-items.json  main/extra photos found in Drive for products that had none (recorded by sync from the downloaded, verified bytes)
+//   overrides.json    REPLACEMENT photos a named person has accepted (new bytes for a product that already had a verified photo)
+//   extras.json       gallery photos found next to the originals (scanExtras)
+// Approvals are keyed by SHA-256, so a replaced photo needs a fresh approval automatically.
 export function loadCatalogue(cfg) {
-  const base = readJson(cfg.catalogueFile), ex = readJson(cfg.extrasFile, null);
-  if (!ex?.items) return base;
-  const items = { ...base.items }, used = new Set(Object.values(base.items).map(i => i.file));
-  for (const [id, it] of Object.entries(ex.items)) {
+  const base = readJson(cfg.catalogueFile), items = { ...base.items }, used = new Set(Object.values(base.items).map(i => i.file));
+  const bad = id => log('warn', 'ignoring an invalid photo entry', { id });
+  const valid = it => NAME.test(it?.file || '') && /^[0-9a-f]{64}$/.test(it.sha256 || '') && it.w > 0 && it.h > 0;
+  const products = productIds(cfg);
+  for (const [id, it] of Object.entries(readJson(cfg.driveItemsFile, null)?.items || {})) {                 // main photos for products that had none
+    if (GALLERY.test(id)) continue;
+    if (items[id] || !products.has(id) || !valid(it) || used.has(it.file)) { bad(id); continue; }
+    used.add(it.file); items[id] = { ...it };
+  }
+  for (const [id, o] of Object.entries(readJson(cfg.overridesFile, null)?.items || {})) {                    // accepted replacements
+    const cur = items[id]; if (!cur || cur.publish === false || !valid(o) || (o.file !== cur.file && used.has(o.file))) { bad(id); continue; }
+    used.add(o.file); items[id] = { ...cur, file: o.file, w: o.w, h: o.h, sha256: o.sha256, replaced: { by: o.by, at: o.at, previous_sha256: o.previous_sha256 } };
+  }
+  const extras = { ...(readJson(cfg.extrasFile, null)?.items || {}), ...Object.fromEntries(Object.entries(readJson(cfg.driveItemsFile, null)?.items || {}).filter(([id]) => GALLERY.test(id))) };
+  for (const [id, it] of Object.entries(extras)) {
     const m = GALLERY.exec(id);
-    if (!m || !base.items[m[1]] || items[id] || !NAME.test(it?.file || '') || used.has(it.file) || !/^[0-9a-f]{64}$/.test(it.sha256 || '') || !(it.w > 0 && it.h > 0)) { log('warn', 'ignoring an invalid extra photo entry', { id }); continue; }
+    if (!m || !items[m[1]] || items[id] || !valid(it) || used.has(it.file)) { bad(id); continue; }
     used.add(it.file); items[id] = { ...it, parent: m[1] };
   }
   return { ...base, items };
+}
+
+// Product ids that photos may belong to: the committed product catalogue (db/catalogue.json). Unknown names are never mapped.
+export const productIds = cfg => new Set((readJson(cfg.productsFile, { P: [] }).P || []).map(p => String(p.id).toUpperCase()));
+
+// Decides what a Drive file name means. Accepted names: the catalogue's own file names (brand__model.png), or the product id
+// (SRTS-AP-CIS-CW9162.jpg), or product id + __2..__6 for extra photos. Returns { kind, id, file } or { kind:'unmapped', reason }.
+// kinds: existing (same name as a catalogue photo), new (product has no photo yet), replace (product already has a verified photo with other bytes/name), extra.
+export function mapDriveName(cfg, cat, name) {
+  const byFile = Object.entries(cat.items).find(([, i]) => i.file === name);
+  if (byFile) return { kind: isExtra(byFile[0]) ? 'extra' : 'existing', id: byFile[0], file: name };
+  const m = /^(.+?)(?:__([2-6]))?\.(avif|webp|png|jpg)$/.exec(name); if (!m) return { kind: 'unmapped', reason: 'unrecognised_name' };
+  const sku = m[1].toUpperCase(); if (!productIds(cfg).has(sku)) return { kind: 'unmapped', reason: 'name_is_not_a_product_id' };
+  const main = cat.items[sku];
+  if (m[2]) {
+    if (!main) return { kind: 'unmapped', reason: 'extra_needs_a_main_photo_first' };
+    if (main.publish === false) return { kind: 'unmapped', reason: 'held_back_product' };
+    const id = `${sku}.g${m[2]}`; return { kind: 'extra', id, file: name, exists: !!cat.items[id] };
+  }
+  if (!main) return { kind: 'new', id: sku, file: name };
+  if (main.publish === false) return { kind: 'unmapped', reason: 'held_back_product' };
+  return { kind: 'replace', id: sku, file: name };
 }
 
 // Image size from the file header (no image library needed here).
@@ -40,8 +78,8 @@ export function imageSize(b, ext) {
 
 // Finds <main-file-stem>__<2..6>.<ext> files in dir. Returns what would be added; nothing is approved or published by this.
 export function scanExtras(cfg, dir = cfg.originalsDir) {
-  const base = readJson(cfg.catalogueFile), have = readJson(cfg.extrasFile, { v: 1, items: {} }).items || {}, byStem = new Map();
-  for (const [id, it] of Object.entries(base.items)) byStem.set(stem(it.file), [id, it]);
+  const base = loadCatalogue(cfg), have = readJson(cfg.extrasFile, { v: 1, items: {} }).items || {}, byStem = new Map();
+  for (const [id, it] of Object.entries(base.items)) if (!isExtra(id)) byStem.set(stem(it.file), [id, it]);
   const add = {}, skipped = [];
   for (const name of fs.readdirSync(dir).sort()) {
     const m = /^(.+)__([2-6])\.(avif|webp|png|jpg)$/.exec(name); if (!m) continue;

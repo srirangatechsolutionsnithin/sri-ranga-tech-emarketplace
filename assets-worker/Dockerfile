@@ -13,6 +13,7 @@ COPY package.json ./
 COPY assets-worker assets-worker
 COPY scripts/product-images.js scripts/product-images.js
 COPY db/product-images.json db/product-images.json
+COPY db/catalogue.json db/catalogue.json
 COPY assets/store/product-images/manifest.json assets/store/product-images/manifest.json
 RUN mkdir -p /models && chown node:node /models
 USER node

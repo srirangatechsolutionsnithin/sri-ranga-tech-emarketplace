@@ -6,6 +6,8 @@
 //   status                                 counts, flagged images, current release
 //   approve --by NAME --sku SKU            approve the processed images of a SKU for storefront use (exact files + checksums are recorded)
 //   approve --by NAME --all-reviewed       same for every unflagged processed image;  add --original to approve the verified ORIGINAL of --sku, or --all-originals --confirm
+//   accept --by NAME --sku ID              accept a REPLACEMENT photo kept in quarantine (new bytes for a product that already had a verified photo); --all --confirm for every one. Not an approval.
+//   run [--full]                           one automatic pass for the timer: sync (if enabled) -> process -> report; never approves; publishes only if ASSET_AUTO_PUBLISH=true
 //   mirror [--dry-run] [--full]            copy the current published release into the Cloud Storage bucket (needs ASSET_GCS_BUCKET); publish and rollback do this automatically
 //   extras [--source DIR] [--write]        find extra photos named <main-file>__2 ... __6 (e.g. cisco__cw9162__2.jpg); list them, --write records them as gallery candidates (still unapproved)
 //   report                                 write staging/review.html: original vs processed (checkerboard/white/dark), flags, approve commands
@@ -24,6 +26,7 @@ import { approve, gc, processAll, publish, report, rollback, validateRelease } f
 import { syncDrive } from './sync.js';
 import { scanExtras, writeExtras } from './catalogue.js';
 import { mirrorClient, mirrorRelease } from './mirror.js';
+import { acceptReplacements } from './accept.js';
 import { DriveClient, makeAuth } from './drive.js';
 
 const run = promisify(execFile);
@@ -50,6 +53,13 @@ async function doctor() {
     if (flag('online')) { try { const h = await mirrorClient(cfg).head(`${cfg.mirror.prefix}manifest.json`); add(true, `Cloud Storage bucket ${cfg.mirror.bucket} reachable (${h ? 'manifest present' : 'no manifest copied yet'})`); } catch (e) { add(false, `Cloud Storage bucket ${cfg.mirror.bucket}`, `${e.message}: check the VM service account / key and the bucket name`); } }
     else add(true, `Cloud Storage configured (${cfg.mirror.bucket}); check skipped (add --online)`);
   } else add(true, 'Cloud Storage copy disabled (ASSET_GCS_BUCKET not set)');
+  if (cfg.cdnBase && flag('online')) {
+    try {
+      const r = await fetch(`${cfg.cdnBase}manifest.json`, { signal: AbortSignal.timeout(15000) }), local = readJson(path.join(cfg.publishedDir, 'manifest.json'), null);
+      if (!r.ok) add(false, `CDN ${cfg.cdnBase}manifest.json`, `HTTP ${r.status}: check the Cloudflare Worker, its BUCKET/PREFIX variables and the bucket's public read access`);
+      else { const m = await r.json(); add(!local || m.release === local.release, `CDN serves release ${m.release}`, `local release is ${local?.release}: run mirror (the website uses its own copy until they match)`); }
+    } catch (e) { add(false, `CDN ${cfg.cdnBase}`, `${e.message}: the website falls back to its own copy of the photos meanwhile`); }
+  } else if (cfg.cdnBase) add(true, `CDN configured (${cfg.cdnBase}); check skipped (add --online)`);
   for (const r of rows) console.log(r.join('  ').trim());
   return rows.every(r => r[0] === 'OK  ') ? 0 : 1;
 }
@@ -65,7 +75,7 @@ try {
     case 'status': {
       const l = loadLedger(cfg), by = {}; for (const e of Object.values(l.items)) by[e.status] = (by[e.status] || 0) + 1;
       const flagged = Object.entries(l.items).filter(([, e]) => e.flags?.length).map(([k, e]) => `${k}: ${e.flags.join(', ')}`);
-      console.log(JSON.stringify({ current_release: l.current_release || null, items: by, drive: Object.values(l.drive).reduce((a, e) => (a[e.status] = (a[e.status] || 0) + 1, a), {}), last_jobs: l.jobs.slice(-5), flagged }, null, 1)); break;
+      console.log(JSON.stringify({ current_release: l.current_release || null, items: by, drive: Object.values(l.drive).reduce((a, e) => (a[e.status] = (a[e.status] || 0) + 1, a), {}), waiting_replacements: Object.values(l.drive).filter(e => e.status === 'CHECKSUM_MISMATCH' && e.reason === 'replacement_waiting_for_accept').map(e => `${e.itemId} <- ${e.name}${e.by ? ' (' + e.by + ')' : ''}`), unmapped_uploads: Object.values(l.drive).filter(e => e.status === 'UNMAPPED').slice(0, 25).map(e => `${e.name}: ${e.reason || 'unknown'}`), last_jobs: l.jobs.slice(-5), flagged }, null, 1)); break;
     }
     case 'approve':
       if (flag('all-originals') && !flag('confirm')) { console.error('--all-originals approves every verified original for storefront use; review them first, then add --confirm'); process.exit(2); }
@@ -73,6 +83,16 @@ try {
     case 'reject': console.log(`rejected ${approve(cfg, { sku: opt('sku'), reject: true })}`); break;
     case 'publish': console.log(JSON.stringify(await publish(cfg, { dryRun: flag('dry-run'), source: opt('source') ? path.resolve(opt('source')) : cfg.originalsDir }))); break;
     case 'rollback': console.log(JSON.stringify(await rollback(cfg, opt('release')))); break;
+    case 'accept':
+      if (flag('all') && !flag('confirm')) { console.error('accepting every waiting replacement needs --confirm (review them first: status)'); process.exit(2); }
+      console.log(JSON.stringify(acceptReplacements(cfg, { sku: opt('sku'), all: flag('all'), by: opt('by') || '' }), null, 1)); break;
+    case 'run': {
+      const out = {};
+      if (cfg.sync.enabled) out.sync = await syncDrive(cfg, new DriveClient({ token: makeAuth(cfg.sync) }), { full: flag('full') }); else out.sync = 'disabled';
+      out.process = await processAll(cfg, { source: cfg.originalsDir });
+      out.report = report(cfg);
+      console.log(JSON.stringify(out)); break;
+    }
     case 'mirror': console.log(JSON.stringify(await mirrorRelease(cfg, { dryRun: flag('dry-run'), full: flag('full') }))); break;
     case 'extras': {
       const r = scanExtras(cfg, opt('source') ? path.resolve(opt('source')) : cfg.originalsDir);
