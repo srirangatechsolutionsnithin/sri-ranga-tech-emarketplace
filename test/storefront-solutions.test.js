@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
-const ctx=vm.createContext({});vm.runInContext(read('assets/store/solution-engine.js'),ctx);
+const ctx=vm.createContext({});vm.runInContext(read('assets/store/solution-engine.js'),ctx);vm.runInContext(read('assets/store/solution-network.js'),ctx);
 const M=ctx.SriRangaPlanner;
 const modes=['network','wireless','server','cctv','firewall','small','growing','enterprise'];
 test('all eight menu selections are distinct deep links and route to the solutions workspace',()=>{
@@ -56,7 +56,7 @@ test('editable project roundtrip validates mode, text, node positions, IDs and e
 });
 
 test('document encoder creates A4 PDF object graph and an editable Word OpenXML ZIP',()=>{
- const c=vm.createContext({TextEncoder,atob});vm.runInContext(read('assets/store/solution-engine.js'),c);vm.runInContext(read('assets/store/solution-export.js'),c);
+ const c=vm.createContext({TextEncoder,atob});vm.runInContext(read('assets/store/solution-engine.js'),c);vm.runInContext(read('assets/store/solution-network.js'),c);vm.runInContext(read('assets/store/solution-export.js'),c);
  const E=c.SriRangaPlanExport,P=c.SriRangaPlanner.calculate('small',c.SriRangaPlanner.defaults('small')),D=c.SriRangaPlanner.diagrams(P);
  const p=Buffer.from(E.pdfBytes([{width:1190,height:1684,data:new Uint8Array([255,216,255,217])}])).toString('latin1');
  assert.match(p,/^%PDF-1\.4/);assert.match(p,/MediaBox \[0 0 595\.28 841\.89\]/);assert.match(p,/\/Count 1/);assert.match(p,/startxref\n\d+\n%%EOF/);
@@ -107,7 +107,7 @@ test('floor zones, new icon types and drawing/connection metadata survive a vali
 });
 
 test('renderer uses icons and draws the dot grid only in the editor, not exports',()=>{
- const c=vm.createContext({TextEncoder,atob});vm.runInContext(read('assets/store/solution-engine.js'),c);vm.runInContext(read('assets/store/solution-export.js'),c);
+ const c=vm.createContext({TextEncoder,atob});vm.runInContext(read('assets/store/solution-engine.js'),c);vm.runInContext(read('assets/store/solution-network.js'),c);vm.runInContext(read('assets/store/solution-export.js'),c);
  const E=c.SriRangaPlanExport,P=c.SriRangaPlanner.calculate('small',c.SriRangaPlanner.defaults('small')),D=c.SriRangaPlanner.diagrams(P);
  let dots=0,icons=0;
  const ctx=new Proxy({arc(x,y,r){if(r===1)dots++;},scale(){icons++;},measureText(s){return {width:s.length*6}}},{get(o,k){return k in o?o[k]:()=>{};}});
@@ -149,7 +149,7 @@ test('custom artwork is bounded inert RGBA data with validated references and no
 });
 
 test('eight perimeter anchors stay attached after moving nodes and roundtrip in project v1',()=>{
- const c=vm.createContext({TextEncoder,atob});vm.runInContext(read('assets/store/solution-engine.js'),c);vm.runInContext(read('assets/store/solution-export.js'),c);
+ const c=vm.createContext({TextEncoder,atob});vm.runInContext(read('assets/store/solution-engine.js'),c);vm.runInContext(read('assets/store/solution-network.js'),c);vm.runInContext(read('assets/store/solution-export.js'),c);
  const P=c.SriRangaPlanner,E=c.SriRangaPlanExport,p=P.calculate('growing',P.defaults('growing')),d=P.diagrams(p),a=d.logical.nodes.find(n=>n.id==='wan'),b=d.logical.nodes.find(n=>n.id==='fw'),edge=d.logical.links[0];
  assert.equal(P.portIds.length,8);assert.equal(new Set(P.portIds.map(id=>{const pt=E.nodePort('logical',a,id);return pt.x+':'+pt.y;})).size,8);
  edge.fromPort='ne';edge.toPort='sw';const route=E.edgeRoute('logical',a,b,edge);assert.equal(route[0].x,E.nodePort('logical',a,'ne').x);assert.equal(route.at(-1).y,E.nodePort('logical',b,'sw').y);
@@ -219,7 +219,7 @@ test('raster stroke candidates require explicit review; transparent pixels and b
  assert.throws(()=>M.detectWallCandidates(pixels,641,80));
 });
 test('CAD draft DXF metre units and line entities; reports distinguish estimate and unresolved links',()=>{
- const c=vm.createContext({TextEncoder,atob});vm.runInContext(read('assets/store/solution-engine.js'),c);vm.runInContext(read('assets/store/solution-export.js'),c);const E=c.SriRangaPlanExport;
+ const c=vm.createContext({TextEncoder,atob});vm.runInContext(read('assets/store/solution-engine.js'),c);vm.runInContext(read('assets/store/solution-network.js'),c);vm.runInContext(read('assets/store/solution-export.js'),c);const E=c.SriRangaPlanExport;
  const {p,d,mark}=engineeringFixture();const drawings=M.diagrams(p);drawings.visual=d;
  const file=E.dxf(p,d);assert.match(file,/\$INSUNITS\r\n70\r\n6/);assert.match(file,/DRAFT_FLOOR/);assert.match(file,/DRAFT_CABLE/);assert.match(file,/\r\nEOF\r\n$/);assert.ok(!file.includes('blueprint'));
  assert.throws(()=>E.dxf(p,{...d,scaled:false}));
@@ -309,7 +309,7 @@ test('semantic raster candidates recognise rectangular enclosed space without na
  data.fill(255);assert.equal(M.recognizeLayout(data,w,h).length,0);assert.throws(()=>M.recognizeLayout(data,641,h));
 });
 test('IFC4 coordination exports and imports editable rectangular elements with metre units, explicit single-storey and malformed data rejection',()=>{
- const ctx=vm.createContext({TextEncoder,atob});vm.runInContext(read('assets/store/solution-engine.js'),ctx);vm.runInContext(read('assets/store/solution-export.js'),ctx);const E=ctx.SriRangaPlanExport;
+ const ctx=vm.createContext({TextEncoder,atob});vm.runInContext(read('assets/store/solution-engine.js'),ctx);vm.runInContext(read('assets/store/solution-network.js'),ctx);vm.runInContext(read('assets/store/solution-export.js'),ctx);const E=ctx.SriRangaPlanExport;
  const {p,d,mark}=engineeringFixture({route3d:true});d.shapes.push({...mark('wall','Wall',5,2,10,2),height:2,wallThickness:.2}, {...mark('room','Room',2,3,7,7),height:3});
  const file=E.ifc(p,d);assert.match(file,/FILE_SCHEMA\(\('IFC4'\)\)/);assert.match(file,/IFCCABLESEGMENT/);
  const parsed=M.parseIfc(file);assert.equal(parsed.units,'6');assert.equal(parsed.parts.length,2);assert.equal(parsed.parts.find(v=>v.kind==='Wall').height,2);assert.ok(parsed.skipped.some(v=>v.type==='IFCCABLESEGMENT'));
@@ -689,4 +689,56 @@ test('physical network paths distinguish independent links, shared forwarding de
  ctx.TextEncoder=TextEncoder;ctx.atob=atob;vm.runInContext(read('assets/store/solution-export.js'),ctx);assert.ok(ctx.SriRangaPlanExport.report(p,d,'').rows.some(x=>x[0]==='Network physical path redundancy'));
  s.pathReviews[0].transit.push('patch');assert.throws(()=>M.buildingSettings(value),/forwarding/);s.pathReviews[0].transit.pop();
  r.items=r.items.filter(i=>i.id!=='sw4');M.pruneSystems(value);assert.deepEqual(Array.from(s.pathReviews[0].transit),['a']);assert.doesNotThrow(()=>M.buildingSettings(value));
+});
+
+test('matched OEM faceplates retain stable IDs, distinguish uplink rates and power roles, and reject changed templates',()=>{
+ const N=ctx.SriRangaNetworkPlanner;
+ for(const m of M.equipmentLibrary){
+  const t={kind:m.kind,modelRef:{brand:m.brand,model:m.model,revision:m.revision,template:m.id}},p={copper:m.copper,fibre:m.fibre},f=N.faceplate(t,p);
+  assert.ok(f,m.id);assert.equal(Object.keys(f.ports).length,m.copper+m.fibre);assert.match(f.source,/^https:/);assert.ok(f.rear);
+  assert.equal(f.ports.C1.mbps,1000);assert.equal(N.faceplate(t,{...p,copper:1}),null);
+  assert.equal(N.faceplate({...t,modelRef:{...t.modelRef,revision:'custom'}},p),null);
+  if(m.id==='ubi-usw-24-poe'){assert.equal(f.ports.C16.group,'PoE+');assert.equal(f.ports.C17.group,'Copper');assert.equal(f.ports.F1.mbps,1000);}
+  if(m.id==='ubi-usw-pro-24'){assert.equal(f.ports.C17.group,'PoE++');assert.equal(f.ports.F1.mbps,10000);}
+  if(m.id==='forti-fg100f'){assert.equal(f.ports.C13.group,'WAN');assert.equal(f.ports.F1.alias,'FortiLink X1');}
+ }
+});
+
+test('uplink circuits trace passive pairs once; rating ceilings, LAG N-1 and dependent pruning are enforced',()=>{
+ const N=ctx.SriRangaNetworkPlanner,{p,value}=rackSystemsFixture(),s=value.systems,rack=value.coordination.racks[0],model=M.equipmentLibrary.find(x=>x.id==='ubi-usw-24-poe');
+ const modelRef={brand:model.brand,model:model.model,revision:model.revision,template:model.id,reference:''};
+ Object.assign(rack.items[0],{modelRef});rack.items.push({...rack.items[0],id:'sw2',label:'Peer',startU:6});
+ s.profiles[0].copper=24;s.profiles.push({...s.profiles[0],id:'peer',target:'rack/rack1/sw2'});
+ const cable=(id,a,ap,b,bp)=>({id,label:id,from:{profile:a,port:ap},to:{profile:b,port:bp},lengthM:0});
+ s.connections=[cable('a1','ps','F1','patch','F1'),cable('a2','patch','R1','peer','F1'),cable('b1','ps','F2','peer','F2')];
+ const ts=M.systemTargets(value),cs=N.circuits(s.profiles,s.connections,ts);assert.equal(cs.length,2);assert.equal(cs.find(c=>c.id==='a1').cables.length,2);assert.ok(cs.every(c=>c.maxMbps===1000&&c.knownEnds===2));
+ const plan=N.blank();plan.rates=cs.map(c=>({circuit:c.id,signature:c.signature,mbps:1000,demandMbps:500,verified:true}));
+ plan.groups=[{id:'lag1',label:'Core links',mode:'lacp',members:['a1','b1'],minLinks:1,demandMbps:1500,verified:true}];s.networkPlan=plan;
+ const valid=M.buildingSettings(value),review=N.review(valid.systems.networkPlan,s.profiles,s.connections,ts);
+ assert.equal(review.groups[0].normal,2000);assert.equal(review.groups[0].failover,1000);assert.equal(review.groups[0].singleFlow,1000);assert.equal(review.groups[0].utilizationPct,75);assert.equal(review.groups[0].failoverHeadroomMbps,-500);assert.match(review.groups[0].issues.join(' '),/outage/);
+ plan.groups[0].minLinks=2;assert.equal(N.review(plan,s.profiles,s.connections,ts).groups[0].failover,0);plan.groups[0].minLinks=1;
+ plan.rates[0].mbps=10000;assert.throws(()=>M.buildingSettings(value),/ceiling/);plan.rates[0].mbps=100;
+ assert.throws(()=>M.buildingSettings(value),/equal rate/);plan.rates[0].mbps=1000;
+ s.connections[1].from.port='R2';assert.equal(N.circuits(s.profiles,s.connections,ts).length,1);assert.throws(()=>M.buildingSettings(value),/stale/);
+ M.pruneSystems(value);assert.equal(s.networkPlan.rates.length,1);assert.equal(s.networkPlan.groups.length,0);assert.doesNotThrow(()=>M.buildingSettings(value));
+ const d=M.diagrams(p);d.visual.building=value;assert.equal(M.importProject({version:1,mode:p.mode,requirements:p.r,diagrams:d}).drawings.visual.building.systems.networkPlan.rates.length,1);
+});
+
+test('private IPv4 VLSM avoids existing ranges, reserves gateway and static addresses, rejects overlaps and invalid port VLANs',()=>{
+ const N=ctx.SriRangaNetworkPlanner,{p,value}=rackSystemsFixture(),s=value.systems,ts=M.systemTargets(value),plan=N.blank();
+ plan.avoid=['10.20.0.0/26'];plan.vlans=N.suggest('10.20.0.0/24',[{vid:10,label:'Staff',hosts:40},{vid:20,label:'Guest',hosts:12}],[],plan.avoid,25,5);
+ assert.equal(plan.vlans[0].cidr,'10.20.0.64/26');assert.equal(plan.vlans[0].gateway,'10.20.0.65');assert.equal(plan.vlans[0].dhcpStart,'10.20.0.71');assert.equal(plan.vlans[0].hosts,50);assert.equal(plan.vlans[1].cidr,'10.20.0.128/27');
+ assert.throws(()=>N.suggest('8.8.8.0/24',[{vid:10,label:'Staff',hosts:40}],[],[],0,0),/private space/);
+ assert.throws(()=>N.suggest('10.20.0.0/26',[{vid:10,label:'Staff',hosts:100}],[],[],0,0),/cannot accommodate/);
+ plan.bindings=[{profile:'ps',port:'C1',mode:'trunk',vlans:[20,10],native:10},{profile:'pd',port:'C1',mode:'access',vlans:[10],native:10}];s.networkPlan=plan;
+ const valid=M.buildingSettings(value);assert.deepEqual(Array.from(valid.systems.networkPlan.bindings[0].vlans),[10,20]);const review=N.review(valid.systems.networkPlan,s.profiles,s.connections,ts);assert.equal(review.circuits[0].vlanWarning,true);assert.equal(review.vlans[0].available,61);
+ const v=plan.vlans[0];plan.vlans.push({...v,vid:30});assert.throws(()=>M.buildingSettings(value),/overlap/);plan.vlans.pop();
+ v.gateway='10.20.0.64';assert.throws(()=>M.buildingSettings(value),/Gateway/);v.gateway='10.20.0.65';
+ v.dhcpStart=v.gateway;assert.throws(()=>M.buildingSettings(value),/DHCP/);v.dhcpStart='10.20.0.71';
+ plan.bindings[0].native=99;assert.throws(()=>M.buildingSettings(value),/binding/);plan.bindings[0].native=10;
+ plan.bindings[0].profile='patch';assert.throws(()=>M.buildingSettings(value),/binding/);plan.bindings[0].profile='ps';
+ const d=M.diagrams(p);d.visual.building=value;const saved=M.importProject({version:1,mode:p.mode,requirements:p.r,diagrams:d});assert.equal(saved.drawings.visual.building.systems.networkPlan.vlans.length,2);
+ ctx.TextEncoder=TextEncoder;ctx.atob=atob;vm.runInContext(read('assets/store/solution-export.js'),ctx);const report=ctx.SriRangaPlanExport.report(p,d,'');
+ for(const title of ['Uplink capacity screening','Link aggregation screening','VLAN and IPv4 address plan'])assert.ok(report.rows.some(row=>row[0]===title),title);
+ const doc=Buffer.from(ctx.SriRangaPlanExport.docx(report,[],''));assert.ok(doc.includes('10.20.0.64/26'));
 });

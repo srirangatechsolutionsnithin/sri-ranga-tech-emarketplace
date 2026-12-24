@@ -600,3 +600,44 @@ configuration changes and validate with site measurements and live tests.
 Saved path reviews are optional, bounded, validated on import and
 pruned when dependent profiles are explicitly removed. Existing v1
 documents, BOM and pricing are unchanged; no migration.
+
+### Manufacturer faceplates, uplink and VLAN planning
+
+The Rack port view recognizes the eight existing sourced equipment templates
+when manufacturer, revision, equipment type and port counts match. The
+original schematic groups copper, PoE/PoE++, and optical connectors; labels
+are visual aliases, not changes to the stable C/F/B/R endpoint IDs. Rear
+power information describes available hardware connectors, not installed power
+or redundant feed verification. Unmodeled/shared/management/optional ports
+are excluded; custom or altered references retain generic numbered ports.
+OEM links in the panel document the modeled interface families.
+
+Rack systems → Uplink capacity traces complete active-to-active circuits
+through matched passive panel ports. Enter negotiated or assumed common
+directional speeds and peak directional demand. Known OEM ceilings prevent
+impossible ratings; unknown peers, optics, cable channel capability and
+actual throughput require checking. Aggregation accepts exclusive, equal-rate
+parallel members of the same medium between a single device pair, with
+explicit LACP/static choice, minimum active links and group traffic demand.
+Ideal capacity = active members × member rate; one-member outage respects
+minimum links. The single-flow ceiling is one member; real hashing and
+protocol behavior can reduce usable throughput. This is not MC-LAG or
+configuration automation.
+
+VLAN & IP planning supports one RFC 1918 private IPv4 routing domain
+(https://www.rfc-editor.org/info/rfc1918/). Enter excluded existing/VPN
+networks, preview deterministic largest-first VLSM proposals, then apply
+only after review. Gateway, static reserve, address growth, DHCP range,
+network/broadcast and duplicate/overlap checks are explicit. Manual
+addressing remains editable. VLAN port assignments model access (one
+untagged VLAN), trunks (allowed list and optional native VLAN), circuit
+peer mismatches and aggregation member inconsistency. VLAN intent alone
+does not configure routing, ACLs, firewall rules, DHCP or switch devices.
+
+The optional networkPlan record survives JSON save/reopen, undo/redo and
+existing branded PDF/DOCX report paths. Circuit signatures include physical
+segment endpoints and model references; rewiring and parent deletion remove
+dependent ratings and whole invalid aggregation groups, never invent links.
+Physical edits that invalidate saved network records prompt review in the
+rack workbench. No database migration, pricing/quote calculation, device
+configuration, external API, or production deployment is required.

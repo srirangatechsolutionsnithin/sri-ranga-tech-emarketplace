@@ -455,3 +455,21 @@
 #v-solutions #sp-lib-form .sp-lib-heading{grid-column:1/-1;margin:.35rem 0 0;padding:.6rem 0 .15rem;border-top:1px solid var(--line);font-size:.95rem;color:var(--accent-ink)}
 #v-solutions #sp-lib-form>.sp-lib-source{grid-column:1/-1}
 #v-solutions #sp-lib-form>label.col-all{grid-column:1/-1}
+
+/* Network workbench: original OEM-inspired interface group schematics. */
+#v-solutions .sp-oem-detail{display:grid;gap:.35rem;padding:.65rem .8rem;margin:.65rem 0;background:var(--glass-inner);border:1px solid var(--line);border-radius:var(--r-sm);overflow-wrap:anywhere}
+#v-solutions .sp-oem-detail span,#v-solutions .sp-oem-detail a{font-size:.82rem}
+#v-solutions .sp-oem-portbank{grid-template-columns:repeat(auto-fill,minmax(94px,1fr))}
+#v-solutions .sp-oem-portbank .sp-face-port{min-height:94px;justify-content:space-between;overflow-wrap:anywhere}
+#v-solutions .sp-oem-portbank .sp-oem-port-detail{font-size:.69rem;text-align:center;line-height:1.3}
+#v-solutions .sp-net-block{display:grid;gap:.8rem;margin-block:.8rem;padding-block-start:.9rem;border-top:1px solid var(--line);min-width:0}
+#v-solutions .sp-net-block h5{margin:0;font-size:1rem;color:var(--ink)}
+#v-solutions .sp-net-block textarea,#v-solutions .sp-advanced-section textarea{min-width:0;max-width:100%;resize:vertical}
+#v-solutions .sp-net-block .btn{justify-self:start}
+@media(max-width:640px){#v-solutions .sp-net-block .btn{width:100%;justify-self:stretch}}
+#v-solutions .sp-oem-group{grid-column:1/-1;padding:.25rem 0;border-bottom:1px solid var(--line);font-weight:600;font-size:.78rem;color:var(--ink)}
+#v-solutions .sp-net-tools{margin-block:0}
+#v-solutions .sp-net-tools[open]>summary{margin-bottom:.8rem}
+#v-solutions .sp-net-body{display:grid;gap:.8rem;min-width:0}
+#v-solutions .sp-net-body>.btn{justify-self:start}
+@media(max-width:640px){#v-solutions .sp-net-body>.btn{width:100%;justify-self:stretch}}

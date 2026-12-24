@@ -1065,7 +1065,7 @@
   // Optional rack connectivity and power records. The saved building remains
   // the sole geometry source; identifiers refer only to its existing objects.
   function systemTargets(value){
-    const rows=[];for(const r of value.coordination?.racks||[])for(const i of r.items)rows.push({key:'rack/'+r.id+'/'+i.id,label:r.label+' / '+i.label,kind:i.kind,rack:r.id,watts:i.watts});
+    const rows=[];for(const r of value.coordination?.racks||[])for(const i of r.items)rows.push({key:'rack/'+r.id+'/'+i.id,label:r.label+' / '+i.label,kind:i.kind,rack:r.id,watts:i.watts,...(i.modelRef?{modelRef:i.modelRef}:{})});
     for(const f of value.floors)for(const n of f.drawing.nodes)if(!['Room','Rack','Client zone','Internet','Cloud'].includes(n.type))rows.push({key:'node/'+f.id+'/'+n.id,label:f.label+' / '+n.label,kind:n.type});
     return rows;
   }
@@ -1091,7 +1091,8 @@
     unique.clear();const thermal=v.thermal.map(t=>{if(!rackIds.has(t?.rack)||unique.has(t.rack))throw Error('Select a distinct rack for thermal analysis.');unique.add(t.rack);const ambientC=n(t,'ambientC',-10,60),maxOutletC=n(t,'maxOutletC',-9,90);if(maxOutletC<=ambientC)throw Error('Outlet temperature limit must exceed inlet temperature.');return {rack:t.rack,ambientC,maxOutletC,airflowM3h:n(t,'airflowM3h',1,100000),coolingW:n(t,'coolingW',1,100000),reservePct:n(t,'reservePct',0,100)};});
     const redundancy=v.redundancy===undefined?undefined:(()=>{if(!Array.isArray(v.redundancy)||v.redundancy.length>120)throw Error('Invalid redundant power records (maximum 120).');const fm=new Map(feeds.map(f=>[f.id,f]));unique.clear();return v.redundancy.map(r=>{const a=fm.get(r?.primary),b=fm.get(r?.secondary),t=targets.get(r?.target);if(!a||!b||a===b||!t?.rack||!a.devices.includes(r.target)||targets.get(b.pdu).rack!==t.rack||unique.has(r.target)||typeof r.independent!=='boolean')throw Error('Select one existing primary assignment and a distinct same-rack secondary feed per device.');unique.add(r.target);return {target:r.target,primary:r.primary,secondary:r.secondary,primaryPct:n(r,'primaryPct',0,100),independent:r.independent};});})();
     const pathReviews=v.pathReviews===undefined?undefined:validatePathReviews(v.pathReviews,profileMap,targets,ids);
-    return {profiles,connections,feeds,ups,thermal,...(redundancy===undefined?{}:{redundancy}),...(pathReviews===undefined?{}:{pathReviews})};
+    const networkPlan=v.networkPlan===undefined?undefined:root.SriRangaNetworkPlanner.validate(v.networkPlan,profiles,connections,[...targets.values()]);
+    return {profiles,connections,feeds,ups,thermal,...(networkPlan===undefined?{}:{networkPlan}),...(redundancy===undefined?{}:{redundancy}),...(pathReviews===undefined?{}:{pathReviews})};
   }
   // On explicit parent deletion or type change, remove orphaned dependent
   // records. Import and new saves still use strict validation, never pruning.
@@ -1099,6 +1100,7 @@
     if(!b.systems)return;const s=b.systems,t=new Map(systemTargets(b).map(t=>[t.key,t])),racks=new Set((b.coordination?.racks||[]).map(r=>r.id));
     s.profiles=s.profiles.filter(p=>t.has(p.target)&&!(t.get(p.target).kind==='Patch panel'&&(p.poePorts||p.demandW)));
     const profiles=new Map(s.profiles.map(p=>[p.id,p]));s.connections=s.connections.filter(c=>[c.from,c.to].every(e=>profiles.has(e.profile)&&profilePorts(profiles.get(e.profile),t.get(profiles.get(e.profile).target)).includes(e.port)));
+    if(s.networkPlan)s.networkPlan=root.SriRangaNetworkPlanner.prune(s.networkPlan,s.profiles,s.connections,[...t.values()]);
     if(s.pathReviews)s.pathReviews=s.pathReviews.filter(o=>[o.from,o.to].every(id=>profiles.has(id)&&t.get(profiles.get(id).target).kind!=='Patch panel')).map(o=>({...o,transit:o.transit.filter(id=>profiles.has(id)&&forwardingKinds.includes(t.get(profiles.get(id).target).kind))}));
     s.feeds=s.feeds.filter(f=>t.get(f.pdu)?.kind==='PDU').map(f=>({...f,ups:t.get(f.ups)?.kind==='UPS'&&t.get(f.ups).rack===t.get(f.pdu).rack?f.ups:'',devices:f.devices.filter(k=>t.get(k)?.rack===t.get(f.pdu).rack&&!['UPS','PDU'].includes(t.get(k)?.kind))}));
     s.ups=s.ups.filter(u=>t.get(u.target)?.kind==='UPS');s.thermal=s.thermal.filter(o=>racks.has(o.rack));if(s.redundancy){const fm=new Map(s.feeds.map(f=>[f.id,f]));s.redundancy=s.redundancy.filter(r=>fm.get(r.primary)?.devices.includes(r.target)&&fm.has(r.secondary)&&t.get(fm.get(r.secondary).pdu)?.rack===t.get(r.target)?.rack);}
