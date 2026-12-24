@@ -64,6 +64,18 @@ The Worker only answers `GET`/`HEAD` for image files and `manifest.json` under `
 ## 5. Point the storefront at the CDN (only after step 4 works)
 Add to the env file of the **api**: `ASSET_CDN_BASE=https://assets.sri-ranga.com/product-images/` and recreate only `api` once (`sudo bash deploy/linux/update.sh` on Linux). Then open the storefront, check that photos load (browser network tab: requests to `assets.sri-ranga.com`), and that the page shows no console errors.
 
+### If Chrome reports `(blocked:csp)` for CDN images
+
+The Linux storefront at `/` is served directly by nginx, so setting `ASSET_CDN_BASE` in the API is not enough if the deployed nginx policy is stale. Both nginx templates allow only the specific HTTPS CDN in addition to the existing image sources. On the production VM, after merging a fix to the template, pull the reviewed `main` revision and run `sudo bash deploy/linux/update.sh` (without `--migrate`). The script installs and validates the nginx configuration.
+
+Check the enforced policy on the **storefront document**, not the image response:
+
+```sh
+curl -fsS -D - -o /dev/null https://emarket.sri-ranga.com/ | grep -i '^content-security-policy:'
+```
+
+Its `img-src` must include `'self' data: https://assets.sri-ranga.com`. If it does not, check the installed nginx configuration and any Cloudflare response-header rules; every enforced policy must permit this origin. Then hard-refresh the storefront and confirm image requests reach the CDN without CSP errors. Do not disable CSP, add a wildcard, or relax script, font or worker rules. No Drive sync, publish, or bucket permission change is needed just to correct CSP.
+
 ## Rollback and day-to-day
 - **Back to this site instantly:** remove `ASSET_CDN_BASE` and recreate `api`. Nothing else is needed.
 - **Stop copying:** remove `ASSET_GCS_BUCKET` from the worker. Existing bucket files stay (the worker never deletes them).
