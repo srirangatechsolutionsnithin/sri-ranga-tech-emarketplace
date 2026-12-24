@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { NAME, magic } from '../scripts/product-images.js';
-import { atomicWrite, ensureDir, exists, freeBytes, log, readJson, safeJoin } from './fsutil.js';
+import { atomicWrite, ensureDir, exists, freeBytes, log, moveVerifiedFile, readJson, safeJoin } from './fsutil.js';
 import { acquireLock, loadLedger, recordJob } from './state.js';
 import { imageSize, isExtra, loadCatalogue, mapDriveName } from './catalogue.js';
 
@@ -52,14 +52,16 @@ export async function syncDrive(cfg, drive, { dryRun = false, full = false } = {
       if (dryRun) { c.downloaded++; continue; }
       if (freeBytes(cfg.originalsDir) < cfg.limits.minFreeBytes + Number(f.size || 0)) { c.failed++; log('error', 'not enough free disk space', { name: f.local }); break; }
       const tmp = path.join(cfg.stagingDir, `incoming.${f.id}`), cur = cat.items[mp.id];
+      let phase = 'download';
       try {
         const r = await drive.download(f, tmp, { maxBytes: cfg.limits.maxFileBytes });
+        phase = 'verify_or_place';
         const quarantine = (status, reason, extra = {}) => {
-          c.quarantined++; ensureDir(cfg.quarantineDir); const q = `${f.id}.${r.sha256.slice(0, 12)}.${f.local.split('.').pop()}`; fs.renameSync(tmp, path.join(cfg.quarantineDir, q));
+          ensureDir(cfg.quarantineDir); const q = `${f.id}.${r.sha256.slice(0, 12)}.${f.local.split('.').pop()}`; moveVerifiedFile(tmp, path.join(cfg.quarantineDir, q)); c.quarantined++;
           ledger.drive[f.id] = { name: f.local, md5: f.md5Checksum, modified: f.modifiedTime, by: who, status, reason, got: r.sha256, quarantined: q, ...extra };
         };
         if (cur && r.sha256 === cur.sha256) {                                                             // matches the verified catalogue entry
-          if (f.local === cur.file) { fs.renameSync(tmp, dest); c.downloaded++; c.bytes += r.bytes; ledger.drive[f.id] = { name: f.local, md5: f.md5Checksum, modified: f.modifiedTime, by: who, sha256: r.sha256, status: 'SYNCED', itemId: mp.id }; }
+          if (f.local === cur.file) { moveVerifiedFile(tmp, dest); c.downloaded++; c.bytes += r.bytes; ledger.drive[f.id] = { name: f.local, md5: f.md5Checksum, modified: f.modifiedTime, by: who, sha256: r.sha256, status: 'SYNCED', itemId: mp.id }; }
           else { fs.rmSync(tmp, { force: true }); c.skipped++; ledger.drive[f.id] = { name: f.local, md5: f.md5Checksum, by: who, status: 'SAME_AS_CURRENT', itemId: mp.id, reason: 'same_bytes_as_current_photo' }; }
           continue;
         }
@@ -69,12 +71,12 @@ export async function syncDrive(cfg, drive, { dryRun = false, full = false } = {
         const ext = f.local.split('.').pop(), d = imageSize(fs.readFileSync(tmp), ext);                   // a product without a photo yet: record it, still unapproved
         if (magic(fs.readFileSync(tmp)) !== ext || !d) { quarantine('QUARANTINED', 'content_type_mismatch_or_unreadable'); continue; }
         const prod = products.find(p => String(p.id).toUpperCase() === mp.id.split('.')[0]), nm = (prod?.n || mp.id.split('.')[0]) + (isExtra(mp.id) ? ` – photo ${mp.id.split('.g')[1]}` : '');
-        fs.renameSync(tmp, dest); c.downloaded++; c.bytes += r.bytes;
+        moveVerifiedFile(tmp, dest); c.downloaded++; c.bytes += r.bytes;
         const entry = { file: f.local, w: d.w, h: d.h, sha256: r.sha256, alt: nm, source_kind: 'drive_upload', flags: ['drive_upload_confirm_source_rights'], publish: true, drive: { id: f.id, modified: f.modifiedTime, by: who } };
         driveItems.items[mp.id] = entry; cat.items[mp.id] = { ...entry, ...(isExtra(mp.id) ? { parent: mp.id.split('.g')[0] } : {}) }; recorded = true;
         ledger.drive[f.id] = { name: f.local, md5: f.md5Checksum, modified: f.modifiedTime, by: who, sha256: r.sha256, status: 'RECORDED', itemId: mp.id };
       } catch (e) {
-        c.failed++; ledger.drive[f.id] = { ...(prev || {}), name: f.local, status: 'FAILED', reason: e.category || 'error' }; log('warn', 'download failed', { name: f.local, category: e.category });
+        c.failed++; ledger.drive[f.id] = { ...(prev || {}), name: f.local, status: 'FAILED', reason: e.category || e.code || 'error' }; log('warn', 'download failed', { name: f.local, phase, category: e.category, code: e.code, status: e.status, error: e.message });
         if (e.category === 'auth_or_access') break;
       }
     }

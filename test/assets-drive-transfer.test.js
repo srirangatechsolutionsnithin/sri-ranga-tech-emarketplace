@@ -1,0 +1,204 @@
+// Regression for separate Docker bind mounts: verified transfers must work across mounts without exposing partial files.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { loadConfig } from '../assets-worker/config.js';
+import { moveVerifiedFile, sha256 } from '../assets-worker/fsutil.js';
+import { syncDrive } from '../assets-worker/sync.js';
+import { loadLedger, loadApprovals } from '../assets-worker/state.js';
+import { loadCatalogue } from '../assets-worker/catalogue.js';
+import { acceptReplacements } from '../assets-worker/accept.js';
+
+function temp(t, root = os.tmpdir()) {
+  const dir = fs.mkdtempSync(path.join(root, 'assets-drive-transfer-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+const exdev = () => Object.assign(new Error('cross-device link not permitted'), { code: 'EXDEV' });
+function simulateEXDEV(t, sourceDir) {
+  const rename = fs.renameSync;
+  t.mock.method(fs, 'renameSync', (src, dest) => {
+    if (path.dirname(src) === sourceDir && path.dirname(dest) !== sourceDir) throw exdev();
+    return rename(src, dest);
+  });
+}
+
+test('verified move: ordinary same-filesystem rename replaces the old file', t => {
+  const dir = temp(t), src = path.join(dir, 'source'), dest = path.join(dir, 'destination');
+  fs.writeFileSync(src, 'new'); fs.writeFileSync(dest, 'old');
+  moveVerifiedFile(src, dest);
+  assert.equal(fs.readFileSync(dest, 'utf8'), 'new');
+  assert.equal(fs.existsSync(src), false);
+  assert.deepEqual(fs.readdirSync(dir), ['destination']);
+});
+
+test('verified move: EXDEV fallback copies checked bytes and only then removes the source', t => {
+  const dir = temp(t), stage = path.join(dir, 'stage'), orig = path.join(dir, 'originals');
+  fs.mkdirSync(stage); fs.mkdirSync(orig);
+  const src = path.join(stage, 'incoming'), dest = path.join(orig, 'photo.png');
+  const b = Buffer.from('checked image bytes');
+  fs.writeFileSync(src, b); fs.writeFileSync(dest, 'prior');
+  simulateEXDEV(t, stage);
+  moveVerifiedFile(src, dest);
+  assert.equal(sha256(fs.readFileSync(dest)), sha256(b));
+  assert.equal(fs.existsSync(src), false);
+  assert.deepEqual(fs.readdirSync(orig), ['photo.png']);
+});
+
+test('verified move: failed copy keeps the source and previous destination intact', t => {
+  const dir = temp(t), stage = path.join(dir, 'stage'), orig = path.join(dir, 'originals');
+  fs.mkdirSync(stage); fs.mkdirSync(orig);
+  const src = path.join(stage, 'incoming'), dest = path.join(orig, 'photo.png');
+  fs.writeFileSync(src, 'new'); fs.writeFileSync(dest, 'old');
+  simulateEXDEV(t, stage);
+  t.mock.method(fs, 'copyFileSync', (_src, partial) => {
+    fs.writeFileSync(partial, 'partial');
+    throw Object.assign(new Error('no space'), { code: 'ENOSPC' });
+  });
+  assert.throws(() => moveVerifiedFile(src, dest), { code: 'ENOSPC' });
+  assert.equal(fs.readFileSync(src, 'utf8'), 'new');
+  assert.equal(fs.readFileSync(dest, 'utf8'), 'old');
+  assert.deepEqual(fs.readdirSync(orig), ['photo.png'], 'partial copy must be cleaned up');
+});
+
+test('verified move: failed final rename leaves old destination and source intact', t => {
+  const dir = temp(t), stage = path.join(dir, 'stage'), orig = path.join(dir, 'originals');
+  fs.mkdirSync(stage); fs.mkdirSync(orig);
+  const src = path.join(stage, 'incoming'), dest = path.join(orig, 'photo.png');
+  fs.writeFileSync(src, 'new'); fs.writeFileSync(dest, 'old');
+  t.mock.method(fs, 'renameSync', (a, b) => {
+    assert.equal(b, dest);
+    if (a === src) throw exdev();
+    throw Object.assign(new Error('permission denied'), { code: 'EACCES' });
+  });
+  assert.throws(() => moveVerifiedFile(src, dest), { code: 'EACCES' });
+  assert.equal(fs.readFileSync(src, 'utf8'), 'new');
+  assert.equal(fs.readFileSync(dest, 'utf8'), 'old');
+  assert.deepEqual(fs.readdirSync(orig), ['photo.png']);
+});
+
+test('verified move: other rename errors are propagated, not silently copied', t => {
+  const dir = temp(t), src = path.join(dir, 'source'), dest = path.join(dir, 'destination');
+  fs.writeFileSync(src, 'new');
+  t.mock.method(fs, 'renameSync', () => { throw Object.assign(new Error('permission denied'), { code: 'EACCES' }); });
+  const copy = t.mock.method(fs, 'copyFileSync');
+  assert.throws(() => moveVerifiedFile(src, dest), { code: 'EACCES' });
+  assert.equal(copy.mock.callCount(), 0);
+  assert.equal(fs.readFileSync(src, 'utf8'), 'new');
+  assert.equal(fs.existsSync(dest), false);
+});
+
+const red = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP8z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==', 'base64');
+const green = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkaGBgYGBgYmBgYGBgAAAGKgCE5tEtPAAAAABJRU5ErkJggg==', 'base64');
+const blue = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkYPjPwMDAxMDAwMDAAAALHwEDmIWXfgAAAABJRU5ErkJggg==', 'base64');
+
+function fixture(t, destinationRoot = os.tmpdir()) {
+  const root = temp(t), dst = temp(t, destinationRoot), originalsDir = path.join(dst, 'originals'), quarantineDir = path.join(dst, 'quarantine');
+  fs.mkdirSync(originalsDir); fs.mkdirSync(quarantineDir);
+  const productsFile = path.join(root, 'products.json'), catalogueFile = path.join(root, 'catalogue.json');
+  const { cfg, errors } = loadConfig({
+    ASSET_DATA_DIR: root, ASSET_ORIGINALS_DIR: originalsDir, ASSET_QUARANTINE_DIR: quarantineDir,
+    ASSET_PRODUCTS_FILE: productsFile, ASSET_CATALOGUE_FILE: catalogueFile, ASSET_MIN_FREE_MB: '16'
+  });
+  assert.deepEqual(errors, []);
+  const entry = (file, bytes) => ({ file, sha256: sha256(bytes), w: 2, h: 2, publish: true, flags: [] });
+  fs.writeFileSync(productsFile, JSON.stringify({ P: ['SKU-EXISTING', 'SKU-REPLACE', 'SKU-NEW', 'SKU-BAD'].map(id => ({ id, n: id })) }));
+  fs.writeFileSync(catalogueFile, JSON.stringify({ items: {
+    'SKU-EXISTING': entry('sku-existing.png', red),
+    'SKU-REPLACE': entry('sku-replace.png', green)
+  } }));
+  fs.writeFileSync(path.join(originalsDir, 'sku-replace.png'), green);
+  fs.mkdirSync(cfg.stagingDir); fs.mkdirSync(cfg.publishedDir);
+  const manifest = path.join(cfg.publishedDir, 'manifest.json');
+  fs.writeFileSync(manifest, 'existing release stays intact');
+  const item = (id, name, bytes) => ({ id, name, mimeType: 'image/png', size: String(bytes.length), md5Checksum: crypto.createHash('md5').update(bytes).digest('hex'), bytes });
+  const list = [
+    item('existing', 'sku-existing.png', red),
+    item('replacement', 'sku-replace.png', blue),
+    item('new', 'sku-new.png', green),
+    item('invalid', 'sku-bad.png', Buffer.from('not an image'))
+  ];
+  const drive = {
+    async *listFiles() { yield* list; },
+    async download(f, dest) { fs.writeFileSync(dest, f.bytes); return { bytes: f.bytes.length, sha256: sha256(f.bytes), md5: f.md5Checksum }; }
+  };
+  return { cfg, drive, manifest };
+}
+
+async function verifySync({ cfg, drive, manifest }) {
+  const result = await syncDrive(cfg, drive, { full: true });
+  assert.equal(result.failed, 0);
+  assert.equal(result.downloaded, 2);
+  assert.equal(result.quarantined, 2);
+  const { drive: ledger } = loadLedger(cfg);
+  assert.equal(ledger.existing.status, 'SYNCED');
+  assert.equal(ledger.new.status, 'RECORDED');
+  assert.equal(ledger.replacement.status, 'CHECKSUM_MISMATCH');
+  assert.equal(ledger.replacement.reason, 'replacement_waiting_for_accept');
+  assert.equal(ledger.invalid.status, 'QUARANTINED');
+  assert.deepEqual(fs.readFileSync(path.join(cfg.originalsDir, 'sku-existing.png')), red);
+  assert.deepEqual(fs.readFileSync(path.join(cfg.originalsDir, 'sku-new.png')), green);
+  assert.deepEqual(fs.readFileSync(path.join(cfg.originalsDir, 'sku-replace.png')), green, 'prior original cannot be silently overwritten');
+  assert.deepEqual(fs.readFileSync(path.join(cfg.quarantineDir, ledger.replacement.quarantined)), blue);
+  assert.equal(fs.existsSync(path.join(cfg.originalsDir, 'sku-bad.png')), false);
+  assert.equal(loadCatalogue(cfg).items['SKU-NEW'].sha256, sha256(green));
+  assert.ok(loadCatalogue(cfg).items['SKU-NEW'].flags.includes('drive_upload_confirm_source_rights'));
+  assert.deepEqual(loadApprovals(cfg).items, {});
+  assert.equal(fs.readFileSync(manifest, 'utf8'), 'existing release stays intact');
+  assert.deepEqual(fs.readdirSync(cfg.stagingDir), [], 'successful transfers remove staging copies');
+  const accepted = acceptReplacements(cfg, { sku: 'SKU-REPLACE', by: 'Test Reviewer' });
+  assert.deepEqual(accepted.accepted, ['SKU-REPLACE']);
+  assert.deepEqual(fs.readFileSync(path.join(cfg.originalsDir, 'sku-replace.png')), blue);
+  assert.deepEqual(loadApprovals(cfg).items, {}, 'acceptance is never approval');
+  assert.equal(fs.readFileSync(manifest, 'utf8'), 'existing release stays intact');
+}
+
+test('Drive sync: EXDEV at every staging transfer preserves originals, quarantine and approvals', async t => {
+  const world = fixture(t);
+  simulateEXDEV(t, world.cfg.stagingDir);
+  await verifySync(world);
+});
+
+test('Drive sync: failed quarantine transfer records the real error and preserves the downloaded file', async t => {
+  const world = fixture(t), { cfg, drive, manifest } = world;
+  simulateEXDEV(t, cfg.stagingDir);
+  const copy = fs.copyFileSync;
+  t.mock.method(fs, 'copyFileSync', (src, dst, flags) => {
+    if (path.basename(src) === 'incoming.replacement') throw Object.assign(new Error('no space'), { code: 'ENOSPC' });
+    return copy(src, dst, flags);
+  });
+  const logs = [];
+  t.mock.method(console, 'log', line => logs.push(JSON.parse(line)));
+  const result = await syncDrive(cfg, drive, { full: true });
+  assert.equal(result.failed, 1);
+  assert.equal(result.quarantined, 1, 'only a completed quarantine transfer is counted');
+  const entry = loadLedger(cfg).drive.replacement;
+  assert.equal(entry.status, 'FAILED');
+  assert.equal(entry.reason, 'ENOSPC');
+  assert.ok(logs.some(l => l.msg === 'download failed' && l.phase === 'verify_or_place' && l.code === 'ENOSPC' && l.error === 'no space'));
+  assert.deepEqual(fs.readFileSync(path.join(cfg.originalsDir, 'sku-replace.png')), green);
+  assert.deepEqual(fs.readFileSync(path.join(cfg.stagingDir, 'incoming.replacement')), blue);
+  assert.equal(fs.readFileSync(manifest, 'utf8'), 'existing release stays intact');
+});
+
+// /dev/shm is a separate mount on typical Linux and Docker hosts. Skip on other platforms
+// or when the test environment lacks a suitable mount, while the simulated regression still runs.
+test('Drive sync: actual distinct Linux mounts, including quarantine and replacement', async t => {
+  const other = process.env.ASSET_TEST_TRANSFER_ROOT || '/dev/shm';
+  try { fs.accessSync(other, fs.constants.W_OK); }
+  catch { return t.skip('no writable second mount'); }
+  const world = fixture(t, other), probe = path.join(world.cfg.stagingDir, 'probe'), dest = path.join(world.cfg.originalsDir, 'probe');
+  fs.writeFileSync(probe, 'probe');
+  try {
+    fs.renameSync(probe, dest);
+    return t.skip('second directory is not a separate mount');
+  } catch (e) {
+    assert.equal(e.code, 'EXDEV', 'the test must reproduce the production error');
+  } finally {
+    fs.rmSync(probe, { force: true }); fs.rmSync(dest, { force: true });
+  }
+  await verifySync(world);
+});

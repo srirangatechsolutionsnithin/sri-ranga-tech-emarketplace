@@ -119,6 +119,7 @@ Taking a photo off the website: `$C reject --sku <SKU>` then `$C publish`. Undo 
 |---|---|---|
 | Nothing new appears in Photos | `sudo bash deploy/assets-schedule.sh status` and `$C doctor --online` | Timer not installed, Drive folder not shared with the service account, wrong folder id, key file missing |
 | `doctor` says Drive not readable | the folder is shared with the service account email as Viewer? | share it; wait a minute |
+| Downloads repeatedly fail despite writable folders | Check the error `code` and `phase` in the worker log. `EXDEV` (cross-device link) indicates an old worker attempting to rename files across Docker bind mounts. | Update the source and rebuild **only** `assets-worker`; pause the timer, then retry `sync --full` before restarting it. Do not change directory permissions or delete staged originals to solve `EXDEV`. |
 | Worker cannot write originals | `accept`/sync error mentions the originals folder | the `-f deploy/docker-compose.assets-drive.yml` overlay is missing or the folder is not owned by uid 1000 |
 | Photo stays "waiting for processing" | `$C process` output | file is damaged/too large; see the quarantine and the Drive uploads table |
 | Live site shows an illustration | the photo is not approved/published | approve + publish; `curl -s https://emarket.sri-ranga.com/assets/store/product-images/manifest.json` should list the product id |
