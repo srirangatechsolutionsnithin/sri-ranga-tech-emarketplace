@@ -70,9 +70,12 @@
     const gm=new Map(r.gateways.map(g=>[g.vid,g])),review=[],stps=spanning.map(q=>({q,result:stpReview(q,x)})),topology=new Map();
     function vlanGraph(vid){if(topology.has(vid))return topology.get(vid);const adj=new Map(),selected=stps.find(z=>z.q.mode==='mstp'&&z.q.instance!==0&&z.q.vlans.includes(vid))||stps.find(z=>z.q.instance===0),blocked=new Set(selected?.result.rows.filter(r=>!r.forwarding).map(r=>r.id)||[]);
       for(const e of x.edges)if(wireVlan(e,vid,x)&&!blocked.has(e.id)&&(!selected||x.kind(e.a)!=='Switch'||x.kind(e.b)!=='Switch'||selected.q.links.some(l=>l.edge===e.id))){for(const [a,b] of [[e.a,e.b],[e.b,e.a]]){if(!adj.has(a))adj.set(a,[]);adj.get(a).push({b,edge:e});}}topology.set(vid,{adj,selected});return topology.get(vid);}
-    const walk=(vid,start,finish)=>{const {adj}=vlanGraph(vid),queue=[start],seen=new Set(queue);while(queue.length){const n=queue.shift();if(n===finish)return true;if(n!==start&&x.kind(n)!=='Switch')continue;for(const {b} of adj.get(n)||[])if(!seen.has(b)){seen.add(b);queue.push(b);}}return false;};
-    for(const g of r.gateways){const ports=[...new Set([...x.bm.values()].filter(b=>b.vlans.includes(g.vid)&&b.profile!==g.profile).map(p=>p.profile))],reachable=ports.filter(p=>walk(g.vid,p,g.profile)),issues=[];
-      if(!g.l3Confirmed)issues.push('Verify L3/SVI/subinterface and routing licence support.');if(!ports.length)issues.push('No other assigned endpoint for this VLAN.');else if(reachable.length!==ports.length)issues.push((ports.length-reachable.length)+' assigned device(s) lack modeled tagged/untagged continuity to the gateway.');
+    // For a routed access port or subinterface, reaching a different port on
+    // the same device does not prove the declared L3 attachment. SVI ownership
+    // remains device-wide. Do not traverse the destination via the wrong port.
+    const walk=(vid,start,g)=>{const {adj}=vlanGraph(vid),queue=[start],seen=new Set(queue);while(queue.length){const n=queue.shift();if(n!==start&&x.kind(n)!=='Switch')continue;for(const {b,edge} of adj.get(n)||[]){if(b===g.profile){if(g.type==='svi'||edge.members.length===1&&edge.members.some(c=>[c.from,c.to].some(p=>p.profile===g.profile&&p.port===g.port)))return true;continue;}if(!seen.has(b)){seen.add(b);queue.push(b);}}}return false;};
+    for(const g of r.gateways){const ports=[...new Set([...x.bm.values()].filter(b=>b.vlans.includes(g.vid)&&b.profile!==g.profile).map(p=>p.profile))],reachable=ports.filter(p=>walk(g.vid,p,g)),issues=[];
+      if(!g.l3Confirmed)issues.push('Verify L3/SVI/subinterface and routing licence support.');if(!ports.length)issues.push('No other assigned endpoint for this VLAN.');else if(reachable.length!==ports.length)issues.push((ports.length-reachable.length)+' assigned device(s) lack modeled tagged/untagged continuity to the declared gateway attachment.');
       if(!vlanGraph(g.vid).selected)issues.push('No saved spanning-tree review for this VLAN; L2 loop state is unverified.');
       review.push({...g,label:'VLAN '+g.vid+' · '+x.vm.get(g.vid).label,device:x.name(g.profile),address:x.vm.get(g.vid).gateway,reachable:reachable.length,total:ports.length,issues});
     }

@@ -12,7 +12,7 @@ function workspace(mode='network'){
  w.confirm=()=>true;w.TextEncoder=TextEncoder;
  w.eval(source('solution-engine.js'));w.eval(source('solution-network.js'));w.eval(source('solution-advanced-network.js'));w.eval(source('solution-advanced-network-ui.js'));w.eval(source('solution-export.js'));
  w.SriRangaPlanExport={...w.SriRangaPlanExport,exportFile:(format,plan,drawings,notes)=>downloads.push({format,plan,drawings:JSON.parse(JSON.stringify(drawings)),notes})};
- w.eval(source('solution-systems-ui.js'));w.eval(source('solution-workspace.js'));
+ w.eval(source('solution-systems-ui.js'));w.eval(source('solution-ux.js'));w.eval(source('solution-workspace.js'));
  const $=s=>doc.querySelector(s),click=s=>$(s).click(),set=(s,value)=>{const el=$(s);el.value=value;el.dispatchEvent(new w.Event('input',{bubbles:true}));el.dispatchEvent(new w.Event('change',{bubbles:true}));};
  const submit=s=>$(s).dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
  const visible=()=>[...doc.querySelectorAll('[data-sp-panel]')].filter(p=>!p.hidden).map(p=>p.dataset.spPanel);
@@ -402,5 +402,31 @@ test('optical, spanning-tree, gateway and routed transit tasks persist through h
   click('#sp-eng-tab-routepolicy');fill('#sp-route-transit-form',{vid:99,ipA:'10.20.1.2',ipB:'10.20.1.3'});click('#sp-route-transit-form [name=confirmed]');submit('#sp-route-transit-form');fill('#sp-route-policy-form',{from:10,to:20,service:'HTTPS (TCP 443)',action:'allow'});click('#sp-route-policy-form [name=reviewed]');submit('#sp-route-policy-form');assert.match($('#sp-eng-panel-routepolicy').textContent,/Direct transit · static route candidate/);
   click('#sp-eng-undo');assert.doesNotMatch($('#sp-eng-panel-routepolicy').textContent,/Direct transit · static route candidate/);click('#sp-eng-redo');assert.match($('#sp-eng-panel-routepolicy').textContent,/Direct transit · static route candidate/);
   click('#sp-to-export');click('#sp-json');const {plan,drawings}=a.downloads[0],n=drawings.visual.building.systems.networkPlan;assert.equal(n.optics.length,1);assert.equal(n.spanning.length,1);assert.equal(n.routing.gateways.length,2);assert.equal(n.routing.transits.length,1);assert.equal(n.routing.policies.length,1);assert.doesNotThrow(()=>w.SriRangaPlanner.importProject({version:1,mode:plan.mode,requirements:plan.r,diagrams:drawings}));assert.deepEqual(JSON.parse(JSON.stringify(plan.bom)),JSON.parse(JSON.stringify(w.SriRangaPlanner.calculate(plan.mode,plan.r).bom)));
+ }finally{a.dom.window.close();}
+});
+
+test('guided requirements preserve editable assumptions, offer explicit dependent examples, and reveal cross-field errors',()=>{
+ const a=workspace('growing'),{$,click,set,submit,visible}=a;
+ try{
+  const assumptions=$('[data-sp-section=wireless] .sp-ux-details');assert.ok(assumptions);assert.equal(assumptions.open,false);
+  const initial=$('[name=wired]').value;set('[name=users]','12');assert.equal($('[name=wired]').value,initial);
+  assert.equal($('.sp-ux-count-suggestion').hidden,false);click('.sp-ux-count-suggestion button');assert.equal($('[name=wired]').value,'9');assert.equal($('[name=devices]').value,'24');assert.equal($('[name=vpn]').value,'3');set('[name=users]','60');assert.equal($('.sp-ux-count-suggestion').hidden,false);set('[name=users]','12');
+  set('[name=coverage]','0');submit('#sp-form');assert.deepEqual(visible(),['0']);assert.equal(assumptions.open,true);assert.equal($('[data-sp-section=wireless]').hidden,false);
+  set('[name=coverage]','150');set('[name=wired]','20');submit('#sp-form');assert.equal($('[data-sp-section=network]').hidden,false);assert.match($('#sp-status').textContent,/Wired seats/);
+  set('[name=wired]','9');submit('#sp-form');assert.deepEqual(visible(),['1']);
+ }finally{a.dom.window.close();}
+});
+test('floor context shortcuts and grouped engineering tabs select existing controls without hiding current task',()=>{
+ const a=workspace(),{$,click,set,submit,doc}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-editor-toggle');
+  assert.equal($('#sp-floor-context').hidden,false);assert.match($('.sp-ux-floor-info').textContent,/[1-9]\d* spaces · proposed layout/);
+  assert.equal($('.sp-ux-more-tools').open,false);click('[data-sp-tool=Dimension]');assert.equal($('.sp-ux-more-tools').open,true);
+  set('#sp-floor-actions','reference/cad');assert.equal($('#sp-eng-tab-cad').getAttribute('aria-selected'),'true');
+  click('[data-sp-side=building]');set('#sp-building-floor [name=label]','Ground');submit('#sp-building-floor');
+  click('[data-sp-side=systems]');assert.equal(doc.querySelectorAll('.sp-ux-task-group button').length,4);
+  assert.ok(doc.querySelectorAll('#sp-eng-task-nav button:not([hidden])').length<=6);
+  set('#sp-mobile-eng-task','thermal');assert.equal($('#sp-eng-tab-thermal').hidden,false);assert.equal($('#sp-eng-tab-optical').hidden,true);
+  click('#sp-eng-tab-optical');assert.equal($('#sp-eng-tab-optical').hidden,false);assert.equal($('#sp-eng-tab-thermal').hidden,true);assert.equal($('#sp-mobile-eng-task').value,'optical');
  }finally{a.dom.window.close();}
 });
