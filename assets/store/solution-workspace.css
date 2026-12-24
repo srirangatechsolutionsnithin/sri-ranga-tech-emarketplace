@@ -229,3 +229,103 @@
 #v-solutions .sp-candidate-panel code{overflow-wrap:anywhere;font-size:.8em}
 #v-solutions .sp-building-canvas{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--lum-glass-2)}
 #v-solutions #sp-building-results .sp-warning{overflow-wrap:anywhere}
+
+/* Full-width engineering workbench, separate from the fixed-size diagram
+   inspector. Uses the same brand tokens, button language and forms as the
+   quote wizard; no nested scrolling surface or fixed panel height. */
+#v-solutions .sp-workspace-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin:1rem 0}
+#v-solutions .sp-workspace-switch .btn{min-height:44px;justify-content:center;text-align:center;white-space:normal}
+#v-solutions .sp-workspace-switch [aria-pressed=true]{background:linear-gradient(180deg,var(--lum-top),transparent),var(--lum-tint);border-color:var(--lum-edge-hi);box-shadow:0 0 12px var(--lum-glow);color:var(--accent-ink)}
+#v-solutions .sp-advanced-workspace{border:1px solid var(--line-strong);border-radius:var(--r-md);background:var(--glass-inner);padding:clamp(.85rem,2vw,1.45rem);min-width:0;overflow:visible}
+#v-solutions .sp-eng-head{display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin-bottom:.85rem}
+#v-solutions .sp-eng-head h3{font-size:clamp(1.25rem,2vw,1.65rem);margin:0 0 .35rem}
+#v-solutions .sp-eng-head p{margin:0}
+#v-solutions .sp-eng-actions{display:flex;gap:.35rem;flex:none}
+#v-solutions .sp-eng-actions .sp-icon-tool{width:44px;height:44px;min-width:44px;min-height:44px;padding:0;position:relative;overflow:visible}
+#v-solutions .sp-eng-nav,#v-solutions .sp-eng-task-nav{display:grid;gap:.45rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.6rem),1fr));padding:.45rem;background:var(--lum-glass-2);border:1px solid var(--lum-edge);border-radius:var(--r-md);margin:0 0 1rem}
+#v-solutions .sp-eng-nav button,#v-solutions .sp-eng-task-nav button{min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;white-space:normal;padding:.6rem .65rem;border:1px solid transparent;border-radius:var(--r-sm);background:transparent;color:var(--ink-2);font:inherit;font-size:.88rem;font-weight:600;line-height:1.3;cursor:pointer}
+#v-solutions .sp-eng-nav button[aria-pressed=true],#v-solutions .sp-eng-task-nav button[aria-selected=true]{background:linear-gradient(180deg,var(--lum-top),transparent),var(--lum-tint);border-color:var(--lum-edge-hi);box-shadow:inset 0 -2px var(--saffron),0 0 9px var(--lum-glow);color:var(--accent-ink)}
+#v-solutions .sp-eng-task-nav{background:transparent;border-color:var(--line);margin-bottom:.85rem}
+#v-solutions .sp-eng-task-nav:empty,#v-solutions .sp-eng-status:empty{display:none}
+#v-solutions .sp-eng-nav button:disabled{opacity:.5;cursor:not-allowed}
+#v-solutions .sp-eng-nav button:focus-visible,#v-solutions .sp-eng-task-nav button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+#v-solutions .sp-eng-status{font-size:.86rem;color:var(--accent-ink);font-weight:600;margin:.5rem 0;overflow-wrap:anywhere}
+#v-solutions .sp-eng-task-panel,#v-solutions .sp-eng-settings{min-width:0;max-width:100%;padding:clamp(.65rem,1.3vw,1.15rem);border:1px solid var(--line);border-radius:var(--r-md);background:var(--glass-inner);margin:.75rem 0}
+#v-solutions .sp-eng-task-panel:empty{display:none}
+#v-solutions .sp-advanced-workspace .sp-advanced-section{border:0;padding:0;margin:0;min-width:0}
+#v-solutions .sp-advanced-workspace .sp-advanced-section+.sp-advanced-section{border-top:1px solid var(--line);margin-top:1rem;padding-top:1rem}
+#v-solutions .sp-advanced-workspace h4{margin:.75rem 0 .6rem}
+#v-solutions .sp-advanced-workspace .note{max-width:94ch}
+#v-solutions .sp-advanced-workspace .fg,#v-solutions .sp-advanced-workspace .sp-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.85rem 1rem;align-items:stretch}
+#v-solutions .sp-advanced-workspace label:not(.sp-cad-check):not(.sp-engineering-toggle){display:flex;flex-direction:column;gap:.4rem;min-width:0;justify-content:flex-end}
+#v-solutions .sp-advanced-workspace label>span{overflow-wrap:anywhere}
+#v-solutions .sp-advanced-workspace input:not([type=checkbox]):not([type=range]),#v-solutions .sp-advanced-workspace select{min-height:44px;width:100%;min-width:0;max-width:100%;font:inherit;font-size:.95rem;margin:0}
+#v-solutions .sp-advanced-workspace .fg>.col-all,#v-solutions .sp-advanced-workspace .sp-fields>.col-all{grid-column:1/-1}
+#v-solutions .sp-advanced-workspace .fg>label.col-all:has(select),#v-solutions .sp-advanced-workspace .fg>label.col-all:has(input:not([type=checkbox])){grid-column:auto}
+#v-solutions .sp-advanced-workspace .sp-engineering-toggle,#v-solutions .sp-advanced-workspace .sp-cad-check{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;min-height:44px}
+#v-solutions .sp-advanced-workspace .sp-engineering-toggle{grid-column:auto}
+#v-solutions .sp-advanced-workspace .sp-engineering-toggle input,#v-solutions .sp-advanced-workspace .sp-cad-check input{min-height:1.15rem;min-width:1.15rem;max-width:1.15rem}
+#v-solutions .sp-advanced-workspace form{margin:.75rem 0;padding:0;min-width:0}
+#v-solutions .sp-advanced-workspace .btn{white-space:normal;min-height:44px;max-width:100%;text-align:center}
+#v-solutions .sp-advanced-workspace form>.btn{justify-self:start;min-width:min(100%,12rem)}
+#v-solutions .sp-eng-settings form>.btn{margin-top:1rem}
+#v-solutions .sp-advanced-workspace .sp-reference-actions{align-items:stretch}
+#v-solutions .sp-advanced-workspace .sp-programme-row{font-size:.9rem;line-height:1.4;min-width:0;padding:.75rem}
+#v-solutions .sp-advanced-workspace .sp-route-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))}
+#v-solutions .sp-advanced-workspace .sp-route-list li{padding:.75rem}
+#v-solutions .sp-advanced-workspace .sp-building-canvas,#v-solutions .sp-advanced-workspace .sp-3d canvas{max-width:100%;width:100%;height:auto;aspect-ratio:5/3;object-fit:contain}
+#v-solutions .sp-reference-layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start;gap:1rem;min-width:0}
+#v-solutions .sp-reference-layout .fg,#v-solutions .sp-reference-layout .sp-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+#v-solutions .sp-reference-preview{min-width:0;max-width:100%;margin:.75rem 0;border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;background:var(--glass-inner);position:sticky;top:1rem}
+#v-solutions .sp-reference-preview figcaption{padding:.7rem;font-size:.85rem;font-weight:600;color:var(--ink-2)}
+#v-solutions .sp-reference-preview canvas{display:block;width:100%;height:auto;aspect-ratio:5/3}
+#v-solutions .sp-reference-task{padding:0;border:0;background:transparent}
+#v-solutions .sp-advanced-workspace .sp-group{margin:.5rem 0;padding:.75rem}
+#v-solutions .sp-advanced-workspace .sp-group>summary{display:none}
+#v-solutions .sp-advanced-workspace .sp-ocr-list,#v-solutions .sp-advanced-workspace .sp-cad-layers{max-height:none;overflow:visible;scrollbar-gutter:auto}
+#v-solutions .sp-advanced-workspace .sp-ocr-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))}
+#v-solutions .sp-advanced-workspace .sp-candidate-panel{margin:.75rem 0;padding:.75rem 0;border:0}
+@media(max-width:1050px){
+  #v-solutions .sp-advanced-workspace .fg,#v-solutions .sp-advanced-workspace .sp-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #v-solutions .sp-reference-layout{grid-template-columns:minmax(0,1fr)}
+  #v-solutions .sp-reference-preview{position:static;grid-row:1;margin:0}
+}
+@media(max-width:640px){
+  #v-solutions .sp-workspace-switch{margin:.75rem 0}
+  #v-solutions .sp-advanced-workspace{padding:.65rem}
+  #v-solutions .sp-eng-nav,#v-solutions .sp-eng-task-nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem;padding:.3rem;margin-bottom:.7rem}
+  #v-solutions .sp-eng-nav button,#v-solutions .sp-eng-task-nav button{padding:.5rem .35rem;font-size:.82rem;justify-content:flex-start;text-align:left}
+  #v-solutions .sp-advanced-workspace .fg,#v-solutions .sp-advanced-workspace .sp-fields{grid-template-columns:minmax(0,1fr);gap:.75rem}
+  #v-solutions .sp-advanced-workspace .fg>label.col-all{grid-column:1/-1}
+  #v-solutions .sp-eng-task-panel,#v-solutions .sp-eng-settings{padding:.65rem}
+  #v-solutions .sp-advanced-workspace form>.btn,#v-solutions .sp-advanced-workspace .sp-reference-actions>.btn{width:100%}
+  #v-solutions .sp-advanced-workspace .sp-reference-actions{display:grid;grid-template-columns:minmax(0,1fr)}
+  #v-solutions .sp-advanced-workspace .sp-group{padding:.65rem}
+}
+#v-solutions .sp-data-pages{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.65rem 0;font-size:.83rem;min-width:0}
+#v-solutions .sp-data-pages span{font-variant-numeric:tabular-nums;text-align:center}
+#v-solutions .sp-data-pages .btn{min-width:0;padding:.4rem .6rem}
+#v-solutions .sp-eng-task-panel .sp-eng-settings{border:0;background:none;padding:0;margin:0}
+#v-solutions .sp-eng-mobile-navigation{display:none}
+#v-solutions .sp-eng-assumptions{margin:.5rem 0 .75rem;border:1px solid var(--line);border-radius:var(--r-sm);padding:.55rem .7rem;background:var(--glass-inner);font-size:.87rem}
+#v-solutions .sp-eng-assumptions summary{cursor:pointer;font-weight:600;color:var(--ink-2);padding:.25rem 0}
+#v-solutions .sp-eng-assumptions p{margin:.65rem 0 .2rem}
+#v-solutions .sp-advanced-workspace #sp-building-back,#v-solutions .sp-advanced-workspace #sp-bim-back,#v-solutions .sp-advanced-workspace #sp-coord-back,#v-solutions .sp-advanced-workspace #sp-building-open{display:none}
+#v-solutions .sp-advanced-workspace input[type=range]{accent-color:var(--saffron);width:100%;min-height:44px}
+#v-solutions .sp-eng-fields>h4{margin:.15rem 0}
+@media(max-width:640px){
+  #v-solutions .sp-eng-nav,#v-solutions .sp-eng-task-nav{display:none}
+  #v-solutions .sp-eng-mobile-navigation{display:grid;grid-template-columns:minmax(0,1fr);gap:.65rem;margin:.65rem 0 .85rem}
+  #v-solutions .sp-eng-mobile-navigation label{gap:.25rem}
+  #v-solutions .sp-eng-mobile-navigation label>span{font-size:.8rem;color:var(--ink-2);font-weight:600}
+  #v-solutions .sp-eng-mobile-navigation select{min-height:46px}
+  #v-solutions .sp-eng-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.45rem;align-items:center}
+  #v-solutions .sp-eng-head>div:first-child{display:contents}
+  #v-solutions .sp-eng-head h3{grid-row:1;grid-column:1;font-size:1.15rem;margin:0}
+  #v-solutions .sp-eng-head p{grid-row:2;grid-column:1/-1;font-size:.84rem}
+  #v-solutions .sp-eng-head .sp-eng-actions{grid-column:2;grid-row:1}
+}
+#v-solutions .sp-analysis-figure{margin:0 0 1rem;border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;background:var(--glass-inner)}
+#v-solutions .sp-analysis-figure figcaption{padding:.65rem;font-size:.85rem;font-weight:600;color:var(--ink-2)}
+#v-solutions .sp-analysis-figure canvas{display:block;width:100%;height:auto;aspect-ratio:5/3;max-height:34rem;object-fit:contain}
+#v-solutions .sp-advanced-workspace input[type=checkbox]{accent-color:var(--saffron)}
