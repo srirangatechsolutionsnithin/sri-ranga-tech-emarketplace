@@ -42,6 +42,8 @@ async function doctor() {
     add(ok, `${k} folder ${d}${w ? ' (writable)' : ''}`, 'create it with deploy/assets-setup.sh and mount it into the worker');
   }
   try { const { stdout } = await run(cfg.python, ['-c', 'import PIL,numpy;print(PIL.__version__)']); add(true, `python + Pillow ${stdout.trim()}`); } catch { add(false, 'python3 with Pillow and numpy', 'use the worker image (assets-worker/Dockerfile)'); }
+  try { await run(cfg.python, [path.join(import.meta.dirname, 'check_image_codecs.py')]); add(true, 'image codecs: AVIF, JPEG, PNG, WebP'); }
+  catch (e) { add(false, 'image codecs: AVIF, JPEG, PNG, WebP', `${String(e.stderr || e.message).trim().slice(0, 240)}; rebuild the worker image`); }
   if (cfg.process.provider === 'rembg') { try { await run(cfg.python, ['-c', 'import rembg']); add(true, 'rembg installed'); } catch { add(false, 'rembg installed', 'build the worker with --build-arg ENABLE_AI=1'); } }
   const free = freeBytes(cfg.root); add(free > cfg.limits.minFreeBytes, `free disk ${Number.isFinite(free) ? Math.round(free / 1048576) + ' MB' : 'unknown'}`, 'below ASSET_MIN_FREE_MB');
   const mf = path.join(cfg.publishedDir, 'manifest.json');

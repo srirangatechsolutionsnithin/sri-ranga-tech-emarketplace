@@ -1,0 +1,2 @@
+# Pillow 11.3+ wheels include native AVIF decoding. Pin the tested runtime for reproducible CPU/AI builds.
+Pillow==13.0.0
