@@ -58,3 +58,17 @@ test('embedded OCR assets are allowlisted with a worker-only WebAssembly CSP and
     assert.match(s,/application\/wasm/);assert.match(s,/application\/gzip/);
   }
 });
+
+test('planner PDF reuses only the three commercial-document font binaries via same-origin allowlist',()=>{
+ const routes=[];mountStoreAssets({get:(p,h)=>routes.push(h)});
+ const files=['Carlito-Regular.ttf','Carlito-Bold.ttf','Caladea-Bold.ttf'];
+ for(const name of files){
+  const res={headers:{},set(o){Object.assign(this.headers,o);return this},send(b){this.body=b}};
+  routes[0]({params:{name}},res,()=>assert.fail('Unexpected rejection: '+name));
+  assert.equal(res.headers['Content-Type'],'font/ttf');assert.equal(res.headers['X-Content-Type-Options'],'nosniff');
+  assert.deepEqual(res.body,fs.readFileSync(new URL('../assets/fonts/'+name,import.meta.url)));
+  assert.ok(read('assets/store/solution-workspace.css').includes('/assets/store/'+name));
+  for(const f of ['deploy/linux/nginx/emarket.conf','deploy/nginx-marketplace.conf'])assert.ok(read(f).includes('location = /assets/store/'+name));
+ }
+ assert.match(STORE_CSP,/font-src 'self' https:\/\/fonts\.gstatic\.com/);
+});

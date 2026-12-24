@@ -624,3 +624,35 @@ test('3D movement preserves object size, identity, schedules and original snapsh
  const n=M.moveModelObject(p,value,'node/g/a',{x:4,y:10,z:1.2,angle:0});const o=M.modelObjects(p,n).find(o=>o.key==='node/g/a');assert.ok(Math.abs(o.x-4)<1e-9);assert.equal(o.z,1.2);assert.equal(n.coordination.racks[0].node,'a');assert.equal(JSON.stringify(value),before);
  assert.throws(()=>M.moveModelObject(p,value,'tray/g1',{x:-1,y:10,z:2,angle:0}),/valid position/);assert.throws(()=>M.moveModelObject(p,value,'node/g/a',{x:4,y:10,z:9,angle:0}),/ceiling/);
 });
+
+test('allocation reserves compatible free ports and complete passive pairs without modifying the plan',()=>{
+ const {value}=rackSystemsFixture(),s=value.systems;s.connections=[];
+ const snapshot=JSON.stringify(value),a=M.suggestPortAllocation(value,{source:'ps',panel:'patch',kind:'poe',targets:['pd']});
+ assert.equal(JSON.stringify(value),snapshot);assert.equal(a.rows.length,1);assert.equal(a.links.length,2);assert.equal(a.remainingW,40);
+ assert.equal(a.links[0].from.port,'C1');assert.equal(a.links[0].to.port,'C1');assert.equal(a.links[1].from.port,'B1');assert.equal(a.links[1].to.port,'C1');
+ s.connections=a.links.map((o,i)=>({...o,id:'a'+i}));assert.doesNotThrow(()=>M.buildingSettings(value));assert.equal(M.rackSystemsReview(value).demands[0].source,'ps');
+ assert.equal(M.suggestPortAllocation(value,{source:'ps',kind:'poe',targets:['pd']}).links.length,0);
+ s.connections=[];s.profiles[0].portW=10;assert.equal(M.suggestPortAllocation(value,{source:'ps',kind:'poe',targets:['pd']}).links.length,0);
+ s.profiles.push({...s.profiles[1],id:'server',target:'rack/rack1/srv1'});
+ const data=M.suggestPortAllocation(value,{source:'ps',kind:'copper',targets:['server']});assert.equal(data.links[0].from.port,'C3');
+ const fibre=M.suggestPortAllocation(value,{source:'ps',panel:'patch',kind:'fibre',targets:['server']});assert.equal(fibre.links[0].from.port,'F1');assert.equal(fibre.links[1].from.port,'R1');
+});
+test('A/B feed outage review models full surviving demand, shared UPS failure and legacy compatibility',()=>{
+ const {p,value}=rackSystemsFixture(),s=value.systems,rack=value.coordination.racks[0],rk=id=>'rack/rack1/'+id;
+ rack.items.push({...rack.items[2],id:'pdu2',label:'PDU B',startU:6},{...rack.items[3],id:'ups2',label:'UPS B',startU:7});
+ s.feeds.push({...s.feeds[0],id:'feedB',label:'Feed B',pdu:rk('pdu2'),ups:rk('ups2'),devices:[]});
+ s.ups.push({...s.ups[0],target:rk('ups2')});
+ s.redundancy=[{target:rk('srv1'),primary:'feed1',secondary:'feedB',primaryPct:50,independent:true}];
+ const r=M.rackSystemsReview(value),out=r.power.scenarios.find(o=>o.kind==='pdu'&&o.failed==='feed1');
+ assert.equal(r.feeds[0].loadW,117);assert.equal(r.feeds[1].loadW,52);assert.equal(out.feeds[0].loadW,102);assert.ok(out.lost.includes(rk('sw1')));assert.ok(!out.lost.includes(rk('srv1')));assert.equal(r.power.records[0].issues.length,0);
+ const d=M.diagrams(p);d.visual.building=value;assert.doesNotThrow(()=>M.importProject({version:1,mode:p.mode,requirements:p.r,diagrams:d}));
+ ctx.TextEncoder=TextEncoder;ctx.atob=atob;vm.runInContext(read('assets/store/solution-export.js'),ctx);
+ const E=ctx.SriRangaPlanExport,rep=E.report(p,d,'');assert.ok(rep.rows.some(row=>row[0]==='Redundant A/B power and single-outage screening'));
+ const doc=Buffer.from(E.docx(rep,[],''));for(const token of ['word/header1.xml','word/footer1.xml','word/styles.xml','Cambria','Calibri','w:sz w:val="18"','NUMPAGES','0F3B24'])assert.ok(doc.includes(token),token);
+ assert.match(E.htmlDoc(rep,[],''),/Cambria/);assert.match(E.htmlDoc(rep,[],''),/Calibri/);
+ s.redundancy[0].primaryPct=100;assert.equal(M.rackSystemsReview(value).feeds[0].loadW,167);
+ s.feeds[1].maxW=100;assert.equal(M.rackSystemsReview(value).power.scenarios.find(o=>o.failed==='feed1').feeds[0].over,true);
+ s.feeds[1].ups=rk('ups1');const shared=M.rackSystemsReview(value);assert.match(shared.power.records[0].issues.join(' '),/common failure/);assert.ok(shared.power.scenarios.find(o=>o.failed===rk('ups1')).lost.includes(rk('srv1')));
+ s.redundancy[0].secondary='feed1';assert.throws(()=>M.buildingSettings(value));s.redundancy[0].secondary='feedB';
+ rack.items=rack.items.filter(i=>i.id!=='pdu2');M.pruneSystems(value);assert.equal(s.redundancy.length,0);assert.ok(s.feeds[0].devices.includes(rk('srv1')));
+});

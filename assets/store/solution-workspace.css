@@ -411,3 +411,35 @@
  #v-solutions .sp-port-pair{grid-template-columns:minmax(0,1fr);gap:.35rem;text-align:center}
  #v-solutions .sp-port-pair>span[aria-hidden]{transform:rotate(90deg)}
 }
+
+/* Rack front/rear connection workbench: visually bounded, keyboard/touch ports. */
+#v-solutions .sp-face-overview,#v-solutions .sp-face-panel,#v-solutions .sp-face-actions{min-width:0}
+#v-solutions .sp-rack-unit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:.5rem}
+#v-solutions .sp-rack-unit{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.25rem .65rem;text-align:left;padding:.65rem;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--glass-inner);color:var(--ink);cursor:pointer}
+#v-solutions .sp-rack-unit span{color:var(--accent-ink);font-size:.8rem;font-weight:700}
+#v-solutions .sp-rack-unit strong{overflow-wrap:anywhere;font-size:.85rem}
+#v-solutions .sp-rack-unit small{grid-column:2;color:var(--ink-2);font-size:.75rem}
+#v-solutions .sp-face-panel{background:var(--glass-inner);border:1px solid var(--line);border-radius:var(--r-md);padding:1rem;display:grid;gap:.75rem}
+#v-solutions .sp-face-name{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.5rem;overflow-wrap:anywhere}
+#v-solutions .sp-face-name span{font-size:.85rem;color:var(--ink-2)}
+#v-solutions .sp-face-banknav{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.5rem;align-items:center;text-align:center;font-size:.8rem}
+#v-solutions .sp-face-banknav button{font:inherit;padding:.45rem .55rem;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--glass-inner);color:var(--ink);cursor:pointer}
+#v-solutions .sp-face-banknav button:disabled{opacity:.55;cursor:default}
+#v-solutions .sp-face-portbank{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:.45rem}
+#v-solutions .sp-face-port{display:flex;flex-direction:column;align-items:center;gap:.2rem;min-height:65px;padding:.4rem .2rem;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--glass-inner);color:var(--ink);font:inherit;cursor:pointer}
+#v-solutions .sp-face-port strong,#v-solutions .sp-face-port small{font-size:.75rem}
+#v-solutions .sp-face-jack{width:22px;height:14px;border:2px solid currentColor;border-bottom-width:4px;border-radius:3px;color:var(--accent-ink)}
+#v-solutions .sp-face-port.is-linked .sp-face-jack{background:#416d51;color:#416d51;box-shadow:0 0 0 2px rgba(65,109,81,.2)}
+#v-solutions .sp-face-port.is-selected{border:2px solid var(--lum-edge-hi);background:var(--glass-inner);box-shadow:0 0 0 2px rgba(183,130,37,.24)}
+#v-solutions .sp-face-actions{display:flex;flex-wrap:wrap;gap:.75rem}
+#v-solutions .sp-face-power{margin:0;padding:.6rem;border:1px solid var(--line);border-radius:var(--r-sm);overflow-wrap:anywhere}
+#v-solutions .sp-power-case{min-width:0;border:1px solid var(--line);border-radius:var(--r-sm);padding:.75rem;background:var(--glass-inner)}
+#v-solutions .sp-power-case summary{cursor:pointer;font-weight:650;overflow-wrap:anywhere}
+#v-solutions .sp-power-case[open]{display:grid;gap:.6rem}
+#v-solutions .sp-power-case .sp-programme-row{margin:.5rem 0 0}
+@media(max-width:640px){#v-solutions .sp-face-panel{padding:.65rem}#v-solutions .sp-face-portbank{grid-template-columns:repeat(auto-fill,minmax(58px,1fr))}#v-solutions .sp-face-actions>*{flex:1 1 100%}}
+
+/* Exact, lazy-loaded document font equivalents shared with server PDF exports. */
+@font-face{font-family:"SRS Report Sans";src:url("/assets/store/Carlito-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"SRS Report Sans";src:url("/assets/store/Carlito-Bold.ttf") format("truetype");font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:"SRS Report Serif";src:url("/assets/store/Caladea-Bold.ttf") format("truetype");font-weight:700;font-style:normal;font-display:swap}
