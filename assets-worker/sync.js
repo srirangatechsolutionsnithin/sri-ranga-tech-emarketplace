@@ -1,14 +1,18 @@
 // Google Drive -> originals/. Incremental by Drive md5 + file id; nothing is deleted when a source file disappears; nothing unverified reaches originals/.
 import fs from 'node:fs';
 import path from 'node:path';
-import { NAME } from '../scripts/product-images.js';
-import { ensureDir, exists, freeBytes, log, safeJoin, sha256File } from './fsutil.js';
+import { NAME, magic } from '../scripts/product-images.js';
+import { atomicWrite, ensureDir, exists, freeBytes, log, readJson, safeJoin } from './fsutil.js';
 import { acquireLock, loadLedger, recordJob } from './state.js';
-import { loadCatalogue } from './catalogue.js';
+import { imageSize, isExtra, loadCatalogue, mapDriveName } from './catalogue.js';
+
+// Drive names are matched case-insensitively and .jpeg means .jpg, so "SRTS-AP-CIS-CW9162.JPEG" works; the local copy always has the normalised name.
+export const localName = n => String(n || '').toLowerCase().replace(/\.jpeg$/, '.jpg');
+const DONE = new Set(['SYNCED', 'RECORDED', 'CHECKSUM_MISMATCH', 'ACCEPTED', 'SAME_AS_CURRENT']);
 
 export async function syncDrive(cfg, drive, { dryRun = false, full = false } = {}) {
   const release = dryRun ? () => {} : acquireLock(cfg, 'sync'), started = Date.now();
-  const cat = loadCatalogue(cfg), byName = new Map(Object.values(cat.items).map(i => [i.file, i]));
+  const cat = loadCatalogue(cfg), driveItems = readJson(cfg.driveItemsFile, { v: 1, items: {} }), products = (readJson(cfg.productsFile, { P: [] }).P || []);
   const ledger = loadLedger(cfg), seenIds = new Set(), seenNames = new Map();
   const c = { discovered: 0, downloaded: 0, skipped: 0, unmapped: 0, quarantined: 0, failed: 0, missing: 0, duplicates: 0, bytes: 0 };
   try {
@@ -32,33 +36,50 @@ export async function syncDrive(cfg, drive, { dryRun = false, full = false } = {
     const files = [];
     for await (const f of drive.listFiles(cfg.sync.folderId, { recursive: cfg.sync.recursive })) {
       c.discovered++; seenIds.add(f.id);
-      const name = String(f.name || '');
+      const name = localName(f.name);
       if (!/^image\//.test(f.mimeType || '')) { c.skipped++; continue; }
-      if (!NAME.test(name)) { c.quarantined++; ledger.drive[f.id] = { name: name.slice(0, 120), status: 'QUARANTINED', reason: 'unsafe_or_unsupported_name' }; continue; }
+      if (!NAME.test(name)) { c.quarantined++; ledger.drive[f.id] = { name: String(f.name).slice(0, 120), status: 'QUARANTINED', reason: 'unsafe_or_unsupported_name' }; continue; }
       if (seenNames.has(name)) { c.duplicates++; log('warn', 'duplicate file name in Drive; only the first is considered', { name, id: f.id, first: seenNames.get(name) }); ledger.drive[f.id] = { name, status: 'DUPLICATE_NAME' }; continue; }
-      seenNames.set(name, f.id); files.push(f);
+      seenNames.set(name, f.id); files.push({ ...f, local: name });
     }
+    let recorded = false;
     for (const f of files) {
-      const prev = ledger.drive[f.id], dest = safeJoin(cfg.originalsDir, f.name), it = byName.get(f.name);
-      if (prev && prev.md5 === f.md5Checksum && prev.status === 'SYNCED' && exists(dest)) { c.skipped++; continue; }       // unchanged: no download
-      if (!it) { c.unmapped++; ledger.drive[f.id] = { name: f.name, md5: f.md5Checksum, modified: f.modifiedTime, status: 'UNMAPPED' }; continue; }  // never auto-published
+      const prev = ledger.drive[f.id], dest = safeJoin(cfg.originalsDir, f.local), who = f.lastModifyingUser?.emailAddress || null;
+      const unchanged = prev && prev.md5 === f.md5Checksum && DONE.has(prev.status) && (prev.status === 'CHECKSUM_MISMATCH' || prev.status === 'SAME_AS_CURRENT' || exists(dest));
+      if (unchanged) { c.skipped++; continue; }                                                          // same bytes as last time: no download
+      const mp = mapDriveName(cfg, cat, f.local);
+      if (mp.kind === 'unmapped') { c.unmapped++; ledger.drive[f.id] = { name: f.local, md5: f.md5Checksum, modified: f.modifiedTime, by: who, status: 'UNMAPPED', reason: mp.reason }; continue; }   // never published
       if (dryRun) { c.downloaded++; continue; }
-      if (freeBytes(cfg.originalsDir) < cfg.limits.minFreeBytes + Number(f.size || 0)) { c.failed++; log('error', 'not enough free disk space', { name: f.name }); break; }
-      const tmp = path.join(cfg.stagingDir, `incoming.${f.id}`);
+      if (freeBytes(cfg.originalsDir) < cfg.limits.minFreeBytes + Number(f.size || 0)) { c.failed++; log('error', 'not enough free disk space', { name: f.local }); break; }
+      const tmp = path.join(cfg.stagingDir, `incoming.${f.id}`), cur = cat.items[mp.id];
       try {
         const r = await drive.download(f, tmp, { maxBytes: cfg.limits.maxFileBytes });
-        if (r.sha256 !== it.sha256) {                                              // catalogue checksum is authoritative: never silently accepted
-          c.quarantined++; ensureDir(cfg.quarantineDir); fs.renameSync(tmp, path.join(cfg.quarantineDir, `${f.id}.${r.sha256.slice(0, 12)}.${f.name.split('.').pop()}`));
-          ledger.drive[f.id] = { name: f.name, md5: f.md5Checksum, status: 'CHECKSUM_MISMATCH', got: r.sha256 }; log('warn', 'checksum differs from the catalogue; kept in quarantine for review', { name: f.name }); continue;
+        const quarantine = (status, reason, extra = {}) => {
+          c.quarantined++; ensureDir(cfg.quarantineDir); const q = `${f.id}.${r.sha256.slice(0, 12)}.${f.local.split('.').pop()}`; fs.renameSync(tmp, path.join(cfg.quarantineDir, q));
+          ledger.drive[f.id] = { name: f.local, md5: f.md5Checksum, modified: f.modifiedTime, by: who, status, reason, got: r.sha256, quarantined: q, ...extra };
+        };
+        if (cur && r.sha256 === cur.sha256) {                                                             // matches the verified catalogue entry
+          if (f.local === cur.file) { fs.renameSync(tmp, dest); c.downloaded++; c.bytes += r.bytes; ledger.drive[f.id] = { name: f.local, md5: f.md5Checksum, modified: f.modifiedTime, by: who, sha256: r.sha256, status: 'SYNCED', itemId: mp.id }; }
+          else { fs.rmSync(tmp, { force: true }); c.skipped++; ledger.drive[f.id] = { name: f.local, md5: f.md5Checksum, by: who, status: 'SAME_AS_CURRENT', itemId: mp.id, reason: 'same_bytes_as_current_photo' }; }
+          continue;
         }
+        if (cur) {                                                                                        // a photo exists with other bytes (or another name): never silently accepted
+          quarantine('CHECKSUM_MISMATCH', 'replacement_waiting_for_accept', { itemId: mp.id }); log('warn', 'replacement photo kept in quarantine until a person accepts it', { name: f.local, item: mp.id }); continue;
+        }
+        const ext = f.local.split('.').pop(), d = imageSize(fs.readFileSync(tmp), ext);                   // a product without a photo yet: record it, still unapproved
+        if (magic(fs.readFileSync(tmp)) !== ext || !d) { quarantine('QUARANTINED', 'content_type_mismatch_or_unreadable'); continue; }
+        const prod = products.find(p => String(p.id).toUpperCase() === mp.id.split('.')[0]), nm = (prod?.n || mp.id.split('.')[0]) + (isExtra(mp.id) ? ` – photo ${mp.id.split('.g')[1]}` : '');
         fs.renameSync(tmp, dest); c.downloaded++; c.bytes += r.bytes;
-        ledger.drive[f.id] = { name: f.name, md5: f.md5Checksum, modified: f.modifiedTime, sha256: r.sha256, status: 'SYNCED' };
+        const entry = { file: f.local, w: d.w, h: d.h, sha256: r.sha256, alt: nm, source_kind: 'drive_upload', flags: ['drive_upload_confirm_source_rights'], publish: true, drive: { id: f.id, modified: f.modifiedTime, by: who } };
+        driveItems.items[mp.id] = entry; cat.items[mp.id] = { ...entry, ...(isExtra(mp.id) ? { parent: mp.id.split('.g')[0] } : {}) }; recorded = true;
+        ledger.drive[f.id] = { name: f.local, md5: f.md5Checksum, modified: f.modifiedTime, by: who, sha256: r.sha256, status: 'RECORDED', itemId: mp.id };
       } catch (e) {
-        c.failed++; ledger.drive[f.id] = { ...(prev || {}), name: f.name, status: 'FAILED', reason: e.category || 'error' }; log('warn', 'download failed', { name: f.name, category: e.category });
+        c.failed++; ledger.drive[f.id] = { ...(prev || {}), name: f.local, status: 'FAILED', reason: e.category || 'error' }; log('warn', 'download failed', { name: f.local, category: e.category });
         if (e.category === 'auth_or_access') break;
       }
     }
-    for (const [id, e] of Object.entries(ledger.drive)) if (!seenIds.has(id) && e.status === 'SYNCED') { e.status = 'SOURCE_MISSING'; c.missing++; }   // marked, never deleted
+    if (recorded && !dryRun) atomicWrite(cfg.driveItemsFile, JSON.stringify({ v: 1, items: Object.fromEntries(Object.entries(driveItems.items).sort(([a], [b]) => a.localeCompare(b))) }, null, 1) + '\n');
+    for (const [id, e] of Object.entries(ledger.drive)) if (!seenIds.has(id) && ['SYNCED', 'RECORDED', 'ACCEPTED'].includes(e.status)) { e.status = 'SOURCE_MISSING'; c.missing++; }   // marked, never deleted
     if (!dryRun) {
       if (c.failed === 0 && nextToken) { ledger.changeToken = nextToken; ledger.lastFullSync = Date.now(); }   // only a clean full pass moves the checkpoint
       recordJob(cfg, ledger, { type: 'sync', mode: 'full', ms: Date.now() - started, ...c });

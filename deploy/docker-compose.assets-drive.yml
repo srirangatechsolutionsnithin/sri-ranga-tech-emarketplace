@@ -1,0 +1,15 @@
+# Optional overlay for the automatic Google Drive -> website pipeline (docs/assets/DRIVE_WORKFLOW.md). Use it AFTER docker-compose.assets.yml:
+#   docker compose --env-file .env.production -f deploy/docker-compose.prod.yml -f deploy/docker-compose.assets.yml -f deploy/docker-compose.assets-drive.yml --profile assets run --rm assets-worker run
+# What it changes for the assets worker only:
+#   * the originals folder is mounted WRITABLE, because sync downloads uploads there (use a dedicated folder, not a shared one);
+#   * the Drive service-account key file is mounted read-only. The key lives on the VM, never in git, never in this file.
+services:
+  assets-worker:
+    volumes:
+      - type: bind
+        source: ${ASSET_DRIVE_ORIGINALS_HOST_DIR:-/var/lib/sri-ranga-emarket/assets/originals}
+        target: /assets/originals                       # same target as in docker-compose.assets.yml: this entry replaces its read-only one
+      - type: bind
+        source: ${ASSET_DRIVE_CREDENTIALS_HOST_FILE:-/etc/sri-ranga-emarket/drive-service-account.json}
+        target: /run/secrets/drive.json
+        read_only: true

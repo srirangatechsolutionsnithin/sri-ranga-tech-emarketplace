@@ -18,6 +18,9 @@ export function loadConfig(env = process.env) {
     publishedDir: dir('ASSET_PUBLISHED_DIR', 'published'),
     approvalsFile: path.resolve(env.ASSET_APPROVALS_FILE || path.join(dir('ASSET_STATE_DIR', 'state'), 'approvals.json')),
     extrasFile: path.resolve(env.ASSET_EXTRAS_FILE || path.join(dir('ASSET_STATE_DIR', 'state'), 'extras.json')),
+    driveItemsFile: path.join(dir('ASSET_STATE_DIR', 'state'), 'drive-items.json'),
+    overridesFile: path.join(dir('ASSET_STATE_DIR', 'state'), 'overrides.json'),
+    productsFile: path.resolve(env.ASSET_PRODUCTS_FILE || path.join(import.meta.dirname, '..', 'db', 'catalogue.json')),
     catalogueFile: path.resolve(env.ASSET_CATALOGUE_FILE || path.join(import.meta.dirname, '..', 'db', 'product-images.json')),
     bundledDir: path.resolve(env.ASSET_BUNDLED_DIR || path.join(import.meta.dirname, '..', 'assets', 'store', 'product-images')),
     sync: {
@@ -30,6 +33,7 @@ export function loadConfig(env = process.env) {
       intervalMinutes: int(env.ASSET_SYNC_INTERVAL_MINUTES, 15, 5, 1440),
       fullReconcileHours: int(env.ASSET_SYNC_FULL_RECONCILE_HOURS, 24, 1, 720),   // a complete listing at least this often, even when the changes feed reports nothing
     },
+    cdnBase: env.ASSET_CDN_BASE || '',                           // only used by `doctor --online` to check the CDN serves the live release
     mirror: {                                                    // optional copy of each published release into a Google Cloud Storage bucket (served through the CDN domain)
       bucket: env.ASSET_GCS_BUCKET || '',
       prefix: env.ASSET_GCS_PREFIX === undefined || env.ASSET_GCS_PREFIX === '' ? 'product-images/' : env.ASSET_GCS_PREFIX,

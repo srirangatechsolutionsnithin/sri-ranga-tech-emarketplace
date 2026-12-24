@@ -75,11 +75,12 @@ export async function processAll(cfg, { source = cfg.originalsDir, sku, dryRun =
         const p = path.join(out, f), b = fs.readFileSync(p), hash = sha(b);
         outputs.push({ role, size, file: f, sha256: hash, bytes: b.length, w: size, h: size });
       }
-      const review = r.flags.length > 0;
+      const flags = [...(it.flags || []).filter(f => /_confirm_source_rights$/.test(f)), ...r.flags];   // "confirm you may use this photo" flags (extras, Drive uploads) also keep it out of bulk and automatic approval
+      const review = flags.length > 0;
       if (review) c.review++;
       c.processed++;
       const auto = cfg.process.autoPublish && !review;                           // flagged images always wait for a person
-      ledger.items[id] = { ...base, status: auto ? 'APPROVED' : 'PENDING_APPROVAL', approved: auto, flags: r.flags, model: r.model, transparent: r.transparent, content: r.content, fg_ratio: r.foreground_ratio, outputs, original: { file: it.file, sha256: it.sha256 } };
+      ledger.items[id] = { ...base, status: auto ? 'APPROVED' : 'PENDING_APPROVAL', approved: auto, flags, model: r.model, transparent: r.transparent, content: r.content, fg_ratio: r.foreground_ratio, outputs, original: { file: it.file, sha256: it.sha256 } };
       if (auto) { const ap = loadApprovals(cfg); ap.items[id] = Object.fromEntries(outputs.filter(o => o.role === 'webp').map(o => [derivName(id, o), { sha256: o.sha256, kind: 'processed', by: 'policy:ASSET_AUTO_PUBLISH', at: new Date().toISOString() }])); saveApprovals(cfg, ap); }
     });
     if (!dryRun) recordJob(cfg, ledger, { type: 'process', ms: Date.now() - started, ...c });

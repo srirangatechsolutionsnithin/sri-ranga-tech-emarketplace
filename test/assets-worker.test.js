@@ -15,6 +15,7 @@ import { syncDrive } from '../assets-worker/sync.js';
 import { mountProductImages } from '../src/storefront.js';
 import { productImage, productGallery, renderProduct } from '../src/productPages.js';
 import { scanExtras, writeExtras, loadCatalogue, imageSize } from '../assets-worker/catalogue.js';
+import { acceptReplacements } from '../assets-worker/accept.js';
 
 let hasPil = true; try { execFileSync('python3', ['-c', 'import PIL,numpy']); } catch { hasPil = false; }
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');
@@ -227,6 +228,49 @@ open('${src}/acme__one__5.png','wb').write(b'<html>nope</html>')`]);
   const html = renderProduct({ sku: 'SKU-ONE', name: 'One', kind: 'product', section: 'X' }, [], 'https://example.test', productImage('SKU-ONE', mf2), g);
   assert.equal((html.match(/class="more-shots"/g) || []).length, 1); assert.equal((html.match(/alt="One photo \d"/g) || []).length, 2);
   assert.ok(!renderProduct({ sku: 'SKU-ONE', name: 'One', kind: 'product', section: 'X' }, [], 'https://example.test', null, []).includes('more-shots'));
+});
+
+test('Drive uploads: product-id names, new products, extras, replacements wait for accept, unknown names are never mapped', { skip: !hasPil }, async () => {
+  const { t, cfg, src } = world({ ASSET_SYNC_ENABLED: 'true', ASSET_DRIVE_AUTH_MODE: 'metadata', ASSET_DRIVE_FOLDER_ID: 'FOLDER12345' });
+  const up = path.join(t, 'up'); fs.mkdirSync(up);
+  cfg.originalsDir = path.join(t, 'orig'); cfg.stagingDir = path.join(t, 'stg'); cfg.stateDir = path.join(t, 'st'); cfg.quarantineDir = path.join(t, 'q');
+  cfg.driveItemsFile = path.join(cfg.stateDir, 'drive-items.json'); cfg.overridesFile = path.join(cfg.stateDir, 'overrides.json'); cfg.extrasFile = path.join(cfg.stateDir, 'extras.json');
+  cfg.productsFile = path.join(t, 'products.json');
+  fs.writeFileSync(cfg.productsFile, JSON.stringify({ P: ['SKU-ONE', 'SKU-TWO', 'SKU-THREE', 'SRTS-NEW-1'].map(id => ({ id, n: `Product ${id}` })) }));
+  execFileSync('python3', ['-c', `from PIL import Image, ImageDraw
+def mk(n, fmt, c):
+    im = Image.new('RGB', (400, 300), 'white'); ImageDraw.Draw(im).rectangle([100, 80, 299, 219], fill=c); im.save('${up}/' + n, fmt)
+mk('new1.jpg', 'JPEG', (10, 80, 160)); mk('three_new.png', 'PNG', (200, 40, 40)); mk('extra.png', 'PNG', (40, 120, 40)); mk('random.png', 'PNG', (5, 5, 5)); mk('held.png', 'PNG', (9, 9, 9)); mk('newextra.png', 'PNG', (90, 10, 90))`]);
+  const rd = f => fs.readFileSync(path.join(up, f)), md5 = b => crypto.createHash('md5').update(b).digest('hex');
+  const mkf = (id, name, file, by = 'staff@example.test') => ({ id, name, mimeType: 'image/png', md5Checksum: md5(file === 'ONE' ? fs.readFileSync(path.join(src, 'acme__one.png')) : rd(file)), size: '1000', modifiedTime: '2026-12-24T10:00:00Z', lastModifyingUser: { emailAddress: by }, _f: file });
+  const list = [mkf('1', 'ACME__ONE.PNG', 'ONE'), mkf('2', 'SRTS-NEW-1__2.png', 'newextra.png'), mkf('3', 'SRTS-NEW-1.JPEG', 'new1.jpg'), mkf('4', 'SKU-THREE.png', 'three_new.png'), mkf('5', 'SKU-ONE__2.png', 'extra.png'), mkf('6', 'random.png', 'random.png'), mkf('7', 'SKU-TWO.png', 'held.png'), mkf('8', 'SKU-ONE.png', 'ONE')];
+  const drive = { async *listFiles() { yield* list; }, async download(f, dest) { const b = f._f === 'ONE' ? fs.readFileSync(path.join(src, 'acme__one.png')) : rd(f._f); fs.mkdirSync(path.dirname(dest), { recursive: true }); fs.writeFileSync(dest, b); return { sha256: sha(b), md5: md5(b), bytes: b.length }; } };
+  const r1 = await syncDrive(cfg, drive, { full: true }), led = () => JSON.parse(fs.readFileSync(path.join(cfg.stateDir, 'ledger.json'), 'utf8')).drive;
+  assert.equal(led()['1'].status, 'SYNCED'); assert.ok(fs.existsSync(path.join(cfg.originalsDir, 'acme__one.png')), 'name is matched case-insensitively');
+  assert.equal(led()['3'].status, 'RECORDED'); assert.equal(led()['3'].itemId, 'SRTS-NEW-1'); assert.ok(fs.existsSync(path.join(cfg.originalsDir, 'srts-new-1.jpg')), '.JPEG is stored as .jpg');
+  assert.equal(led()['2'].status, 'UNMAPPED'); assert.equal(led()['2'].reason, 'extra_needs_a_main_photo_first');
+  assert.equal(led()['5'].status, 'RECORDED'); assert.equal(led()['5'].itemId, 'SKU-ONE.g2');
+  assert.equal(led()['8'].status, 'SAME_AS_CURRENT', 'the same picture under the product id is not a change');
+  assert.equal(led()['6'].reason, 'name_is_not_a_product_id'); assert.equal(led()['7'].reason, 'held_back_product');
+  assert.equal(led()['4'].status, 'CHECKSUM_MISMATCH'); assert.equal(led()['4'].reason, 'replacement_waiting_for_accept'); assert.ok(!fs.existsSync(path.join(cfg.originalsDir, 'sku-three.png')), 'a replacement never reaches originals before it is accepted');
+  assert.ok(fs.readdirSync(cfg.quarantineDir).some(n => n.startsWith('4.')));
+  let c = loadCatalogue(cfg).items; assert.ok(c['SRTS-NEW-1'] && c['SKU-ONE.g2']); assert.equal(c['SRTS-NEW-1'].alt, 'Product SRTS-NEW-1'); assert.deepEqual(c['SRTS-NEW-1'].flags, ['drive_upload_confirm_source_rights']); assert.equal(c['SRTS-NEW-1'].w, 400);
+  assert.equal(c['SKU-THREE'].file, 'acme__three.png', 'the verified catalogue entry is untouched');
+  await syncDrive(cfg, drive, { full: true }); assert.equal(led()['2'].status, 'RECORDED', 'an extra listed before its main photo is picked up on the next pass'); assert.ok(loadCatalogue(cfg).items['SRTS-NEW-1.g2']);
+  assert.throws(() => acceptReplacements(cfg, { sku: 'SKU-THREE', by: '' }), /--by/); assert.throws(() => acceptReplacements(cfg, { by: 'Tester' }), /which product/);
+  assert.deepEqual(acceptReplacements(cfg, { sku: 'SKU-ONE', by: 'Tester' }).accepted, [], 'nothing waiting for that product');
+  const ac = acceptReplacements(cfg, { sku: 'SKU-THREE', by: 'Tester' }); assert.deepEqual(ac.accepted, ['SKU-THREE']);
+  assert.ok(fs.existsSync(path.join(cfg.originalsDir, 'sku-three.png'))); c = loadCatalogue(cfg).items; assert.equal(c['SKU-THREE'].file, 'sku-three.png'); assert.equal(c['SKU-THREE'].sha256, sha(rd('three_new.png'))); assert.equal(c['SKU-THREE'].replaced.by, 'Tester');
+  assert.equal(JSON.parse(fs.readFileSync(cfg.overridesFile, 'utf8')).items['SKU-THREE'].previous_sha256, sha(fs.readFileSync(path.join(src, 'acme__three.png'))));
+  assert.equal(led()['4'].status, 'ACCEPTED'); const r3 = await syncDrive(cfg, drive, { full: true }); assert.equal(r3.downloaded, 0, 'accepted and unchanged files are not downloaded again');
+  const pr = await processAll(cfg, { source: cfg.originalsDir }); assert.equal(pr.failed, 0); assert.ok(pr.processed >= 4, 'new, replaced and extra photos are processed');
+  const lg = JSON.parse(fs.readFileSync(path.join(cfg.stateDir, 'ledger.json'), 'utf8')).items;
+  assert.ok(['SRTS-NEW-1', 'SKU-ONE.g2', 'SRTS-NEW-1.g2'].every(k => lg[k].flags.includes('drive_upload_confirm_source_rights')), 'Drive uploads carry the confirm-source-rights flag into review');
+  approve(cfg, { allReviewed: true, by: 'Tester' }); const apd = () => JSON.parse(fs.readFileSync(cfg.approvalsFile, 'utf8')).items;
+  assert.ok(!apd()['SRTS-NEW-1'] && !apd()['SKU-ONE.g2'] && !apd()['SRTS-NEW-1.g2'], 'bulk approval never takes Drive uploads or extras');
+  assert.equal(approve(cfg, { sku: 'SRTS-NEW-1', by: 'Tester' }), 1, 'a flagged photo can still be approved deliberately, one at a time');
+  assert.equal(approve(cfg, { sku: 'SKU-THREE', by: 'Tester' }), 1);
+  const pub = await publish(cfg, {}); assert.equal(pub.skus, 2, 'only what a person approved is published');
 });
 
 test('website image route and product pages read the published folder first and fall back to the bundled copy', () => {
