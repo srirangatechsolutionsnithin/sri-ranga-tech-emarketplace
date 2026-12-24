@@ -14,4 +14,4 @@ docker run --rm --network "$NET" -v "$PWD":/app -w /app \
   -e DATABASE_URL="postgres://postgres:$PW@$DB:5432/emarket_test" \
   -e PGHOST="$DB" -e PGUSER=postgres -e PGPASSWORD="$PW" \
   -e PAYMENT_WEBHOOK_SECRET=test-webhook-secret-0123456789abcdef \
-  node:22 sh -c 'apt-get update -qq >/dev/null && apt-get install -y -qq postgresql-client python3-pil python3-numpy >/dev/null && npm ci --no-audit --no-fund --loglevel=error && npm test'
+  node:22 sh -c 'apt-get update -qq >/dev/null && apt-get install -y -qq postgresql-client python3-venv python3-numpy >/dev/null && python3 -m venv --system-site-packages /opt/asset-test && /opt/asset-test/bin/pip install --no-cache-dir --only-binary=Pillow -r assets-worker/requirements-image.txt && export PATH=/opt/asset-test/bin:$PATH ASSET_REQUIRE_IMAGE_CODECS=1 && python3 assets-worker/check_image_codecs.py && npm ci --no-audit --no-fund --loglevel=error && npm test'
