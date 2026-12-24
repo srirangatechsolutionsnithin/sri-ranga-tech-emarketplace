@@ -47,7 +47,7 @@ $C run --rm assets-worker mirror                 # copies the live release (also
 Re-run `mirror --full` any time to re-check every object in the bucket.
 
 ## 4. Cloudflare: the CDN domain
-The domain `sri-ranga.com` is already on Cloudflare, and `assets.sri-ranga.com` needs **no manual DNS record**: adding the Worker's custom domain creates it. My Cloudflare connection did not have permission to change DNS or Workers, so please do this in the dashboard:
+The domain `sri-ranga.com` is already on Cloudflare, and `assets.sri-ranga.com` needs **no manual DNS record**: adding the Worker's custom domain creates it. The Claude connection is attached to a different Cloudflare account from the one that holds the `sri-ranga.com` zone, so I could not do this for you. Log in to the Cloudflare account that **owns the `sri-ranga.com` zone** and do this in its dashboard (a Worker custom domain only works in the same account as the zone):
 1. Workers & Pages > Create > Worker. Name it `sri-ranga-assets-proxy`, replace the code with `deploy/cloudflare/assets-proxy/worker.js`, deploy.
 2. Worker > Settings > Variables: `BUCKET` = `sri-ranga-tech-solutions-assets`, `PREFIX` = `product-images/`.
 3. Worker > Settings > Domains & Routes > Add > Custom Domain > `assets.sri-ranga.com`.
