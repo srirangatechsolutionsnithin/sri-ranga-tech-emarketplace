@@ -125,5 +125,8 @@ $C run --rm assets-worker publish
 ```
 An extra is processed, flagged, approved and rolled back exactly like a main photo, and `--all-reviewed` skips flagged ones. The storefront cards never use extras; the product page shows them as a thumbnail row (each opens the full image) and only when the product's main photo is approved and live. Extras are recorded with a "confirm source rights" flag: confirm permission to use them before approving. A held-back main photo ignores its extras. The committed `db/product-images.json` is never edited.
 
+## Cloud Storage and the assets.sri-ranga.com CDN (optional)
+Every published release can also be copied to a Google Cloud Storage bucket and served from `https://assets.sri-ranga.com/product-images/` through Cloudflare. The website works exactly as before until you switch it on, and falls back to its own copy of the photos if the CDN fails. Step by step: [CLOUD_STORAGE.md](CLOUD_STORAGE.md).
+
 ## Not included yet (planned, separate changes)
-Approve/reject buttons in the admin portal (it needs a decision on giving the api write access; the Photos screen is read-only and `report` covers review), database tables for assets and jobs (state is in `state/ledger.json` for now), Google Cloud Storage provider and Cloud CDN/asset domain, Terraform, scheduled Cloud Run job, AVIF with transparency. The first-class AI model (BiRefNet via rembg) is wired in but has **not** been run or benchmarked here; run the 10-product sample review above before bulk use.
+Approve/reject buttons in the admin portal (it needs a decision on giving the api write access; the Photos screen is read-only and `report` covers review), database tables for assets and jobs (state is in `state/ledger.json` for now), Terraform, scheduled Cloud Run job, AVIF with transparency. The first-class AI model (BiRefNet via rembg) is wired in but has **not** been run or benchmarked here; run the 10-product sample review above before bulk use.
