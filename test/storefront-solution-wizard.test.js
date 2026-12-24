@@ -12,7 +12,7 @@ function workspace(mode='network'){
  w.confirm=()=>true;w.TextEncoder=TextEncoder;
  w.eval(source('solution-engine.js'));w.eval(source('solution-export.js'));
  w.SriRangaPlanExport={...w.SriRangaPlanExport,exportFile:(format,plan,drawings,notes)=>downloads.push({format,plan,drawings:JSON.parse(JSON.stringify(drawings)),notes})};
- w.eval(source('solution-workspace.js'));
+ w.eval(source('solution-systems-ui.js'));w.eval(source('solution-workspace.js'));
  const $=s=>doc.querySelector(s),click=s=>$(s).click(),set=(s,value)=>{const el=$(s);el.value=value;el.dispatchEvent(new w.Event('input',{bubbles:true}));el.dispatchEvent(new w.Event('change',{bubbles:true}));};
  const submit=s=>$(s).dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
  const visible=()=>[...doc.querySelectorAll('[data-sp-panel]')].filter(p=>!p.hidden).map(p=>p.dataset.spPanel);
@@ -295,5 +295,29 @@ test('installation workbench edits fittings, segregation, rack positions and pul
   assert.equal(w.SriRangaPlanner.importProject({version:1,mode:plan.mode,requirements:plan.r,diagrams:drawings}).drawings.visual.building.coordination.racks[0].label,'Rack 1');
   assert.deepEqual(JSON.parse(JSON.stringify(plan.bom)),JSON.parse(JSON.stringify(w.SriRangaPlanner.calculate(plan.mode,plan.r).bom)));
   click('#sp-back-design');click('[data-sp-view=visual]');click('#sp-engineering-workspace');click('[data-sp-side=coordination]');click('#sp-eng-tab-trays');set('#sp-coord-tray-select',trays[0].value);click('#sp-coord-tray-remove');click('#sp-eng-tab-fittings');assert.equal($('#sp-fitting-form'),null);click('#sp-eng-undo');assert.ok($('#sp-fitting-form'));
+ }finally{a.dom.window.close();}
+});
+
+test('rack and power workbench saves port paths, feeds, UPS and thermal inputs; 3D position preview and history preserve the project',()=>{
+ const a=workspace('growing');const {$,click,submit,set,w}=a,fill=(form,values)=>{for(const [k,v] of Object.entries(values))set(form+' [name='+k+']',String(v));},match=(sel,label)=>[...$(sel).options].find(o=>o.value&&o.textContent.includes(label))?.value;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-engineering-workspace');click('[data-sp-side=building]');set('#sp-building-floor [name=label]','Ground');submit('#sp-building-floor');
+  click('[data-sp-side=coordination]');click('#sp-eng-tab-racks');set('#sp-rack-form [name=marker]',[...$('#sp-rack-form [name=marker]').options].find(o=>o.value).value);set('#sp-rack-form [name=label]','Rack 1');submit('#sp-rack-form');
+  for(const [kind,label,startU,watts] of [['Switch','Edge switch',1,40],['Patch panel','Patch panel A',2,0],['PDU','PDU A',3,2],['UPS','UPS A',4,10],['Server','Server A',5,100]]){
+   set('#sp-rack-item-select','');fill('#sp-rack-item-form',{kind,label,startU,units:1,depthMm:300,kg:4,watts});submit('#sp-rack-item-form');
+  }
+  click('[data-sp-side=systems]');click('#sp-eng-tab-profiles');
+  const profile=(label,v)=>{set('#sp-system-profile','');const target=match('#sp-system-target',label);assert.ok(target,label);set('#sp-system-target',target);fill('#sp-system-profile-form',v);submit('#sp-system-profile-form');return $('#sp-system-profile').value;};
+  const ps=profile('Edge switch',{copper:4,poePorts:2,portW:30,budgetW:60,efficiency:80}),pp=profile('Patch panel A',{copper:4}),pd=profile('AP ',{copper:1,demandW:20,inputPort:1});
+  assert.ok(ps&&pp&&pd);click('#sp-eng-tab-ports');
+  const cable=(label,from,fromPort,to,toPort)=>{set('#sp-system-connection','');fill('#sp-system-port-form',{label,from,fromPort,to,toPort,lengthM:10});submit('#sp-system-port-form');};
+  cable('Front',ps,'C1',pp,'C1');cable('Rear',pp,'B1',pd,'C1');assert.match($('#sp-port-results').textContent,/Rear/);
+  click('#sp-eng-tab-poe');assert.match($('#sp-poe-results').textContent,/20.0 \/ 60 W/);assert.match($('#sp-poe-results').textContent,/Traced to configured PSE/);
+  set('#sp-mobile-eng-task','feeds');fill('#sp-system-feed-form',{label:'Feed 1',pdu:match('#sp-feed-pdu','PDU A'),ups:match('#sp-feed-ups','UPS A')||'',volts:230,maxA:2,maxW:300,maxVA:300,pf:.8,reservePct:20});
+  set('#sp-feed-ups',match('#sp-feed-ups','UPS A'));for(const c of a.doc.querySelectorAll('#sp-feed-devices input'))if(/Edge switch|Server A/.test(c.parentElement.textContent))c.checked=true;submit('#sp-system-feed-form');assert.match($('#sp-feed-results').textContent,/167.0 W/);
+  click('#sp-eng-tab-ups');set('#sp-system-ups',match('#sp-system-ups','UPS A'));fill('#sp-system-ups-form',{ratedW:500,ratedVA:600,usableWh:200,efficiency:90,targetMin:30});submit('#sp-system-ups-form');assert.match($('#sp-ups-results').textContent,/53.9 min/);
+  click('#sp-eng-tab-thermal');set('#sp-system-thermal',match('#sp-system-thermal','Rack 1'));fill('#sp-system-thermal-form',{ambientC:24,maxOutletC:35,airflowM3h:100,coolingW:300,reservePct:20});submit('#sp-system-thermal-form');assert.match($('#sp-thermal-results').textContent,/157.0 W heat/);
+  click('[data-sp-side=building]');click('#sp-eng-tab-model');const rack=match('#sp-model-object','Rack');assert.ok(rack);set('#sp-model-object',rack);const before=$('#sp-model-form [name=x]').value;fill('#sp-model-form',{x:4,y:4,z:1.2});click('#sp-model-preview');assert.match($('#sp-model-status').textContent,/Draft preview/);submit('#sp-model-form');assert.equal($('#sp-model-form [name=x]').value,'4');click('#sp-eng-undo');assert.equal($('#sp-model-form [name=x]').value,before);click('#sp-eng-redo');assert.equal($('#sp-model-form [name=x]').value,'4');
+  click('#sp-to-export');click('#sp-json');const {plan,drawings}=a.downloads[0],b=drawings.visual.building;assert.equal(b.systems.connections.length,2);assert.equal(b.systems.ups[0].usableWh,200);assert.ok(Math.abs(w.SriRangaPlanner.modelObjects(plan,b).find(o=>o.key===rack).x-4)<1e-7);assert.doesNotThrow(()=>w.SriRangaPlanner.importProject({version:1,mode:plan.mode,requirements:plan.r,diagrams:drawings}));assert.deepEqual(JSON.parse(JSON.stringify(plan.bom)),JSON.parse(JSON.stringify(w.SriRangaPlanner.calculate(plan.mode,plan.r).bom)));
  }finally{a.dom.window.close();}
 });

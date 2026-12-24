@@ -184,7 +184,7 @@
     ];
     return {title:M.modes[plan.mode][0],date:new Date().toLocaleDateString('en-IN'),rows,disclaimer:plan.disclaimer};
   }
-  const encoder=new TextEncoder();
+  const encode=v=>new TextEncoder().encode(v);
   function bytesFromURL(url){const binary=atob(url.split(',')[1]);return Uint8Array.from(binary,c=>c.charCodeAt(0));}
   function combine(parts){const total=parts.reduce((a,b)=>a+b.length,0),out=new Uint8Array(total);let offset=0;for(const p of parts){out.set(p,offset);offset+=p.length;}return out;}
   function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
@@ -201,7 +201,7 @@
   // Minimal PDF 1.4 encoder, one high-resolution JPEG per A4 page; no untrusted PDF operators.
   function pdfBytes(images){
     const parts=[],offsets=[0];let offset=0;
-    const put=v=>{const b=typeof v==='string'?encoder.encode(v):v;parts.push(b);offset+=b.length;};
+    const put=v=>{const b=typeof v==='string'?encode(v):v;parts.push(b);offset+=b.length;};
     const obj=(id,head,stream)=>{offsets[id]=offset;put(id+' 0 obj\n'+head);if(stream){put('\nstream\n');put(stream);put('\nendstream');}put('\nendobj\n');};
     put('%PDF-1.4\n');
     obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
@@ -210,7 +210,7 @@
       const p=3+3*i, data=im.data||bytesFromURL(im.toDataURL('image/jpeg',.93));
       obj(p,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im '+(p+1)+' 0 R >> >> /Contents '+(p+2)+' 0 R >>');
       obj(p+1,'<< /Type /XObject /Subtype /Image /Width '+im.width+' /Height '+im.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+data.length+' >>',data);
-      const content=encoder.encode('q\n595.28 0 0 841.89 0 0 cm\n/Im Do\nQ\n');
+      const content=encode('q\n595.28 0 0 841.89 0 0 cm\n/Im Do\nQ\n');
       obj(p+2,'<< /Length '+content.length+' >>',content);
     });
     const start=offset;put('xref\n0 '+offsets.length+'\n0000000000 65535 f \n');offsets.slice(1).forEach(o=>put(String(o).padStart(10,'0')+' 00000 n \n'));put('trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+start+'\n%%EOF\n');return combine(parts);
@@ -252,7 +252,7 @@
   function zip(files){
     const local=[],central=[];let offset=0,centralSize=0;
     for(const [name,value] of Object.entries(files)){
-      const n=encoder.encode(name),d=typeof value==='string'?encoder.encode(value):value,crc=crc32(d);
+      const n=encode(name),d=typeof value==='string'?encode(value):value,crc=crc32(d);
       const h=new Uint8Array(30),v=new DataView(h.buffer);v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint32(14,crc,true);v.setUint32(18,d.length,true);v.setUint32(22,d.length,true);v.setUint16(26,n.length,true);
       local.push(h,n,d);
       const ch=new Uint8Array(46),cv=new DataView(ch.buffer);cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);cv.setUint32(16,crc,true);cv.setUint32(20,d.length,true);cv.setUint32(24,d.length,true);cv.setUint16(28,n.length,true);cv.setUint32(42,offset,true);central.push(ch,n);centralSize+=ch.length+n.length;offset+=h.length+n.length+d.length;
@@ -385,6 +385,12 @@
     if(options.clashes||options.coordination){const clash=M.buildingClashes(plan,value),findings=options.coordination?clash.findings.concat(M.coordinationAnalysis(plan,value).findings):clash.findings;for(const [i,r] of findings.slice(0,50).entries()){const p=project(r.point.x,r.point.y,r.point.z);ctx.fillStyle='#ac3838';ctx.beginPath();ctx.arc(p.x,p.y,8,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 10px Arial';ctx.fillText(String(i+1),p.x-3,p.y+3);}}
     ctx.fillStyle=C.ink;ctx.font='bold 16px Arial';ctx.fillText('Sri Ranga · multi-floor cable routing review',20,24);ctx.font='12px Arial';ctx.fillText('Explicit saved levels and approved risers only · preliminary coordination, not clash-certified',20,42);
     ctx.fillText('Blue: fibre · gold: copper · dashed: tray network · '+a.routes.filter(r=>r.path).length+'/'+a.routes.length+' estimated links · unresolved links not shown',20,580);
+    if(options.interactive){
+      const handles=M.modelObjects(plan,a).filter(o=>o.floor===options.floor).map(o=>{const level=a.floors.find(f=>f.id===o.floor),p=project(o.x,o.y,level.elevation+o.z+o.offsetZ);return {key:o.key,label:o.label,x:p.x,y:p.y};});
+      for(const h of handles){const active=h.key===options.selected;ctx.beginPath();ctx.arc(h.x,h.y,active?10:5,0,Math.PI*2);ctx.fillStyle=active?'#dfa632':'#fff9ea';ctx.strokeStyle=active?'#7c5013':'#9f8c60';ctx.lineWidth=active?3:1.5;ctx.fill();ctx.stroke();if(active){ctx.font='bold 12px Arial';ctx.fillStyle=C.ink;ctx.fillText(h.label.slice(0,30),Math.max(12,Math.min(810,h.x+12)),h.y-8);}}
+      const g=options.ghost,original=handles.find(h=>h.key===g?.key);if(original&&[g.x,g.y,g.z].every(Number.isFinite)){const level=a.floors.find(f=>f.id===g.floor),q=project(g.x,g.y,level.elevation+g.z+g.offsetZ);if(Math.hypot(q.x-original.x,q.y-original.y)>1){ctx.save();ctx.setLineDash([4,4]);poly([original,q],null,'#936b18',2);ctx.restore();ctx.beginPath();ctx.arc(q.x,q.y,12,0,Math.PI*2);ctx.strokeStyle='#936b18';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle=C.ink;ctx.font='12px Arial';ctx.fillText('Draft',q.x+14,q.y+3);}}
+      return {handles,scale,cs,sn};
+    }
   }
   function buildingRfView(canvas,plan,value,a,view='signal'){
     canvas.width=1000;canvas.height=600;const ctx=canvas.getContext('2d'),f=M.floorGeometry(plan),b=M.buildingSettings(value),level=b.floors.find(x=>x.id===a.floor),palette=['#527d75','#b68432','#547da6','#9777a6','#b86b52','#778847'];
@@ -430,9 +436,19 @@
     const clash=M.buildingClashes(plan,drawing.building),checks=[['Scope',clash.checked+' resolved links checked, '+clash.unresolved+' unresolved links not checked; '+clash.solids+' solids; '+clash.total+' findings. Bounded segment/prism check only; no clash certification.'],...clash.findings.map(r=>[r.kind,r.label+' · '+r.object+' · '+(a.floors.find(f=>f.id===r.floor)?.label||r.floor)])];
     let rf=null,rfError='';if(drawing.building.rfReview)try{rf=M.buildingRf(plan,drawing.building,drawing.building.rfReview.floor,drawing.building.rfReview.band);}catch(err){rfError=err.message;}
     const coord=(drawing.building.coordination||a.links.some(l=>l.diameterMm!==undefined))?M.coordinationAnalysis(plan,drawing.building):null,coordRows=coord?[['Scope','Explicit measured service envelopes and tray sections. Fill is the sum of explicitly assigned bundles and resolved tray-network cable area, not a packing/fire/thermal certification. Connected routes require coincident endpoints and approved risers; fittings and leads require review. Bend fit is a tangent-length feasibility check, not an installed fitting.'],['Clearance review',coord.hard+' hard overlaps; '+coord.clearance+' clearance shortfalls against '+coord.clearanceMm+' mm entered distance.'],...coord.findings.map(r=>[r.kind,r.label+' / '+r.object+(r.hard?'':' — '+r.clearanceMm.toFixed(1)+' mm actual / '+r.requiredMm+' mm required')]),...coord.trays.map(t=>[t.label,(t.dataEligible?t.fill.toFixed(1)+'% area fill vs '+t.limit+'% entered capacity':'No eligible data compartment')+'; '+(t.over?'EXCEEDS LIMIT':'within entered limit')+'; '+t.assigned.filter(l=>l.unresolved||l.inside<.01).length+' unresolved/unmatched assignments; '+t.assigned.filter(l=>l.automatic).length+' resolved network assignments']),...coord.bends.map(v=>[v.label,v.unresolved?'Unresolved route':v.feasible?'Bend allowance fits modeled straight segments':'Bend conflict on '+v.failed.length+' segments'])]:[];
-    return [['Multi-floor routing coordination',rows],['3D coordination clash review',checks],...(coord?[['MEP and cable containment review',coordRows]]:[]),...installationRows(plan,drawing.building),...(rfError?[['Building RF propagation',[['Review unavailable',rfError]]]]:[]),...(rf?[['Building RF propagation',[['Scope',a.floors.find(f=>f.id===rf.floor).label+' · '+rf.band+' GHz · '+rf.aps+' AP markers; '+(rf.method==='paths'?'first-order strongest direct/reflected/diffracted path':'direct path')+'; attenuation assumptions, not survey results.'],['Sampled coverage',rf.coverage===null?'No eligible APs':rf.coverage.toFixed(1)+'% RSSI at target; '+rf.sinrCoverage.toFixed(1)+'% SINR at target; '+rf.crossFloor.toFixed(1)+'% strongest AP from another floor']]]]:[])];
+    return [['Multi-floor routing coordination',rows],['3D coordination clash review',checks],...(coord?[['MEP and cable containment review',coordRows]]:[]),...installationRows(plan,drawing.building),...rackSystemsRows(drawing.building),...(rfError?[['Building RF propagation',[['Review unavailable',rfError]]]]:[]),...(rf?[['Building RF propagation',[['Scope',a.floors.find(f=>f.id===rf.floor).label+' · '+rf.band+' GHz · '+rf.aps+' AP markers; '+(rf.method==='paths'?'first-order strongest direct/reflected/diffracted path':'direct path')+'; attenuation assumptions, not survey results.'],['Sampled coverage',rf.coverage===null?'No eligible APs':rf.coverage.toFixed(1)+'% RSSI at target; '+rf.sinrCoverage.toFixed(1)+'% SINR at target; '+rf.crossFloor.toFixed(1)+'% strongest AP from another floor']]]]:[])];
   }
 
+  function rackSystemsRows(value){
+    if(!value.systems)return [];const r=M.rackSystemsReview(value),f=(x,d=1)=>Number.isFinite(x)?x.toFixed(d):'Not estimated',issue=o=>o.issues.join(' ')||'No entered-limit conflict detected.';
+    return [
+      ['Rack port-to-port schedule',[['Scope','User-entered port profiles, compatible copper/fibre connections and measured link lengths. Passive patch panel front/rear ports are paired; not a verified live network or cable-test result.'],...r.profiles.map(o=>[o.label,o.used+'/'+o.ports+' ports used · '+o.copper+' copper, '+o.fibre+' fibre'+(o.kind==='Patch panel'?' with passive rear ports':'')]),...r.connections.map(c=>[c.label,c.fromLabel+' ↔ '+c.toLabel+' · '+c.medium+' · '+f(c.lengthM,2)+' m entered'])]],
+      ['PoE budget and passive path review',[['Scope','PSE-side requested output, user-entered per-port and total rating, conversion efficiency; no PD negotiation, voltage-drop, cable heating or guaranteed delivery.'],...r.sources.map(o=>[o.label,o.used+'/'+o.ports+' PSE ports; '+f(o.requestedW)+' / '+o.budgetW+' W output, '+o.portW+' W/port; '+f(o.extraACW)+' W estimated additional AC input; '+issue(o)]),...r.demands.map(o=>[o.label,o.demandW+' W request; '+o.path.join(' → ')+'; '+issue(o)])]],
+      ['Rack power distribution',[['Scope','Single-phase PDU feeds, own AC device watts (exclude downstream load and existing PoE), entered W/VA/A limits, voltage, PF and growth reserve. No electrical circuit, protection or installation approval.'],...r.feeds.map(o=>[o.label,f(o.loadW)+' W demand; '+f(o.plannedW)+' / '+o.maxW+' W planned; '+f(o.va)+' / '+o.maxVA+' VA; '+f(o.currentA,2)+' / '+o.maxA+' A; '+o.volts+' V, PF '+o.pf+', '+o.reservePct+'% reserve; '+issue(o)]),...r.unassigned.map(o=>['Unassigned · '+o.label,f(o.watts)+' W not included in a feed'])]],
+      ['UPS runtime screening',[['Scope','Usable DC energy at expected condition × assumed conversion efficiency / planned output watts. Manufacturer runtime curves, battery condition, actual load, inrush and transfer constraints require verification.'],...r.ups.map(o=>[o.label,f(o.loadW)+' / '+o.ratedW+' W; '+f(o.loadVA)+' / '+o.ratedVA+' VA; '+o.usableWh+' Wh usable DC, '+o.efficiency+'% efficiency; '+f(o.runtimeMin)+' / '+o.targetMin+' min; '+issue(o)]),...r.missingUps.map(o=>[o,'Upstream UPS rating not entered'])]],
+      ['Rack thermal screening',[['Scope','Own AC input plus PSE conversion loss and requested PoE energy delivered to in-rack PDs. Nominal steady-state, well-mixed air model; user-entered effective airflow and sensible cooling; not CFD or validated cooling design.'],...r.racks.map(o=>[o.label,f(o.loadW)+' W estimated AC input; '+f(o.heatW)+' W heat ('+f(o.btuH,0)+' BTU/h)'+(o.cfg?'; '+f(o.plannedHeatW)+' / '+o.cfg.coolingW+' W planned cooling; '+o.cfg.airflowM3h+' m³/h; '+f(o.outletC)+' / '+o.cfg.maxOutletC+' °C outlet':' ; thermal inputs not entered')+'; '+issue(o)])]]
+    ];
+  }
   function installationRows(plan,value){
     const c=value.coordination||{},sections=[];
     if(c.fittings!==undefined||c.requireFittings){const r=M.fittingReview(plan,value);sections.push(['Parametric tray fitting schedule',[
@@ -501,5 +517,5 @@
     else if(format==='html')download(new Blob([htmlDoc(rep,images,logo)],{type:'text/html;charset=utf-8'}),filename+'.html');
     else throw Error('Unknown document format.');
   }
-  root.SriRangaPlanExport=Object.freeze({diagram,icon,customIcon,nodeBounds,nodePort,nearestPort,edgeRoute,editorBackground,report,exportFile,pdfBytes,docx,htmlDoc,dxf,ifc,diagram3d,engineeringRows,building3d,buildingRows,buildingRfView,installationRows,fittingView,rackElevation});
+  root.SriRangaPlanExport=Object.freeze({diagram,icon,customIcon,nodeBounds,nodePort,nearestPort,edgeRoute,editorBackground,report,exportFile,pdfBytes,docx,htmlDoc,dxf,ifc,diagram3d,engineeringRows,building3d,buildingRows,buildingRfView,installationRows,fittingView,rackElevation,rackSystemsRows});
 })(globalThis);

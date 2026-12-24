@@ -430,3 +430,69 @@ These tasks use the existing responsive category/task navigation and the
 shared Sri Ranga spacing and typography. No new backend route, network
 dependency, database migration, product catalogue change or production
 deployment is required by this implementation.
+
+### Rack & power / interactive model editing
+
+These optional workbench tasks require saved storeys. First associate rack
+markers with **MEP & cables → Rack elevations** and enter the equipment's
+own AC input (exclude downstream UPS/PDU load and already-inclusive PoE).
+No suggested BOM, product price, quote or live network configuration changes
+when engineering records are edited.
+
+- **Port profiles / Port connections:** assign unique profiles to existing
+  saved components or rack items. C1…Cn identifies copper, F1…Fn fibre;
+  passive patch panels have corresponding rear B/R ports. Connect one cable
+  per physical endpoint on different devices of the same medium; enter
+  measured cable length independently of building routing. Maximum 100
+  profiles and 240 connections. Editing a profile cannot silently invalidate
+  its existing connections. Removing a parent equipment/profile removes
+  dependent endpoints through the existing undoable history.
+- **PoE review:** the first entered N copper ports are configured as PSE
+  outputs; specify per-port and total output limits and conversion efficiency.
+  Each PD has one copper input and a request stated at the PSE output
+  (include any cable loss in the requested value). Trace through passive
+  front/rear patch pairs to a configured PSE. Calculate additional input
+  watts as requested output / entered efficiency. Unconnected paths and
+  overloaded ports/budgets are explicitly flagged. This is not live PoE
+  negotiation, voltage-drop, bundle heating or verified delivery.
+- **Power distribution:** one same-rack PDU feed per device, optional one
+  same-rack upstream UPS. Enter user-verified single-phase usable voltage,
+  W/VA/current limits, aggregate PF and reserve. Sum own AC and additional
+  PSE demand, add reserve, calculate VA = planned W / PF and A = VA / V.
+  Flag unassigned equipment, missing inputs and overloads. No breaker,
+  electrical circuit, dual-feed redundancy or protection certification.
+- **UPS runtime:** sum the planned output W and VA of assigned PDU feeds.
+  Enter UPS W/VA ratings, usable DC battery Wh at the expected discharge
+  rate and condition, efficiency and runtime target. Estimate minutes =
+  usable Wh × efficiency ÷ planned W × 60. Do not estimate runtime at
+  zero load or an overloaded UPS. Enter verified battery data and check
+  manufacturer curves; this is not an electrical or battery guarantee.
+- **Thermal review:** sum equipment own AC (including UPS/PDU overhead),
+  add PSE additional AC, subtract PSE output and add requested output
+  delivered to in-rack PDs. Estimate BTU/h = heat W × 3.41214. The optional
+  nominal, well-mixed steady-state air model uses effective airflow,
+  sensible cooling, inlet/outlet temperatures and reserve; temperature
+  rise = planned heat W / (1.2 kg/m³ × 1005 J/kgK × airflow m³/s).
+  It does not locate hotspots, calculate actual cable heat or simulate CFD,
+  ventilation, cooling plant, or a validated UPS discharge curve. Screen
+  all entered inputs with the site engineer and OEMs before installation.
+
+**Building systems → Interactive 3D editor:** select a saved storey and a
+device, tray or service solid; rotate the orthographic view, drag its
+highlighted centre in the storey plane, or enter exact metre coordinates
+and height (rotation for trays and service solids). Keyboard editing is
+available through the form. Preview keeps changes in a separate draft and
+recalculates resolved routes and clash counts. Apply commits a validated
+snapshot through existing history; reset discards the draft and undo/redo
+restores the saved geometry. Size, object identity and attached schedules
+are preserved; moving trays may disconnect existing fitting/riser junctions
+and require rerouting. Walls/openings, risers and rack U placements retain
+their existing dedicated editors. This is an orthographic model editor,
+not native free-form 3D CAD or a full BIM solid modeller.
+
+All entered schedules remain optional in existing version-1 project JSON;
+old projects open without migration. When systems records exist the branded
+PDF and DOCX include port-to-port, PoE, PDU, UPS and thermal schedules.
+The new local UI script is included in the storefront CSP allowlist,
+static asset manifest and build fingerprint. No new backend, external
+dependency, database migration or electrical approval is introduced.

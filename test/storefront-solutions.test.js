@@ -588,3 +588,39 @@ test('installation screening uses entered per-cable directional limits, and expo
  ctx.TextEncoder=TextEncoder;ctx.atob=atob;vm.runInContext(read('assets/store/solution-export.js'),ctx);const d=M.diagrams(p);d.visual.building=value;const report=ctx.SriRangaPlanExport.report(p,d,'');const headers=Array.from(report.rows.map(r=>r[0]));for(const name of ['Parametric tray fitting schedule','Data and power segregation','Rack elevation & equipment schedule','Installation feasibility screening'])assert.ok(headers.includes(name),name);
  const copy=M.importProject({version:1,mode:p.mode,requirements:p.r,diagrams:d});assert.equal(copy.drawings.visual.building.links[0].pull.limitN,50);wire.pull.limitN=-1;assert.throws(()=>M.buildingSettings(value),/limitN/);
 });
+
+function rackSystemsFixture(){
+ const {p,value}=connectedTrayFixture();value.floors[0].drawing.nodes[0].type='Rack';value.floors[1].drawing.nodes[1].type='Access point';
+ const item=(id,kind,startU,watts)=>({id,kind,label:id,startU,units:1,depthMm:300,kg:4,watts});
+ value.coordination.racks=[{id:'rack1',floor:'g',node:'a',label:'Rack A',capacityU:24,depthMm:600,maxKg:200,maxW:1000,reserveU:4,items:[item('sw1','Switch',1,40),item('pp1','Patch panel',2,0),item('pdu1','PDU',3,2),item('ups1','UPS',4,10),item('srv1','Server',5,100)]}];
+ const rk=id=>'rack/rack1/'+id,profile=(id,target,extra={})=>({id,target,copper:4,fibre:2,poePorts:0,portW:0,budgetW:0,efficiency:90,demandW:0,inputPort:0,...extra});
+ const link=(id,p1,port1,p2,port2)=>({id,label:id,from:{profile:p1,port:port1},to:{profile:p2,port:port2},lengthM:10});
+ value.systems={profiles:[profile('ps',rk('sw1'),{poePorts:2,portW:30,budgetW:60,efficiency:80}),profile('patch',rk('pp1')),profile('pd','node/u/b',{copper:1,demandW:20,inputPort:1})],connections:[link('patch1','ps','C1','patch','C1'),link('patch2','patch','B1','pd','C1')],feeds:[{id:'feed1',label:'Feed 1',pdu:rk('pdu1'),ups:rk('ups1'),devices:[rk('sw1'),rk('srv1')],volts:230,maxA:2,maxW:300,maxVA:300,pf:.8,reservePct:20}],ups:[{target:rk('ups1'),ratedW:500,ratedVA:600,usableWh:200,efficiency:90,targetMin:30}],thermal:[{rack:'rack1',ambientC:24,maxOutletC:35,airflowM3h:100,coolingW:300,reservePct:20}]};
+ return {p,value};
+}
+test('port-to-port passive continuity, PoE, PDU, UPS and thermal estimates use entered ratings and survive JSON and report export',()=>{
+ const {p,value}=rackSystemsFixture(),before=JSON.stringify(value),r=M.rackSystemsReview(value),near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,a+' vs '+b);
+ assert.equal(r.demands[0].source,'ps');assert.equal(r.demands[0].sourcePort,'C1');assert.equal(r.sources[0].used,1);assert.equal(r.profiles[1].used,2);
+ near(r.sources[0].requestedW,20);near(r.sources[0].extraACW,25);near(r.feeds[0].loadW,167);near(r.feeds[0].plannedW,200.4);near(r.feeds[0].va,250.5);near(r.feeds[0].currentA,250.5/230);near(r.ups[0].runtimeMin,180/200.4*60);
+ near(r.racks[0].heatW,157);near(r.racks[0].loadW,177);near(r.racks[0].plannedHeatW,188.4);near(r.racks[0].outletC,24+188.4/(1.2*1005*100/3600));assert.equal(r.racks[0].issues.length,0);assert.equal(r.unassigned.length,0);
+ assert.equal(JSON.stringify(value),before);
+ const d=M.diagrams(p);d.visual.building=value;const imported=M.importProject({version:1,mode:p.mode,requirements:p.r,diagrams:d});assert.deepEqual(JSON.parse(JSON.stringify(imported.drawings.visual.building.systems)),value.systems);
+ ctx.TextEncoder=TextEncoder;ctx.atob=atob;vm.runInContext(read('assets/store/solution-export.js'),ctx);const rows=ctx.SriRangaPlanExport.report(p,d,'').rows;
+ for(const name of ['Rack port-to-port schedule','PoE budget and passive path review','Rack power distribution','UPS runtime screening','Rack thermal screening'])assert.ok(rows.some(r=>r[0]===name),name);
+});
+test('systems reject duplicate and incompatible ports and feeds; screen overloads and unresolved paths; prune only deleted parents',()=>{
+ const {value}=rackSystemsFixture(),s=value.systems;
+ s.connections.push({...s.connections[0],id:'dup'});assert.throws(()=>M.buildingSettings(value),/already has a connection/);s.connections.pop();
+ s.connections[0].to.port='F1';assert.throws(()=>M.buildingSettings(value),/compatible/);s.connections[0].to.port='C1';
+ s.feeds[0].devices.push(s.feeds[0].devices[0]);assert.throws(()=>M.buildingSettings(value),/one feed only/);s.feeds[0].devices.pop();
+ s.profiles[0].portW=10;s.profiles[0].budgetW=15;s.feeds[0].maxVA=100;s.ups[0].ratedVA=100;s.thermal[0].coolingW=100;s.thermal[0].airflowM3h=10;
+ let r=M.rackSystemsReview(value);assert.equal(r.sources[0].issues.length,2);assert.equal(r.demands[0].issues.length,2);assert.match(r.feeds[0].issues.join(' '),/VA/);assert.equal(r.ups[0].runtimeMin,null);assert.match(r.racks[0].issues.join(' '),/cooling allocation/);assert.match(r.racks[0].issues.join(' '),/outlet temperature/);
+ s.connections.pop();r=M.rackSystemsReview(value);assert.equal(r.demands[0].source,null);assert.equal(r.sources[0].requestedW,0);assert.match(r.feeds[0].issues.join(' '),/unresolved/);
+ value.coordination.racks[0].items.splice(1,1);assert.throws(()=>M.buildingSettings(value),/existing equipment/);M.pruneSystems(value);assert.equal(s.connections.length,0);assert.equal(s.profiles.length,2);assert.doesNotThrow(()=>M.buildingSettings(value));
+});
+test('3D movement preserves object size, identity, schedules and original snapshots; rejects invalid spatial limits',()=>{
+ const {p,value}=rackSystemsFixture(),before=JSON.stringify(value);const objects=M.modelObjects(p,value);assert.ok(objects.some(o=>o.key==='node/g/a'));assert.ok(objects.some(o=>o.key==='tray/g1'));
+ const moved=M.moveModelObject(p,value,'tray/g1',{x:6,y:11,z:2.475,angle:90}),t=moved.coordination.trays[0];assert.ok(Math.abs(t.x1-6)<1e-9);assert.equal(t.y1,8.5);assert.equal(t.y2,13.5);assert.equal(t.widthMm,100);assert.equal(moved.systems.connections.length,2);assert.equal(M.buildingRoutes(p,moved).routes[0].path,undefined);
+ const n=M.moveModelObject(p,value,'node/g/a',{x:4,y:10,z:1.2,angle:0});const o=M.modelObjects(p,n).find(o=>o.key==='node/g/a');assert.ok(Math.abs(o.x-4)<1e-9);assert.equal(o.z,1.2);assert.equal(n.coordination.racks[0].node,'a');assert.equal(JSON.stringify(value),before);
+ assert.throws(()=>M.moveModelObject(p,value,'tray/g1',{x:-1,y:10,z:2,angle:0}),/valid position/);assert.throws(()=>M.moveModelObject(p,value,'node/g/a',{x:4,y:10,z:9,angle:0}),/ceiling/);
+});
