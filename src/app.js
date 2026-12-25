@@ -1352,7 +1352,7 @@ export function createApp() {
   mountEmailPrefRoutes(app, { auth, fail, parse, ah, z, V, pool, audit });
   mountInboxRoutes(app, { auth, fail, parse, ah, z, V, pool });
   mountPriceHistoryRoutes(app, { need, fail, parse, ah, z, V, pool });
-  mountAssetRoutes(app, { need, ah, V });
+  mountAssetRoutes(app, { need, fail, parse, ah, z, V, pool, rateLimit, audit, can });
   mountManualPaymentRoutes(app, { auth, need, fail, parse, ah, z, V, pool, tx, audit, can, stepUp, mayDo, scoped, isId, markPaid, issueInvoice, syncRefundStatus, alertOp, ymd });
   mountReceiptRoutes(app, { need, fail, parse, ah, z, V, pool, tx, audit, nextNo, ymd });
   mountReportScheduleRoutes(app, { need, fail, parse, ah, z, V, pool, tx, audit, ymd, config, buildReport });

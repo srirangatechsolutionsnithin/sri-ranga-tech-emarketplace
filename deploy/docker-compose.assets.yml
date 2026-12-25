@@ -4,7 +4,7 @@
 # Host folders are created by deploy/assets-setup.sh (default /var/lib/sri-ranga-emarket/assets). The api container stays read_only.
 services:
   api:
-    environment: { ASSET_PUBLISHED_DIR: /assets/published, ASSET_STATE_DIR: /assets/state }
+    environment: { ASSET_PUBLISHED_DIR: /assets/published, ASSET_STATE_DIR: /assets/state, ASSET_STAGING_DIR: /assets/staging, ASSET_REQUESTS_DIR: /assets/requests }
     volumes:
       - type: bind
         source: ${ASSET_HOST_DIR:-/var/lib/sri-ranga-emarket/assets}/published
@@ -14,6 +14,13 @@ services:
         source: ${ASSET_HOST_DIR:-/var/lib/sri-ranga-emarket/assets}/state
         target: /assets/state
         read_only: true
+      - type: bind                          # processed photos, read-only: the admin Photos screen shows them to the reviewer (admin-only route)
+        source: ${ASSET_HOST_DIR:-/var/lib/sri-ranga-emarket/assets}/staging
+        target: /assets/staging
+        read_only: true
+      - type: bind                          # the ONLY writable asset folder: button presses are queued here as small files; the worker re-checks and applies them
+        source: ${ASSET_HOST_DIR:-/var/lib/sri-ranga-emarket/assets}/requests
+        target: /assets/requests
   assets-worker:
     profiles: ["assets"]                    # never started by "up"; only by "run --rm assets-worker <command>"
     build: { context: .., dockerfile: assets-worker/Dockerfile, args: { ENABLE_AI: "${ASSET_ENABLE_AI:-0}" } }
@@ -22,6 +29,7 @@ services:
       ASSET_DATA_DIR: /assets
       ASSET_ORIGINALS_DIR: /assets/originals
       ASSET_PUBLISHED_DIR: /assets/published
+      ASSET_REQUESTS_DIR: /assets/requests
       ASSET_BG_PROVIDER: ${ASSET_BG_PROVIDER:-none}
       ASSET_BG_MODEL: ${ASSET_BG_MODEL:-birefnet-general}
       ASSET_AUTO_PUBLISH: ${ASSET_AUTO_PUBLISH:-false}
@@ -51,6 +59,7 @@ services:
       - { type: bind, source: "${ASSET_HOST_DIR:-/var/lib/sri-ranga-emarket/assets}/state", target: /assets/state }
       - { type: bind, source: "${ASSET_HOST_DIR:-/var/lib/sri-ranga-emarket/assets}/quarantine", target: /assets/quarantine }
       - { type: bind, source: "${ASSET_HOST_DIR:-/var/lib/sri-ranga-emarket/assets}/published", target: /assets/published }
+      - { type: bind, source: "${ASSET_HOST_DIR:-/var/lib/sri-ranga-emarket/assets}/requests", target: /assets/requests }
       - { type: bind, source: "${ASSET_HOST_DIR:-/var/lib/sri-ranga-emarket/assets}/models", target: /models }
       # Drive credentials (only when syncing from Drive): mount the key file read-only, e.g.
       #   - { type: bind, source: /etc/sri-ranga/drive-sync.json, target: /run/secrets/drive.json, read_only: true }

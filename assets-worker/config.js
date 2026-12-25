@@ -16,6 +16,7 @@ export function loadConfig(env = process.env) {
     quarantineDir: dir('ASSET_QUARANTINE_DIR', 'quarantine'),
     stateDir: dir('ASSET_STATE_DIR', 'state'),
     publishedDir: dir('ASSET_PUBLISHED_DIR', 'published'),
+    requestsDir: dir('ASSET_REQUESTS_DIR', 'requests'),            // approve/reject/accept/publish requests queued by the admin portal (docs/assets/ADMIN_APPROVALS.md)
     approvalsFile: path.resolve(env.ASSET_APPROVALS_FILE || path.join(dir('ASSET_STATE_DIR', 'state'), 'approvals.json')),
     extrasFile: path.resolve(env.ASSET_EXTRAS_FILE || path.join(dir('ASSET_STATE_DIR', 'state'), 'extras.json')),
     driveItemsFile: path.join(dir('ASSET_STATE_DIR', 'state'), 'drive-items.json'),

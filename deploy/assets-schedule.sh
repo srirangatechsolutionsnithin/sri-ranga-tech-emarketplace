@@ -3,10 +3,12 @@
 #   sudo bash deploy/assets-schedule.sh install [--repo DIR] [--env-file FILE] [--every 15min] [--drive]
 #   --drive adds deploy/docker-compose.assets-drive.yml (writable originals + Drive key file) for the automatic Drive pipeline
 #   sudo bash deploy/assets-schedule.sh remove | status
-# The timer ONLY runs `run`: sync (skips the Drive listing when nothing changed), process, report. It never approves and never publishes:
+# A second, one-minute timer (sri-ranga-assets-requests) only runs `apply-requests`: it carries out the Approve / Reject / Accept / Publish buttons pressed in the
+# admin portal's Photos screen after re-checking each one (docs/assets/ADMIN_APPROVALS.md). It does nothing when no button was pressed.
+# The photo timer ONLY runs `run`: sync (skips the Drive listing when nothing changed), process, report. It never approves and never publishes:
 # a person still reviews review.html, runs `approve`, then `publish`. Needs ASSET_SYNC_ENABLED=true and the ASSET_DRIVE_* settings.
 set -euo pipefail
-UNIT=sri-ranga-assets-sync; DIR=/etc/systemd/system
+UNIT=sri-ranga-assets-sync; RUNIT=sri-ranga-assets-requests; DIR=/etc/systemd/system
 cmd="${1:-status}"; shift || true
 repo="$(cd "$(dirname "$0")/.." && pwd)"; envf=/etc/sri-ranga-emarket/.env.production; every=15min; drive=0
 while [[ $# -gt 0 ]]; do case "$1" in --repo) repo="$2"; shift ;; --env-file) envf="$2"; shift ;; --every) every="$2"; shift ;; --drive) drive=1 ;; *) echo "unknown option $1" >&2; exit 2 ;; esac; shift; done
@@ -40,8 +42,30 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 U
-    systemctl daemon-reload; systemctl enable --now "$UNIT.timer"; systemctl list-timers "$UNIT.timer" --no-pager ;;
-  remove) [[ $EUID -eq 0 ]] || { echo "run with sudo" >&2; exit 1; }; systemctl disable --now "$UNIT.timer" 2>/dev/null || true; rm -f "$DIR/$UNIT.service" "$DIR/$UNIT.timer"; systemctl daemon-reload; echo removed ;;
-  status) systemctl list-timers "$UNIT.timer" --no-pager 2>/dev/null || echo "not installed"; journalctl -u "$UNIT.service" -n 20 --no-pager 2>/dev/null || true ;;
+    cat >"$DIR/$RUNIT.service" <<U
+[Unit]
+Description=Sri Ranga eMarketplace: apply photo approvals queued in the admin portal (each request is re-checked first)
+After=docker.service
+Requires=docker.service
+[Service]
+Type=oneshot
+WorkingDirectory=$repo
+ExecStart=$C apply-requests
+Nice=10
+TimeoutStartSec=900
+U
+    cat >"$DIR/$RUNIT.timer" <<U
+[Unit]
+Description=Apply queued photo approvals every minute
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=10s
+[Install]
+WantedBy=timers.target
+U
+    systemctl daemon-reload; systemctl enable --now "$UNIT.timer" "$RUNIT.timer"; systemctl list-timers "$UNIT.timer" "$RUNIT.timer" --no-pager ;;
+  remove) [[ $EUID -eq 0 ]] || { echo "run with sudo" >&2; exit 1; }; systemctl disable --now "$UNIT.timer" "$RUNIT.timer" 2>/dev/null || true; rm -f "$DIR/$UNIT.service" "$DIR/$UNIT.timer" "$DIR/$RUNIT.service" "$DIR/$RUNIT.timer"; systemctl daemon-reload; echo removed ;;
+  status) systemctl list-timers "$UNIT.timer" "$RUNIT.timer" --no-pager 2>/dev/null || echo "not installed"; journalctl -u "$UNIT.service" -u "$RUNIT.service" -n 20 --no-pager 2>/dev/null || true ;;
   *) echo "usage: assets-schedule.sh install|remove|status" >&2; exit 2 ;;
 esac

@@ -1620,3 +1620,4 @@ dialog.dv{max-width:min(54rem,calc(100% - 2rem))}
 }
 
 .as-thumb{object-fit:contain;border-radius:.4rem}
+.as-cmp{display:flex;gap:.4rem}.as-cmp .as-thumb{background:#fff;border:1px solid var(--line,rgba(255,255,255,.18))}.as-act{white-space:nowrap}.as-act .btn+.btn{margin-left:.35rem}

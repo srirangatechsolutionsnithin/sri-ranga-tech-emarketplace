@@ -86,7 +86,7 @@ Do these once. Everything here is read-only for Drive: the worker can never chan
    sudo bash deploy/assets-schedule.sh install --drive --every 15min
    sudo bash deploy/assets-schedule.sh status
    ```
-   The timer runs `run` only. It never approves anything and, unless you set `ASSET_AUTO_PUBLISH=true` (leave it `false`), never publishes.
+   The timer runs `run` only. It never approves anything by itself (a person can press **Approve** on the admin Photos screen instead of the command line: `ADMIN_APPROVALS.md`) and, unless you set `ASSET_AUTO_PUBLISH=true` (leave it `false`), never publishes.
 
 Fallback is built in. When Cloud Storage and the CDN are set up ([CLOUD_STORAGE.md](CLOUD_STORAGE.md)) every publish also copies the release to the bucket; the website then loads photos from `assets.sri-ranga.com` and, for any image that fails to load there, retries from its own copy. Without the CDN the website simply serves its own copy.
 

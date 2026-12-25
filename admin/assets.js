@@ -1,7 +1,8 @@
 'use strict';
-// Staff "Photos" tab: read-only status of product photos (live, waiting for approval, flagged, problems). It changes nothing: photos are approved and
-// published with the assets worker on the server (see docs/assets/DEPLOYMENT.md), so this page can never put an unreviewed photo on the website.
-// Loaded after admin.js; reuses api, esc, when, TABS, ROLE_TABS, VIEWS. The server enforces product:read.
+// Staff "Photos" tab: status of product photos (live, waiting for approval, flagged, problems) and, for staff who may edit products, the approve / reject /
+// accept / publish buttons. A button only QUEUES a request; the assets worker on the server re-checks it against the exact photo shown here and applies it
+// (docs/assets/ADMIN_APPROVALS.md), so this page cannot put an unreviewed or changed photo on the website.
+// Loaded after admin.js; reuses api, esc, when, toast, TABS, ROLE_TABS, VIEWS. The server enforces product:read (view) and product:write (buttons).
 (() => {
   if (typeof VIEWS === 'undefined' || typeof go !== 'function' || typeof TABS === 'undefined') return;
   Object.assign(TABS, { assets: 'Photos' });
@@ -9,22 +10,45 @@
   if (typeof me !== 'undefined' && me) { const nv = $('#nav'); if (nv && (ROLE_TABS[me.role] || []).includes('assets') && !nv.querySelector('[data-tab="assets"]')) nv.insertAdjacentHTML('beforeend', '<button data-tab="assets">Photos</button>'); }
   const LABEL = { live: ['On the website', 'paid'], pending: ['Waiting for approval', 'pending'], approved_not_live: ['Approved, not published yet', 'pending'], problem: ['Problem', 'overdue'], rejected: ['Rejected', 'overdue'], no_photo: ['No photo', ''], held: ['Held back', ''] };
   let filter = 'attention', find = '';
-  const show = it => filter === 'all' || (filter === 'attention' ? ['problem', 'pending', 'approved_not_live', 'rejected'].includes(it.state) : it.state === filter);
+  const show = it => filter === 'all' || (filter === 'attention' ? ['problem', 'pending', 'approved_not_live', 'rejected'].includes(it.state) || !!it.approve_fp : it.state === filter);
+  const SAY = { already_queued: 'That is already waiting for the photo worker.', queue_full: 'Too many requests are waiting; try again in a few minutes.', not_configured: 'Approving from the portal is not switched on for this server yet (docs/assets/ADMIN_APPROVALS.md).', not_writable: 'The server cannot write to the requests folder (docs/assets/ADMIN_APPROVALS.md).', rate_limited: 'Slow down a little and try again.', forbidden: 'Your role cannot approve photos.' };
+  const send = async (b, ok) => { try { await api('POST', '/admin/assets/requests', b); toast(ok); await VIEWS.assets(); } catch (e) { toast(SAY[e.message] || 'Error: ' + e.message); } };
+  const KIND = { approve: 'approve', approve_reviewed: 'approve several', reject: 'reject', accept: 'accept replacement', publish: 'publish' };
+  const prev = (sku, w, t) => `<a href="/api/v1/admin/assets/preview/${encodeURIComponent(sku)}/${w}" target="_blank" rel="noopener"><img src="/api/v1/admin/assets/preview/${encodeURIComponent(sku)}/${w}" width="64" height="64" loading="lazy" alt="${t} photo of ${esc(sku)}" class="as-thumb"></a>`;
+  const preview = sku => `<div class="as-cmp">${prev(sku, 'before', 'Original')}${prev(sku, 'after', 'Processed')}</div><small class="muted">original, processed</small>`;
+  const btn = (kind, i, label, extra = '') => `<button type="button" class="btn s${extra}" data-as="${kind}" data-sku="${esc(i.sku)}"${kind === 'accept' ? ` data-fp="${esc(i.accept_fp)}"` : kind === 'approve' ? ` data-fp="${esc(i.approve_fp)}"` : ''}>${label}</button>`;
+  const actions = i => [i.approve_fp ? btn('approve', i, 'Approve') : '', i.accept_fp ? btn('accept', i, 'Accept replacement') : '', i.approve_fp || i.state === 'approved_not_live' ? btn('reject', i, 'Reject', ' o') : ''].filter(Boolean).join(' ');
   VIEWS.assets = async () => {
-    const r = await api('GET', '/admin/assets'), c = r.counts, q = find.toLowerCase();
+    const r = await api('GET', '/admin/assets'), c = r.counts, q = find.toLowerCase(), canAct = !!(r.can_write && r.queue && r.queue.enabled);
     const rows = r.items.filter(i => show(i) && (!q || i.sku.toLowerCase().includes(q) || String(i.name).toLowerCase().includes(q))).slice(0, 400);
     const opt = (v, t) => `<option value="${v}"${filter === v ? ' selected' : ''}>${t}</option>`;
     $('#view').innerHTML = `<h2>Product photos</h2>
-      <p class="muted">A photo appears on the website only after a named person approves that exact file. This page shows the status; approving and publishing are done with the assets worker on the server (docs/assets/DEPLOYMENT.md). Products without an approved photo show the category illustration.</p>
+      <p class="muted">A photo appears on the website only after a named person approves that exact file and a release is published. ${canAct ? 'Use the buttons below: the photo worker on the server re-checks each request, usually within a minute, and the result appears under Recent requests.' : 'You can view the status here; approving needs a product manager.'} Products without an approved photo show the category illustration.</p>
       ${r.hint ? `<p class="muted"><strong>Note:</strong> ${esc(r.hint)}</p>` : ''}
       <dl class="stat-strip"><div><dt>On the website</dt><dd>${c.live}<small>of ${c.catalogue} products</small></dd></div><div><dt>Waiting for approval</dt><dd>${c.pending + c.approved_not_live}</dd></div><div><dt>Problems</dt><dd>${c.problem + c.rejected}</dd></div><div><dt>Flagged for review</dt><dd>${c.flagged}</dd></div><div><dt>Held back</dt><dd>${c.held}</dd></div><div><dt>No photo</dt><dd>${c.no_photo}</dd></div><div><dt>Extra photos live</dt><dd>${r.extra_photos_live}</dd></div></dl>
       <p class="muted">${r.release ? 'Current release ' + esc(r.release) + '. ' : ''}${r.jobs.length ? 'Last worker job: ' + esc(r.jobs[0].type) + (r.jobs[0].mode ? ' (' + esc(String(r.jobs[0].mode).replace(/_/g, ' ')) + ')' : '') + ', ' + esc(when(r.jobs[0].finished)) + '.' : ''}</p>
       <div class="glass panel"><div class="form"><label>Show<select id="as-f">${opt('attention', 'Needs attention')}${opt('live', 'On the website')}${opt('no_photo', 'No photo')}${opt('held', 'Held back')}${opt('all', 'Everything')}</select></label>
         <label>SKU or name contains<input id="as-q" maxlength="80" value="${esc(find)}"></label></div></div>
+      ${canAct ? `<div class="glass panel mt-16"><div class="form"><button type="button" class="btn s" id="as-all"${rows.some(i => i.approve_fp && !i.flags.length) ? '' : ' disabled'}>Approve all unflagged shown (${rows.filter(i => i.approve_fp && !i.flags.length).length})</button>
+        <button type="button" class="btn s o" id="as-pub">Publish approved photos</button></div>
+        <p class="muted">Flagged photos are never approved in bulk; review and approve them one at a time. Approving does not change the website: a release is published afterwards, and the previous one stays available for rollback.</p></div>` : ''}
+      ${r.queue && r.queue.enabled && (r.queue.pending.length || r.queue.recent.length) ? `<h3 class="mt-16">Recent requests</h3><div class="glass panel tw"><table><thead><tr><th scope="col">Request</th><th scope="col">Product</th><th scope="col">By</th><th scope="col">Result</th></tr></thead><tbody>${r.queue.pending.map(x => `<tr><td>${esc(KIND[x.type] || x.type)}</td><td>${esc(x.sku || (x.count ? x.count + ' products' : ''))}</td><td>${esc(x.by || '')}</td><td><span class="pill pending">Waiting for the photo worker</span></td></tr>`).join('')}${r.queue.recent.map(x => `<tr><td>${esc(KIND[x.type] || x.type || '')}</td><td>${esc(x.sku || '')}</td><td>${esc(x.by || '')}</td><td><span class="pill ${x.ok ? 'paid' : 'overdue'}">${x.ok ? 'Done' : 'Refused'}</span> ${esc(x.message)}${x.at ? ' · ' + esc(when(x.at)) : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
       ${r.uploads && r.uploads.length ? `<h3 class="mt-16">Drive uploads that need attention</h3><p class="muted">These files were found in the Drive folder but are not on their way to the website. Fix the file name, or accept the replacement with the assets worker (docs/assets/DRIVE_WORKFLOW.md).</p><div class="glass panel tw"><table><thead><tr><th scope="col">File</th><th scope="col">What happened</th><th scope="col">Uploaded by</th><th scope="col">When</th></tr></thead><tbody>${r.uploads.map(u => `<tr><td>${esc(u.name)}</td><td>${esc(String(u.reason || u.status).replace(/_/g, ' '))}${u.item ? ' (' + esc(u.item) + ')' : ''}</td><td>${esc(u.by || '')}</td><td>${u.modified ? esc(when(u.modified)) : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
-      <div class="glass panel${rows.length ? ' tw' : ''} mt-16">${rows.length ? `<table><thead><tr><th scope="col">Photo</th><th scope="col">SKU</th><th scope="col">Product</th><th scope="col">Status</th><th scope="col">Flags / reason</th><th scope="col">Approved by</th></tr></thead><tbody>${rows.map(i => {
-        const l = LABEL[i.state] || [i.state, '']; return `<tr><td>${i.thumb ? `<img src="${esc(i.thumb)}" width="48" height="48" loading="lazy" alt="" class="as-thumb">` : ''}</td><td>${esc(i.sku)}</td><td>${esc(i.name)}${i.extra_live || i.extra_candidates ? `<br><small class="muted">extra photos: ${i.extra_live} live of ${i.extra_candidates}</small>` : ''}</td><td><span class="pill ${l[1]}">${esc(l[0])}</span></td>
-        <td>${esc([...i.flags, i.reason].filter(Boolean).join(', ').replace(/_/g, ' '))}</td><td>${i.approved_by ? esc(i.approved_by) + (i.approved_at ? ' · ' + esc(when(i.approved_at)) : '') : ''}</td></tr>`; }).join('')}</tbody></table>` : '<p class="muted">Nothing to show for this filter.</p>'}</div>`;
+      <div class="glass panel${rows.length ? ' tw' : ''} mt-16">${rows.length ? `<table><thead><tr><th scope="col">Photo</th><th scope="col">SKU</th><th scope="col">Product</th><th scope="col">Status</th><th scope="col">Flags / reason</th><th scope="col">Approved by</th>${canAct ? '<th scope="col">Actions</th>' : ''}</tr></thead><tbody>${rows.map(i => {
+        const l = LABEL[i.state] || [i.state, '']; return `<tr><td>${i.thumb ? `<img src="${esc(i.thumb)}" width="48" height="48" loading="lazy" alt="" class="as-thumb">` : ''}${i.approve_fp ? preview(i.sku) : ''}</td><td>${esc(i.sku)}</td><td>${esc(i.name)}${i.extra_live || i.extra_candidates ? `<br><small class="muted">extra photos: ${i.extra_live} live of ${i.extra_candidates}</small>` : ''}</td><td><span class="pill ${l[1]}">${esc(l[0])}</span></td>
+        <td>${esc([...i.flags, i.reason].filter(Boolean).join(', ').replace(/_/g, ' '))}</td><td>${i.approved_by ? esc(i.approved_by) + (i.approved_at ? ' · ' + esc(when(i.approved_at)) : '') : ''}</td>${canAct ? `<td class="as-act">${actions(i)}</td>` : ''}</tr>`; }).join('')}</tbody></table>` : '<p class="muted">Nothing to show for this filter.</p>'}</div>`;
+    if (canAct) {
+      $('#view').querySelectorAll('button[data-as]').forEach(b => b.addEventListener('click', () => {
+        const k = b.dataset.as, sku = b.dataset.sku;
+        if (k === 'reject' && !confirm(`Reject the photo of ${sku}? The website will show the category illustration.`)) return;
+        send(k === 'reject' ? { type: 'reject', sku } : { type: k, sku, fp: b.dataset.fp }, k === 'approve' ? `Approval of ${sku} sent to the photo worker.` : k === 'accept' ? `Replacement for ${sku} sent to the photo worker.` : `Rejection of ${sku} sent to the photo worker.`);
+      }));
+      const all = $('#as-all'); if (all) all.addEventListener('click', () => {
+        const items = rows.filter(i => i.approve_fp && !i.flags.length).slice(0, 100).map(i => ({ sku: i.sku, fp: i.approve_fp }));
+        if (items.length && confirm(`Approve ${items.length} unflagged photos shown on this page? Review them first (open the previews).`)) send({ type: 'approve_reviewed', items }, `Approval of ${items.length} photos sent to the photo worker.`);
+      });
+      $('#as-pub').addEventListener('click', () => { if (confirm('Publish a new release with every approved photo? Customers see the change within a minute.')) send({ type: 'publish' }, 'Publish request sent to the photo worker.'); });
+    }
     $('#as-f').addEventListener('change', e => { filter = e.target.value; VIEWS.assets(); });
     $('#as-q').addEventListener('change', e => { find = e.target.value.trim(); VIEWS.assets(); });
   };
