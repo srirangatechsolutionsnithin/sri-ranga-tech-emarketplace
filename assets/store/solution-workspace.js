@@ -85,7 +85,7 @@
       if(s.plan&&!s.dirty){advance(1);return;}
       let p;try{p=M.calculate(s.mode,{...s.values,...Object.fromEntries(new FormData(f))});}catch(err){status(err.message);if(!UX.requirementError(host,err.message))$('#sp-status').scrollIntoView?.({block:'nearest'});return;}
       if(s.edited&&!confirm('Generating a new suggestion replaces your edited diagrams. Continue?'))return;
-      s.plan=p;s.blueprintPlacement=null;s.wallCandidates=[];s.cadPending=null;s.cadPreview=null;s.values={...p.r};s.drawings=M.diagrams(p);s.selected=null;s.dirty=false;s.edited=false;s.key='logical';if(advancedSide(s.side))s.side='components';s.history={};s.tool='Select';s.camera={zoom:1,cx:500,cy:300};s.palettePage=0;s.paletteKind='built-in';
+      s.plan=p;s.blueprintPlacement=null;s.wallCandidates=[];s.cadPending=null;s.cadPreview=null;s.values={...p.r};s.drawings=M.diagrams(p);s.selected=null;s.dirty=false;s.edited=false;s.key='logical';if(advancedSide(s.side))s.side='components';s.history={};s.tool='Select';s.camera={zoom:1,cx:500,cy:300};s.viewCameras={};s.fitPending=false;s.palettePage=0;s.paletteKind='built-in';
       renderResult();renderDesign();advance(1);status('Suggested plan generated. Review the analysis before continuing to design.');
     });
     $('#sp-reset').addEventListener('click',()=>{
@@ -128,28 +128,20 @@
   const marks=d=>d.shapes||(d.shapes=[]);
   const hist=s=>s.history[s.key]||(s.history[s.key]={undo:[],redo:[]});
   function remember(s,before){const h=hist(s);h.undo.push(before);if(h.undo.length>30)h.undo.shift();h.redo=[];s.edited=true;}
-  function mutate(message,fn){const s=current,before=copy(s.drawings[s.key]);try{fn();if(s.key==='visual')M.reconcileBim(s.plan,s.drawings[s.key]);}catch(err){s.drawings[s.key]=before;paintView();status(err.message);return false;}remember(s,before);paintView();status(message);return true;}
+  function mutate(message,fn){const s=current,before=copy(s.drawings[s.key]);try{fn();if(s.key==='visual')M.reconcileBim(s.plan,s.drawings[s.key]);}catch(err){s.drawings[s.key]=before;paintView();status(err.message);return false;}if(JSON.stringify(before)!==JSON.stringify(s.drawings[s.key]))remember(s,before);paintView();status(message);return true;}
   function historyMove(direction){const s=current,h=hist(s),from=h[direction],to=h[direction==='undo'?'redo':'undo'];if(!from.length)return;to.push(copy(s.drawings[s.key]));s.drawings[s.key]=from.pop();s.edited=true;s.selected=null;s.linkIndex=-1;clearConnection(s);paintView();status(direction==='undo'?'Change undone.':'Change restored.');}
   function freshId(d){let id;do{id='custom'+(++version);}while(d.nodes.some(x=>x.id===id)||(d.shapes||[]).some(x=>x.id===id)||(d.icons||[]).some(x=>x.id===id));return id;}
   const getSelection=(s,d)=>d.nodes.find(n=>n.id===s.selected)||(d.shapes||[]).find(n=>n.id===s.selected);
   function addComponent(type,point=null,asset=null){
     const s=current,d=s.drawings[s.key];if(d.nodes.length>=80)return status('Limit: 80 components per diagram.');
-    const {w,h}=E.nodeBounds(s.key,{type});let pos;
-    for(let y=85;y<=545&&!pos;y+=h+12)for(let x=85;x<=915;x+=w+12)if(!d.nodes.some(n=>{const b=E.nodeBounds(s.key,n);return Math.abs(n.x-x)<(w+b.w)/2+6&&Math.abs(n.y-y)<(h+b.h)/2+6;})){pos={x,y};break;}
-    const id=freshId(d);mutate((asset?.name||type)+' added.',()=>{d.nodes.push({id,type,label:asset?.name||type,...(point?{x:clamp(point.x,85,915),y:clamp(point.y,45,555)}:pos||{x:500,y:300}),...(asset?{iconId:asset.id}:{})});s.selected=id;if(!point)s.side='inspector';s.tool='Select';});
+    const pos=point||UX.suggestedPosition(s,type);if(!pos)return status('No free spot found. Drag the icon to your chosen position.');
+    const id=freshId(d);mutate((asset?.name||type)+' added.',()=>{d.nodes.push({id,type,label:asset?.name||type,...{x:clamp(pos.x,85,915),y:clamp(pos.y,45,555)},...(asset?{iconId:asset.id}:{})});s.selected=id;if(!point)s.side='inspector';s.tool='Select';});
   }
   function newMark(type,x,y,x2,y2){
     const s=current,d=s.drawings[s.key],f=['Room','Passage','Obstacle','Furniture'].includes(type)&&s.key==='visual'&&d.scaled?M.floorGeometry(s.plan):null;
     const limit=(v,axis)=>f?Math.max(f[axis],Math.min(f[axis]+f[axis==='x'?'w':'h'],v)):clamp(v,axis==='x'?10:35,axis==='x'?990:580);
     return {id:freshId(d),type,label:type==='Furniture'?'':type==='Obstacle'?'No-cable zone':type==='Rectangle'?'New zone':type==='Room'?'New room':type==='Text'?'New annotation':'',x1:limit(x,'x'),y1:limit(y,'y'),x2:limit(x2,'x'),y2:limit(y2,'y'),...(type==='Furniture'?{furnitureKind:'desk'}:{})};
   }
-  const nearShape=(sh,p)=>{
-    const x=Math.min(sh.x1,sh.x2),y=Math.min(sh.y1,sh.y2),r=Math.max(sh.x1,sh.x2),b=Math.max(sh.y1,sh.y2);
-    if(['Rectangle','Room','Obstacle','Furniture'].includes(sh.type)){const inBox=p.x>=x-5&&p.x<=r+5&&p.y>=y-5&&p.y<=b+5;return inBox&&(Math.min(Math.abs(p.x-x),Math.abs(p.x-r),Math.abs(p.y-y),Math.abs(p.y-b))<=8||p.y<=y+20);}
-    if(sh.type==='Text')return Math.abs(p.y-sh.y1)<16&&p.x>=sh.x1-8&&p.x<sh.x1+210;
-    const dx=sh.x2-sh.x1,dy=sh.y2-sh.y1,t=Math.max(0,Math.min(1,((p.x-sh.x1)*dx+(p.y-sh.y1)*dy)/(dx*dx+dy*dy||1)));
-    return Math.hypot(p.x-sh.x1-t*dx,p.y-sh.y1-t*dy)<10;
-  };
   function renderDesign(){
     const s=current;if(!s.plan)return;
     const d=$('#sp-design'),docs=$('#sp-docs');resizeObserver?.disconnect();taskObserver?.disconnect();scene=document.createElement('canvas');
@@ -161,25 +153,25 @@
     $('#sp-reference-forms').append($('#sp-blueprint'),$('#sp-cad'));
     $('#sp-review-controls').innerHTML='<div id="sp-review-single"></div><div id="sp-review-building"></div>';$('#sp-review-single').append($('#sp-3d'));$('#sp-review-building').append(buildingReview);
     $('#sp-blueprint').open=$('#sp-cad').open=$('#sp-3d').open=true;
-    UX.setupDesign(host);
+    UX.setupDesign(host,{focusSelection:()=>{UX.fitCamera(s,$('#sp-diagram'),true);drawViewport(s);}});
     $('#sp-diagram-workspace').addEventListener('click',()=>{if(!guardAdvanced(s))return;s.side=s.lastDiagramSide||'components';s.tool='Select';clearConnection(s);paintView();$('#sp-diagram-workspace').focus({preventScroll:true});});
     $('#sp-engineering-workspace').addEventListener('click',()=>{if(!isAdvanced(s)){s.lastDiagramSide=s.side;s.side=s.lastEngineeringSide||'floor';s.editorOpen=true;s.tool='Select';clearConnection(s);drag=null;paintView();}$('#sp-engineering-workspace').focus({preventScroll:true});});
     $('#sp-mobile-eng-category').addEventListener('change',ev=>{const value=ev.target.value;host.querySelector('[data-sp-side="'+value+'"]')?.click();ev.target.value=s.side;});
-    $('#sp-eng-undo').addEventListener('click',()=>historyMove('undo'));$('#sp-eng-redo').addEventListener('click',()=>historyMove('redo'));
+    $('#sp-eng-undo').addEventListener('click',()=>{if(guardAdvanced(s))historyMove('undo');});$('#sp-eng-redo').addEventListener('click',()=>{if(guardAdvanced(s))historyMove('redo');});
 
     $('#sp-building-wide-angle').addEventListener('input',ev=>{if(s.drawings.visual.building){$('#sp-building-wide-angle-value').textContent=ev.target.value+'°';E.building3d($('#sp-building-wide-canvas'),s.plan,s.drawings.visual.building,{azimuth:+ev.target.value});}});
     $('#sp-notes').addEventListener('input',ev=>s.notes=ev.target.value);
-    d.querySelectorAll('[data-sp-view]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.spView!==s.key&&!guardAdvanced(s))return;s.key=b.dataset.spView;s.selected=null;s.linkIndex=-1;s.linkPane=null;clearConnection(s);s.tool='Select';s.camera={zoom:1,cx:500,cy:300};s.palettePage=0;s.paletteKind='built-in';if(advancedSide(s.side)&&s.key!=='visual')s.side='components';drag=null;paintView();}));
+    d.querySelectorAll('[data-sp-view]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.spView!==s.key&&!guardAdvanced(s))return;UX.switchView(s,b.dataset.spView);s.selected=null;s.linkIndex=-1;s.linkPane=null;clearConnection(s);s.tool='Select';s.palettePage=0;s.paletteKind='built-in';if(advancedSide(s.side)&&s.key!=='visual')s.side='components';drag=null;paintView();}));
     d.querySelector('.sp-viewbar').addEventListener('keydown',ev=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(ev.key))return;ev.preventDefault();const keys=Object.keys(M.diagramNames),i=keys.indexOf(s.key),next=ev.key==='Home'?0:ev.key==='End'?keys.length-1:(i+(['ArrowRight','ArrowDown'].includes(ev.key)?1:-1)+keys.length)%keys.length;$('#sp-view-'+keys[next]).click();$('#sp-view-'+keys[next]).focus();});
-    $('#sp-editor-toggle').addEventListener('click',()=>{s.editorOpen=!s.editorOpen;if(!s.editorOpen)s.camera={zoom:1,cx:500,cy:300};s.tool='Select';clearConnection(s);s.selected=null;drag=null;paintView();});
+    $('#sp-editor-toggle').addEventListener('click',()=>{s.editorOpen=!s.editorOpen;if(s.key==='visual')s.fitPending=true;else if(!s.editorOpen)s.camera={zoom:1,cx:500,cy:300};s.tool='Select';clearConnection(s);s.selected=null;drag=null;paintView();});
     d.querySelectorAll('[data-sp-tool]').forEach(b=>b.addEventListener('click',()=>{s.tool=b.dataset.spTool;clearConnection(s);drag=null;paintView();}));
     d.querySelectorAll('[data-sp-side]').forEach(b=>b.addEventListener('click',()=>{const next=b.dataset.spSide;if(next===s.side)return;if(!guardAdvanced(s))return;if(advancedSide(next)&&s.key!=='visual')return;if(!advancedSide(s.side))s.lastDiagramSide=s.side;$('#sp-eng-status').textContent='';s.side=next;if(advancedSide(next)){s.editorOpen=true;s.lastEngineeringSide=next;s.tool='Select';clearConnection(s);drag=null;}renderEditor();$('#sp-edit-controls').scrollTop=0;}));
     $('#sp-snap').addEventListener('click',()=>{s.snapEnabled=!s.snapEnabled;paintView();});$('#sp-ortho').addEventListener('click',()=>{s.ortho=!s.ortho;paintView();});
     $('#sp-3d-angle').addEventListener('input',ev=>{s.azimuth=+ev.target.value;$('#sp-3d-value').textContent=s.azimuth+'°';if(!$('#sp-3d').hidden)E.diagram3d($('#sp-3d-canvas'),s.drawings.visual,s.plan,{azimuth:s.azimuth});});
     $('#sp-undo').addEventListener('click',()=>historyMove('undo'));
     $('#sp-redo').addEventListener('click',()=>historyMove('redo'));
-    $('#sp-restore').addEventListener('click',()=>{if(!confirm('Reset all three architecture diagrams to the generated suggestion?'))return;s.drawings=M.diagrams(s.plan);s.wallCandidates=[];s.cadPending=null;s.cadPreview=null;s.history={};s.selected=null;clearConnection(s);s.edited=false;s.paletteKind='built-in';s.palettePage=0;s.camera={zoom:1,cx:500,cy:300};paintView();status('Suggested diagrams restored.');});
-    $('#sp-zoom-in').addEventListener('click',()=>zoomAt(s,1.25));$('#sp-zoom-out').addEventListener('click',()=>zoomAt(s,1/1.25));$('#sp-fit').addEventListener('click',()=>{s.camera={zoom:1,cx:500,cy:300};drawViewport(s);});
+    $('#sp-restore').addEventListener('click',()=>{if(!confirm('Reset all three architecture diagrams to the generated suggestion?'))return;s.drawings=M.diagrams(s.plan);s.wallCandidates=[];s.cadPending=null;s.cadPreview=null;s.history={};s.selected=null;clearConnection(s);s.edited=false;s.paletteKind='built-in';s.palettePage=0;s.camera={zoom:1,cx:500,cy:300};s.viewCameras={};s.fitPending=s.key==='visual';paintView();status('Suggested diagrams restored.');});
+    $('#sp-zoom-in').addEventListener('click',()=>zoomAt(s,1.25));$('#sp-zoom-out').addEventListener('click',()=>zoomAt(s,1/1.25));$('#sp-fit').addEventListener('click',()=>{UX.fitCamera(s,$('#sp-diagram'));drawViewport(s);});
     $('#sp-file').addEventListener('change',loadBlueprint);$('#sp-cad-file').addEventListener('change',loadCad);
     $('#sp-remove-image').addEventListener('click',()=>{++loadToken;s.blueprint=null;s.blueprintSourceSize=null;s.blueprintName='';s.blueprintPlacement=null;s.wallCandidates=[];$('#sp-file').value='';paintView();status('Blueprint removed.');});
     for(const [id,fmt] of [['sp-pdf','pdf'],['sp-docx','docx'],['sp-json','json'],['sp-dxf','dxf'],['sp-ifc','ifc'],['sp-building-ifc','building-ifc']])$('#'+id).addEventListener('click',async()=>{if(s.dirty||s.exporting)return;s.exporting=true;try{const pending=E.exportFile(fmt,s.plan,s.drawings,s.notes,s.blueprint,s.blueprintPlacement);if(pending?.then)await pending;status('Draft '+fmt.toUpperCase()+' download requested.');}catch(err){status('Export failed: '+err.message);}finally{s.exporting=false;}});
@@ -215,10 +207,11 @@
     s.camera.cx=p.x-(x-t.b.left-t.w/2)/scale;s.camera.cy=p.y-(y-t.b.top-t.h/2)/scale;boundedCamera(s);drawViewport(s);
   }
   const screenPoint=(p,t)=>({x:t.x+p.x*t.scale,y:t.y+p.y*t.scale});
-  function hitPort(s,clientX,clientY,touch=false){
+  function hitPort(s,clientX,clientY,touch=false,visibleOnly=false){
     if(!s.editorOpen||!['Select','Connect'].includes(s.tool))return null;
     const t=transform(s),x=clientX-t.b.left,y=clientY-t.b.top,limit=touch?13:9;let hit=null;
     for(const n of [...s.drawings[s.key].nodes].reverse())for(const id of M.portIds){
+      if(visibleOnly&&s.key==='visual'&&s.tool==='Select'&&s.selected!==n.id&&s.hoverPort?.node!==n.id&&!s.portDraft)continue;
       const p=screenPoint(E.nodePort(s.key,n,id),t),distance=Math.hypot(x-p.x,y-p.y),bounds=E.nodeBounds(s.key,n),hitRadius=Math.min(limit,Math.max(4,Math.min(bounds.w,bounds.h)*t.scale*.22));
       if(distance<=hitRadius&&(!hit||distance<hit.distance))hit={node:n.id,port:id,distance};
     }return hit;
@@ -309,7 +302,7 @@
       const d=s.drawings[s.key],p=coords(ev);
       if(s.tool==='Pan'||ev.button===1||space){pan(ev);return;}
       const handle=shapeHandleAt(s,ev.clientX,ev.clientY,ev.pointerType==='touch');if(handle){drag={id:ev.pointerId,resize:handle,item:handle.sh,origin:copy(handle.sh),point:p,before:copy(d)};canvas.dataset.gesture='move';return;}
-      const anchor=hitPort(s,ev.clientX,ev.clientY,ev.pointerType==='touch');
+      const anchor=hitPort(s,ev.clientX,ev.clientY,ev.pointerType==='touch',true);
       if(anchor){startLink(ev,anchor,p);return;}
       const node=inside(p)&&[...d.nodes].reverse().find(n=>{const b=E.nodeBounds(s.key,n);return Math.abs(n.x-p.x)<=b.w/2&&Math.abs(n.y-p.y)<=b.h/2;});
       if(s.tool==='Connect'){
@@ -319,7 +312,7 @@
       }
       if(s.tool==='Select'){
         if(s.portDraft){clearConnection(s);drawViewport(s);}
-        const shape=!node&&inside(p)&&[...(d.shapes||[])].reverse().find(sh=>nearShape(sh,p)),item=node||shape;
+        const shape=!node&&inside(p)&&UX.hitShape(d.shapes||[],p,transform(s).scale),item=node||shape;
         // Empty space (including outside the diagram and room interiors) pans
         // the camera immediately; the user need not switch tools.
         if(!item){pan(ev);return;}
@@ -363,7 +356,7 @@
         else if(draft){draft.point=coords(ev);drawViewport(s);}return;}
       const d=s.drawings[s.key];
       if(action.preview){
-        const sh=action.preview;
+        const sh=action.preview;if(s.key==='visual'&&d.scaled&&sh.type!=='Text'&&Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)*transform(s).scale<4){paintCanvas();return status('Drag to draw the selected tool, or use the exact dimensions form.');}
         if(sh.type==='Passage'){
           const snap=(p,w)=>{const dx=w.x2-w.x1,dy=w.y2-w.y1,t=Math.max(0,Math.min(1,((p.x-w.x1)*dx+(p.y-w.y1)*dy)/(dx*dx+dy*dy||1)));return {x:w.x1+t*dx,y:w.y1+t*dy};};
           const p={x:sh.x1,y:sh.y1},q={x:sh.x2,y:sh.y2},matches=(d.shapes||[]).filter(w=>w.type==='Wall'&&!w.proposed).map(w=>{const a=snap(p,w),b=snap(q,w);return {a,b,da:Math.hypot(p.x-a.x,p.y-a.y),db:Math.hypot(q.x-b.x,q.y-b.y)};}).filter(m=>m.da<=12&&m.db<=12&&Math.hypot(m.a.x-m.b.x,m.a.y-m.b.y)>=.01*M.floorGeometry(s.plan).scale).sort((a,b)=>a.da+a.db-b.da-b.db);
@@ -372,9 +365,10 @@
         }
         if(sh.type==='Dimension'&&Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)<1){paintCanvas();return status('Drag between two distinct points to measure distance.');}
         if(['Room','Obstacle','Furniture'].includes(sh.type)&&(Math.abs(sh.x2-sh.x1)<1||Math.abs(sh.y2-sh.y1)<1)){paintCanvas();return status('Drag a room with positive width and depth, or add one by dimensions in Floor.');}
-        if(Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)<6&&!['Room','Dimension','Passage','Obstacle','Furniture'].includes(sh.type)){sh.x2=clamp(sh.x1+120,10,990);sh.y2=clamp(sh.y1+(sh.type==='Rectangle'?80:0),35,580);}
+        if(!(s.key==='visual'&&d.scaled)&&Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)<6&&!['Room','Dimension','Passage','Obstacle','Furniture'].includes(sh.type)){sh.x2=clamp(sh.x1+120,10,990);sh.y2=clamp(sh.y1+(sh.type==='Rectangle'?80:0),35,580);}
         marks(d).push(sh);s.selected=sh.id;s.side='inspector';s.tool='Select';
       }
+      if(JSON.stringify(action.before)===JSON.stringify(d)){paintView();return;}
       if(s.key==='visual'&&d.parametric&&action.item&&(action.resize||action.shape)&&['Wall','Room','Rectangle'].includes(action.item.type)&&(action.item.type!=='Rectangle'||action.item.roomUse)&&JSON.stringify(action.origin)!==JSON.stringify(action.item)){
         try{const update=M.linkedGeometry(s.plan,action.before,action.item.id,action.item);d.shapes=update.shapes;if(update.changed)status(update.changed+' linked drawings updated. Verify changed partitions, openings and equipment placement.');}
         catch(err){s.drawings[s.key]=action.before;paintView();return status(err.message);}
@@ -386,7 +380,7 @@
     for(const event of ['pointercancel','lostpointercapture'])canvas.addEventListener(event,ev=>{pointers.delete(ev.pointerId);if(pointers.size<2)pinch=null;if(drag?.id!==ev.pointerId)return;cancel();paintView();});
   }
   function paintCanvas(){
-    const s=current;try{E.diagram(scene,s.key,s.drawings[s.key],s.plan,s.key==='visual'?s.blueprint:null,s.editorOpen?s.selected:null,{transparent:true,glass:s.editorOpen,resolution:s.editorOpen?2:1,preview:drag?.preview,blueprintPlacement:s.blueprintPlacement,skipEngineering:!!(drag?.item||drag?.preview),wallCandidates:s.wallCandidates,cadPreview:s.cadPreview?.fits?s.cadPreview.shapes:[]});drawViewport(s);const preview=s.side==='reference'?$('#sp-engineering-preview'):s.side==='engineering'?$('#sp-floor-analysis-preview'):null;if(preview&&s.key==='visual'){const ctx=preview.getContext('2d');ctx.fillStyle=E.editorBackground;ctx.fillRect(0,0,preview.width,preview.height);ctx.drawImage(scene,0,0,preview.width,preview.height);}}catch(err){status('Diagram rendering unavailable: '+err.message);}
+    const s=current;UX.gestureHint(host,s,drag);try{E.diagram(scene,s.key,s.drawings[s.key],s.plan,s.key==='visual'?s.blueprint:null,s.editorOpen?s.selected:null,{transparent:true,glass:s.editorOpen,resolution:s.editorOpen?2:1,preview:drag?.preview,blueprintPlacement:s.blueprintPlacement,skipEngineering:!!(drag?.item||drag?.preview),wallCandidates:s.wallCandidates,cadPreview:s.cadPreview?.fits?s.cadPreview.shapes:[]});drawViewport(s);const preview=s.side==='reference'?$('#sp-engineering-preview'):s.side==='engineering'?$('#sp-floor-analysis-preview'):null;if(preview&&s.key==='visual'){const ctx=preview.getContext('2d');ctx.fillStyle=E.editorBackground;ctx.fillRect(0,0,preview.width,preview.height);ctx.drawImage(scene,0,0,preview.width,preview.height);}}catch(err){status('Diagram rendering unavailable: '+err.message);}
   }
   function paintView(){
     const s=current,v=s.key;
@@ -403,7 +397,7 @@
     const buildingReview=$('#sp-building-review');if(buildingReview){const data=s.drawings.visual.building;if(s.buildingPreview!==data||s.buildingPreviewSignature!==JSON.stringify(data)||v!=='visual'){buildingReview.hidden=true;buildingReview.open=false;}}
     host.querySelector('.sp-floor-aids').hidden=v!=='visual'||!s.drawings.visual.scaled;$('#sp-snap').setAttribute('aria-pressed',String(s.snapEnabled));$('#sp-ortho').setAttribute('aria-pressed',String(s.ortho));$('#sp-3d-angle').value=s.azimuth;$('#sp-3d-value').textContent=s.azimuth+'°';$('#sp-tool-hint').textContent=s.tool+' — '+hint[s.tool]+(s.connectFrom?' Start selected.':'');
     $('#sp-undo').disabled=!hist(s).undo.length;$('#sp-redo').disabled=!hist(s).redo.length;
-    UX.syncDesign(host,s);paintCanvas();if(s.editorOpen)renderEditor();else syncAdvanced(s);
+    UX.syncDesign(host,s);paintCanvas();if(s.editorOpen)renderEditor();else syncAdvanced(s);if(s.fitPending&&!$('#sp-designer').hidden){UX.fitPending(s,$('#sp-diagram'));drawViewport(s);}
   }
   async function loadBlueprint(ev){
     const file=ev.target.files[0],s=current,token=++loadToken;if(!file)return;
@@ -699,7 +693,7 @@
     $('#sp-building-floor').addEventListener('submit',ev=>{ev.preventDefault();const v=new FormData(ev.target);update('Floor snapshot saved. Check its elevation and routing geometry.',b=>{const id=nextId('floor');b.floors.push({id,label:String(v.get('label')).trim(),elevation:+v.get('elevation'),drawing:M.captureStorey(d)});s.buildingFloor=id;});});
     $('#sp-building-select')?.addEventListener('change',ev=>{s.buildingFloor=ev.target.value;renderEditor();});
     $('#sp-building-level')?.addEventListener('submit',ev=>{ev.preventDefault();const v=new FormData(ev.target);update('Floor details updated. Recalculate the routes.',b=>Object.assign(b.floors.find(x=>x.id===selected.id),{label:String(v.get('label')).trim(),elevation:+v.get('elevation'),slabThickness:+v.get('slabThickness'),slabLoss:+v.get('slabLoss')}));});
-    $('#sp-building-load')?.addEventListener('click',()=>{if(!confirm('Replace the working floor board with this snapshot? Save current edits as a floor first. Private blueprint alignment will be cleared; undo restores drawing geometry only.'))return;mutate('Saved floor opened. Use Update from board to save changes back to this storey.',()=>{const snapshot=copy(selected.drawing);Object.assign(d,snapshot);if(!snapshot.parametric)delete d.parametric;s.blueprint=null;s.blueprintSourceSize=null;s.blueprintPlacement=null;s.blueprintName='';s.wallCandidates=[];s.cadPending=null;s.cadPreview=null;s.selected=null;clearConnection(s);s.side='floor';});});
+    $('#sp-building-load')?.addEventListener('click',()=>{if(!confirm('Replace the working floor board with this snapshot? Save current edits as a floor first. Private blueprint alignment will be cleared; undo restores drawing geometry only.'))return;mutate('Saved floor opened. Use Update from board to save changes back to this storey.',()=>{const snapshot=copy(selected.drawing);Object.assign(d,snapshot);if(!snapshot.parametric)delete d.parametric;s.blueprint=null;s.blueprintSourceSize=null;s.blueprintPlacement=null;s.blueprintName='';s.wallCandidates=[];s.cadPending=null;s.cadPreview=null;s.selected=null;clearConnection(s);s.side=s.lastDiagramSide||'components';s.fitPending=true;});});
     $('#sp-building-replace')?.addEventListener('click',()=>{if(!confirm('Replace the selected storey with the current board? Any inter-floor links whose components no longer exist must be removed first.'))return;update('Storey snapshot updated. Recalculate the routes.',b=>{b.floors.find(v=>v.id===selected.id).drawing=M.captureStorey(d);});});
     $('#sp-building-remove')?.addEventListener('click',()=>{if(!confirm('Remove this saved storey and its associated risers, links, trays, fittings, racks and dependent systems? Undo is available.'))return;update('Storey and associated connections removed.',b=>{b.floors=b.floors.filter(v=>v.id!==selected.id);if(b.rfReview?.floor===selected.id)delete b.rfReview;b.risers=b.risers.filter(v=>v.from!==selected.id&&v.to!==selected.id);b.links=b.links.filter(v=>v.from.floor!==selected.id&&v.to.floor!==selected.id);if(b.coordination){b.coordination.solids=b.coordination.solids.filter(o=>o.floor!==selected.id);b.coordination.trays=b.coordination.trays.filter(o=>o.floor!==selected.id).map(o=>({...o,links:o.links.filter(id=>b.links.some(l=>l.id===id))}));if(b.coordination.fittings)b.coordination.fittings=b.coordination.fittings.filter(o=>o.trays.every(id=>b.coordination.trays.some(t=>t.id===id)));if(b.coordination.racks)b.coordination.racks=b.coordination.racks.filter(o=>o.floor!==selected.id);}});});
     $('#sp-building-riser')?.addEventListener('submit',ev=>{ev.preventDefault();const v=new FormData(ev.target);update('Approved riser added.',b=>b.risers.push({id:nextId('riser'),label:String(v.get('label')).trim(),from:v.get('from'),to:v.get('to'),x:+v.get('x'),y:+v.get('y'),approved:v.has('approved')}));});
@@ -717,7 +711,7 @@
   const formSignature=form=>JSON.stringify([...new FormData(form)].map(([k,v])=>[k,typeof v==='string'?v:v.name]));
   function guardAdvanced(s){
     if(!isAdvanced(s))return true;
-    const changed=[...$('#sp-advanced-controls').querySelectorAll('form[data-sp-baseline]')].some(f=>formSignature(f)!==f.dataset.spBaseline);
+    const changed=UX.hasDraft(host,formSignature);
     const pending=$('#sp-building-ifc-apply');
     return !(changed||pending&&!pending.disabled)||confirm('Leave this engineering category? Unapplied form edits or building IFC preview will be discarded.');
   }
@@ -846,7 +840,7 @@
       const intro=[...el.children].find(e=>e.tagName==='P'&&e.classList.contains('note')&&e.textContent.length>150);
       if(intro){const details=document.createElement('details');details.className='sp-eng-assumptions';details.innerHTML='<summary>Assumptions &amp; limitations</summary>';intro.before(details);details.append(intro);}
     }
-    if(isAdvanced(s)){UX.enhanceAdvanced(el,host,formSignature);for(const f of el.querySelectorAll('form'))f.dataset.spBaseline=formSignature(f);}
+    if(isAdvanced(s)){UX.enhanceAdvanced(el,host,formSignature);UX.baseline(host,formSignature);}else if(s.side==='inspector')UX.metricInspector(host,s);
   }
   function renderEditorBody(){
     const s=current,d=s.drawings[s.key],el=isAdvanced(s)?$('#sp-advanced-controls'):$('#sp-edit-controls'),item=getSelection(s,d),node=d.nodes.includes(item);
@@ -931,7 +925,7 @@
       if(item){
         $('#sp-edit-item').addEventListener('submit',ev=>{ev.preventDefault();const data=Object.fromEntries(new FormData(ev.target)),label=data.label.trim();if(node&&!label)return status('Enter a component label.');
           try{let geometry;
-            if(node)geometry={x:+data.x,y:+data.y};else if(measured)geometry=M.measuredRoom(s.plan,{left:+data.left,top:+data.top,width:+data.width,depth:+data.depth});
+            if(node)geometry=UX.nodePosition(data);else if(measured)geometry=M.measuredRoom(s.plan,{left:+data.left,top:+data.top,width:+data.width,depth:+data.depth});
             else if(metricSegment){const nums=[+data.mx1,+data.my1,+data.mx2,+data.my2];if(!nums.every(Number.isFinite)||nums[0]<0||nums[2]<0||nums[1]<0||nums[3]<0||nums[0]>f.width+1e-6||nums[2]>f.width+1e-6||nums[1]>f.depth+1e-6||nums[3]>f.depth+1e-6)throw Error('Coordinates must be within the floor.');geometry={x1:f.x+Math.min(f.width,nums[0])*f.scale,y1:f.y+Math.min(f.depth,nums[1])*f.scale,x2:f.x+Math.min(f.width,nums[2])*f.scale,y2:f.y+Math.min(f.depth,nums[3])*f.scale};}
             else geometry={x1:+data.x1,y1:+data.y1,x2:+data.x2,y2:+data.y2};
             const overrides={};for(const [k,min,max] of [['rfEirp',-10,40],['wallLossDb',0,40],['wallThickness',0,2],['height',.01,20],['mountHeight',0,20],['rfFrequency',2400,7125],['rfBandwidth',20,320],['rfActivity',0,100]])if(data[k]!==undefined&&data[k]!==''){const n=+data[k];if(!Number.isFinite(n)||n<min||n>max)throw Error('Invalid '+k+' value.');if(k==='rfBandwidth'&&![20,40,80,160,320].includes(n))throw Error('Use a supported channel width.');overrides[k]=n;}

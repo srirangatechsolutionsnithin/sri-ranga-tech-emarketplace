@@ -430,3 +430,60 @@ test('floor context shortcuts and grouped engineering tabs select existing contr
   click('#sp-eng-tab-optical');assert.equal($('#sp-eng-tab-optical').hidden,false);assert.equal($('#sp-eng-tab-thermal').hidden,true);assert.equal($('#sp-mobile-eng-task').value,'optical');
  }finally{a.dom.window.close();}
 });
+
+test('floor fit remembers each view, metric positioning is precise, and project format stays compatible',()=>{
+ const a=workspace('growing'),{$,w,click,set,submit}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-editor-toggle');
+  assert.equal($('#sp-fit').getAttribute('aria-label'),'Fit floor plan');
+  const fitted=$('#sp-zoom').textContent;click('#sp-zoom-in');const zoom=$('#sp-zoom').textContent;
+  click('[data-sp-view=physical]');assert.equal($('#sp-zoom').textContent,'100%');click('[data-sp-view=visual]');assert.equal($('#sp-zoom').textContent,zoom);
+  click('#sp-fit');assert.equal($('#sp-zoom').textContent,fitted);
+  click('[data-sp-side=components]');click('[data-sp-add=Router]');
+  assert.ok($('#sp-edit-item [name=floorLeftM]'));
+  const M=w.SriRangaPlanner,plan=M.calculate('growing',M.defaults('growing')),floor=M.floorGeometry(plan);
+  const left=+$('#sp-edit-item [name=floorLeftM]').value,top=+$('#sp-edit-item [name=floorTopM]').value;
+  assert.ok(left>=0&&left<=floor.w/floor.scale&&top>=0&&top<=floor.h/floor.scale);
+  set('#sp-edit-item [name=floorLeftM]','4.1234');set('#sp-edit-item [name=floorTopM]','5.6789');set('#sp-edit-item [name=label]','Measured router');submit('#sp-edit-item');
+  assert.match($('#sp-ux-selected').textContent,/4\.12 m left \/ 5\.68 m top/);
+  click('[aria-label="Focus selected object on floor"]');click('#sp-fit');assert.equal($('#sp-zoom').textContent,fitted);
+  click('#sp-to-export');click('#sp-json');const saved=a.downloads[0],n=saved.drawings.visual.nodes.find(n=>n.label==='Measured router');
+  assert.ok(Math.abs((n.x-floor.x)/floor.scale-4.1234)<1e-7);assert.ok(Math.abs((n.y-floor.y)/floor.scale-5.6789)<1e-7);
+  assert.equal(n.floorLeftM,undefined);assert.equal(n.floorTopM,undefined);
+  assert.doesNotThrow(()=>M.importProject({version:1,mode:saved.plan.mode,requirements:saved.plan.r,diagrams:saved.drawings,notes:''}));
+ }finally{a.dom.window.close();}
+});
+
+test('floor drawing requires a deliberate drag and displays live dimensions without polluting undo',()=>{
+ const a=workspace('growing'),{$,w,click,submit}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-editor-toggle');click('#sp-fit');
+  const M=w.SriRangaPlanner,plan=M.calculate('growing',M.defaults('growing')),drawings=M.diagrams(plan),f=M.floorGeometry(plan);
+  const s={key:'visual',drawings,plan,selected:null};w.SriRangaPlannerUX.fitCamera(s,$('#sp-diagram'));
+  const screen=(x,y)=>[500+(x-s.camera.cx)*s.camera.zoom,300+(y-s.camera.cy)*s.camera.zoom];
+  const pointer=(type,p)=>{const ev=new w.MouseEvent(type,{clientX:p[0],clientY:p[1],bubbles:true,cancelable:true,button:0});Object.defineProperties(ev,{pointerId:{value:1},pointerType:{value:'mouse'}});$('#sp-canvas').dispatchEvent(ev);};
+  click('[data-sp-tool=Wall]');const p=screen(f.x+2*f.scale,f.y+4*f.scale),q=screen(f.x+7*f.scale,f.y+4*f.scale);
+  pointer('pointerdown',p);pointer('pointerup',p);assert.match($('#sp-status').textContent,/Drag to draw/);assert.equal($('#sp-undo').disabled,true);
+  pointer('pointerdown',p);pointer('pointermove',q);assert.equal($('#sp-ux-gesture').hidden,false);assert.match($('#sp-ux-gesture').textContent,/Wall · [\d.]+ m/);
+  pointer('pointerup',q);assert.equal($('#sp-ux-gesture').hidden,true);assert.equal($('#sp-undo').disabled,false);
+  click('#sp-to-export');click('#sp-json');assert.equal(a.downloads[0].drawings.visual.shapes.length,drawings.visual.shapes.length+1);
+ }finally{a.dom.window.close();}
+});
+
+test('engineering draft protection preserves record selection, undo and contextual navigation when cancelled',()=>{
+ const a=workspace('growing'),{$,w,click,set,submit}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-engineering-workspace');click('[data-sp-side=building]');
+  set('#sp-building-floor [name=label]','Ground');submit('#sp-building-floor');
+  set('#sp-building-floor [name=label]','First');set('#sp-building-floor [name=elevation]','3.5');submit('#sp-building-floor');
+  const selected=$('#sp-building-select').value,other=[...$('#sp-building-select').options].find(o=>o.value!==selected).value;
+  set('#sp-building-level [name=label]','Unapplied edit');assert.match($('#sp-ux-draft').textContent,/Unapplied changes/);
+  w.confirm=()=>false;set('#sp-building-select',other);assert.equal($('#sp-building-select').value,selected);assert.equal($('#sp-building-level [name=label]').value,'Unapplied edit');
+  click('#sp-eng-undo');assert.equal($('#sp-building-level [name=label]').value,'Unapplied edit');
+  assert.match($('.sp-ux-next-task').textContent,/rack elevations/);click('.sp-ux-next-task');assert.equal($('[data-sp-side=building]').getAttribute('aria-pressed'),'true');
+  w.confirm=()=>true;set('#sp-building-select',other);assert.equal($('#sp-building-select').value,other);assert.equal($('#sp-ux-draft').hidden,true);
+  click('#sp-building-load');assert.equal($('#sp-designer').hidden,false);assert.equal($('#sp-advanced-workspace').hidden,true);
+  click('#sp-engineering-workspace');click('[data-sp-side=systems]');click('#sp-eng-tab-optical');
+  assert.match($('.sp-ux-next-task').textContent,/Create port profiles/);click('.sp-ux-next-task');assert.equal($('#sp-eng-tab-profiles').getAttribute('aria-selected'),'true');
+ }finally{a.dom.window.close();}
+});
