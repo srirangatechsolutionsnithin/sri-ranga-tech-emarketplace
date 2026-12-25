@@ -652,3 +652,75 @@ test('precision drawing cannot apply unconfirmed point fields; Enter confirms a 
   assert.equal($('#sp-precision').open,false);assert.equal($('#sp-undo').disabled,true);
  }finally{a.dom.window.close();}
 });
+
+test('room presets place directly on the suggested floor and protect occupied spaces',()=>{
+ const a=workspace('growing'),{$,w,click,submit}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-editor-toggle');click('#sp-fit');
+  const M=w.SriRangaPlanner,plan=M.calculate('growing',M.defaults('growing')),original=M.diagrams(plan),UX=w.SriRangaPlannerUX;
+  const state={key:'visual',drawings:original,plan,selected:null};UX.fitCamera(state,$('#sp-diagram'));
+  const screen=sh=>[500+((sh.x1+sh.x2)/2-state.camera.cx)*state.camera.zoom,300+((sh.y1+sh.y2)/2-state.camera.cy)*state.camera.zoom];
+  const tap=sh=>{const [clientX,clientY]=screen(sh);for(const type of ['pointerdown','pointerup']){const ev=new w.MouseEvent(type,{clientX,clientY,bubbles:true,cancelable:true,button:0});Object.defineProperties(ev,{pointerId:{value:1},pointerType:{value:'mouse'}});$('#sp-canvas').dispatchEvent(ev);}};
+  const preset=k=>{click('.sp-ux-build summary');click('[data-sp-room='+k+']');};
+  const exportBoard=()=>{click('#sp-to-export');click('#sp-json');const result=a.downloads.at(-1).drawings;click('#sp-back-design');return result;};
+  const flexible=original.visual.shapes.find(sh=>sh.roomUse==='flex'),target=original.visual.shapes.find(sh=>sh.roomUse==='work');
+  preset('meeting');tap(flexible);assert.match($('#sp-status').textContent,/Room placed/);assert.equal($('#sp-edit-item [name=label]').value,'Meeting room');
+  const after=exportBoard(),custom=after.visual.shapes.find(sh=>sh.type==='Room');
+  assert.equal(custom.roomUse,'meeting');
+  const area=sh=>{const r=M.roomSize(plan,sh);return r.width*r.depth;};
+  assert.ok(Math.abs(after.visual.shapes.filter(sh=>sh.roomUse==='flex').reduce((a,sh)=>a+area(sh),0)+area(custom)-area(flexible))<1e-6);
+  const json=v=>JSON.parse(JSON.stringify(v));
+  assert.deepEqual(after.visual.nodes,json(original.visual.nodes));assert.deepEqual(after.visual.links,json(original.visual.links));
+  assert.deepEqual(after.logical,json(original.logical));assert.deepEqual(after.physical,json(original.physical));
+  assert.deepEqual(after.visual.shapes.filter(sh=>sh.id.startsWith('proposed-')),json(original.visual.shapes.filter(sh=>sh.id.startsWith('proposed-'))));
+  click('#sp-undo');assert.deepEqual(exportBoard(),json(original));click('#sp-redo');assert.deepEqual(exportBoard(),after);
+  preset('office');w.confirm=()=>false;tap(target);assert.match($('#sp-status').textContent,/cancelled/);assert.match($('#sp-ux-selected').textContent,/cancelled/);
+  assert.deepEqual(exportBoard(),after);
+  w.confirm=()=>true;tap(target);const repurposed=exportBoard(),replacement=repurposed.visual.shapes.find(sh=>sh.roomUse==='office'&&sh.type==='Room');
+  assert.ok(replacement);assert.equal(footprintSize(replacement),footprintSize(target));assert.ok(!repurposed.visual.shapes.some(sh=>sh.id===target.id));
+  function footprintSize(sh){const r=M.roomSize(plan,sh);return [r.width.toFixed(6),r.depth.toFixed(6)].join('x');}
+  preset('meeting');tap(custom);assert.match($('#sp-status').textContent,/overlaps Meeting room/);click('#sp-placement-cancel');
+  assert.equal($('[data-sp-tool=Select]').getAttribute('aria-pressed'),'true');
+  assert.doesNotThrow(()=>M.importProject({version:1,mode:plan.mode,requirements:plan.r,diagrams:repurposed,notes:''}));
+ }finally{a.dom.window.close();}
+});
+
+test('blank floor clears only the working visual board, preserves snapshots, and supports undo, new rooms and projects',()=>{
+ const a=workspace('growing'),{$,w,click,set,submit}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-engineering-workspace');
+  click('[data-sp-side=building]');set('#sp-building-floor [name=label]','Existing floor');submit('#sp-building-floor');click('#sp-diagram-workspace');
+  const exportBoard=()=>{click('#sp-to-export');click('#sp-json');const result=a.downloads.at(-1).drawings;click('#sp-back-design');return result;};
+  const before=exportBoard();assert.ok(before.visual.building.floors.length);
+  click('.sp-ux-build summary');w.confirm=()=>false;click('#sp-start-blank');assert.deepEqual(exportBoard(),before);
+  if(!$('.sp-ux-build').open)click('.sp-ux-build summary');w.confirm=()=>true;click('#sp-start-blank');
+  assert.match($('.sp-ux-floor-info').textContent,/0 spaces · blank floor/);assert.equal($('#sp-start-blank').disabled,true);
+  const blank=exportBoard();assert.deepEqual(blank.visual.nodes,[]);assert.deepEqual(blank.visual.links,[]);assert.deepEqual(blank.visual.shapes,[]);
+  assert.equal(blank.visual.scaled,true);assert.deepEqual(blank.visual.building,before.visual.building);
+  assert.deepEqual(blank.logical,before.logical);assert.deepEqual(blank.physical,before.physical);
+  click('#sp-undo');assert.deepEqual(exportBoard(),before);click('#sp-redo');assert.deepEqual(exportBoard(),blank);
+  click('#sp-fit');const M=w.SriRangaPlanner,plan=M.calculate('growing',M.defaults('growing')),state={key:'visual',drawings:blank,plan,selected:null};
+  w.SriRangaPlannerUX.fitCamera(state,$('#sp-diagram'));const f=M.floorGeometry(plan),clientX=500+(f.x+f.scale-state.camera.cx)*state.camera.zoom,clientY=300+(f.y+f.scale-state.camera.cy)*state.camera.zoom;
+  click('.sp-ux-build summary');click('[data-sp-room=meeting]');for(const type of ['pointerdown','pointerup']){const ev=new w.MouseEvent(type,{clientX,clientY,bubbles:true,cancelable:true,button:0});Object.defineProperties(ev,{pointerId:{value:1},pointerType:{value:'mouse'}});$('#sp-canvas').dispatchEvent(ev);}
+  assert.equal($('#sp-edit-item [name=label]').value,'Meeting room');const built=exportBoard();
+  assert.equal(built.visual.shapes.filter(sh=>sh.type==='Room').length,1);assert.deepEqual(built.visual.nodes,[]);
+  assert.doesNotThrow(()=>M.importProject({version:1,mode:plan.mode,requirements:plan.r,diagrams:built,notes:''}));
+ }finally{a.dom.window.close();}
+});
+
+test('engineering task navigator defaults to compact controls and safely switches to grouped tiles',()=>{
+ const a=workspace('growing'),{$,click,set,submit}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-engineering-workspace');
+  const work=$('#sp-advanced-workspace');assert.equal(work.dataset.spNavMode,'compact');assert.equal($('#sp-eng-prerequisite').hidden,false);
+  assert.equal($('[data-sp-side=systems]').disabled,true);
+  click('#sp-eng-storey-shortcut');assert.equal($('#sp-eng-tab-storeys').getAttribute('aria-selected'),'true');
+  set('#sp-building-floor [name=label]','Ground');submit('#sp-building-floor');assert.equal($('#sp-eng-prerequisite').hidden,true);
+  set('#sp-mobile-eng-category','systems');set('#sp-mobile-eng-task','optical');assert.equal($('#sp-eng-tab-optical').getAttribute('aria-selected'),'true');
+  click('#sp-eng-browse-tasks');assert.equal(work.dataset.spNavMode,'tiles');assert.equal($('#sp-eng-browse-tasks').getAttribute('aria-pressed'),'true');
+  set('#sp-mobile-eng-task','profiles');assert.equal($('#sp-eng-tab-profiles').getAttribute('aria-selected'),'true');
+  set('#sp-mobile-eng-task','optical');const groups=[...work.querySelectorAll('.sp-ux-task-group button')],other=groups.find(b=>b.getAttribute('aria-pressed')!=='true'),chosen=groups.find(b=>b.getAttribute('aria-pressed')==='true');
+  other.click();chosen.click();assert.equal($('#sp-mobile-eng-task').value,'optical');
+  click('#sp-eng-browse-tasks');assert.equal(work.dataset.spNavMode,'compact');assert.equal($('#sp-mobile-eng-task').value,'optical');
+ }finally{a.dom.window.close();}
+});

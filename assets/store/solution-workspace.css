@@ -868,3 +868,42 @@
   #v-solutions .sp-ux-build-footer{gap:.25rem}
   #v-solutions .sp-ux-build-footer .sp-ux-clear-suggested{max-width:6.6rem}
 }
+
+/* Construction mode keeps feedback and recovery actions at the board, without
+   shifting its coordinate origin while the pointer is down. */
+#v-solutions .sp-ux-selection-actions[hidden]{display:none!important}
+#v-solutions .sp-ux-selected:has(.sp-ux-placement-actions:not([hidden])){background:var(--glass-inner);border-bottom-color:var(--line-strong)}
+#v-solutions .sp-ux-selected:has(.sp-ux-placement-actions:not([hidden])) .sp-ux-selected-label{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow:hidden;color:var(--accent-ink)}
+#v-solutions .sp-ux-placement-actions .btn{font-size:.77rem}
+#v-solutions .sp-ux-placement-actions [disabled]{opacity:.45}
+
+/* A compact two-level engineering navigator is the default at every width.
+   The original tile controls remain available without cloning live forms. */
+#v-solutions .sp-ux-engineering-navigation{display:grid;gap:.5rem;margin:.55rem 0 .65rem}
+#v-solutions .sp-ux-engineering-switch{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+#v-solutions .sp-ux-engineering-switch strong{font-size:.88rem;color:var(--ink-2)}
+#v-solutions .sp-ux-engineering-switch .btn{min-height:44px;font-size:.8rem;white-space:normal}
+#v-solutions .sp-ux-engineering-prerequisite{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.45rem .65rem;background:var(--glass-inner);border:1px solid var(--line);border-radius:var(--r-sm)}
+#v-solutions .sp-ux-engineering-prerequisite[hidden]{display:none!important}
+#v-solutions .sp-ux-engineering-prerequisite p{margin:0;min-width:0;font-size:.8rem;line-height:1.35}
+#v-solutions .sp-ux-engineering-prerequisite .btn{flex:none;min-height:44px;font-size:.78rem;white-space:normal}
+#v-solutions #sp-advanced-workspace[data-sp-nav-mode=compact] :is(.sp-eng-nav,.sp-ux-task-group,.sp-eng-task-nav){display:none!important}
+#v-solutions #sp-advanced-workspace[data-sp-nav-mode=compact] .sp-eng-mobile-navigation{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:.55rem;margin:.4rem 0 .65rem;padding:.6rem;background:var(--glass-inner);border:1px solid var(--line);border-radius:var(--r-md)}
+#v-solutions #sp-advanced-workspace[data-sp-nav-mode=compact] .sp-eng-mobile-navigation label{display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;justify-items:stretch;width:100%;gap:.25rem;min-width:0;margin:0;font-size:.8rem;font-weight:600;color:var(--ink-2)}
+#v-solutions #sp-advanced-workspace[data-sp-nav-mode=compact] .sp-eng-mobile-navigation select{width:100%;min-width:0;min-height:44px;margin:0;font-weight:400}
+#v-solutions #sp-advanced-workspace[data-sp-nav-mode=compact] #sp-mobile-task-field[hidden]{display:none!important}
+#v-solutions #sp-advanced-workspace[data-sp-nav-mode=tiles] .sp-eng-mobile-navigation{display:none!important}
+#v-solutions #sp-advanced-workspace[data-sp-nav-mode=tiles] :is(.sp-eng-nav,.sp-eng-task-nav:not(:empty),.sp-ux-task-group:not([hidden])){display:grid!important}
+@media(max-width:640px){
+  #v-solutions #sp-advanced-workspace[data-sp-nav-mode=tiles] :is(.sp-eng-nav,.sp-eng-task-nav,.sp-ux-task-group){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:460px){
+  #v-solutions #sp-advanced-workspace[data-sp-nav-mode=compact] .sp-eng-mobile-navigation{grid-template-columns:minmax(0,1fr)}
+  #v-solutions .sp-ux-engineering-prerequisite{align-items:flex-start;flex-wrap:wrap}
+  #v-solutions .sp-ux-engineering-prerequisite .btn{width:100%}
+}
+
+/* Both starting choices use the same compact, equal-width touch targets. */
+#v-solutions .sp-ux-build-footer{grid-template-columns:minmax(0,1fr)}
+#v-solutions .sp-ux-floor-start-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
+#v-solutions .sp-ux-floor-start-actions .btn{width:100%;max-width:none;min-height:44px;padding:.3rem .45rem;font-size:.76rem;line-height:1.15;white-space:normal}

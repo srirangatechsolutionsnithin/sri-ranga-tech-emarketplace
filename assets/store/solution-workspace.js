@@ -15,7 +15,7 @@
 
   const makeState=(mode,extra={})=>({mode,values:M.defaults(mode),plan:null,drawings:null,notes:'',key:'logical',selected:null,blueprint:null,blueprintName:'',blueprintPlacement:null,wallCandidates:[],cadPending:null,cadPreview:null,dirty:false,edited:false,step:0,unlocked:0,group:'site',editorOpen:false,tool:'Select',side:'components',camera:{zoom:1,cx:500,cy:300},palettePage:0,paletteKind:'built-in',snapEnabled:true,ortho:false,azimuth:45,engineeringTasks:{},history:{},...extra});
   const state=mode=>{if(!projects.has(mode))projects.set(mode,makeState(mode));return projects.get(mode);};
-  const status=message=>{const el=$('#sp-status');if(el)el.textContent=message;const advanced=$('#sp-eng-status');if(advanced)advanced.textContent=message;if(typeof toast==='function')toast(message);};
+  const status=message=>{UX.roomFeedback(host,current,message);const el=$('#sp-status');if(el)el.textContent=message;const advanced=$('#sp-eng-status');if(advanced)advanced.textContent=message;if(typeof toast==='function')toast(message);};
   const input=(f,v)=>{const [key,label,min,max,step]=f; if(key==='ha')return '<label><span>Firewall availability</span><select name="ha"><option value="0"'+(!Number(v)?' selected':'')+'>Single appliance</option><option value="1"'+(Number(v)?' selected':'')+'>High availability pair</option></select></label>';return '<label><span>'+esc(label)+'</span><input required name="'+key+'" type="number" min="'+min+'" max="'+max+'" step="'+step+'" value="'+esc(v)+'"></label>';};
   const groupKeys=s=>['site',...M.groupMap[s.mode]];
   function requirementForm(s){
@@ -153,7 +153,7 @@
     $('#sp-reference-forms').append($('#sp-blueprint'),$('#sp-cad'));
     $('#sp-review-controls').innerHTML='<div id="sp-review-single"></div><div id="sp-review-building"></div>';$('#sp-review-single').append($('#sp-3d'));$('#sp-review-building').append(buildingReview);
     $('#sp-blueprint').open=$('#sp-cad').open=$('#sp-3d').open=true;
-    UX.setupDesign(host,s,{commit:fn=>mutate('Measured drawing updated.',fn),id:()=>freshId(s.drawings.visual),refresh:paintView,clear:()=>mutate('Suggested floor cleared. Build rooms visually or undo.',()=>UX.clearSuggested(s)),focusSelection:()=>{UX.fitCamera(s,$('#sp-diagram'),true);drawViewport(s);},emphasis:value=>{s.floorEmphasis=value;paintCanvas();},expand:value=>{s.floorExpanded=value;UX.syncDesign(host,s);UX.fitCamera(s,$('#sp-diagram'));drawViewport(s);}});
+    UX.setupDesign(host,s,{commit:(fn,message='Measured drawing updated.')=>mutate(message,fn),id:()=>freshId(s.drawings.visual),refresh:paintView,clear:()=>mutate('Suggested floor cleared. Build rooms visually or undo.',()=>UX.clearSuggested(s)),focusSelection:()=>{UX.fitCamera(s,$('#sp-diagram'),true);drawViewport(s);},emphasis:value=>{s.floorEmphasis=value;paintCanvas();},expand:value=>{s.floorExpanded=value;UX.syncDesign(host,s);UX.fitCamera(s,$('#sp-diagram'));drawViewport(s);}});
     $('#sp-diagram-workspace').addEventListener('click',()=>{if(!guardAdvanced(s))return;s.side=s.lastDiagramSide||'components';s.tool='Select';clearConnection(s);paintView();$('#sp-diagram-workspace').focus({preventScroll:true});});
     $('#sp-engineering-workspace').addEventListener('click',()=>{if(!isAdvanced(s)){s.lastDiagramSide=s.side;s.side=s.lastEngineeringSide||'floor';s.editorOpen=true;s.tool='Select';clearConnection(s);drag=null;paintView();}$('#sp-engineering-workspace').focus({preventScroll:true});});
     $('#sp-mobile-eng-category').addEventListener('change',ev=>{const value=ev.target.value;host.querySelector('[data-sp-side="'+value+'"]')?.click();ev.target.value=s.side;});
@@ -285,7 +285,7 @@
     };
     canvas.addEventListener('wheel',ev=>{if(!s.editorOpen)return;ev.preventDefault();const delta=ev.deltaY*(ev.deltaMode===1?16:ev.deltaMode===2?500:1);zoomAt(s,Math.exp(-delta*.0025),ev.clientX,ev.clientY);},{passive:false});
     board.addEventListener('keydown',ev=>{if(!s.editorOpen)return;
-      if(ev.key==='Escape'){ev.preventDefault();cancel();paintView();status('Connection or drawing cancelled.');return;}
+      if(ev.key==='Escape'){ev.preventDefault();cancel();if(s.roomPreset){s.roomPreset=null;s.tool='Select';}paintView();status('Connection or drawing cancelled.');return;}
       if(ev.code==='Space'){ev.preventDefault();space=true;canvas.dataset.gesture='pan';return;}
       if(['+','=','-','0'].includes(ev.key)){ev.preventDefault();if(ev.key==='0'){$('#sp-fit').click();}else zoomAt(s,ev.key==='-'?1/1.25:1.25);}else if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(ev.key)){ev.preventDefault();s.camera.cx+=ev.key==='ArrowLeft'?-40:ev.key==='ArrowRight'?40:0;s.camera.cy+=ev.key==='ArrowUp'?-40:ev.key==='ArrowDown'?40:0;boundedCamera(s);drawViewport(s);}
     });
@@ -301,8 +301,8 @@
       if(pointers.size>1){cancel();pinch=pair();paintCanvas();return;}
       const d=s.drawings[s.key],p=coords(ev);
       if(s.tool==='Pan'||ev.button===1||space){pan(ev);return;}
-      const handle=shapeHandleAt(s,ev.clientX,ev.clientY,ev.pointerType==='touch');if(handle){drag={id:ev.pointerId,resize:handle,item:handle.sh,origin:copy(handle.sh),point:p,before:copy(d)};canvas.dataset.gesture='move';return;}
-      const anchor=hitPort(s,ev.clientX,ev.clientY,ev.pointerType==='touch',true);
+      const handle=!s.roomPreset&&shapeHandleAt(s,ev.clientX,ev.clientY,ev.pointerType==='touch');if(handle){drag={id:ev.pointerId,resize:handle,item:handle.sh,origin:copy(handle.sh),point:p,before:copy(d)};canvas.dataset.gesture='move';return;}
+      const anchor=!s.roomPreset&&hitPort(s,ev.clientX,ev.clientY,ev.pointerType==='touch',true);
       if(anchor){startLink(ev,anchor,p);return;}
       const node=inside(p)&&[...d.nodes].reverse().find(n=>{const b=E.nodeBounds(s.key,n);return Math.abs(n.x-p.x)<=b.w/2&&Math.abs(n.y-p.y)<=b.h/2;});
       if(s.tool==='Connect'){
@@ -313,14 +313,12 @@
       if(s.tool==='Select'){
         if(s.portDraft){clearConnection(s);drawViewport(s);}
         const shape=!node&&inside(p)&&UX.hitShape(d.shapes||[],p,transform(s).scale),item=node||shape;
-        // Empty space (including outside the diagram and room interiors) pans
-        // the camera immediately; the user need not switch tools.
         if(!item){pan(ev);return;}
         const before=copy(d);s.selected=item.id;s.side='inspector';paintView();
         drag={id:ev.pointerId,item,shape:!!shape,origin:copy(item),point:p,before};canvas.dataset.gesture='move';
       }else{
-        if(!inside(p)||!UX.constructionPoint(s,p))return;
-        if((d.shapes||[]).length>=drawingLimit(s))return status('Drawing limit: '+drawingLimit(s)+' per view.');
+        if(!inside(p)||!UX.constructionPoint(s,p))return s.roomPreset&&status('Choose a point inside the floor outline.');
+        if(!s.roomPreset&&(d.shapes||[]).length>=drawingLimit(s))return status('Drawing limit: '+drawingLimit(s)+' per view.');
         if(['Room','Dimension','Passage','Obstacle','Furniture'].includes(s.tool)&&(!d.scaled||s.key!=='visual'))return status('Enable the scaled floor layout in the Floor panel first.');
         const start=s.key==='visual'&&d.scaled&&s.tool!=='Text'?snapFloor(s,p,{type:s.tool}):p,preview=newMark(s.tool,start.x,start.y,start.x,start.y);drag={id:ev.pointerId,preview,point:start,before:copy(d)};
       }
@@ -332,7 +330,7 @@
       if(!s.editorOpen)return;
       if(!drag||drag.link){
         UX.floorHover(host,s,!drag&&!s.portDraft&&ev.pointerType==='mouse'?coords(ev):null);
-        const anchor=hitPort(s,ev.clientX,ev.clientY,ev.pointerType==='touch'),old=s.hoverPort;
+        const anchor=!s.roomPreset&&hitPort(s,ev.clientX,ev.clientY,ev.pointerType==='touch'),old=s.hoverPort;
         s.hoverPort=anchor;canvas.dataset.gesture=anchor||s.portDraft?'link':'';
         if(s.portDraft){s.portDraft.point=coords(ev);drawViewport(s);}else if(old?.node!==anchor?.node||old?.port!==anchor?.port)drawViewport(s);
         return;
@@ -357,7 +355,7 @@
         else if(draft){draft.point=coords(ev);drawViewport(s);}return;}
       const d=s.drawings[s.key];
       if(action.preview){
-        const sh=action.preview,tap=Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)*transform(s).scale<4;let walls=[];try{walls=UX.prepareRoom(s,sh,tap,()=>freshId(d));}catch(err){paintCanvas();return status(err.message);}if(!s.roomPreset&&s.key==='visual'&&d.scaled&&sh.type!=='Text'&&tap){paintCanvas();return status('Drag to draw the selected tool, or use the exact dimensions form.');}
+        const sh=action.preview,tap=Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)*transform(s).scale<4;let walls=[];try{walls=UX.prepareRoom(s,sh,tap,()=>freshId(d),coords(ev));}catch(err){paintCanvas();return status(err.message);}if(!s.roomPreset&&s.key==='visual'&&d.scaled&&sh.type!=='Text'&&tap){paintCanvas();return status('Drag to draw the selected tool, or use the exact dimensions form.');}
         if(sh.type==='Passage'){
           const snap=(p,w)=>{const dx=w.x2-w.x1,dy=w.y2-w.y1,t=Math.max(0,Math.min(1,((p.x-w.x1)*dx+(p.y-w.y1)*dy)/(dx*dx+dy*dy||1)));return {x:w.x1+t*dx,y:w.y1+t*dy};};
           const p={x:sh.x1,y:sh.y1},q={x:sh.x2,y:sh.y2},matches=(d.shapes||[]).filter(w=>w.type==='Wall'&&!w.proposed).map(w=>{const a=snap(p,w),b=snap(q,w);return {a,b,da:Math.hypot(p.x-a.x,p.y-a.y),db:Math.hypot(q.x-b.x,q.y-b.y)};}).filter(m=>m.da<=12&&m.db<=12&&Math.hypot(m.a.x-m.b.x,m.a.y-m.b.y)>=.01*M.floorGeometry(s.plan).scale).sort((a,b)=>a.da+a.db-b.da-b.db);
@@ -375,7 +373,7 @@
         catch(err){s.drawings[s.key]=action.before;paintView();return status(err.message);}
       }
       if(s.key==='visual'){try{M.reconcileBim(s.plan,d);}catch(err){s.drawings[s.key]=action.before;paintView();return status(err.message);}}
-      if(JSON.stringify(action.before)!==JSON.stringify(d))remember(s,action.before);paintView();
+      if(JSON.stringify(action.before)!==JSON.stringify(d))remember(s,action.before);paintView();if(action.preview?.type==='Room')status('Room placed. Choose Build floor to add another.');
     });
     canvas.addEventListener('pointerleave',()=>{if(!drag){s.hoverPort=null;canvas.dataset.gesture='';drawViewport(s);}});
     for(const event of ['pointercancel','lostpointercapture'])canvas.addEventListener(event,ev=>{pointers.delete(ev.pointerId);if(pointers.size<2)pinch=null;if(drag?.id!==ev.pointerId)return;cancel();paintView();});
