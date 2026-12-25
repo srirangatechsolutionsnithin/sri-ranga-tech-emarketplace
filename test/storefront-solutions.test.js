@@ -839,3 +839,26 @@ test('architectural floor presentation preserves model geometry, routes, RF and 
   assert.doesNotThrow(()=>P.importProject({version:1,mode:p.mode,requirements:p.r,diagrams:d,notes:''}));
  }
 });
+
+test('measured irregular outlines validate, survive project/storey round trips and constrain floor RF and cable paths',()=>{
+ const p=M.calculate('growing',M.defaults('growing')),d=M.diagrams(p),f=M.floorGeometry(p),floor=d.visual;
+ const outline=[{x:0,y:0},{x:20,y:0},{x:20,y:8},{x:8,y:8},{x:8,y:20},{x:0,y:20}];
+ assert.equal(M.floorOutline(outline,p).area,256);assert.equal(M.floorOutline(outline,p).perimeter,80);
+ assert.equal(M.outlineContains(outline,{x:12,y:12}),false);
+ assert.throws(()=>M.floorOutline([{x:0,y:0},{x:10,y:10},{x:10,y:0},{x:0,y:10}],p),/cross/);
+ assert.throws(()=>M.floorOutline([{x:0,y:0},{x:10,y:0},{x:5,y:0},{x:1,y:10}],p),/double back/);
+ assert.throws(()=>M.floorOutline([{x:0,y:0},{x:21,y:0},{x:1,y:10}],p),/envelope/);
+ const n=(id,type,x,y)=>({id,type,label:id,x:f.x+x*f.scale,y:f.y+y*f.scale});
+ floor.shapes=[];floor.nodes=[n('ap1','Access point',17,5),n('server','Server',5,17),n('ap2','Access point',15,15)];
+ floor.links=[{from:'ap1',to:'server',label:'',style:'Cable'},{from:'ap1',to:'ap2',label:'',style:'Cable'}];
+ floor.engineering=M.engineeringSettings({routing:true,heatmap:true});const rectangular=M.engineeringAnalysis(p,floor);assert.equal(rectangular.rf.aps,2);assert.equal(rectangular.routes[0].bends,0);
+ floor.outline=outline;const a=M.engineeringAnalysis(p,floor);assert.equal(a.rf.aps,1);assert.ok(a.rf.cells.every(c=>M.outlineContains(outline,{x:(c.x+c.w/2-f.x)/f.scale,y:(c.y+c.h/2-f.y)/f.scale})));
+ assert.equal(a.routes[1].status,'Outside floor');assert.ok(a.routes[0].path&&a.routes[0].bends>0);
+ for(let i=1;i<a.routes[0].path.length;i++){const u=a.routes[0].path[i-1],v=a.routes[0].path[i];for(let j=0;j<=20;j++)assert.ok(M.outlineContains(outline,{x:(u.x+(v.x-u.x)*j/20-f.x)/f.scale,y:(u.y+(v.y-u.y)*j/20-f.y)/f.scale}));}
+ assert.deepEqual(JSON.parse(JSON.stringify(M.captureStorey(floor).outline)),outline);
+ assert.deepEqual(JSON.parse(JSON.stringify(M.importProject({version:1,mode:p.mode,requirements:p.r,diagrams:d}).drawings.visual.outline)),outline);
+ const invalid={...d,logical:{...d.logical,outline}};assert.throws(()=>M.validateDiagrams(invalid),/Outline requires/);
+ ctx.TextEncoder=TextEncoder;ctx.atob=atob;vm.runInContext(read('assets/store/solution-export.js'),ctx);const E=ctx.SriRangaPlanExport;
+ assert.ok(E.report(p,d,'').rows.some(([title,rows])=>title==='Measured outline'&&rows.some(row=>row[1].includes('256.00 m²'))));
+ assert.match(E.dxf(p,floor),/DRAFT_FLOOR/);
+});

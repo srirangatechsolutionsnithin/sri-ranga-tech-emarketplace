@@ -570,3 +570,44 @@ test('clearing suggested geometry preserves confirmed and imported drawings, hos
   assert.strictEqual(d.nodes,nodes);assert.strictEqual(d.links,links);assert.strictEqual(d.building,building);assert.strictEqual(d.engineering,engineering);assert.equal(s.selected,wall.id);
  }finally{a.dom.window.close();}
 });
+
+test('precision drawing creates a concave footprint, measured perimeter, wall and hosted door atomically with existing history and exports',()=>{
+ const a=workspace('growing'),{$,w,click,set,submit}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-editor-toggle');
+  const open=()=>{click('.sp-ux-build summary');click('#sp-open-precision');assert.equal($('#sp-precision').open,true);};
+  const point=(x,y)=>{set('#sp-precision-x',String(x));set('#sp-precision-y',String(y));click('#sp-precision-point');};
+  open();point(1,1);point(12,1);point(12,7);point(7,7);point(7,13);point(1,13);
+  assert.match($('#sp-precision-measure').textContent,/102.00 m²/);
+  // Draft changes remain outside the actual drawing/history until applying.
+  assert.equal($('#sp-undo').disabled,true);click('#sp-precision-clear');click('#sp-precision-perimeter');click('#sp-precision-apply');
+  assert.equal($('#sp-precision').open,false);assert.match($('.sp-ux-floor-info').textContent,/102.00 m² outline/);
+  click('#sp-undo');assert.doesNotMatch($('.sp-ux-floor-info').textContent,/outline/);click('#sp-redo');
+  open();click('[data-sp-precision=wall]');point(2,2);set('#sp-precision-length','4.125');set('#sp-precision-angle','30');click('#sp-precision-vector');
+  set('#sp-precision-wall-label','Measured partition');set('#sp-precision-thickness','0.15');set('#sp-precision-wall-height','2.8');click('#sp-precision-apply');
+  assert.equal($('#sp-precision').open,false);assert.equal($('#sp-edit-item [name=label]').value,'Measured partition');
+  const wall=$('#sp-object').value;open();click('[data-sp-precision=door]');set('#sp-precision-host',wall);
+  set('#sp-precision-offset','3.8');set('#sp-precision-door-width','0.925');click('#sp-precision-apply');assert.match($('#sp-precision-status').textContent,/fit within/);assert.equal($('#sp-precision').open,true);
+  set('#sp-precision-offset','1.125');set('#sp-precision-door-height','2.05');set('#sp-precision-door-label','Precise door');click('#sp-precision-apply');
+  assert.equal($('#sp-precision').open,false);assert.equal($('#sp-edit-item [name=label]').value,'Precise door');
+  click('#sp-undo');click('#sp-redo');click('#sp-to-export');click('#sp-json');
+  const {plan,drawings}=a.downloads[0],M=w.SriRangaPlanner,d=drawings.visual,sh=d.shapes.find(v=>v.id===wall),door=d.shapes.find(v=>v.label==='Precise door');
+  assert.equal(d.outline.length,6);assert.equal(M.floorOutline(d.outline,plan).area,102);assert.equal(d.shapes.filter(sh=>sh.type==='Wall').length,7);
+  assert.ok(Math.abs(Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)/M.floorGeometry(plan).scale-4.125)<1e-6);
+  assert.equal(door.bim.width,.925);assert.equal(door.bim.offset,1.125);assert.equal(door.bim.host,wall);
+  assert.doesNotThrow(()=>M.importProject({version:1,mode:plan.mode,requirements:plan.r,diagrams:drawings,notes:''}));
+  assert.deepEqual(JSON.parse(JSON.stringify(M.calculate(plan.mode,plan.r).bom)),JSON.parse(JSON.stringify(plan.bom)));
+ }finally{a.dom.window.close();}
+});
+
+test('precision invalid crossings and cancelled drafts preserve the previous outline and history',()=>{
+ const a=workspace('growing'),{$,click,set,submit}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-editor-toggle');
+  click('.sp-ux-build summary');click('#sp-open-precision');
+  for(const [x,y] of [[1,1],[9,9],[9,1],[1,9]]){set('#sp-precision-x',String(x));set('#sp-precision-y',String(y));click('#sp-precision-point');}
+  click('#sp-precision-apply');assert.match($('#sp-precision-status').textContent,/cross|area/);assert.equal($('#sp-precision').open,true);
+  click('#sp-precision-cancel');assert.equal($('#sp-precision').open,false);assert.equal($('#sp-undo').disabled,true);
+  click('#sp-to-export');click('#sp-json');assert.equal(a.downloads[0].drawings.visual.outline,undefined);
+ }finally{a.dom.window.close();}
+});
