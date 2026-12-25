@@ -889,7 +889,7 @@
 #v-solutions .sp-ux-engineering-prerequisite .btn{flex:none;min-height:44px;font-size:.78rem;white-space:normal}
 #v-solutions #sp-advanced-workspace[data-sp-nav-mode=compact] :is(.sp-eng-nav,.sp-ux-task-group,.sp-eng-task-nav){display:none!important}
 #v-solutions #sp-advanced-workspace[data-sp-nav-mode=compact] .sp-eng-mobile-navigation{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:.55rem;margin:.4rem 0 .65rem;padding:.6rem;background:var(--glass-inner);border:1px solid var(--line);border-radius:var(--r-md)}
-#v-solutions #sp-advanced-workspace[data-sp-nav-mode=compact] .sp-eng-mobile-navigation label{display:grid;gap:.25rem;min-width:0;margin:0;font-size:.8rem;font-weight:600;color:var(--ink-2)}
+#v-solutions #sp-advanced-workspace[data-sp-nav-mode=compact] .sp-eng-mobile-navigation label{display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;justify-items:stretch;width:100%;gap:.25rem;min-width:0;margin:0;font-size:.8rem;font-weight:600;color:var(--ink-2)}
 #v-solutions #sp-advanced-workspace[data-sp-nav-mode=compact] .sp-eng-mobile-navigation select{width:100%;min-width:0;min-height:44px;margin:0;font-weight:400}
 #v-solutions #sp-advanced-workspace[data-sp-nav-mode=compact] #sp-mobile-task-field[hidden]{display:none!important}
 #v-solutions #sp-advanced-workspace[data-sp-nav-mode=tiles] .sp-eng-mobile-navigation{display:none!important}
