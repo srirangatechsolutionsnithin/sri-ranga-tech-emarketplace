@@ -421,7 +421,7 @@ test('floor context shortcuts and grouped engineering tabs select existing contr
  try{
   submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-editor-toggle');
   assert.equal($('#sp-floor-context').hidden,false);assert.match($('.sp-ux-floor-info').textContent,/[1-9]\d* spaces · proposed layout/);
-  assert.equal($('.sp-ux-more-tools').open,false);click('[data-sp-tool=Dimension]');assert.equal($('.sp-ux-more-tools').open,true);
+  assert.equal($('.sp-ux-more-tools').open,false);click('.sp-ux-more-tools summary');assert.equal($('.sp-ux-more-tools').open,true);click('[data-sp-tool=Dimension]');assert.equal($('.sp-ux-more-tools').open,false);assert.equal($('[data-sp-tool=Dimension]').getAttribute('aria-pressed'),'true');
   set('#sp-floor-actions','reference/cad');assert.equal($('#sp-eng-tab-cad').getAttribute('aria-selected'),'true');
   click('[data-sp-side=building]');set('#sp-building-floor [name=label]','Ground');submit('#sp-building-floor');
   click('[data-sp-side=systems]');assert.equal(doc.querySelectorAll('.sp-ux-task-group button').length,4);
@@ -504,5 +504,69 @@ test('floor emphasis, expanding the canvas and tapping a room preserve unchanged
   click('#sp-to-export');click('#sp-json');const saved=a.downloads[0];
   assert.equal(JSON.stringify(saved.drawings.visual),JSON.stringify(d.visual));assert.equal(saved.drawings.visual.floorEmphasis,undefined);
   assert.doesNotThrow(()=>M.importProject({version:1,mode:saved.plan.mode,requirements:saved.plan.r,diagrams:saved.drawings,notes:''}));
+ }finally{a.dom.window.close();}
+});
+
+test('visual footprint sketch previews independently, applies original dimensions together, stays in the sizing model',()=>{
+ const a=workspace('growing'),{$,w,click,submit}=a;
+ try{
+  const canvas=$('#sp-footprint-canvas'),width=$('[name=width]'),area=$('[name=area]'),before=[width.value,area.value];
+  $('.sp-ux-footprint').open=true;canvas.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
+  assert.deepEqual([width.value,area.value],before);assert.equal($('#sp-footprint-apply').disabled,false);
+  click('#sp-footprint-apply');assert.equal(+width.value,+before[0]+1);assert.equal(+area.value,Math.round((+before[0]+1)*+before[1]/+before[0]));
+  assert.equal($('#sp-footprint-apply').disabled,true);submit('#sp-form');assert.equal($('#sp-tab-1').getAttribute('aria-selected'),'true');
+ }finally{a.dom.window.close();}
+});
+
+test('visual room presets clear only generated geometry; place measured rooms and draft shared walls with undo, redo and valid exports',()=>{
+ const a=workspace('growing'),{$,w,click,submit}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-editor-toggle');click('#sp-fit');
+  const M=w.SriRangaPlanner,plan=M.calculate('growing',M.defaults('growing')),drawings=M.diagrams(plan),f=M.floorGeometry(plan);
+  const state={key:'visual',drawings,plan,selected:null};w.SriRangaPlannerUX.fitCamera(state,$('#sp-diagram'));
+  const screen=(x,y)=>[500+(f.x+x*f.scale-state.camera.cx)*state.camera.zoom,300+(f.y+y*f.scale-state.camera.cy)*state.camera.zoom];
+  const pointer=(type,p)=>{const ev=new w.MouseEvent(type,{clientX:p[0],clientY:p[1],bubbles:true,cancelable:true,button:0});Object.defineProperties(ev,{pointerId:{value:1},pointerType:{value:'mouse'}});$('#sp-canvas').dispatchEvent(ev);};
+  const tap=(x,y)=>{const p=screen(x,y);pointer('pointerdown',p);pointer('pointerup',p);};
+  const drag=(x,y,X,Y)=>{pointer('pointerdown',screen(x,y));pointer('pointermove',screen(X,Y));pointer('pointerup',screen(X,Y));};
+  const preset=k=>{click('.sp-ux-build summary');click('[data-sp-room='+k+']');};
+  click('.sp-ux-build summary');click('#sp-clear-suggested');assert.equal($('.sp-ux-build').open,false);assert.match($('.sp-ux-floor-info').textContent,/0 spaces · custom layout/);
+  click('#sp-undo');assert.match($('.sp-ux-floor-info').textContent,/proposed layout/);click('#sp-redo');
+  click('#sp-build-walls');preset('meeting');assert.match($('#sp-tool-hint').textContent,/4 × 5 m/);tap(1,1);assert.equal($('#sp-edit-item [name=label]').value,'Meeting room');
+  preset('office');drag(5,1,8,6);assert.equal($('#sp-edit-item [name=label]').value,'Private office');
+  preset('storage');tap(2,2);assert.match($('#sp-status').textContent,/overlaps Meeting room/);assert.equal($('[data-sp-tool=Room]').getAttribute('aria-pressed'),'true');
+  click('[data-sp-tool=Select]');click('#sp-undo');click('#sp-redo');click('#sp-to-export');click('#sp-json');
+  const saved=a.downloads[0],d=saved.drawings.visual,rooms=d.shapes.filter(sh=>sh.type==='Room'),walls=d.shapes.filter(sh=>sh.type==='Wall');
+  assert.equal(rooms.length,2);assert.equal(walls.length,7);assert.ok(walls.every(sh=>sh.proposed&&sh.wallThickness===.12));
+  assert.equal(rooms[0].roomUse,'meeting');assert.equal(rooms[1].roomUse,'office');
+  const size=M.roomSize(plan,rooms[0]),size2=M.roomSize(plan,rooms[1]);assert.ok(Math.abs(size.width-4)<1e-6&&Math.abs(size.depth-5)<1e-6);assert.ok(Math.abs(size2.width-3)<1e-6&&Math.abs(size2.depth-5)<1e-6);
+  assert.deepEqual(JSON.parse(JSON.stringify(d.nodes)),JSON.parse(JSON.stringify(drawings.visual.nodes)));
+  assert.deepEqual(JSON.parse(JSON.stringify(d.links)),JSON.parse(JSON.stringify(drawings.visual.links)));
+  assert.deepEqual(saved.drawings.logical,JSON.parse(JSON.stringify(drawings.logical)));assert.deepEqual(saved.drawings.physical,JSON.parse(JSON.stringify(drawings.physical)));
+  assert.doesNotThrow(()=>M.importProject({version:1,mode:plan.mode,requirements:plan.r,diagrams:saved.drawings,notes:''}));
+ }finally{a.dom.window.close();}
+});
+
+test('floating tools remain closed after selection, dismiss on Escape and hover-away, and never lose tool selection',async()=>{
+ const a=workspace('growing'),{$,w,click,submit}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-editor-toggle');
+  const menu=$('.sp-ux-more-tools'),summary=menu.querySelector('summary'),pointer=type=>{const e=new w.MouseEvent(type,{bubbles:false});Object.defineProperty(e,'pointerType',{value:'mouse'});summary.dispatchEvent(e);};
+  pointer('pointerenter');assert.equal(menu.open,true);pointer('pointerleave');await new Promise(r=>setTimeout(r,280));assert.equal(menu.open,false);
+  click('.sp-ux-more-tools summary');assert.equal(menu.open,true);click('[data-sp-tool=Dimension]');assert.equal(menu.open,false);assert.equal($('[data-sp-tool=Dimension]').getAttribute('aria-pressed'),'true');
+  click('.sp-ux-more-tools summary');summary.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));assert.equal(menu.open,false);assert.equal(a.doc.activeElement,summary);
+  click('.sp-ux-build summary');assert.equal($('.sp-ux-build').open,true);click('.sp-ux-more-tools summary');assert.equal($('.sp-ux-build').open,false);
+ }finally{a.dom.window.close();}
+});
+
+test('clearing suggested geometry preserves confirmed and imported drawings, hosted walls and saved engineering state',()=>{
+ const a=workspace('growing'),{w}=a;
+ try{
+  const M=w.SriRangaPlanner,p=M.calculate('growing',M.defaults('growing')),d=M.diagrams(p).visual;
+  const wall=d.shapes.find(sh=>sh.type==='Wall'),confirmed=d.shapes.find(sh=>sh.type==='Rectangle');confirmed.proposed=false;
+  const imported={id:'ifc-123',type:'Room',proposed:true,label:'Imported room'},custom={id:'custom123',type:'Wall',proposed:true},opening={id:'custom124',type:'Door',bim:{host:wall.id}},building={floors:[{id:'f1'}]},engineering={routing:true};
+  d.shapes.push(imported,custom,opening);d.building=building;d.engineering=engineering;const nodes=d.nodes,links=d.links,s={drawings:{visual:d},selected:wall.id};
+  w.SriRangaPlannerUX.clearSuggested(s);
+  assert.deepEqual(Array.from(d.shapes,sh=>sh.id).sort(),[wall.id,confirmed.id,imported.id,custom.id,opening.id].sort());
+  assert.strictEqual(d.nodes,nodes);assert.strictEqual(d.links,links);assert.strictEqual(d.building,building);assert.strictEqual(d.engineering,engineering);assert.equal(s.selected,wall.id);
  }finally{a.dom.window.close();}
 });
