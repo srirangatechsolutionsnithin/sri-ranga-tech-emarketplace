@@ -99,6 +99,37 @@
     const key=/wired seats/i.test(message)?'wired':/floor depth/i.test(message)?'width':/vpn users/i.test(message)?'vpn':/at least one camera/i.test(message)?'cameras':/peak wi-fi device count/i.test(message)?'devices':null;
     const field=key&&one(host,'#sp-form [name="'+key+'"]');if(field){const cat=field.closest('[data-sp-section]').dataset.spSection;one(host,'[data-sp-category="'+cat+'"]').click();reveal(field);field.focus({preventScroll:true});}return !!field;
   }
+  // Navigate using existing guarded category/task transitions. If a category
+  // change was refused because of a draft, never activate a same-ID task in the
+  // previous category.
+  function openTask(host,category,task){
+    const target=one(host,'#sp-advanced-workspace [data-sp-side="'+category+'"]');if(!target||target.disabled)return;
+    target.click();if(target.getAttribute('aria-pressed')!=='true')return;
+    const tab=one(host,'#sp-eng-tab-'+task);tab?.click();one(host,'#sp-advanced-workspace').scrollIntoView?.({block:'start',behavior:'instant'});
+  }
+  function nextTask(s,id){
+    const d=s.drawings.visual,b=d.building,sys=b?.systems,np=sys?.networkPlan,c=b?.coordination,hasStoreys=!!b?.floors?.length,p=s.side;
+    const action=(category,task,label)=>({category,task,label});
+    if(p==='floor'){if(!d.scaled)return null;return id==='rooms'?action('reference','image','Align a blueprint'):id==='programme'?action('floor','rooms','Check room dimensions'):action('bim','objects','Review BIM properties');}
+    if(p==='reference')return id==='cad'?action('floor','rooms','Review floor dimensions'):id==='image'?action('reference','features','Review detected features'):action('reference','image','Check image alignment');
+    if(p==='engineering'){if(id==='routing'||id==='height'||id==='wireless'||id==='interference')return action('engineering','results','Review applied results');if(id==='results'&&!hasStoreys)return action('building','storeys','Save a building storey');return null;}
+    if(p==='building'){
+      if(!hasStoreys&&id!=='storeys')return action('building','storeys','Save a building storey');
+      if(id==='storeys')return hasStoreys?action('coordination','racks','Review rack elevations'):null;
+      if(id==='risers')return action('building','links','Review inter-floor links');if(id==='links')return action('coordination','network','Review tray routes');return null;
+    }
+    if(p==='coordination'){if(!hasStoreys)return action('building','storeys','Save a building storey');if(id==='racks')return action('systems','library','Select equipment');if(id==='network'&&!c?.trays?.length)return action('coordination','trays','Define tray sections');if(id==='pulling')return action('coordination','specs','Review cable specifications');return null;}
+    if(p==='systems'){
+      if(['library','placement','rackfaces','feeds','thermal'].includes(id)&&!c?.racks?.length)return action('coordination','racks','Define rack elevations');
+      if(['ports','allocate','uplinks','aggregation','optical','resilience','bindings','spanning','routing','routepolicy','poe'].includes(id)&&!sys?.profiles?.length)return action('systems','profiles','Create port profiles');
+      if(['uplinks','aggregation','optical','resilience','spanning'].includes(id)&&!sys?.connections?.length)return action('systems','ports','Connect device ports');
+      if(['bindings','routing','routepolicy'].includes(id)&&!np?.vlans?.length)return action('systems','vlans','Define VLANs and subnets');
+      if(['routing','routepolicy'].includes(id)&&!np?.bindings?.length)return action('systems','bindings','Assign VLANs to ports');
+      const map={library:['profiles','Review device port profiles'],profiles:['ports','Connect device ports'],ports:['allocate','Review available ports'],allocate:['uplinks','Review uplink capacity'],uplinks:['aggregation','Review link aggregation'],vlans:['bindings','Assign VLANs to ports'],bindings:['routing','Review L3 gateways'],routing:['routepolicy','Review transit and policy'],feeds:['redundancy','Review redundant feeds'],redundancy:['ups','Review UPS runtime']};
+      if(map[id])return action('systems',...map[id]);
+    }
+    return null;
+  }
   function taskTabs(s,tasks,onSelect,$){
     const nav=$('#sp-eng-task-nav'),mobile=$('#sp-mobile-eng-task'),key=s.side,container=nav.parentElement;
     for(const e of all(container,':scope > .sp-ux-task-group,:scope > .sp-ux-task-guide'))e.remove();
@@ -110,14 +141,14 @@
     const group=make('div','sp-ux-task-group');group.setAttribute('role','group');group.setAttribute('aria-label','Engineering task groups');
     nav.before(group);group.hidden=clusters.length<=1;
     clusters.forEach(([name],i)=>{const b=make('button','',name);b.type='button';b.dataset.uxGroup=i;group.append(b);});
-    const guide=make('p','sp-ux-task-guide');nav.after(guide);
+    const guide=make('div','sp-ux-task-guide'),guidetext=make('p'),next=make('button','btn o s sp-ux-next-task');next.type='button';next.hidden=true;guide.append(guidetext,next);nav.after(guide);let nextAction=null;next.addEventListener('click',()=>{if(nextAction)openTask(container.closest('#solution-workspace'),nextAction.category,nextAction.task);});
     nav.replaceChildren();
     for(const [id,name] of clusters.flatMap(c=>c[1])){const b=make('button','',name);b.type='button';b.id='sp-eng-tab-'+id;b.dataset.engTask=id;b.setAttribute('role','tab');b.setAttribute('aria-controls','sp-eng-panel-'+id);nav.append(b);}
     const choose=(id,focus=false)=>{const index=byId(id);if(index<0)return;s.engineeringTasks[key]=id;mobile.value=id;
       all(group,'button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.uxGroup===index)));
       all(nav,'button').forEach(b=>{const active=b.dataset.engTask===id;b.hidden=byId(b.dataset.engTask)!==index;b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;if(active&&focus)b.focus({preventScroll:true});});
-      guide.textContent=(key==='systems'&&id==='routing'?'Assign each VLAN to its intended L3 gateway and review modeled attachment paths.':guidance[id]||'Review the current project settings before applying changes.');
-      onSelect(id);
+      guidetext.textContent=(key==='systems'&&id==='routing'?'Assign each VLAN to its intended L3 gateway and review modeled attachment paths.':guidance[id]||'Review the current project settings before applying changes.');
+      nextAction=nextTask(s,id);next.hidden=!nextAction;next.textContent=nextAction?.label||'';onSelect(id);
     };
     all(nav,'button').forEach(b=>b.addEventListener('click',()=>choose(b.dataset.engTask)));
     all(group,'button').forEach(b=>b.addEventListener('click',()=>{const list=clusters[+b.dataset.uxGroup][1];choose(list.some(t=>t[0]===s.engineeringTasks[key])?s.engineeringTasks[key]:list[0][0]);}));
@@ -126,7 +157,75 @@
     choose(tasks.some(t=>t[0]===s.engineeringTasks[key])?s.engineeringTasks[key]:tasks[0][0]);
   }
   function clearTaskUI($){const nav=$('#sp-eng-task-nav');for(const e of all(nav.parentElement,':scope > .sp-ux-task-group,:scope > .sp-ux-task-guide'))e.remove();}
-  function setupDesign(host){
+  const M=root.SriRangaPlanner,E=root.SriRangaPlanExport;
+  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+  const defaultCamera=()=>({zoom:1,cx:500,cy:300});
+  const selection=s=>s.drawings[s.key].nodes.find(n=>n.id===s.selected)||(s.drawings[s.key].shapes||[]).find(n=>n.id===s.selected);
+  function bounds(key,item){
+    if('x' in item){const b=E.nodeBounds(key,item);return {x:item.x-b.w/2,y:item.y-b.h/2,w:b.w,h:b.h+16};}
+    const text=item.type==='Text';return {x:Math.min(item.x1,item.x2),y:Math.min(item.y1,item.y2),w:Math.max(text?130:1,Math.abs(item.x2-item.x1)),h:Math.max(text?24:1,Math.abs(item.y2-item.y1))};
+  }
+  function fitCamera(s,board,onlySelected=false){
+    const d=s.drawings[s.key],selected=selection(s);
+    if(!onlySelected&&(s.key!=='visual'||!d.scaled)){s.camera=defaultCamera();return;}
+    if(onlySelected&&!selected)return;
+    const boxes=onlySelected?[bounds(s.key,selected)]:[M.floorGeometry(s.plan),...d.nodes.map(n=>bounds(s.key,n)),...(d.shapes||[]).map(n=>bounds(s.key,n))];
+    const minX=Math.min(...boxes.map(b=>b.x)),minY=Math.min(...boxes.map(b=>b.y)),maxX=Math.max(...boxes.map(b=>b.x+b.w)),maxY=Math.max(...boxes.map(b=>b.y+b.h));
+    const rect=board.getBoundingClientRect(),w=rect.width||1000,h=rect.height||600,base=Math.min(w/1000,h/600),pad=Math.min(32,w*.075,h*.075);
+    s.camera={cx:clamp((minX+maxX)/2,0,1000),cy:clamp((minY+maxY)/2,0,600),zoom:clamp(Math.min((w-2*pad)/Math.max(24,maxX-minX),(h-2*pad)/Math.max(24,maxY-minY))/base,.75,8)};
+  }
+  function switchView(s,next){
+    if(next===s.key)return;s.viewCameras||={};s.viewCameras[s.key]={...s.camera};s.key=next;
+    s.camera=s.viewCameras[next]?{...s.viewCameras[next]}:defaultCamera();s.fitPending=next==='visual'&&!s.viewCameras[next];
+  }
+  function fitPending(s,board){if(s.fitPending&&s.key==='visual'){s.fitPending=false;fitCamera(s,board);}}
+  function suggestedPosition(s,type){
+    const d=s.drawings[s.key],b=E.nodeBounds(s.key,{type}),f=s.key==='visual'&&d.scaled?M.floorGeometry(s.plan):null;
+    const minX=f?Math.max(85,f.x+b.w/2):85,maxX=f?Math.min(915,f.x+f.w-b.w/2):915,minY=f?Math.max(45,f.y+b.h/2):85,maxY=f?Math.min(555,f.y+f.h-b.h/2):545;
+    const fits=(x,y)=>!d.nodes.some(n=>{const nbox=E.nodeBounds(s.key,n);return Math.abs(n.x-x)<(b.w+nbox.w)/2+6&&Math.abs(n.y-y)<(b.h+nbox.h)/2+6;});
+    for(let y=minY;y<=maxY+1e-8;y+=b.h+12)for(let x=minX;x<=maxX+1e-8;x+=b.w+12)if(fits(x,y))return {x,y};
+    // Very narrow / already occupied floor: do not silently place on an
+    // existing icon. The user can still drag or tap a deliberate location.
+    if(f){const x=clamp(f.x+f.w/2,85,915),y=clamp(f.y+f.h/2,45,555);return fits(x,y)?{x,y}:null;}
+    return {x:500,y:300};
+  }
+  const shapeLayer={Rectangle:0,Room:0,Furniture:1,Obstacle:1,Wall:2,Window:3,Door:3,Passage:4,Line:4,Dimension:5,Text:5};
+  function hitShape(shapes,p,scale){
+    const t=clamp(8/scale,3,22);
+    return [...shapes].reverse().sort((a,b)=>(shapeLayer[b.type]??5)-(shapeLayer[a.type]??5)).find(sh=>{
+      const x=Math.min(sh.x1,sh.x2),y=Math.min(sh.y1,sh.y2),r=Math.max(sh.x1,sh.x2),b=Math.max(sh.y1,sh.y2);
+      if(['Rectangle','Room','Obstacle','Furniture'].includes(sh.type)){const inBox=p.x>=x-t&&p.x<=r+t&&p.y>=y-t&&p.y<=b+t;return inBox&&(Math.min(Math.abs(p.x-x),Math.abs(p.x-r),Math.abs(p.y-y),Math.abs(p.y-b))<=t||p.y<=y+18);}
+      if(sh.type==='Text')return Math.abs(p.y-sh.y1)<Math.max(12,t)&&p.x>=sh.x1-t&&p.x<sh.x1+210;
+      const dx=sh.x2-sh.x1,dy=sh.y2-sh.y1,k=clamp(((p.x-sh.x1)*dx+(p.y-sh.y1)*dy)/(dx*dx+dy*dy||1),0,1);
+      return Math.hypot(p.x-sh.x1-k*dx,p.y-sh.y1-k*dy)<=t;
+    });
+  }
+  function nodePosition(data){
+    const x=Number(data.x),y=Number(data.y);if(data.x===''||data.y===''||!Number.isFinite(x)||!Number.isFinite(y)||x<85||x>915||y<45||y>555)throw Error('Component position is outside the supported drawing bounds.');
+    return {x,y};
+  }
+  function metricInspector(host,s){
+    const item=selection(s),form=one(host,'#sp-edit-item');if(!form||!item||!('x' in item)||s.key!=='visual'||!s.drawings.visual.scaled)return;
+    const f=M.floorGeometry(s.plan),raws=['x','y'].map(k=>one(form,'[name="'+k+'"]'));if(raws.some(x=>!x))return;
+    const d=details('Diagram coordinates','sp-ux-details sp-ux-raw-coords'),grid=make('div','fg'),row=make('div','sp-ux-metric-grid col-all'),note=make('p','note col-all','Positions are measured from the supplied floor’s left and top edges. Negative or out-of-floor positions represent exterior equipment.');
+    raws[0].closest('label').before(row,note,d);d.append(grid);
+    const fields=raws.map((raw,i)=>{
+      const base=i?f.y:f.x,lo=(+raw.min-base)/f.scale,hi=(+raw.max-base)/f.scale,axis=i?'y':'x',label=make('label'),caption=make('span','',i?'From top (m)':'From left (m)'),input=doc.createElement('input');
+      raw.step='any';raw.value=String(item[axis]);grid.append(raw.closest('label'));
+      input.name=i?'floorTopM':'floorLeftM';input.type='number';input.required=true;input.step='any';input.min=String(lo);input.max=String(hi);label.append(caption,input);row.append(label);
+      const show=()=>{const n=(Number(raw.value)-base)/f.scale;input.value=raw.value!==''&&Number.isFinite(n)?String(clamp(+n.toFixed(4),lo,hi)):'';};
+      const apply=()=>{if(!input.checkValidity())return;raw.value=String(clamp(base+Number(input.value)*f.scale,+raw.min,+raw.max));};
+      input.addEventListener('input',apply);input.addEventListener('change',apply);raw.addEventListener('input',show);raw.addEventListener('change',show);show();return input;
+    });
+    form.addEventListener('invalid',ev=>reveal(ev.target),true);form.addEventListener('submit',ev=>{const invalid=fields.find(v=>!v.checkValidity());if(invalid){ev.preventDefault();ev.stopImmediatePropagation();invalid.reportValidity();invalid.focus();}},true);
+  }
+  function gestureHint(host,s,drag){
+    const label=one(host,'#sp-ux-gesture');if(!label)return;
+    const sh=drag?.preview||(drag?.resize||drag?.shape?drag.item:null),d=s.drawings[s.key];label.hidden=!sh||s.key!=='visual'||!d.scaled||!Number.isFinite(sh.x1);
+    if(label.hidden)return;const f=M.floorGeometry(s.plan),x=Math.abs(sh.x2-sh.x1)/f.scale,y=Math.abs(sh.y2-sh.y1)/f.scale;
+    label.textContent=sh.type+' · '+(['Room','Rectangle','Obstacle','Furniture'].includes(sh.type)?x.toFixed(2)+' × '+y.toFixed(2)+' m · '+(x*y).toFixed(2)+' m²':Math.hypot(x,y).toFixed(2)+' m');
+  }
+  function setupDesign(host,callbacks){
     const toolbar=one(host,'.sp-toolbar'),extra=details('More tools','sp-ux-more-tools'),items=make('div','sp-ux-more-items');
     extra.append(items);const secondary=['Rectangle','Furniture','Dimension','Passage','Obstacle','Line','Text'];
     for(const name of secondary)items.append(one(toolbar,'[data-sp-tool="'+name+'"]'));
@@ -135,7 +234,14 @@
     const info=make('p','sp-ux-floor-info'),actions=make('label','sp-ux-floor-actions'),caption=make('span','','Floor actions'),select=doc.createElement('select');
     select.id='sp-floor-actions';select.setAttribute('aria-label','Open floor planning task');for(const [v,label] of [['','Choose a task…'],['floor/rooms','Room dimensions'],['reference/image','Import blueprint'],['reference/cad','Import CAD'],['engineering/wireless','Review Wi-Fi'],['engineering/routing','Review cable routes'],['building/storeys','Add building storeys']]){const o=make('option','',label);o.value=v;select.append(o);}
     actions.append(caption,select);context.append(info,actions);one(host,'.sp-board-top').after(context);
-    select.addEventListener('change',()=>{const [category,task]=select.value.split('/');select.value='';if(!category)return;one(host,'#sp-engineering-workspace').click();const b=one(host,'[data-sp-side="'+category+'"]');b?.click();one(host,'#sp-eng-tab-'+task)?.click();one(host,'#sp-advanced-workspace').scrollIntoView?.({block:'start',behavior:'instant'});});
+    select.addEventListener('change',()=>{const [category,task]=select.value.split('/');select.value='';if(!category)return;one(host,'#sp-engineering-workspace').click();openTask(host,category,task);});
+    const selected=make('div','sp-ux-selected');selected.id='sp-ux-selected';selected.hidden=true;
+    const label=make('p','sp-ux-selected-label'),buttons=make('div','sp-ux-selection-actions'),focus=make('button','btn o s','Focus'),props=make('button','btn o s','Properties');
+    focus.type=props.type='button';focus.setAttribute('aria-label','Focus selected object on floor');props.setAttribute('aria-label','Open selected object properties');buttons.append(focus,props);selected.append(label,buttons);context.after(selected);
+    focus.addEventListener('click',()=>callbacks.focusSelection());props.addEventListener('click',()=>{one(host,'[data-sp-side=inspector]').click();one(host,'#sp-editor').scrollIntoView?.({block:'nearest',behavior:'instant'});one(host,'#sp-object')?.focus({preventScroll:true});});
+    const live=make('p','sp-ux-gesture');live.id='sp-ux-gesture';live.hidden=true;one(host,'#sp-diagram').append(live);
+    const back=make('button','btn o s sp-ux-board-return','Back to diagram');back.type='button';one(host,'#sp-edit-controls').before(back);back.addEventListener('click',()=>{one(host,'#sp-diagram').scrollIntoView?.({block:'center',behavior:'instant'});one(host,'#sp-diagram').focus({preventScroll:true});});
+    const draft=make('p','sp-ux-draft');draft.id='sp-ux-draft';draft.hidden=true;draft.setAttribute('role','status');one(host,'#sp-eng-status').after(draft);
   }
   function syncDesign(host,s){
     const extra=one(host,'.sp-ux-more-tools'),context=one(host,'#sp-floor-context');if(!extra)return;
@@ -143,6 +249,34 @@
     for(const cluster of all(host,'.sp-toolbar > .sp-tool-cluster'))if(!cluster.classList.contains('sp-floor-aids')&&!cluster.classList.contains('sp-history-tools'))cluster.hidden=all(cluster,'button').every(b=>b.hidden);
     context.hidden=s.key!=='visual'||!s.editorOpen;
     if(!context.hidden){const d=s.drawings.visual,r=s.plan.r;one(context,'.sp-ux-floor-info').textContent=(d.scaled?r.width+' × '+(r.area/r.width).toFixed(2)+' m · '+d.shapes.filter(x=>x.type==='Room'||x.type==='Rectangle'&&x.roomUse).length+' spaces · proposed layout':'Unscaled concept · set metre scale before measuring');}
+    const selected=one(host,'#sp-ux-selected'),item=selection(s),fit=one(host,'#sp-fit');selected.hidden=context.hidden;const selectionActions=one(selected,'.sp-ux-selection-actions');selectionActions.classList.toggle('sp-ux-no-selection',!item);for(const btn of all(selectionActions,'button'))btn.disabled=!item;
+    const fitLabel=s.key==='visual'&&s.drawings.visual.scaled?'Fit floor plan':'Fit diagram';fit.title=fitLabel;fit.dataset.tooltip=fitLabel;fit.setAttribute('aria-label',fitLabel);
+    if(!selected.hidden&&item){const f=s.drawings.visual.scaled?M.floorGeometry(s.plan):null;let size='';if(f){if('x' in item)size=' · '+((item.x-f.x)/f.scale).toFixed(2)+' m left / '+((item.y-f.y)/f.scale).toFixed(2)+' m top';else if(Number.isFinite(item.x1)){const x=Math.abs(item.x2-item.x1)/f.scale,y=Math.abs(item.y2-item.y1)/f.scale;size=' · '+(['Room','Rectangle','Obstacle','Furniture'].includes(item.type)?x.toFixed(2)+' × '+y.toFixed(2)+' m':Math.hypot(x,y).toFixed(2)+' m');}}
+      const text=(item.label&&item.label!==item.type?item.label+' · '+item.type:item.type)+size;const caption=one(selected,'.sp-ux-selected-label');caption.textContent=text;caption.title=text;
+    }else{const caption=one(selected,'.sp-ux-selected-label');caption.textContent='Select a device or drawing for its details.';caption.title='';}
+  }
+  function dirtyForms(host,signature){return all(host,'#sp-advanced-workspace form[data-sp-baseline]').filter(f=>signature(f)!==f.dataset.spBaseline);}
+  function hasDraft(host,signature){return dirtyForms(host,signature).length>0;}
+  function markDrafts(host,signature){
+    const marker=one(host,'#sp-ux-draft');if(!marker)return;const dirty=dirtyForms(host,signature);
+    marker.hidden=!dirty.length;marker.textContent=dirty.length?'Unapplied changes in '+dirty.length+' '+(dirty.length===1?'form':'forms')+' · Apply changes before switching records or categories.':'';
+  }
+  const recordIds=new Set(['sp-system-profile','sp-system-connection','sp-system-feed','sp-system-ups','sp-system-thermal','sp-net-circuit','sp-net-group','sp-net-anchor','sp-net-vlan','sp-net-profile','sp-net-port','sp-path-record','sp-redundancy-target','sp-opt-circuit','sp-stp-review','sp-route-vlan','sp-route-transit','sp-route-transit-edge','sp-route-policy','sp-bim-object','sp-bim-opening','sp-coord-solid-select','sp-coord-tray-select','sp-coord-link-select','sp-fitting-select','sp-rack-select','sp-rack-item-select','sp-pull-link-select','sp-building-select','sp-room-list']);
+  function baseline(host,signature){
+    const work=one(host,'#sp-advanced-workspace');for(const f of all(work,'form'))f.dataset.spBaseline=signature(f);
+    for(const select of all(work,'select'))if(recordIds.has(select.id))select.dataset.spPrevious=select.value;
+    markDrafts(host,signature);
+    if(work.dataset.spDraftBound)return;work.dataset.spDraftBound='1';
+    work.addEventListener('change',ev=>{const t=ev.target;if(!recordIds.has(t.id)||t.dataset.spPrevious===undefined)return;const chosen=t.value,previous=t.dataset.spPrevious;if(chosen===previous)return;
+      t.value=previous;const dirty=hasDraft(host,signature);t.value=chosen;
+      if(dirty&&!root.confirm('Switch this record? Unapplied engineering form edits will be discarded.')){t.value=previous;ev.stopImmediatePropagation();markDrafts(host,signature);return;}t.dataset.spPrevious=chosen;
+    },true);
+    work.addEventListener('input',()=>markDrafts(host,signature));work.addEventListener('change',()=>markDrafts(host,signature));
+    work.addEventListener('invalid',ev=>{const t=ev.target,panel=t.closest('[data-eng-panel]');if(panel?.hidden)one(host,'#sp-eng-tab-'+panel.dataset.engPanel)?.click();reveal(t);},true);
+    work.addEventListener('submit',ev=>{const form=ev.target;if(dirtyForms(host,signature).some(f=>f!==form)&&!root.confirm('Applying these settings rebuilds the engineering review and discards other unapplied form edits. Continue?')){ev.preventDefault();ev.stopImmediatePropagation();}},true);
+    work.addEventListener('click',ev=>{const btn=ev.target.closest('button');if(!btn||btn.type==='submit'||!(/-(apply|remove|add|load|replace|save)$/.test(btn.id)||[...btn.attributes].some(a=>a.name.startsWith('data-sp-remove-'))))return;
+      const active=btn.closest('[data-eng-panel]');if(active&&dirtyForms(host,signature).some(f=>f.closest('[data-eng-panel]')!==active||!f.contains(btn))&&!root.confirm('This action can rebuild the workspace and discard unapplied edits in other tasks. Continue?')){ev.preventDefault();ev.stopImmediatePropagation();}
+    },true);
   }
   function enhanceAdvanced(el,host,signature){
     for(const [id,names,title] of [['sp-opt-form',['attenuation','connectorDb','spliceDb','otherDb','reserveDb','minLossDb'],'Optical loss & reserve assumptions'],['sp-stp-form',['instance','region','revision','vlans'],'MST region & instance settings']]){
@@ -154,17 +288,11 @@
     // Once a review is saved, present its findings before the long edit
     // form. New records still start with visible inputs, and the existing
     // select/submit/remove handlers and data remain attached.
-    for(const [id,remove] of [['sp-opt-form','sp-opt-remove'],['sp-stp-form','sp-stp-remove'],['sp-route-gateway-form','sp-route-gateway-remove']]){
+    for(const [id,remove,resultId] of [['sp-opt-form','sp-opt-remove'],['sp-stp-form','sp-stp-remove'],['sp-route-gateway-form','sp-route-gateway-remove'],['sp-system-profile-form','sp-system-profile-remove','sp-profile-results'],['sp-system-port-form','sp-system-connection-remove','sp-port-results'],['sp-system-feed-form','sp-system-feed-remove','sp-feed-results'],['sp-system-ups-form','sp-system-ups-remove','sp-ups-results'],['sp-system-thermal-form','sp-system-thermal-remove','sp-thermal-results'],['sp-net-rate-form','sp-net-rate-remove'],['sp-net-group-form','sp-net-group-remove'],['sp-net-vlan-form','sp-net-vlan-remove']]){
       const form=one(el,'#'+id),removeButton=one(el,'#'+remove);if(!form||!removeButton)continue;
-      const result=one(form.parentElement,':scope > .sp-network-results');if(!result||!result.children.length)continue;
+      const result=one(form.parentElement,resultId?':scope > #'+resultId:':scope > .sp-network-results');if(!result||!result.children.length)continue;
       const d=details('Edit saved review settings','sp-ux-details sp-ux-saved-edit');form.before(result,d);d.append(form,removeButton);
     }
-    // Reveal invalid controls before native validation attempts to focus them.
-    if(!el.dataset.uxBound){el.dataset.uxBound='1';
-      el.addEventListener('invalid',ev=>{const target=ev.target,panel=target.closest('[data-eng-panel]');if(panel?.hidden)one(host,'#sp-eng-tab-'+panel.dataset.engPanel)?.click();reveal(target);},true);
-      el.addEventListener('submit',ev=>{const form=ev.target,others=all(el,'form[data-sp-baseline]').some(f=>f!==form&&signature(f)!==f.dataset.spBaseline);
-        if(others&&!root.confirm('Applying these settings rebuilds the engineering review and discards other unapplied form edits. Continue?')){ev.preventDefault();ev.stopImmediatePropagation();}},true);
-    }
   }
-  root.SriRangaPlannerUX=Object.freeze({requirements,reveal,requirementError,taskTabs,clearTaskUI,setupDesign,syncDesign,enhanceAdvanced});
+  root.SriRangaPlannerUX=Object.freeze({requirements,reveal,requirementError,taskTabs,clearTaskUI,setupDesign,syncDesign,enhanceAdvanced,fitCamera,switchView,fitPending,suggestedPosition,hitShape,nodePosition,metricInspector,gestureHint,baseline,hasDraft});
 })(globalThis);

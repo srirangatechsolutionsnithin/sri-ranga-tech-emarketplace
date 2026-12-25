@@ -536,3 +536,47 @@
 #v-solutions .sp-advanced-workspace .sp-ux-saved-edit{margin:.2rem 0 .5rem}
 #v-solutions .sp-advanced-workspace .sp-ux-saved-edit>form{margin:.5rem 0 1rem}
 #v-solutions .sp-advanced-workspace .sp-ux-saved-edit>.btn{margin-block:.25rem 0}
+
+/* Floor-editor refinement: measured positioning, context and short navigation
+   between the board and inspector. All surfaces use the storefront tokens. */
+#v-solutions :is(.sp-ux-selected,.sp-ux-gesture,.sp-ux-draft,.sp-ux-next-task)[hidden]{display:none!important}
+#v-solutions .sp-ux-selected{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.5rem .85rem;border-bottom:1px solid var(--line);background:var(--lum-glass-2);flex:none;min-width:0}
+#v-solutions .sp-ux-selected-label{font-size:.81rem;font-weight:600;overflow-wrap:anywhere;margin:0;color:var(--ink-2);min-width:0;flex:1}
+#v-solutions .sp-ux-selection-actions{display:flex;gap:.4rem;flex:none}
+#v-solutions .sp-ux-selection-actions .btn{min-height:40px;padding:.4rem .55rem;white-space:normal;font-size:.78rem}
+#v-solutions .sp-ux-gesture{flex:none;padding:.45rem .75rem;margin:0;background:var(--lum-tint);border-top:1px solid var(--lum-edge);font-size:.82rem;font-weight:600;color:var(--accent-ink);font-variant-numeric:tabular-nums}
+#v-solutions .sp-ux-board-return{display:none}
+#v-solutions .sp-ux-metric-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;min-width:0}
+#v-solutions .sp-ux-metric-grid label{min-width:0}
+#v-solutions .sp-ux-raw-coords{grid-column:1/-1}
+#v-solutions .sp-ux-raw-coords .fg{margin:0}
+#v-solutions .sp-ux-task-guide{display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap}
+#v-solutions .sp-ux-task-guide>p{flex:1 1 15rem;margin:0;min-width:0}
+#v-solutions .sp-ux-task-guide>.btn{flex:0 1 auto;min-height:44px;white-space:normal}
+#v-solutions .sp-ux-draft{font-size:.84rem;font-weight:600;line-height:1.4;color:var(--accent-ink);border-inline-start:3px solid var(--saffron);border-radius:var(--r-sm);padding:.6rem .8rem;margin:.4rem 0 .7rem;background:var(--lum-tint);overflow-wrap:anywhere}
+#v-solutions .sp-board,#v-solutions #sp-advanced-workspace{scroll-margin-top:clamp(10rem,18vh,15rem)}
+@media(max-width:66rem){
+  #v-solutions .sp-editor{height:auto;min-height:0;overflow:visible;gap:.65rem}
+  #v-solutions #sp-edit-controls{overflow:visible;scrollbar-gutter:auto;flex:none;padding:.15rem 0}
+  #v-solutions .sp-ux-board-return{display:inline-flex;align-self:flex-start;min-height:44px;font-size:.85rem}
+  #v-solutions #sp-editor,#v-solutions #sp-diagram{scroll-margin-top:11rem}
+}
+@media(max-width:640px){
+  #v-solutions .sp-ux-selected{padding:.5rem .65rem;align-items:flex-start;flex-wrap:wrap}
+  #v-solutions .sp-ux-selected-label{flex:1 1 100%}
+  #v-solutions .sp-ux-selection-actions{width:100%}
+  #v-solutions .sp-ux-selection-actions .btn{flex:1;min-height:44px}
+  #v-solutions .sp-ux-task-guide>.btn{width:100%;flex:1 1 100%}
+  #v-solutions .sp-ux-draft{padding:.55rem .65rem}
+}
+/* Keep the viewport dimensions stable when selection or drawing state changes.
+   Never shift the camera's coordinate origin during a pointer gesture. */
+#v-solutions .sp-ux-selected{height:54px;max-height:54px}
+#v-solutions .sp-ux-selected-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#v-solutions .sp-ux-no-selection{visibility:hidden}
+#v-solutions .sp-ux-gesture{position:absolute;z-index:2;inset-block-start:.5rem;inset-inline-start:.5rem;max-width:calc(100% - 1rem);border:1px solid var(--lum-edge-hi);border-radius:var(--r-sm);pointer-events:none;box-shadow:0 2px 8px var(--lum-glow)}
+@media(max-width:640px){
+  #v-solutions .sp-board{height:auto}
+  #v-solutions .sp-diagram-wrap{flex:none;height:clamp(20rem,85vw,34rem);min-height:20rem}
+  #v-solutions .sp-ux-selected{height:85px;max-height:85px;gap:.35rem;align-content:center}
+}
