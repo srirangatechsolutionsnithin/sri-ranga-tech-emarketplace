@@ -365,7 +365,7 @@
     dialog.innerHTML='<div class="sp-precision-heading"><div><h3 id="sp-precision-title">Precision floor drawing</h3><p class="note">Draw directly, then refine measurements in metres.</p></div><button type="button" class="btn o s" id="sp-precision-close" aria-label="Close precision drawing">×</button></div><div class="subtabs sp-precision-tabs" role="group" aria-label="Drawing task"><button type="button" data-sp-precision="outline">Floor outline</button><button type="button" data-sp-precision="wall">Wall</button><button type="button" data-sp-precision="door">Door</button></div><div class="sp-precision-layout"><section class="sp-precision-board"><div class="sp-precision-board-head"><p class="note" id="sp-precision-instruction"></p><label class="sp-ux-wall-choice"><input type="checkbox" id="sp-precision-snap"><span>0.1 m snap</span></label></div><canvas id="sp-precision-canvas" width="1000" height="600" role="img" aria-label="Measured floor drawing preview. Use exact coordinate controls as an alternative."></canvas><div class="sp-precision-board-foot"><output id="sp-precision-measure"></output><div role="group" aria-label="Preview zoom"><button type="button" class="btn o s" id="sp-precision-minus" aria-label="Zoom preview out">−</button><button type="button" class="btn o s" id="sp-precision-plus" aria-label="Zoom preview in">+</button><button type="button" class="btn o s" id="sp-precision-pan" aria-pressed="false">Pan</button><button type="button" class="btn o s" id="sp-precision-fit">Fit</button></div></div></section><section class="sp-precision-controls"><div id="sp-precision-object" hidden><label><span id="sp-precision-object-label">Existing drawing</span><select id="sp-precision-existing"></select></label></div><div id="sp-precision-points"><label><span>Corner / endpoint</span><select id="sp-precision-index"></select></label><div class="sp-precision-fields"><label><span>X from left (m)</span><input id="sp-precision-x" type="number" min="0" step="any"></label><label><span>Y from top (m)</span><input id="sp-precision-y" type="number" min="0" step="any"></label></div><button type="button" class="btn o s" id="sp-precision-point">Set exact point</button><details class="sp-precision-polar"><summary>Length and angle</summary><p class="note">From preceding point; 0° right, 90° down.</p><div class="sp-precision-fields"><label><span>Length (m)</span><input id="sp-precision-length" type="number" min="0.01" step="any" value="3"></label><label><span>Angle (°)</span><input id="sp-precision-angle" type="number" step="any" value="0"></label></div><button type="button" class="btn o s" id="sp-precision-vector">Set by length</button></details><div class="sp-precision-actions"><button type="button" class="btn o s" id="sp-precision-back">Remove point</button><button type="button" class="btn o s" id="sp-precision-new">Start fresh</button></div></div><div id="sp-precision-outline-options"><label class="sp-ux-wall-choice"><input type="checkbox" id="sp-precision-perimeter"><span>Add draft perimeter walls (120 mm, 3 m high)</span></label><label class="sp-ux-wall-choice"><input type="checkbox" id="sp-precision-clear"><span>Clear remaining suggested rooms and walls when applied</span></label><button type="button" class="btn o s" id="sp-precision-remove">Remove saved outline only</button></div><div id="sp-precision-wall-options" hidden><label><span>Wall label (optional)</span><input id="sp-precision-wall-label" maxlength="70"></label><div class="sp-precision-fields"><label><span>Thickness (m)</span><input id="sp-precision-thickness" type="number" min="0.01" max="2" step="any" value="0.12"></label><label><span>Height (m)</span><input id="sp-precision-wall-height" type="number" min="0.05" max="20" step="any" value="3"></label></div></div><div id="sp-precision-door-options" hidden><label><span>Host wall</span><select id="sp-precision-host"></select></label><div class="sp-precision-fields"><label><span>Offset from wall start (m)</span><input id="sp-precision-offset" type="number" min="0" step="any" value="0"></label><label><span>Door width (m)</span><input id="sp-precision-door-width" type="number" min="0.05" step="any" value="0.9"></label><label><span>Door height (m)</span><input id="sp-precision-door-height" type="number" min="0.05" step="any" value="2.1"></label><label><span>Swing</span><select id="sp-precision-swing"><option value="-1">Side A</option><option value="1">Side B</option></select></label></div><label><span>Door label</span><input id="sp-precision-door-label" maxlength="70" value="Door"></label></div><p class="note" id="sp-precision-note"></p></section></div><div class="sp-precision-footer"><p id="sp-precision-status" role="status" aria-live="polite"></p><button type="button" class="btn o" id="sp-precision-cancel">Cancel</button><button type="button" class="btn" id="sp-precision-apply">Apply drawing</button></div>';
     one(host,'#sp-designer').after(dialog);
     const $=id=>one(dialog,'#sp-precision-'+id),canvas=$('canvas'),ctx=canvas.getContext('2d'),base=doc.createElement('canvas');
-    let mode='outline',pts=[],index=0,record='',f=null,zoom=1,fitZoom=1,center={x:500,y:300},cursor=null,pan=false,drag=null,dirty=false;
+    let mode='outline',pts=[],index=0,record='',f=null,zoom=1,fitZoom=1,center={x:500,y:300},cursor=null,pan=false,drag=null,dirty=false,pendingInput='';
     const drawing=()=>s.drawings.visual,marks=()=>drawing().shapes||[],walls=()=>marks().filter(sh=>sh.type==='Wall'&&Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)/f.scale>=.05);
     const val=k=>{const el=$(k);return el.value.trim()===''?NaN:Number(el.value);},field=(k,v)=>$(k).value=String(v),error=t=>$('status').textContent=t;
     const option=(value,title)=>{const o=make('option','',title);o.value=value;return o;};
@@ -373,6 +373,7 @@
     const checkPoint=p=>{if(![p.x,p.y].every(Number.isFinite)||p.x<0||p.y<0||p.x>f.width+1e-7||p.y>f.depth+1e-7)throw Error('Point must be inside the supplied measurement envelope.');return {x:Math.min(f.width,p.x),y:Math.min(f.depth,p.y)};};
     const targetPoint=()=>pts[index],screen=p=>{const w=worldPoint(f,p);return {x:canvas.width/2+(w.x-center.x)*zoom,y:canvas.height/2+(w.y-center.y)*zoom};};
     function pointFields(){
+      pendingInput='';
       const list=$('index');list.replaceChildren();
       for(let i=0;i<pts.length;i++)list.append(option(String(i),(mode==='wall'?(i?'End':'Start'):'Corner '+(i+1))+' · '+pts[i].x.toFixed(3)+', '+pts[i].y.toFixed(3)+' m'));
       if(mode==='outline'&&pts.length<48||mode==='wall'&&pts.length<2)list.append(option(String(pts.length),mode==='wall'?(pts.length?'Set end':'Set start'):'Add next corner'));
@@ -409,7 +410,7 @@
         for(let i=1;i<pts.length;i++)edge(pts[i-1],pts[i]);
         if(cursor&&pts.length&&index===pts.length)edge(pts[pts.length-1],cursor,true);
         pts.forEach((p,i)=>{const q=screen(p);ctx.fillStyle=i===index?'#b47b19':'#fff8e8';ctx.strokeStyle='#845516';ctx.lineWidth=2;ctx.beginPath();ctx.arc(q.x,q.y,8,0,Math.PI*2);ctx.fill();ctx.stroke();label({x:q.x+15,y:q.y+15},String(i+1));});
-        info=pts.length+' '+(mode==='outline'?'corners':'endpoints');
+        info=pts.length+' '+(mode==='outline'?(pts.length===1?'corner':'corners'):(pts.length===1?'endpoint':'endpoints'));
         if(mode==='outline'&&pts.length>=3){try{const m=M.floorOutline(pts,s.plan);info+=' · '+m.area.toFixed(2)+' m² · '+m.perimeter.toFixed(2)+' m perimeter';}catch(e){info+=' · '+e.message;}}
         if(mode==='wall'&&pts.length===2)info+=' · '+length(pts[0],pts[1]).toFixed(3)+' m';
       }
@@ -419,7 +420,7 @@
     function canvasPoint(ev){const b=canvas.getBoundingClientRect(),x=(ev.clientX-b.left-canvas.clientLeft)*canvas.width/(canvas.clientWidth||b.width||canvas.width),y=(ev.clientY-b.top-canvas.clientTop)*canvas.height/(canvas.clientHeight||b.height||canvas.height);return metrePoint(f,{x:center.x+(x-canvas.width/2)/zoom,y:center.y+(y-canvas.height/2)/zoom});}
     function fit(){center={x:f.x+f.w/2,y:f.y+f.h/2};fitZoom=Math.min(canvas.width*.84/f.w,canvas.height*.84/f.h);zoom=fitZoom;draw();}
     function setPan(v){pan=v;drag=null;cursor=null;$('pan').setAttribute('aria-pressed',String(v));canvas.classList.toggle('is-panning',v);draw();}
-    function discard(){return !dirty||root.confirm('Discard unapplied drawing changes?');}
+    function discard(){return !(dirty||pendingInput)||root.confirm('Discard unapplied drawing changes?');}
     function pickWall(p){
       let best=null;for(const w of walls()){const [a,b]=wallEnds(w),n=length(a,b),t=clamp(((p.x-a.x)*(b.x-a.x)+(p.y-a.y)*(b.y-a.y))/(n*n),0,1),q={x:a.x+t*(b.x-a.x),y:a.y+t*(b.y-a.y)},dist=length(p,q);if(!best||dist<best.dist)best={w,dist,offset:t*n,total:n};}
       const tolerance=Math.max(.08,15/(Math.min(canvas.getBoundingClientRect().width||1000,1000)/1000*f.scale*zoom));
@@ -449,6 +450,7 @@
     function makeWall(id,a,b,properties={}){const p=worldPoint(f,a),q=worldPoint(f,b);return {id,type:'Wall',label:'',x1:p.x,y1:p.y,x2:q.x,y2:q.y,wallThickness:.12,height:3,proposed:true,...properties};}
     function apply(){
       try{
+        if(mode!=='door'&&pendingInput)throw Error(pendingInput==='vector'?'Set by length to confirm the entered length and angle before applying.':'Set exact point to confirm the entered coordinates before applying.');
         const d=JSON.parse(JSON.stringify(drawing()));d.shapes||=[];let selected=null;
         if(mode==='outline'){
           const outline=M.floorOutline(pts,s.plan);d.outline=outline.points;
@@ -471,12 +473,16 @@
       }catch(e){error(e.message);}
     }
     function dismiss(){if(dialog.close&&dialog.open)dialog.close();else dialog.removeAttribute('open');launcher.closest('details')?.querySelector('summary')?.focus({preventScroll:true});}
-    function open(){if(s.key!=='visual'||!drawing().scaled||!s.editorOpen)return;closePalette();f=M.floorGeometry(s.plan);const narrow=root.matchMedia?.('(max-width: 700px)').matches;canvas.width=narrow?700:1000;canvas.height=narrow?640:600;$('snap').checked=s.snapEnabled;choose('outline');if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');}
+    function open(){if(s.key!=='visual'||!drawing().scaled||!s.editorOpen)return;closePalette();f=M.floorGeometry(s.plan);const narrow=root.matchMedia?.('(max-width: 700px)').matches;canvas.width=narrow?700:1000;canvas.height=narrow?640:600;$('snap').checked=s.snapEnabled;choose('outline');if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');dialog.scrollTop=0;$('close').focus({preventScroll:true});}
     launcher.addEventListener('click',open);
     for(const b of all(dialog,'[data-sp-precision]'))b.addEventListener('click',()=>{if(b.dataset.spPrecision!==mode&&discard())choose(b.dataset.spPrecision);});
-    $('existing').addEventListener('change',()=>{if(discard())loadRecord();else $('existing').value=record;});$('host').addEventListener('change',()=>{dirty=true;field('offset',0);error('');draw();});$('index').addEventListener('change',()=>{index=val('index');pointFields();draw();});
+    $('existing').addEventListener('change',()=>{if(discard())loadRecord();else $('existing').value=record;});$('host').addEventListener('change',()=>{dirty=true;field('offset',0);error('');draw();});$('index').addEventListener('change',()=>{if(pendingInput&&!root.confirm('Discard the unconfirmed point values?')){$('index').value=String(index);return;}index=val('index');pointFields();draw();});
     $('point').addEventListener('click',()=>{try{setPoint({x:val('x'),y:val('y')});}catch(e){error(e.message);}});
     $('vector').addEventListener('click',()=>{try{const p=pts[index-1],n=val('length'),a=val('angle')*Math.PI/180;if(!p||!Number.isFinite(n)||n<.01||!Number.isFinite(a))throw Error('Choose a preceding point and a positive length and angle.');setPoint({x:+(p.x+n*Math.cos(a)).toFixed(6),y:+(p.y+n*Math.sin(a)).toFixed(6)});}catch(e){error(e.message);}});
+    for(const [keys,kind,action] of [[['x','y'],'point','point'],[['length','angle'],'vector','vector']])for(const k of keys){
+      $(k).addEventListener('input',()=>{pendingInput=kind;error('');});
+      $(k).addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();$(action).click();}});
+    }
     $('back').addEventListener('click',()=>{if(pts.length){pts.splice(Math.min(index,pts.length-1),1);dirty=true;index=pts.length;pointFields();draw();error('');}});
     $('new').addEventListener('click',()=>{dirty=true;pts=[];index=0;pointFields();draw();error('');});
     $('remove').addEventListener('click',()=>{if(drawing().outline&&root.confirm('Remove the saved outline? Walls and other geometry remain; undo is available.')){if(callbacks.commit(()=>{delete drawing().outline;}))dismiss();}});
@@ -485,60 +491,90 @@
     for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,()=>{drag=null;});
     canvas.addEventListener('pointermove',ev=>{if(pan){if(drag&&drag.id===ev.pointerId){center.x=clamp(center.x-(ev.clientX-drag.x)*canvas.width/(canvas.clientWidth||canvas.width)/zoom,f.x,f.x+f.w);center.y=clamp(center.y-(ev.clientY-drag.y)*canvas.height/(canvas.clientHeight||canvas.height)/zoom,f.y,f.y+f.h);drag.x=ev.clientX;drag.y=ev.clientY;draw();}return;}if(mode==='door'||ev.pointerType!=='mouse')return;const p=canvasPoint(ev);cursor=p.x>=0&&p.y>=0&&p.x<=f.width&&p.y<=f.depth?p:null;draw();});
     canvas.addEventListener('pointerleave',()=>{cursor=null;draw();});
-    canvas.addEventListener('click',ev=>{if(pan)return;try{let p=canvasPoint(ev);if(mode==='door'){pickWall(p);return;}p=checkPoint(p);const nearest=pts.findIndex(v=>length(screen(v),screen(p))<11);if(nearest>=0){index=nearest;pointFields();draw();return;}if($('snap').checked)p={x:Math.min(f.width,Math.round(p.x*10)/10),y:Math.min(f.depth,Math.round(p.y*10)/10)};else p={x:Math.min(f.width,+p.x.toFixed(3)),y:Math.min(f.depth,+p.y.toFixed(3))};setPoint(p);}catch(e){error(e.message);}});
+    canvas.addEventListener('click',ev=>{if(pan)return;if(pendingInput&&!root.confirm('Discard the unconfirmed point values?'))return;try{let p=canvasPoint(ev);if(mode==='door'){pickWall(p);return;}p=checkPoint(p);const nearest=pts.findIndex(v=>length(screen(v),screen(p))<11);if(nearest>=0){index=nearest;pointFields();draw();return;}if($('snap').checked)p={x:Math.min(f.width,Math.round(p.x*10)/10),y:Math.min(f.depth,Math.round(p.y*10)/10)};else p={x:Math.min(f.width,+p.x.toFixed(3)),y:Math.min(f.depth,+p.y.toFixed(3))};setPoint(p);}catch(e){error(e.message);}});
     const zoomBy=factor=>{zoom=clamp(zoom*factor,fitZoom,fitZoom*4);if(zoom===fitZoom)fit();else draw();};
     $('plus').addEventListener('click',()=>zoomBy(1.5));$('minus').addEventListener('click',()=>zoomBy(1/1.5));$('fit').addEventListener('click',fit);$('pan').addEventListener('click',()=>setPan(!pan));
     $('apply').addEventListener('click',apply);$('close').addEventListener('click',()=>{if(discard())dismiss();});$('cancel').addEventListener('click',dismiss);dialog.addEventListener('cancel',ev=>{ev.preventDefault();if(discard())dismiss();});
   }
   const paletteBindings=new WeakMap();
-  function floatingPalette(toolbar,panel,items,signal,closePeers){
-    const trigger=one(panel,'summary');let pinned=false,timer=0,hover=false;
+  function floatingPalette(panel,items,signal,closePeers){
+    const trigger=one(panel,'summary');let pinned=false,timer=0;
     panel.classList.add('sp-ux-floating');items.classList.add('sp-ux-float-panel');
+    trigger.setAttribute('aria-controls',items.id);trigger.setAttribute('aria-expanded','false');
     function close(focus=false){root.clearTimeout(timer);pinned=false;panel.open=false;trigger.setAttribute('aria-expanded','false');if(focus)trigger.focus({preventScroll:true});}
     function position(){
       panel.dataset.placement='above';delete panel.dataset.height;
-      const header=doc.querySelector('header'),top=Math.max(0,header?.getBoundingClientRect().bottom||0)+8,visual=root.visualViewport,bottom=(visual?visual.offsetTop+visual.height:root.innerHeight)-8;
+      const visual=root.visualViewport,header=doc.querySelector('header'),top=Math.max(visual?.offsetTop||0,header?.getBoundingClientRect().bottom||0)+6,screenBottom=(visual?visual.offsetTop+visual.height:root.innerHeight)-6;
+      const triggerRect=trigger.getBoundingClientRect(),toast=doc.querySelector('#toast.on')?.getBoundingClientRect();
+      const bottom=toast&&toast.top>triggerRect.bottom+6?Math.min(screenBottom,toast.top-6):screenBottom;
+      // Do not leave a palette floating over unrelated content after its trigger scrolls offscreen.
+      if(triggerRect.height&&(triggerRect.bottom<=top||triggerRect.top>=bottom)){close();return;}
       const rect=items.getBoundingClientRect(),above=rect.bottom-top;
       panel.dataset.placement='below';const below=bottom-items.getBoundingClientRect().top;
-      const narrow=root.innerWidth<=760||root.matchMedia?.('(pointer: coarse)').matches;
-      if(narrow&&rect.height<=below)panel.dataset.placement='below';
+      const touch=root.innerWidth<=760||root.matchMedia?.('(pointer: coarse)').matches;
+      if(touch&&rect.height<=below)panel.dataset.placement='below';
       else if(rect.height<=above)panel.dataset.placement='above';
       else if(rect.height<=below)panel.dataset.placement='below';
       else{const available=Math.max(above,below);panel.dataset.placement=above>=below?'above':'below';
-        if(available>=80)panel.dataset.height=String(Math.floor(Math.min(600,available)/40)*40);
+        if(available>=120)panel.dataset.height=String(Math.floor(Math.min(600,available)/40)*40);
         else panel.dataset.placement='floating';
       }
     }
-    function open(){root.clearTimeout(timer);if(panel.hidden||panel.open)return;closePeers(panel);panel.open=true;trigger.setAttribute('aria-expanded','true');position();}
-    function away(){root.clearTimeout(timer);if(!pinned)timer=root.setTimeout(()=>close(),240);}
+    function open(){root.clearTimeout(timer);if(panel.hidden)return;if(!panel.open){closePeers(panel);panel.open=true;trigger.setAttribute('aria-expanded','true');}position();}
+    function away(){root.clearTimeout(timer);if(!pinned)timer=root.setTimeout(()=>{if(!items.contains(doc.activeElement))close();},220);}
     for(const el of [trigger,items]){
-      el.addEventListener('pointerenter',ev=>{if(ev.pointerType==='mouse'&&!root.matchMedia?.('(pointer: coarse)').matches){hover=true;open();}},{signal});
-      el.addEventListener('pointerleave',ev=>{if(ev.pointerType==='mouse'&&!panel.contains(ev.relatedTarget)){hover=false;away();}},{signal});
+      el.addEventListener('pointerenter',ev=>{if(ev.pointerType==='mouse'&&!root.matchMedia?.('(pointer: coarse)').matches){root.clearTimeout(timer);if(!panel.open)open();}},{signal});
+      el.addEventListener('pointerleave',ev=>{if(ev.pointerType==='mouse'&&!panel.contains(ev.relatedTarget))away();},{signal});
     }
-    trigger.setAttribute('aria-expanded','false');
-    trigger.addEventListener('click',ev=>{ev.preventDefault();if(panel.open&&pinned)close();else{pinned=ev.detail===0||!hover;open();}},{signal});
+    // A mouse hover is transient; clicking/tapping or using the keyboard pins it.
+    trigger.addEventListener('click',ev=>{ev.preventDefault();if(panel.open&&pinned)close();else{pinned=true;open();}},{signal});
     panel.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&panel.open){ev.stopPropagation();close(true);}},{signal});
     panel.addEventListener('focusout',ev=>{if(ev.relatedTarget&&!panel.contains(ev.relatedTarget))close();},{signal});
-    doc.addEventListener('pointerdown',ev=>{if(!panel.contains(ev.target))close();},{signal});root.addEventListener('resize',()=>close(),{signal});root.addEventListener('scroll',()=>{if(panel.open)position();},{signal,passive:true});
-    panel.addEventListener('toggle',()=>{if(!panel.open)trigger.setAttribute('aria-expanded','false');},{signal});
-    return {close,open};
+    doc.addEventListener('pointerdown',ev=>{if(!panel.contains(ev.target))close();},{signal});
+    const relocate=()=>{if(panel.open)position();};root.addEventListener('resize',relocate,{signal});root.addEventListener('scroll',relocate,{signal,passive:true});root.visualViewport?.addEventListener('resize',relocate,{signal});root.visualViewport?.addEventListener('scroll',relocate,{signal});
+    panel.addEventListener('toggle',()=>{if(!panel.open){pinned=false;trigger.setAttribute('aria-expanded','false');}},{signal});
+    return {close,open,position};
+  }
+  function paletteHeader(label){
+    const head=make('div','sp-ux-palette-head'),title=make('strong','sp-ux-palette-title',label),dismiss=make('button','btn o s sp-ux-palette-dismiss','×');dismiss.type='button';dismiss.setAttribute('aria-label','Close '+label.toLowerCase()+' palette');head.append(title,dismiss);return {head,dismiss};
   }
   function setupConstruction(host,s,toolbar,extra,items,callbacks){
     paletteBindings.get(host)?.abort();const controller=new root.AbortController();paletteBindings.set(host,controller);const signal=controller.signal;
-    const build=details('Build floor','sp-ux-build'),body=make('div','sp-ux-build-items'),heading=make('strong','','Place a room'),intro=make('p','note','Choose a room, then tap the plan to place it or drag to size.');
-    const panelHead=make('div','sp-ux-palette-head'),dismiss=make('button','btn o s','×');dismiss.type='button';dismiss.setAttribute('aria-label','Close build floor palette');panelHead.append(heading,dismiss);build.append(body);body.append(panelHead);const precision=make('button','btn o s sp-ux-precision-launch','Draw outline, walls & doors');precision.type='button';precision.id='sp-open-precision';body.append(precision,intro);
+    const moreHead=paletteHeader('More tools'),moreGrid=make('div','sp-ux-more-grid');
+    items.id='sp-more-palette';items.setAttribute('role','group');items.setAttribute('aria-label','Additional drawing tools');moreGrid.append(...items.children);items.append(moreHead.head,moreGrid);
+    const build=details('Build floor','sp-ux-build'),body=make('div','sp-ux-build-items'),buildHead=paletteHeader('Build floor');
+    body.id='sp-build-palette';body.setAttribute('role','group');body.setAttribute('aria-label','Floor construction options');build.append(body);body.append(buildHead.head);buildHead.head.classList.add('sp-ux-build-head');
+    const precision=make('button','btn o s sp-ux-precision-launch');precision.type='button';precision.id='sp-open-precision';precision.append(make('span','sp-ux-precision-name','Draw outline, walls & doors'),make('small','','Exact measurements'));buildHead.head.replaceChildren(precision,buildHead.dismiss);
     build.hidden=true;extra.after(build);
-    const grid=make('div','sp-ux-room-presets'),walls=make('label','sp-ux-wall-choice'),checkbox=doc.createElement('input');checkbox.type='checkbox';checkbox.id='sp-build-walls';
-    walls.append(checkbox,make('span','','Add draft perimeter walls (120 mm, 3 m high)'));body.append(walls,grid);
-    const clear=make('button','btn o s sp-ux-clear-suggested','Clear suggested floor');clear.type='button';clear.id='sp-clear-suggested';body.append(clear,make('p','note','Starting dimensions and draft walls are editable assumptions. Add openings and verify measurements before installation.'));
-    let moreMenu,buildMenu;
+    const groups=make('div','sp-ux-room-groups');groups.setAttribute('role','group');groups.setAttribute('aria-label','Room template category');
+    const grid=make('div','sp-ux-room-presets');grid.id='sp-room-presets';grid.setAttribute('role','group');grid.setAttribute('aria-label','Room templates');
+    const categoryFor=id=>['work','meeting','office','reception','focus'].includes(id)?'office':'facilities';
+    const categoryButtons=[];
+    let category='office',moreMenu,buildMenu;
+    const chooseRooms=key=>{
+      category=key;
+      for(const b of categoryButtons)b.setAttribute('aria-pressed',String(b.dataset.spRoomGroup===key));
+      for(const b of all(grid,'[data-sp-room]'))b.hidden=categoryFor(b.dataset.spRoom)!==key;
+      if(build.open)buildMenu?.position();
+    };
+    for(const [key,label] of [['office','Office spaces'],['facilities','Facilities & custom']]){
+      const b=make('button','sp-ux-room-group',label);b.type='button';b.dataset.spRoomGroup=key;b.setAttribute('aria-controls',grid.id);b.addEventListener('click',()=>chooseRooms(key),{signal});categoryButtons.push(b);groups.append(b);
+    }
+    const walls=make('label','sp-ux-wall-choice'),checkbox=doc.createElement('input');checkbox.type='checkbox';checkbox.id='sp-build-walls';
+    const wallText=make('span','sp-ux-wall-text');wallText.append(make('span','','Draft perimeter walls'),make('small','','120 mm · 3 m high'));walls.append(checkbox,wallText);
+    const clear=make('button','btn o s sp-ux-clear-suggested','Clear suggested floor');clear.type='button';clear.id='sp-clear-suggested';
+    const footer=make('div','sp-ux-build-footer');footer.append(walls,clear);
+    const hint=make('p','sp-ux-palette-hint','Tap to place · drag to size.');hint.title='Template dimensions are editable starting assumptions. Verify measurements before installation.';body.append(groups,grid,hint,footer);
     const closePeers=panel=>{if(panel!==extra)moreMenu?.close();if(panel!==build)buildMenu?.close();};
-    moreMenu=floatingPalette(toolbar,extra,items,signal,closePeers);buildMenu=floatingPalette(toolbar,build,body,signal,closePeers);dismiss.addEventListener('click',()=>buildMenu.close(true),{signal});setupPrecision(host,s,callbacks,precision,()=>buildMenu.close());
+    moreMenu=floatingPalette(extra,items,signal,closePeers);buildMenu=floatingPalette(build,body,signal,closePeers);
+    moreHead.dismiss.addEventListener('click',()=>moreMenu.close(true),{signal});buildHead.dismiss.addEventListener('click',()=>buildMenu.close(true),{signal});setupPrecision(host,s,callbacks,precision,()=>buildMenu.close());
     items.addEventListener('click',ev=>{if(ev.target.closest('[data-sp-tool]'))moreMenu.close(true);},{signal});
     for(const room of roomPresets){
       const btn=make('button','sp-ux-room-preset');btn.type='button';btn.dataset.spRoom=room[0];btn.append(make('span','',room[1]),make('small','',room[2]+' × '+room[3]+' m'));
+      btn.setAttribute('aria-pressed','false');
       btn.addEventListener('click',()=>{const tool=one(toolbar,'[data-sp-tool=Room]');tool.click();s.roomPreset={room,walls:checkbox.checked};callbacks.refresh();buildMenu.close(true);},{signal});grid.append(btn);
     }
+    chooseRooms(category);
     clear.addEventListener('click',()=>{
       if(!suggestedGeometry(s.drawings.visual).length)return;
       if(!root.confirm('Clear the remaining generated floor rooms, partitions, openings and furniture? Changes to still-suggested objects may be removed. Your custom drawings, imports, devices, links and saved storeys stay. You can undo.'))return;
@@ -548,7 +584,7 @@
   function setupDesign(host,s,callbacks){
     const toolbar=one(host,'.sp-toolbar'),extra=details('More tools','sp-ux-more-tools'),items=make('div','sp-ux-more-items');
     extra.append(items);const secondary=['Rectangle','Furniture','Dimension','Passage','Obstacle','Line','Text'];
-    for(const name of secondary)items.append(one(toolbar,'[data-sp-tool="'+name+'"]'));
+    for(const name of secondary){const btn=one(toolbar,'[data-sp-tool="'+name+'"]');btn.append(make('span','sp-ux-tool-caption',name==='Dimension'?'Measure':name));items.append(btn);}
     const navigation=one(toolbar,'.sp-floor-aids'),palettes=make('div','sp-ux-palette-cluster');navigation.before(palettes);palettes.append(extra);setupConstruction(host,s,toolbar,extra,items,callbacks);
     const context=make('div','sp-ux-floor-context');context.id='sp-floor-context';context.hidden=true;
     const info=make('p','sp-ux-floor-info'),actions=make('label','sp-ux-floor-actions'),caption=make('span','','Floor actions'),select=doc.createElement('select');
@@ -570,7 +606,11 @@
     select.addEventListener('change',()=>{const [category,task]=select.value.split('/');select.value='';if(!category)return;one(host,'#sp-engineering-workspace').click();openTask(host,category,task);});
     const selected=make('div','sp-ux-selected');selected.id='sp-ux-selected';selected.hidden=true;
     const label=make('p','sp-ux-selected-label'),buttons=make('div','sp-ux-selection-actions'),focus=make('button','btn o s','Focus'),props=make('button','btn o s','Properties');
-    focus.type=props.type='button';focus.setAttribute('aria-label','Focus selected object on floor');props.setAttribute('aria-label','Open selected object properties');buttons.append(focus,props);selected.append(label,buttons);context.after(selected);
+    focus.type=props.type='button';focus.setAttribute('aria-label','Focus selected object on floor');props.setAttribute('aria-label','Open selected object properties');
+    for(const [button,glyph,label] of [[focus,'M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5M10 12h4M12 10v4','Focus'],[props,'M4 6h16M4 12h16M4 18h16M8 3v6M16 9v6M11 15v6','Properties']]){
+      const symbol=svg.cloneNode(false),stroke=path.cloneNode(false);stroke.setAttribute('d',glyph);symbol.append(stroke);button.replaceChildren(symbol,make('span','sp-ux-selection-caption',label));button.title=button.getAttribute('aria-label');
+    }
+    buttons.append(focus,props);selected.append(label,buttons);context.after(selected);
     focus.addEventListener('click',()=>callbacks.focusSelection());props.addEventListener('click',()=>{one(host,'[data-sp-side=inspector]').click();one(host,'#sp-editor').scrollIntoView?.({block:'nearest',behavior:'instant'});one(host,'#sp-object')?.focus({preventScroll:true});});
     const live=make('p','sp-ux-gesture');live.id='sp-ux-gesture';live.hidden=true;
     const hover=make('div','sp-ux-floor-hover');hover.id='sp-floor-hover';hover.hidden=true;hover.setAttribute('aria-hidden','true');hover.append(make('strong'),make('span'));one(host,'#sp-diagram').append(live,hover);
@@ -584,6 +624,7 @@
     if(!s.editorOpen||build.hidden||s.tool!=='Room')s.roomPreset=null;
     if(build.hidden||!s.editorOpen||one(host,'#sp-advanced-workspace').hidden===false){build.open=false;extra.open=false;}
     build.dataset.active=String(!!s.roomPreset);one(build,'summary').title=s.roomPreset?'Building '+s.roomPreset.room[1]:'Build floor visually';
+    for(const b of all(build,'[data-sp-room]'))b.setAttribute('aria-pressed',String(s.roomPreset?.room[0]===b.dataset.spRoom));
     one(build,'#sp-clear-suggested').disabled=!suggestedGeometry(s.drawings.visual).length;
     if(s.roomPreset){const [,label,w,h]=s.roomPreset.room;one(host,'#sp-tool-hint').textContent=label+' — Tap to place '+w+' × '+h+' m; drag to size. Select any other tool to cancel.'+(s.roomPreset.walls?' Draft walls enabled.':'');}
     for(const cluster of all(host,'.sp-toolbar > .sp-tool-cluster'))if(!cluster.classList.contains('sp-floor-aids')&&!cluster.classList.contains('sp-history-tools'))cluster.hidden=all(cluster,'button').every(b=>b.hidden);

@@ -611,3 +611,44 @@ test('precision invalid crossings and cancelled drafts preserve the previous out
   click('#sp-to-export');click('#sp-json');assert.equal(a.downloads[0].drawings.visual.outline,undefined);
  }finally{a.dom.window.close();}
 });
+
+test('compact tool palettes keep one active group, all original tools, room options and keyboard focus',async()=>{
+ const a=workspace('growing'),{$,w,click,submit,doc}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-editor-toggle');
+  const more=$('.sp-ux-more-tools'),build=$('.sp-ux-build'),mt=more.querySelector('summary'),bt=build.querySelector('summary'),rooms=()=>[...build.querySelectorAll('[data-sp-room]:not([hidden])')].map(x=>x.dataset.spRoom);
+  assert.equal(mt.getAttribute('aria-controls'),'sp-more-palette');assert.equal(bt.getAttribute('aria-controls'),'sp-build-palette');
+  assert.equal(more.querySelectorAll('[data-sp-tool]').length,7);assert.equal(more.querySelectorAll('.sp-ux-tool-caption').length,7);
+  assert.deepEqual(rooms(),['work','meeting','office','reception','focus']);
+  click('.sp-ux-build summary');assert.equal(bt.getAttribute('aria-expanded'),'true');click('[data-sp-room-group=facilities]');
+  assert.deepEqual(rooms(),['it','pantry','washroom','storage','other']);assert.equal($('[data-sp-room-group=facilities]').getAttribute('aria-pressed'),'true');
+  assert.equal($('[data-sp-room-group=office]').getAttribute('aria-pressed'),'false');
+  click('#sp-build-walls');click('[data-sp-room=it]');assert.equal(build.open,false);assert.match($('#sp-tool-hint').textContent,/IT \/ server room.*Draft walls enabled/);
+  click('.sp-ux-build summary');assert.equal($('[data-sp-room=it]').getAttribute('aria-pressed'),'true');assert.equal($('#sp-build-walls').checked,true);
+  click('.sp-ux-build .sp-ux-palette-dismiss');assert.equal(doc.activeElement,bt);
+  click('.sp-ux-more-tools summary');assert.equal(mt.getAttribute('aria-expanded'),'true');assert.equal(build.open,false);
+  click('[data-sp-tool=Passage]');assert.equal(more.open,false);assert.equal($('[data-sp-tool=Passage]').getAttribute('aria-pressed'),'true');assert.equal($('[data-sp-room=it]').getAttribute('aria-pressed'),'false');
+  // Hover then click pins the palette until a second click or external dismissal.
+  const pointer=(type)=>{const ev=new w.MouseEvent(type,{bubbles:false});Object.defineProperty(ev,'pointerType',{value:'mouse'});mt.dispatchEvent(ev);};
+  bt.blur();doc.activeElement?.blur();pointer('pointerenter');assert.equal(more.open,true);
+  mt.dispatchEvent(new w.MouseEvent('click',{bubbles:true,cancelable:true,detail:1}));pointer('pointerleave');await new Promise(r=>setTimeout(r,260));
+  assert.equal(more.open,true);mt.dispatchEvent(new w.MouseEvent('click',{bubbles:true,cancelable:true,detail:1}));assert.equal(more.open,false);
+  click('.sp-ux-more-tools summary');doc.body.dispatchEvent(new w.MouseEvent('pointerdown',{bubbles:true}));assert.equal(more.open,false);assert.equal(mt.getAttribute('aria-expanded'),'false');
+  assert.equal($('#sp-undo').disabled,true);
+ }finally{a.dom.window.close();}
+});
+
+test('precision drawing cannot apply unconfirmed point fields; Enter confirms a coordinate and discarded edits leave history intact',()=>{
+ const a=workspace('growing'),{$,w,click,set,submit}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-editor-toggle');click('.sp-ux-build summary');click('#sp-open-precision');
+  set('#sp-precision-x','1.25');set('#sp-precision-y','2');click('#sp-precision-apply');assert.match($('#sp-precision-status').textContent,/Set exact point/);
+  $('#sp-precision-y').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));assert.match($('#sp-precision-measure').textContent,/1 corner/);
+  set('#sp-precision-length','4');set('#sp-precision-angle','30');click('#sp-precision-apply');assert.match($('#sp-precision-status').textContent,/Set by length/);
+  $('#sp-precision-angle').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));assert.match($('#sp-precision-measure').textContent,/2 corners/);
+  set('#sp-precision-x','5');set('#sp-precision-y','6');w.confirm=()=>false;
+  set('#sp-precision-index','0');assert.equal($('#sp-precision-index').value,'2');assert.equal($('#sp-precision-x').value,'5');
+  click('[data-sp-precision=door]');assert.equal($('[data-sp-precision=outline]').getAttribute('aria-pressed'),'true');click('#sp-precision-cancel');
+  assert.equal($('#sp-precision').open,false);assert.equal($('#sp-undo').disabled,true);
+ }finally{a.dom.window.close();}
+});
