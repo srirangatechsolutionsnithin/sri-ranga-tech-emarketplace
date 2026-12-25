@@ -169,7 +169,9 @@
     const d=s.drawings[s.key],selected=selection(s);
     if(!onlySelected&&(s.key!=='visual'||!d.scaled)){s.camera=defaultCamera();return;}
     if(onlySelected&&!selected)return;
-    const boxes=onlySelected?[bounds(s.key,selected)]:[M.floorGeometry(s.plan),...d.nodes.map(n=>bounds(s.key,n)),...(d.shapes||[]).map(n=>bounds(s.key,n))];
+    const envelope=M.floorGeometry(s.plan),frame={x:envelope.x-28,y:envelope.y-26,w:envelope.w+32,h:envelope.h+30};
+    const boxes=onlySelected?[bounds(s.key,selected)]:[frame,...d.nodes.map(n=>bounds(s.key,n)),...(d.shapes||[]).map(n=>bounds(s.key,n))];
+    if(s.key==='visual'&&d.scaled){const ctx=doc.createElement('canvas').getContext('2d');if(ctx){const labels=E.floorLabelLayout(ctx,d,d.shapes||[],s.plan,null),allLabels=[...labels.rooms,...labels.devices];boxes.push(...(onlySelected?allLabels.filter(l=>l.id===selected.id):allLabels));}}
     const minX=Math.min(...boxes.map(b=>b.x)),minY=Math.min(...boxes.map(b=>b.y)),maxX=Math.max(...boxes.map(b=>b.x+b.w)),maxY=Math.max(...boxes.map(b=>b.y+b.h));
     const rect=board.getBoundingClientRect(),w=rect.width||1000,h=rect.height||600,base=Math.min(w/1000,h/600),pad=Math.min(32,w*.075,h*.075);
     s.camera={cx:clamp((minX+maxX)/2,0,1000),cy:clamp((minY+maxY)/2,0,600),zoom:clamp(Math.min((w-2*pad)/Math.max(24,maxX-minX),(h-2*pad)/Math.max(24,maxY-minY))/base,.75,8)};
@@ -199,6 +201,18 @@
       const dx=sh.x2-sh.x1,dy=sh.y2-sh.y1,k=clamp(((p.x-sh.x1)*dx+(p.y-sh.y1)*dy)/(dx*dx+dy*dy||1),0,1);
       return Math.hypot(p.x-sh.x1-k*dx,p.y-sh.y1-k*dy)<=t;
     });
+  }
+  function roomAt(s,p){
+    if(s.key!=='visual'||!s.drawings.visual.scaled)return null;
+    return (s.drawings.visual.shapes||[]).filter(sh=>sh.type==='Room'||sh.type==='Rectangle'&&sh.roomUse).filter(sh=>p.x>=Math.min(sh.x1,sh.x2)&&p.x<=Math.max(sh.x1,sh.x2)&&p.y>=Math.min(sh.y1,sh.y2)&&p.y<=Math.max(sh.y1,sh.y2)).sort((a,b)=>Math.abs((a.x2-a.x1)*(a.y2-a.y1))-Math.abs((b.x2-b.x1)*(b.y2-b.y1)))[0]||null;
+  }
+  function floorHover(host,s,p){
+    const card=one(host,'#sp-floor-hover');if(!card)return;
+    if(!p||!s.editorOpen||s.key!=='visual'||!s.drawings.visual.scaled||s.tool!=='Select'){card.hidden=true;return;}
+    const node=[...s.drawings.visual.nodes].reverse().find(n=>{const b=E.nodeBounds('visual',n);return Math.abs(n.x-p.x)<=b.w/2&&Math.abs(n.y-p.y)<=b.h/2;}),room=node?null:roomAt(s,p),item=node||room;
+    if(!item){card.hidden=true;return;}const f=M.floorGeometry(s.plan),name=one(card,'strong'),detail=one(card,'span');name.textContent=item.label||item.type;
+    detail.textContent=node?item.type+' · '+((node.x-f.x)/f.scale).toFixed(2)+' m left / '+((node.y-f.y)/f.scale).toFixed(2)+' m top':(room.proposed?'Proposed · ':'')+(Math.abs(room.x2-room.x1)/f.scale).toFixed(2)+' × '+(Math.abs(room.y2-room.y1)/f.scale).toFixed(2)+' m';
+    card.hidden=false;
   }
   function nodePosition(data){
     const x=Number(data.x),y=Number(data.y);if(data.x===''||data.y===''||!Number.isFinite(x)||!Number.isFinite(y)||x<85||x>915||y<45||y>555)throw Error('Component position is outside the supported drawing bounds.');
@@ -233,13 +247,27 @@
     const context=make('div','sp-ux-floor-context');context.id='sp-floor-context';context.hidden=true;
     const info=make('p','sp-ux-floor-info'),actions=make('label','sp-ux-floor-actions'),caption=make('span','','Floor actions'),select=doc.createElement('select');
     select.id='sp-floor-actions';select.setAttribute('aria-label','Open floor planning task');for(const [v,label] of [['','Choose a task…'],['floor/rooms','Room dimensions'],['reference/image','Import blueprint'],['reference/cad','Import CAD'],['engineering/wireless','Review Wi-Fi'],['engineering/routing','Review cable routes'],['building/storeys','Add building storeys']]){const o=make('option','',label);o.value=v;select.append(o);}
-    actions.append(caption,select);context.append(info,actions);one(host,'.sp-board-top').after(context);
+    const options=make('div','sp-ux-view-options'),viewLabel=make('label','sp-ux-floor-actions'),viewCaption=make('span','','View'),view=doc.createElement('select');
+    view.id='sp-floor-emphasis';view.setAttribute('aria-label','Floor plan visual emphasis');
+    for(const [value,title] of [['combined','Floor & network'],['floor','Floor details'],['network','Network details']]){const o=make('option','',title);o.value=value;view.append(o);}
+    viewLabel.append(viewCaption,view);actions.append(caption,select);options.append(viewLabel,actions);context.append(info,options);one(host,'.sp-board-top').after(context);
+    view.addEventListener('change',()=>callbacks.emphasis(view.value));
+    const expand=make('button','btn o s sp-icon-tool sp-ux-expand');expand.id='sp-floor-expand';expand.type='button';expand.hidden=true;
+    const svg=doc.createElementNS('http://www.w3.org/2000/svg','svg'),path=doc.createElementNS('http://www.w3.org/2000/svg','path');
+    for(const [k,v] of Object.entries({viewBox:'0 0 24 24',width:'19',height:'19',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))svg.setAttribute(k,v);
+    svg.append(path);expand.append(svg);one(host,'.sp-zoom-controls').append(expand);
+    const designer=one(host,'#sp-designer');
+    expand.addEventListener('click',()=>{const expanded=!designer.classList.contains('sp-floor-expanded');callbacks.expand(expanded);});
+    const legend=make('div','sp-ux-floor-legend');legend.id='sp-floor-legend';legend.hidden=true;
+    for(const [cls,title] of [['network','Network & Wi-Fi'],['security','Security & CCTV'],['compute','Compute & storage'],['unallocated','Unallocated space']]){const entry=make('span','sp-ux-legend-item'),swatch=make('i','sp-ux-legend-swatch '+cls);swatch.setAttribute('aria-hidden','true');entry.append(swatch,doc.createTextNode(title));legend.append(entry);}
+    const rf=make('div','sp-ux-rf-key');rf.id='sp-floor-rf-key';rf.hidden=true;one(host,'#sp-grid-note').after(legend,rf);
     select.addEventListener('change',()=>{const [category,task]=select.value.split('/');select.value='';if(!category)return;one(host,'#sp-engineering-workspace').click();openTask(host,category,task);});
     const selected=make('div','sp-ux-selected');selected.id='sp-ux-selected';selected.hidden=true;
     const label=make('p','sp-ux-selected-label'),buttons=make('div','sp-ux-selection-actions'),focus=make('button','btn o s','Focus'),props=make('button','btn o s','Properties');
     focus.type=props.type='button';focus.setAttribute('aria-label','Focus selected object on floor');props.setAttribute('aria-label','Open selected object properties');buttons.append(focus,props);selected.append(label,buttons);context.after(selected);
     focus.addEventListener('click',()=>callbacks.focusSelection());props.addEventListener('click',()=>{one(host,'[data-sp-side=inspector]').click();one(host,'#sp-editor').scrollIntoView?.({block:'nearest',behavior:'instant'});one(host,'#sp-object')?.focus({preventScroll:true});});
-    const live=make('p','sp-ux-gesture');live.id='sp-ux-gesture';live.hidden=true;one(host,'#sp-diagram').append(live);
+    const live=make('p','sp-ux-gesture');live.id='sp-ux-gesture';live.hidden=true;
+    const hover=make('div','sp-ux-floor-hover');hover.id='sp-floor-hover';hover.hidden=true;hover.setAttribute('aria-hidden','true');hover.append(make('strong'),make('span'));one(host,'#sp-diagram').append(live,hover);
     const back=make('button','btn o s sp-ux-board-return','Back to diagram');back.type='button';one(host,'#sp-edit-controls').before(back);back.addEventListener('click',()=>{one(host,'#sp-diagram').scrollIntoView?.({block:'center',behavior:'instant'});one(host,'#sp-diagram').focus({preventScroll:true});});
     const draft=make('p','sp-ux-draft');draft.id='sp-ux-draft';draft.hidden=true;draft.setAttribute('role','status');one(host,'#sp-eng-status').after(draft);
   }
@@ -248,6 +276,16 @@
     const buttons=all(extra,'[data-sp-tool]');extra.hidden=buttons.every(b=>b.hidden);if(buttons.some(b=>!b.hidden&&b.dataset.spTool===s.tool))extra.open=true;
     for(const cluster of all(host,'.sp-toolbar > .sp-tool-cluster'))if(!cluster.classList.contains('sp-floor-aids')&&!cluster.classList.contains('sp-history-tools'))cluster.hidden=all(cluster,'button').every(b=>b.hidden);
     context.hidden=s.key!=='visual'||!s.editorOpen;
+    const scaled=s.key==='visual'&&s.drawings.visual.scaled,designer=one(host,'#sp-designer'),expand=one(host,'#sp-floor-expand');
+    designer.classList.toggle('sp-floor-expanded',scaled&&!!s.floorExpanded);
+    expand.hidden=!scaled;const exp=scaled&&!!s.floorExpanded,expLabel=exp?'Restore split view':'Expand floor canvas';expand.setAttribute('aria-pressed',String(exp));expand.setAttribute('aria-label',expLabel);expand.dataset.tooltip=expand.title=expLabel;
+    one(expand,'path').setAttribute('d',exp?'M4 4l6 6M10 4v6H4M20 20l-6-6M14 20v-6h6':'M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7');
+    one(host,'#sp-floor-emphasis').value=s.floorEmphasis||'combined';one(host,'#sp-floor-emphasis').disabled=!scaled;one(host,'#sp-floor-legend').hidden=!scaled;floorHover(host,s,null);
+    const rf=one(host,'#sp-floor-rf-key');rf.replaceChildren();rf.hidden=true;
+    if(scaled&&s.drawings.visual.engineering?.heatmap){
+      let items=[];try{items=E.floorRfKey(M.engineeringAnalysis(s.plan,s.drawings.visual));}catch{/* The analysis workspace reports its existing errors. */}
+      if(items.length){rf.hidden=false;rf.append(make('strong','','Predicted RF'));for(const [i,[,label]] of items.entries()){const entry=make('span','sp-ux-legend-item'),swatch=make('i','sp-ux-legend-swatch rf-'+i);swatch.setAttribute('aria-hidden','true');entry.append(swatch,doc.createTextNode(label));rf.append(entry);}}
+    }
     if(!context.hidden){const d=s.drawings.visual,r=s.plan.r;one(context,'.sp-ux-floor-info').textContent=(d.scaled?r.width+' × '+(r.area/r.width).toFixed(2)+' m · '+d.shapes.filter(x=>x.type==='Room'||x.type==='Rectangle'&&x.roomUse).length+' spaces · proposed layout':'Unscaled concept · set metre scale before measuring');}
     const selected=one(host,'#sp-ux-selected'),item=selection(s),fit=one(host,'#sp-fit');selected.hidden=context.hidden;const selectionActions=one(selected,'.sp-ux-selection-actions');selectionActions.classList.toggle('sp-ux-no-selection',!item);for(const btn of all(selectionActions,'button'))btn.disabled=!item;
     const fitLabel=s.key==='visual'&&s.drawings.visual.scaled?'Fit floor plan':'Fit diagram';fit.title=fitLabel;fit.dataset.tooltip=fitLabel;fit.setAttribute('aria-label',fitLabel);
@@ -294,5 +332,5 @@
       const d=details('Edit saved review settings','sp-ux-details sp-ux-saved-edit');form.before(result,d);d.append(form,removeButton);
     }
   }
-  root.SriRangaPlannerUX=Object.freeze({requirements,reveal,requirementError,taskTabs,clearTaskUI,setupDesign,syncDesign,enhanceAdvanced,fitCamera,switchView,fitPending,suggestedPosition,hitShape,nodePosition,metricInspector,gestureHint,baseline,hasDraft});
+  root.SriRangaPlannerUX=Object.freeze({requirements,reveal,requirementError,taskTabs,clearTaskUI,setupDesign,syncDesign,enhanceAdvanced,fitCamera,switchView,fitPending,suggestedPosition,hitShape,roomAt,floorHover,nodePosition,metricInspector,gestureHint,baseline,hasDraft});
 })(globalThis);

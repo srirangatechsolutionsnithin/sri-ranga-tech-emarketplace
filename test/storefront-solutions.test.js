@@ -805,3 +805,37 @@ test('gateway screening distinguishes declared physical subinterface from anothe
  g.port='F1';assert.equal(A.routingReview({gateways:[g],policies:[]},x,[]).gateways[0].reachable,check.total);
  g.port='F2';g.type='svi';assert.equal(A.routingReview({gateways:[g],policies:[]},x,[]).gateways[0].reachable,check.total);
 });
+
+test('architectural floor presentation preserves model geometry, routes, RF and exports; labels have bounded positions',()=>{
+ const c=vm.createContext({TextEncoder,atob});for(const file of ['solution-engine.js','solution-network.js','solution-advanced-network.js','solution-export.js'])vm.runInContext(read('assets/store/'+file),c);
+ const E=c.SriRangaPlanExport,P=c.SriRangaPlanner,operations=[];
+ const ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}}),measureText:s=>({width:String(s).length*5.5}),fillRect(x,y,w,h){operations.push(['fill',this.fillStyle,x,y,w,h]);},fillText(v,x,y){operations.push(['text',v,x,y]);},roundRect(x,y,w,h){operations.push(['rect',x,y,w,h]);},arc(x,y,r){if(r===.8)operations.push(['floor-dot']);},drawImage(){operations.push(['image']);}},{get(o,k){return k in o?o[k]:()=>{};}});
+ const canvas={getContext:()=>ctx};
+ const intersects=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+ for(const mode of modes){
+  const p=P.calculate(mode,P.defaults(mode)),d=P.diagrams(p),floor=d.visual;floor.engineering=P.engineeringSettings({routing:true,heatmap:true});
+  const snapshot=JSON.stringify(d),analysis=JSON.stringify(P.engineeringAnalysis(p,floor)),report=JSON.stringify(E.report(p,d,''));
+  const layout=E.floorLabelLayout(ctx,floor,floor.shapes,p,null),labels=[...layout.rooms,...layout.devices];
+  assert.ok(labels.length>0,mode);assert.ok(layout.rooms.length>0,mode);assert.ok(layout.devices.length>0,mode);
+  for(let i=0;i<labels.length;i++){
+   const l=labels[i];assert.ok(l.x>=0&&l.y>=0&&l.x+l.w<=1000&&l.y+l.h<=600,mode);
+   for(let j=i+1;j<labels.length;j++)assert.equal(intersects(l,labels[j]),false,mode);
+   for(const n of floor.nodes){const b=E.nodeBounds('visual',n);assert.equal(intersects(l,{x:n.x-b.w/2,y:n.y-b.h/2,w:b.w,h:b.h}),false,mode);}
+  }
+  for(const view of ['combined','floor','network']){
+   operations.length=0;E.diagram(canvas,'visual',floor,p,null,null,{emphasis:view,resolution:2});
+   assert.equal(canvas.width,2000);assert.equal(canvas.height,1200);
+   assert.ok(operations.some(o=>o[0]==='text'&&o[1]===p.r.width+' m'),mode);
+   assert.equal(operations.some(o=>o[0]==='fill'&&['rgba(32,143,85,.26)','rgba(231,168,36,.35)','rgba(197,55,62,.28)'].includes(o[1])),!!P.engineeringAnalysis(p,floor)?.rf?.cells.length,mode);
+   // One marker outline for every original device, regardless of emphasis.
+   for(const n of floor.nodes){const b=E.nodeBounds('visual',n);assert.ok(operations.some(o=>o[0]==='rect'&&o[1]===n.x-b.w/2&&o[2]===n.y-b.h/2&&o[3]===b.w&&o[4]===b.h),mode);}
+  }
+  operations.length=0;E.diagram(canvas,'visual',floor,p,{width:800,height:400},null,{transparent:true,viewport:true,floorGrid:true});assert.ok(operations.some(o=>o[0]==='image'));assert.ok(operations.some(o=>o[0]==='floor-dot'));
+  operations.length=0;E.diagram(canvas,'visual',floor,p,null,null);assert.ok(!operations.some(o=>o[0]==='floor-dot'));
+  operations.length=0;E.diagram(canvas,'visual',floor,p,null,null,{viewport:true});
+  assert.ok(!operations.some(o=>o[0]==='text'&&String(o[1]).includes('Sri Ranga Tech Solutions · preliminary')));
+  operations.length=0;E.floorViewportScale(ctx,p,{w:320,h:320,scale:.75});assert.ok(operations.some(o=>o[0]==='text'&&/ m$/.test(o[1])));assert.ok(operations.filter(o=>o[0]==='rect').every(o=>o[1]>=0&&o[2]>=0&&o[1]+o[3]<=320&&o[2]+o[4]<=320));
+  assert.equal(JSON.stringify(d),snapshot);assert.equal(JSON.stringify(P.engineeringAnalysis(p,floor)),analysis);assert.equal(JSON.stringify(E.report(p,d,'')),report);
+  assert.doesNotThrow(()=>P.importProject({version:1,mode:p.mode,requirements:p.r,diagrams:d,notes:''}));
+ }
+});
