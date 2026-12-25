@@ -140,7 +140,7 @@
   function newMark(type,x,y,x2,y2){
     const s=current,d=s.drawings[s.key],f=['Room','Passage','Obstacle','Furniture'].includes(type)&&s.key==='visual'&&d.scaled?M.floorGeometry(s.plan):null;
     const limit=(v,axis)=>f?Math.max(f[axis],Math.min(f[axis]+f[axis==='x'?'w':'h'],v)):clamp(v,axis==='x'?10:35,axis==='x'?990:580);
-    return {id:freshId(d),type,label:type==='Furniture'?'':type==='Obstacle'?'No-cable zone':type==='Rectangle'?'New zone':type==='Room'?'New room':type==='Text'?'New annotation':'',x1:limit(x,'x'),y1:limit(y,'y'),x2:limit(x2,'x'),y2:limit(y2,'y'),...(type==='Furniture'?{furnitureKind:'desk'}:{})};
+    return {id:freshId(d),type,label:type==='Furniture'?'':type==='Obstacle'?'No-cable zone':type==='Rectangle'?'New zone':type==='Room'?(s.roomPreset?.room[1]||'New room'):type==='Text'?'New annotation':'',x1:limit(x,'x'),y1:limit(y,'y'),x2:limit(x2,'x'),y2:limit(y2,'y'),...(type==='Furniture'?{furnitureKind:'desk'}:{})};
   }
   function renderDesign(){
     const s=current;if(!s.plan)return;
@@ -153,7 +153,7 @@
     $('#sp-reference-forms').append($('#sp-blueprint'),$('#sp-cad'));
     $('#sp-review-controls').innerHTML='<div id="sp-review-single"></div><div id="sp-review-building"></div>';$('#sp-review-single').append($('#sp-3d'));$('#sp-review-building').append(buildingReview);
     $('#sp-blueprint').open=$('#sp-cad').open=$('#sp-3d').open=true;
-    UX.setupDesign(host,{focusSelection:()=>{UX.fitCamera(s,$('#sp-diagram'),true);drawViewport(s);},emphasis:value=>{s.floorEmphasis=value;paintCanvas();},expand:value=>{s.floorExpanded=value;UX.syncDesign(host,s);UX.fitCamera(s,$('#sp-diagram'));drawViewport(s);}});
+    UX.setupDesign(host,s,{refresh:paintView,clear:()=>mutate('Suggested floor cleared. Build rooms visually or undo.',()=>UX.clearSuggested(s)),focusSelection:()=>{UX.fitCamera(s,$('#sp-diagram'),true);drawViewport(s);},emphasis:value=>{s.floorEmphasis=value;paintCanvas();},expand:value=>{s.floorExpanded=value;UX.syncDesign(host,s);UX.fitCamera(s,$('#sp-diagram'));drawViewport(s);}});
     $('#sp-diagram-workspace').addEventListener('click',()=>{if(!guardAdvanced(s))return;s.side=s.lastDiagramSide||'components';s.tool='Select';clearConnection(s);paintView();$('#sp-diagram-workspace').focus({preventScroll:true});});
     $('#sp-engineering-workspace').addEventListener('click',()=>{if(!isAdvanced(s)){s.lastDiagramSide=s.side;s.side=s.lastEngineeringSide||'floor';s.editorOpen=true;s.tool='Select';clearConnection(s);drag=null;paintView();}$('#sp-engineering-workspace').focus({preventScroll:true});});
     $('#sp-mobile-eng-category').addEventListener('change',ev=>{const value=ev.target.value;host.querySelector('[data-sp-side="'+value+'"]')?.click();ev.target.value=s.side;});
@@ -164,7 +164,7 @@
     d.querySelectorAll('[data-sp-view]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.spView!==s.key&&!guardAdvanced(s))return;UX.switchView(s,b.dataset.spView);s.selected=null;s.linkIndex=-1;s.linkPane=null;clearConnection(s);s.tool='Select';s.palettePage=0;s.paletteKind='built-in';if(advancedSide(s.side)&&s.key!=='visual')s.side='components';drag=null;paintView();}));
     d.querySelector('.sp-viewbar').addEventListener('keydown',ev=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(ev.key))return;ev.preventDefault();const keys=Object.keys(M.diagramNames),i=keys.indexOf(s.key),next=ev.key==='Home'?0:ev.key==='End'?keys.length-1:(i+(['ArrowRight','ArrowDown'].includes(ev.key)?1:-1)+keys.length)%keys.length;$('#sp-view-'+keys[next]).click();$('#sp-view-'+keys[next]).focus();});
     $('#sp-editor-toggle').addEventListener('click',()=>{s.editorOpen=!s.editorOpen;if(s.key==='visual')s.fitPending=true;else if(!s.editorOpen)s.camera={zoom:1,cx:500,cy:300};s.tool='Select';clearConnection(s);s.selected=null;drag=null;paintView();});
-    d.querySelectorAll('[data-sp-tool]').forEach(b=>b.addEventListener('click',()=>{s.tool=b.dataset.spTool;clearConnection(s);drag=null;paintView();}));
+    d.querySelectorAll('[data-sp-tool]').forEach(b=>b.addEventListener('click',()=>{s.roomPreset=null;s.tool=b.dataset.spTool;clearConnection(s);drag=null;paintView();}));
     d.querySelectorAll('[data-sp-side]').forEach(b=>b.addEventListener('click',()=>{const next=b.dataset.spSide;if(next===s.side)return;if(!guardAdvanced(s))return;if(advancedSide(next)&&s.key!=='visual')return;if(!advancedSide(s.side))s.lastDiagramSide=s.side;$('#sp-eng-status').textContent='';s.side=next;if(advancedSide(next)){s.editorOpen=true;s.lastEngineeringSide=next;s.tool='Select';clearConnection(s);drag=null;}renderEditor();$('#sp-edit-controls').scrollTop=0;}));
     $('#sp-snap').addEventListener('click',()=>{s.snapEnabled=!s.snapEnabled;paintView();});$('#sp-ortho').addEventListener('click',()=>{s.ortho=!s.ortho;paintView();});
     $('#sp-3d-angle').addEventListener('input',ev=>{s.azimuth=+ev.target.value;$('#sp-3d-value').textContent=s.azimuth+'°';if(!$('#sp-3d').hidden)E.diagram3d($('#sp-3d-canvas'),s.drawings.visual,s.plan,{azimuth:s.azimuth});});
@@ -321,7 +321,7 @@
         const before=copy(d);s.selected=item.id;s.side='inspector';paintView();
         drag={id:ev.pointerId,item,shape:!!shape,origin:copy(item),point:p,before};canvas.dataset.gesture='move';
       }else{
-        if(!inside(p))return;
+        if(!inside(p)||!UX.constructionPoint(s,p))return;
         if((d.shapes||[]).length>=drawingLimit(s))return status('Drawing limit: '+drawingLimit(s)+' per view.');
         if(['Room','Dimension','Passage','Obstacle','Furniture'].includes(s.tool)&&(!d.scaled||s.key!=='visual'))return status('Enable the scaled floor layout in the Floor panel first.');
         const start=s.key==='visual'&&d.scaled&&s.tool!=='Text'?snapFloor(s,p,{type:s.tool}):p,preview=newMark(s.tool,start.x,start.y,start.x,start.y);drag={id:ev.pointerId,preview,point:start,before:copy(d)};
@@ -359,7 +359,7 @@
         else if(draft){draft.point=coords(ev);drawViewport(s);}return;}
       const d=s.drawings[s.key];
       if(action.preview){
-        const sh=action.preview;if(s.key==='visual'&&d.scaled&&sh.type!=='Text'&&Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)*transform(s).scale<4){paintCanvas();return status('Drag to draw the selected tool, or use the exact dimensions form.');}
+        const sh=action.preview,tap=Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)*transform(s).scale<4;let walls=[];try{walls=UX.prepareRoom(s,sh,tap,()=>freshId(d));}catch(err){paintCanvas();return status(err.message);}if(!s.roomPreset&&s.key==='visual'&&d.scaled&&sh.type!=='Text'&&tap){paintCanvas();return status('Drag to draw the selected tool, or use the exact dimensions form.');}
         if(sh.type==='Passage'){
           const snap=(p,w)=>{const dx=w.x2-w.x1,dy=w.y2-w.y1,t=Math.max(0,Math.min(1,((p.x-w.x1)*dx+(p.y-w.y1)*dy)/(dx*dx+dy*dy||1)));return {x:w.x1+t*dx,y:w.y1+t*dy};};
           const p={x:sh.x1,y:sh.y1},q={x:sh.x2,y:sh.y2},matches=(d.shapes||[]).filter(w=>w.type==='Wall'&&!w.proposed).map(w=>{const a=snap(p,w),b=snap(q,w);return {a,b,da:Math.hypot(p.x-a.x,p.y-a.y),db:Math.hypot(q.x-b.x,q.y-b.y)};}).filter(m=>m.da<=12&&m.db<=12&&Math.hypot(m.a.x-m.b.x,m.a.y-m.b.y)>=.01*M.floorGeometry(s.plan).scale).sort((a,b)=>a.da+a.db-b.da-b.db);
@@ -369,7 +369,7 @@
         if(sh.type==='Dimension'&&Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)<1){paintCanvas();return status('Drag between two distinct points to measure distance.');}
         if(['Room','Obstacle','Furniture'].includes(sh.type)&&(Math.abs(sh.x2-sh.x1)<1||Math.abs(sh.y2-sh.y1)<1)){paintCanvas();return status('Drag a room with positive width and depth, or add one by dimensions in Floor.');}
         if(!(s.key==='visual'&&d.scaled)&&Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)<6&&!['Room','Dimension','Passage','Obstacle','Furniture'].includes(sh.type)){sh.x2=clamp(sh.x1+120,10,990);sh.y2=clamp(sh.y1+(sh.type==='Rectangle'?80:0),35,580);}
-        marks(d).push(sh);s.selected=sh.id;s.side='inspector';s.tool='Select';
+        marks(d).push(sh,...walls);s.roomPreset=null;s.selected=sh.id;s.side='inspector';s.tool='Select';
       }
       if(JSON.stringify(action.before)===JSON.stringify(d)){paintView();return;}
       if(s.key==='visual'&&d.parametric&&action.item&&(action.resize||action.shape)&&['Wall','Room','Rectangle'].includes(action.item.type)&&(action.item.type!=='Rectangle'||action.item.roomUse)&&JSON.stringify(action.origin)!==JSON.stringify(action.item)){
