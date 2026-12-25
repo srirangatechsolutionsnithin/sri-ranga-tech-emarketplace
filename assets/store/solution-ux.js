@@ -162,6 +162,17 @@
     }
     return null;
   }
+  function setupEngineeringNavigator(host,s){
+    const work=one(host,'#sp-advanced-workspace'),navigation=one(work,'.sp-eng-mobile-navigation'),nav=make('div','sp-ux-engineering-navigation');
+    const controls=make('div','sp-ux-engineering-switch'),heading=make('strong','','Choose an engineering task'),browse=make('button','btn o s','Browse task tiles');
+    browse.type='button';browse.id='sp-eng-browse-tasks';browse.setAttribute('aria-controls','sp-eng-task-nav');controls.append(heading,browse);
+    const prerequisite=make('div','sp-ux-engineering-prerequisite'),caption=make('p','note','Save a storey to unlock MEP, rack and network tasks.'),start=make('button','btn o s','Save a storey');
+    start.type='button';start.id='sp-eng-storey-shortcut';start.addEventListener('click',()=>openTask(host,'building','storeys'));prerequisite.id='sp-eng-prerequisite';prerequisite.append(caption,start);
+    nav.append(controls,prerequisite);one(work,'.sp-eng-nav').before(nav);
+    const display=()=>{const tiles=s.engineeringNavigation==='tiles';work.dataset.spNavMode=tiles?'tiles':'compact';browse.textContent=tiles?'Use compact selectors':'Browse task tiles';browse.setAttribute('aria-pressed',String(tiles));};
+    browse.addEventListener('click',()=>{s.engineeringNavigation=s.engineeringNavigation==='tiles'?'compact':'tiles';display();});
+    navigation.querySelector('label span').textContent='Category';display();
+  }
   function taskTabs(s,tasks,onSelect,$){
     const nav=$('#sp-eng-task-nav'),mobile=$('#sp-mobile-eng-task'),key=s.side,container=nav.parentElement;
     for(const e of all(container,':scope > .sp-ux-task-group,:scope > .sp-ux-task-guide'))e.remove();
@@ -176,14 +187,15 @@
     const guide=make('div','sp-ux-task-guide'),guidetext=make('p'),next=make('button','btn o s sp-ux-next-task');next.type='button';next.hidden=true;guide.append(guidetext,next);nav.after(guide);let nextAction=null;next.addEventListener('click',()=>{if(nextAction)openTask(container.closest('#solution-workspace'),nextAction.category,nextAction.task);});
     nav.replaceChildren();
     for(const [id,name] of clusters.flatMap(c=>c[1])){const b=make('button','',name);b.type='button';b.id='sp-eng-tab-'+id;b.dataset.engTask=id;b.setAttribute('role','tab');b.setAttribute('aria-controls','sp-eng-panel-'+id);nav.append(b);}
-    const choose=(id,focus=false)=>{const index=byId(id);if(index<0)return;s.engineeringTasks[key]=id;mobile.value=id;
+    const remembered=(s.engineeringGroupTasks||={})[key]||={};
+    const choose=(id,focus=false)=>{const index=byId(id);if(index<0)return;s.engineeringTasks[key]=id;remembered[index]=id;mobile.value=id;
       all(group,'button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.uxGroup===index)));
       all(nav,'button').forEach(b=>{const active=b.dataset.engTask===id;b.hidden=byId(b.dataset.engTask)!==index;b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1;if(active&&focus)b.focus({preventScroll:true});});
       guidetext.textContent=(key==='systems'&&id==='routing'?'Assign each VLAN to its intended L3 gateway and review modeled attachment paths.':guidance[id]||'Review the current project settings before applying changes.');
       nextAction=nextTask(s,id);next.hidden=!nextAction;next.textContent=nextAction?.label||'';onSelect(id);
     };
     all(nav,'button').forEach(b=>b.addEventListener('click',()=>choose(b.dataset.engTask)));
-    all(group,'button').forEach(b=>b.addEventListener('click',()=>{const list=clusters[+b.dataset.uxGroup][1];choose(list.some(t=>t[0]===s.engineeringTasks[key])?s.engineeringTasks[key]:list[0][0]);}));
+    all(group,'button').forEach(b=>b.addEventListener('click',()=>{const list=clusters[+b.dataset.uxGroup][1];choose(list.some(t=>t[0]===remembered[+b.dataset.uxGroup])?remembered[+b.dataset.uxGroup]:list[0][0]);}));
     mobile.onchange=()=>choose(mobile.value);
     nav.onkeydown=ev=>{if(!['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','Home','End'].includes(ev.key))return;ev.preventDefault();const list=clusters[byId(s.engineeringTasks[key])][1],i=list.findIndex(t=>t[0]===s.engineeringTasks[key]),n=ev.key==='Home'?0:ev.key==='End'?list.length-1:(i+(['ArrowRight','ArrowDown'].includes(ev.key)?1:-1)+list.length)%list.length;choose(list[n][0],true);};
     choose(tasks.some(t=>t[0]===s.engineeringTasks[key])?s.engineeringTasks[key]:tasks[0][0]);
@@ -240,7 +252,8 @@
   }
   function floorHover(host,s,p){
     const card=one(host,'#sp-floor-hover');if(!card)return;
-    if(!p||!s.editorOpen||s.key!=='visual'||!s.drawings.visual.scaled||s.tool!=='Select'){card.hidden=true;return;}
+    if(!p||!s.editorOpen||s.key!=='visual'||!s.drawings.visual.scaled||(s.tool!=='Select'&&!s.roomPreset)){card.hidden=true;return;}
+    if(s.roomPreset){const zone=roomAt(s,p);one(card,'strong').textContent=s.roomPreset.room[1];one(card,'span').textContent=zone?(generated(zone)&&zone.roomUse==='flex'?'Flexible space · tap to place or drag':generated(zone)&&zone.roomUse!=='circulation'?'Tap to repurpose '+(zone.label||'suggested room')+' with confirmation':'Occupied · choose a free area'):'Tap to place or drag to size';card.hidden=!constructionPoint(s,p);return;}
     const node=[...s.drawings.visual.nodes].reverse().find(n=>{const b=E.nodeBounds('visual',n);return Math.abs(n.x-p.x)<=b.w/2&&Math.abs(n.y-p.y)<=b.h/2;}),room=node?null:roomAt(s,p),item=node||room;
     if(!item){card.hidden=true;return;}const f=M.floorGeometry(s.plan),name=one(card,'strong'),detail=one(card,'span');name.textContent=item.label||item.type;
     detail.textContent=node?item.type+' · '+((node.x-f.x)/f.scale).toFixed(2)+' m left / '+((node.y-f.y)/f.scale).toFixed(2)+' m top':(room.proposed?'Proposed · ':'')+(Math.abs(room.x2-room.x1)/f.scale).toFixed(2)+' × '+(Math.abs(room.y2-room.y1)/f.scale).toFixed(2)+' m';
@@ -288,30 +301,54 @@
     const d=s.drawings.visual,ids=new Set(suggestedGeometry(d).map(sh=>sh.id));
     d.shapes=d.shapes.filter(sh=>!ids.has(sh.id));if(ids.has(s.selected))s.selected=null;
   }
+  const blankBoard=d=>!d.nodes.length&&!d.links.length&&!(d.shapes||[]).length&&!d.outline;
+  function blankFloor(s){
+    const d=s.drawings.visual;
+    d.nodes=[];d.links=[];d.shapes=[];delete d.outline;delete d.parametric;
+    if(d.engineering)d.engineering={...d.engineering,heatmap:false};
+    s.selected=null;s.linkIndex=-1;s.linkPane=null;s.connectFrom=null;s.portDraft=null;s.hoverPort=null;
+    s.roomPreset=null;s.roomFeedback='';s.tool='Select';
+  }
   function constructionPoint(s,p){
     if(!s.roomPreset)return true;const f=M.floorGeometry(s.plan);
-    return p.x>=f.x-1e-6&&p.x<=f.x+f.w+1e-6&&p.y>=f.y-1e-6&&p.y<=f.y+f.h+1e-6;
+    return p.x>=f.x-1e-6&&p.x<=f.x+f.w+1e-6&&p.y>=f.y-1e-6&&p.y<=f.y+f.h+1e-6&&M.outlineContains(s.drawings.visual.outline,metrePoint(f,p));
   }
-  function prepareRoom(s,sh,tap,id){
+  const isRoom=sh=>sh.type==='Room'||sh.type==='Rectangle'&&!!sh.roomUse;
+  const fitsBox=(a,b)=>a[0]>=b[0]-1e-5&&a[1]>=b[1]-1e-5&&a[2]<=b[2]+1e-5&&a[3]<=b[3]+1e-5;
+  const overlaps=(a,b)=>Math.min(a[2],b[2])-Math.max(a[0],b[0])>1e-5&&Math.min(a[3],b[3])-Math.max(a[1],b[1])>1e-5;
+  function flexRemainder(d,zone,a,f){
+    const [x,y,X,Y]=roomBounds(zone),[l,t,r,b]=a,parts=[[x,y,X,t],[x,b,X,Y],[x,t,l,b],[r,t,X,b]],ids=new Set([...d.nodes,...d.shapes,...(d.icons||[])].map(sh=>sh.id));let next=1000;
+    return parts.filter(p=>p[2]-p[0]>=.01*f.scale&&p[3]-p[1]>=.01*f.scale).map(([x1,y1,x2,y2])=>{
+      let id;do{id='room'+next++;}while(ids.has(id));ids.add(id);return {id,type:'Rectangle',label:'Flexible / unallocated',roomUse:'flex',targetArea:0,proposed:true,x1,y1,x2,y2};
+    });
+  }
+  function prepareRoom(s,sh,tap,id,point){
     const preset=s.roomPreset;if(!preset||s.key!=='visual'||sh.type!=='Room')return [];
-    const d=s.drawings.visual,f=M.floorGeometry(s.plan),[use,label,w,h]=preset.room;
-    let [x,y,X,Y]=roomBounds(sh);
+    const d=s.drawings.visual,f=M.floorGeometry(s.plan),[use,label,w,h]=preset.room,rooms=(d.shapes||[]).filter(isRoom);
+    const hit=tap?roomAt(s,point||{x:sh.x1,y:sh.y1}):null;
+    let [x,y,X,Y]=roomBounds(sh),replace=null,repurpose=false;
     if(tap){
-      if(w>f.width||h>f.depth)throw Error('This starting size is larger than the floor. Drag a smaller room or select another room.');
-      x=Math.max(f.x,Math.min(x,f.x+f.w-w*f.scale));y=Math.max(f.y,Math.min(y,f.y+f.h-h*f.scale));X=x+w*f.scale;Y=y+h*f.scale;
+      if(hit&&(!generated(hit)||hit.roomUse==='circulation'))throw Error('Room overlaps '+(hit.label||'an occupied space')+'. Choose flexible space or edit the existing room.');
+      if(hit&&hit.roomUse!=='flex'){
+        replace=hit;repurpose=true;[x,y,X,Y]=roomBounds(hit);
+      }else{
+        const [a,b,A,B]=hit?roomBounds(hit):[f.x,f.y,f.x+f.w,f.y+f.h];
+        if(w*f.scale>A-a+1e-5||h*f.scale>B-b+1e-5)throw Error('The '+w+' × '+h+' m template does not fit here. Drag a smaller room inside the available space.');
+        x=Math.max(a,Math.min(x,A-w*f.scale));y=Math.max(b,Math.min(y,B-h*f.scale));X=x+w*f.scale;Y=y+h*f.scale;
+      }
     }
     const geometry=M.measuredRoom(s.plan,{left:Math.max(0,(x-f.x)/f.scale),top:Math.max(0,(y-f.y)/f.scale),width:(X-x)/f.scale,depth:(Y-y)/f.scale});
     if(d.outline){const corners=[[x,y],[X,y],[X,Y],[x,Y]].map(([x,y])=>metrePoint(f,{x,y}));if(!corners.every((p,i)=>segmentWithin(d.outline,p,corners[(i+1)%4])))throw Error('Room must fit inside the saved floor outline.');}
     if(X-x<1||Y-y<1)throw Error('Drag a room with a positive width and depth.');
-    // Prevent accidental overlapping of real rooms, including generated rectangles.
-    const overlap=(d.shapes||[]).find(r=>{if(r.type!=='Room'&&!(r.type==='Rectangle'&&r.roomUse))return false;const [a,b,A,B]=roomBounds(r);return Math.min(X,A)-Math.max(x,a)>1e-5&&Math.min(Y,B)-Math.max(y,b)>1e-5;});
+    const box=[x,y,X,Y];
+    // Treat only an unedited, generated flexible zone as reusable space.
+    // A real room, circulation area or imported/custom zone remains protected.
+    if(!replace)replace=rooms.find(r=>generated(r)&&r.roomUse==='flex'&&fitsBox(box,roomBounds(r)))||null;
+    const overlap=rooms.find(r=>r!==replace&&overlaps(box,roomBounds(r)));
     if(overlap)throw Error('Room overlaps '+(overlap.label||'another space')+'. Choose free space or clear the suggested layout first.');
-    Object.assign(sh,geometry,{label,roomUse:use});
-    const walls=[];
+    const remaining=replace&&!repurpose?flexRemainder(d,replace,box,f):[],walls=[];
     if(preset.walls){
       const eps=1e-5;
-      // Subtract all coincident wall coverage, including partially shared edges.
-      // Draft partitions are proposed (excluded from confirmed-wall routing by default).
       for(const [horizontal,fixed,start,end] of [[true,y,x,X],[false,X,y,Y],[true,Y,x,X],[false,x,y,Y]]){
         let gaps=[[start,end]];
         for(const wall of d.shapes||[]){
@@ -324,8 +361,17 @@
         for(const [a,b] of gaps)walls.push({id:id(),type:'Wall',label:'',x1:horizontal?a:fixed,y1:horizontal?fixed:a,x2:horizontal?b:fixed,y2:horizontal?fixed:b,wallThickness:.12,height:3,proposed:true});
       }
     }
-    if((d.shapes||[]).length+1+walls.length>M.shapeLimit)throw Error('This room and its walls exceed the floor drawing limit. Remove unused drawings first.');
+    if(d.shapes.length+(replace?-1:0)+remaining.length+1+walls.length>M.shapeLimit)throw Error('This room and its walls exceed the floor drawing limit. Remove unused drawings first.');
+    if(repurpose&&!root.confirm('Change suggested '+(replace.label||'room')+' to '+label+' using its existing '+((X-x)/f.scale).toFixed(2)+' × '+((Y-y)/f.scale).toFixed(2)+' m footprint? Walls, openings, furniture and devices remain for review. Undo is available.'))throw Error('Room placement cancelled. Choose another point or clear suggested floor.');
+    // All checks and confirmation precede mutation; pointer history restores
+    // the original drawing on BIM reconciliation failure or Undo.
+    Object.assign(sh,geometry,{label,roomUse:use,...(repurpose?{proposed:true}:{})});
+    if(replace)d.shapes.splice(d.shapes.indexOf(replace),1,...remaining);
     return walls;
+  }
+  function roomFeedback(host,s,message){
+    if(!s?.roomPreset)return;s.roomFeedback=message;
+    const el=one(host,'#sp-ux-selected .sp-ux-selected-label');if(el){el.textContent=message;el.title=message;}
   }
   // A small, focused precision drawing workbench. Drafts never modify the live drawing
   // until Apply; use existing shape IDs, BIM validation, history and export paths.
@@ -563,7 +609,9 @@
     const walls=make('label','sp-ux-wall-choice'),checkbox=doc.createElement('input');checkbox.type='checkbox';checkbox.id='sp-build-walls';
     const wallText=make('span','sp-ux-wall-text');wallText.append(make('span','','Draft perimeter walls'),make('small','','120 mm · 3 m high'));walls.append(checkbox,wallText);
     const clear=make('button','btn o s sp-ux-clear-suggested','Clear suggested floor');clear.type='button';clear.id='sp-clear-suggested';
-    const footer=make('div','sp-ux-build-footer');footer.append(walls,clear);
+    const blank=make('button','btn o s sp-ux-blank-floor','Start blank floor');blank.type='button';blank.id='sp-start-blank';
+    const starts=make('div','sp-ux-floor-start-actions');starts.append(clear,blank);
+    const footer=make('div','sp-ux-build-footer');footer.append(walls,starts);
     const hint=make('p','sp-ux-palette-hint','Tap to place · drag to size.');hint.title='Template dimensions are editable starting assumptions. Verify measurements before installation.';body.append(groups,grid,hint,footer);
     const closePeers=panel=>{if(panel!==extra)moreMenu?.close();if(panel!==build)buildMenu?.close();};
     moreMenu=floatingPalette(extra,items,signal,closePeers);buildMenu=floatingPalette(build,body,signal,closePeers);
@@ -572,20 +620,26 @@
     for(const room of roomPresets){
       const btn=make('button','sp-ux-room-preset');btn.type='button';btn.dataset.spRoom=room[0];btn.append(make('span','',room[1]),make('small','',room[2]+' × '+room[3]+' m'));
       btn.setAttribute('aria-pressed','false');
-      btn.addEventListener('click',()=>{const tool=one(toolbar,'[data-sp-tool=Room]');tool.click();s.roomPreset={room,walls:checkbox.checked};callbacks.refresh();buildMenu.close(true);},{signal});grid.append(btn);
+      btn.addEventListener('click',()=>{const tool=one(toolbar,'[data-sp-tool=Room]');tool.click();s.roomPreset={room,walls:checkbox.checked};s.roomFeedback='';callbacks.refresh();buildMenu.close(true);},{signal});grid.append(btn);
     }
     chooseRooms(category);
+    blank.addEventListener('click',()=>{
+      if(blankBoard(s.drawings.visual))return;
+      if(!root.confirm('Start a blank working floor? All drawings, devices, links and the custom outline on this floor board will be removed. Requirements, other diagrams, saved storeys, engineering settings and reference uploads stay. Undo restores the working floor.'))return;
+      buildMenu.close(true);
+      callbacks.commit(()=>blankFloor(s),'Blank floor ready. Choose a room template or draw an outline in Build floor.');
+    },{signal});
     clear.addEventListener('click',()=>{
       if(!suggestedGeometry(s.drawings.visual).length)return;
       if(!root.confirm('Clear the remaining generated floor rooms, partitions, openings and furniture? Changes to still-suggested objects may be removed. Your custom drawings, imports, devices, links and saved storeys stay. You can undo.'))return;
-      buildMenu.close(true);callbacks.clear();
+      buildMenu.close(true);s.roomFeedback='';callbacks.clear();
     },{signal});
   }
   function setupDesign(host,s,callbacks){
     const toolbar=one(host,'.sp-toolbar'),extra=details('More tools','sp-ux-more-tools'),items=make('div','sp-ux-more-items');
     extra.append(items);const secondary=['Rectangle','Furniture','Dimension','Passage','Obstacle','Line','Text'];
     for(const name of secondary){const btn=one(toolbar,'[data-sp-tool="'+name+'"]');btn.append(make('span','sp-ux-tool-caption',name==='Dimension'?'Measure':name));items.append(btn);}
-    const navigation=one(toolbar,'.sp-floor-aids'),palettes=make('div','sp-ux-palette-cluster');navigation.before(palettes);palettes.append(extra);setupConstruction(host,s,toolbar,extra,items,callbacks);
+    const navigation=one(toolbar,'.sp-floor-aids'),palettes=make('div','sp-ux-palette-cluster');navigation.before(palettes);palettes.append(extra);setupConstruction(host,s,toolbar,extra,items,callbacks);setupEngineeringNavigator(host,s);
     const context=make('div','sp-ux-floor-context');context.id='sp-floor-context';context.hidden=true;
     const info=make('p','sp-ux-floor-info'),actions=make('label','sp-ux-floor-actions'),caption=make('span','','Floor actions'),select=doc.createElement('select');
     select.id='sp-floor-actions';select.setAttribute('aria-label','Open floor planning task');for(const [v,label] of [['','Choose a task…'],['floor/rooms','Room dimensions'],['reference/image','Import blueprint'],['reference/cad','Import CAD'],['engineering/wireless','Review Wi-Fi'],['engineering/routing','Review cable routes'],['building/storeys','Add building storeys']]){const o=make('option','',label);o.value=v;select.append(o);}
@@ -605,12 +659,15 @@
     const rf=make('div','sp-ux-rf-key');rf.id='sp-floor-rf-key';rf.hidden=true;one(host,'#sp-grid-note').after(legend,rf);
     select.addEventListener('change',()=>{const [category,task]=select.value.split('/');select.value='';if(!category)return;one(host,'#sp-engineering-workspace').click();openTask(host,category,task);});
     const selected=make('div','sp-ux-selected');selected.id='sp-ux-selected';selected.hidden=true;
-    const label=make('p','sp-ux-selected-label'),buttons=make('div','sp-ux-selection-actions'),focus=make('button','btn o s','Focus'),props=make('button','btn o s','Properties');
+    const label=make('p','sp-ux-selected-label');label.setAttribute('role','status');label.setAttribute('aria-live','polite');const buttons=make('div','sp-ux-selection-actions'),focus=make('button','btn o s','Focus'),props=make('button','btn o s','Properties');
     focus.type=props.type='button';focus.setAttribute('aria-label','Focus selected object on floor');props.setAttribute('aria-label','Open selected object properties');
     for(const [button,glyph,label] of [[focus,'M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5M10 12h4M12 10v4','Focus'],[props,'M4 6h16M4 12h16M4 18h16M8 3v6M16 9v6M11 15v6','Properties']]){
       const symbol=svg.cloneNode(false),stroke=path.cloneNode(false);stroke.setAttribute('d',glyph);symbol.append(stroke);button.replaceChildren(symbol,make('span','sp-ux-selection-caption',label));button.title=button.getAttribute('aria-label');
     }
-    buttons.append(focus,props);selected.append(label,buttons);context.after(selected);
+    buttons.append(focus,props);selected.append(label,buttons);
+    const placement=make('div','sp-ux-selection-actions sp-ux-placement-actions'),clearRoom=make('button','btn o s','Clear suggestions'),cancelRoom=make('button','btn o s','Cancel');clearRoom.type=cancelRoom.type='button';clearRoom.id='sp-placement-clear';cancelRoom.id='sp-placement-cancel';clearRoom.title='Clear only suggested geometry, with confirmation';cancelRoom.title='Cancel room placement';
+    for(const [button,glyph,name] of [[clearRoom,'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7','Clear suggestions'],[cancelRoom,'M6 6l12 12M18 6L6 18','Cancel']]){const symbol=svg.cloneNode(false),stroke=path.cloneNode(false);stroke.setAttribute('d',glyph);symbol.append(stroke);button.replaceChildren(symbol,make('span','sp-ux-selection-caption',name));button.setAttribute('aria-label',button.title);}placement.append(clearRoom,cancelRoom);placement.hidden=true;selected.append(placement);context.after(selected);
+    clearRoom.addEventListener('click',()=>one(host,'#sp-clear-suggested').click());cancelRoom.addEventListener('click',()=>one(toolbar,'[data-sp-tool=Select]').click());
     focus.addEventListener('click',()=>callbacks.focusSelection());props.addEventListener('click',()=>{one(host,'[data-sp-side=inspector]').click();one(host,'#sp-editor').scrollIntoView?.({block:'nearest',behavior:'instant'});one(host,'#sp-object')?.focus({preventScroll:true});});
     const live=make('p','sp-ux-gesture');live.id='sp-ux-gesture';live.hidden=true;
     const hover=make('div','sp-ux-floor-hover');hover.id='sp-floor-hover';hover.hidden=true;hover.setAttribute('aria-hidden','true');hover.append(make('strong'),make('span'));one(host,'#sp-diagram').append(live,hover);
@@ -618,7 +675,7 @@
     const draft=make('p','sp-ux-draft');draft.id='sp-ux-draft';draft.hidden=true;draft.setAttribute('role','status');one(host,'#sp-eng-status').after(draft);
   }
   function syncDesign(host,s){
-    const extra=one(host,'.sp-ux-more-tools'),context=one(host,'#sp-floor-context');if(!extra)return;
+    const extra=one(host,'.sp-ux-more-tools'),context=one(host,'#sp-floor-context');if(!extra)return;one(host,'#sp-eng-prerequisite').hidden=!!s.drawings.visual.building?.floors?.length;
     const buttons=all(extra,'[data-sp-tool]'),active=buttons.find(b=>!b.hidden&&b.dataset.spTool===s.tool);extra.hidden=buttons.every(b=>b.hidden);extra.dataset.active=String(!!active);one(extra,'summary').title=active?'More tools · '+s.tool+' active':'More tools';
     const build=one(host,'.sp-ux-build');build.hidden=s.key!=='visual'||!s.drawings.visual.scaled;
     if(!s.editorOpen||build.hidden||s.tool!=='Room')s.roomPreset=null;
@@ -626,7 +683,8 @@
     build.dataset.active=String(!!s.roomPreset);one(build,'summary').title=s.roomPreset?'Building '+s.roomPreset.room[1]:'Build floor visually';
     for(const b of all(build,'[data-sp-room]'))b.setAttribute('aria-pressed',String(s.roomPreset?.room[0]===b.dataset.spRoom));
     one(build,'#sp-clear-suggested').disabled=!suggestedGeometry(s.drawings.visual).length;
-    if(s.roomPreset){const [,label,w,h]=s.roomPreset.room;one(host,'#sp-tool-hint').textContent=label+' — Tap to place '+w+' × '+h+' m; drag to size. Select any other tool to cancel.'+(s.roomPreset.walls?' Draft walls enabled.':'');}
+    one(build,'#sp-start-blank').disabled=blankBoard(s.drawings.visual);
+    if(s.roomPreset){const [,label,w,h]=s.roomPreset.room;one(host,'#sp-tool-hint').textContent=label+' — Tap flexible/free space for '+w+' × '+h+' m, or drag within it. Tap a suggested room to repurpose its existing footprint. Select another tool to cancel.'+(s.roomPreset.walls?' Draft walls enabled.':'');}
     for(const cluster of all(host,'.sp-toolbar > .sp-tool-cluster'))if(!cluster.classList.contains('sp-floor-aids')&&!cluster.classList.contains('sp-history-tools'))cluster.hidden=all(cluster,'button').every(b=>b.hidden);
     context.hidden=s.key!=='visual'||!s.editorOpen;
     const scaled=s.key==='visual'&&s.drawings.visual.scaled,designer=one(host,'#sp-designer'),expand=one(host,'#sp-floor-expand');
@@ -642,13 +700,14 @@
     if(!context.hidden){
       const d=s.drawings.visual,r=s.plan.r,rooms=(d.shapes||[]).filter(x=>x.type==='Room'||x.type==='Rectangle'&&x.roomUse);let outline='';
       if(d.scaled&&d.outline){const f=M.floorGeometry(s.plan),outside=d.nodes.filter(n=>!M.outlineContains(d.outline,metrePoint(f,n))).length,roomOutside=rooms.filter(sh=>{const p=[[sh.x1,sh.y1],[sh.x2,sh.y1],[sh.x2,sh.y2],[sh.x1,sh.y2]].map(([x,y])=>metrePoint(f,{x,y}));return !p.every((v,i)=>segmentWithin(d.outline,v,p[(i+1)%4]));}).length;outline=M.floorOutline(d.outline,s.plan).area.toFixed(2)+' m² outline · '+(outside||roomOutside?outside+' devices / '+roomOutside+' rooms outside — review · ':'');}
-      one(context,'.sp-ux-floor-info').textContent=d.scaled?outline+r.width+' × '+(r.area/r.width).toFixed(2)+' m'+(d.outline?' envelope':'')+' · '+rooms.length+' spaces · '+((d.shapes||[]).some(generated)?'proposed layout':'custom layout'):'Unscaled concept · set metre scale before measuring';
+      one(context,'.sp-ux-floor-info').textContent=d.scaled?outline+r.width+' × '+(r.area/r.width).toFixed(2)+' m'+(d.outline?' envelope':'')+' · '+rooms.length+' spaces · '+(blankBoard(d)?'blank floor':(d.shapes||[]).some(generated)?'proposed layout':'custom layout'):'Unscaled concept · set metre scale before measuring';
     }
-    const selected=one(host,'#sp-ux-selected'),item=selection(s),fit=one(host,'#sp-fit');selected.hidden=context.hidden;const selectionActions=one(selected,'.sp-ux-selection-actions');selectionActions.classList.toggle('sp-ux-no-selection',!item);for(const btn of all(selectionActions,'button'))btn.disabled=!item;
+    const selected=one(host,'#sp-ux-selected'),item=selection(s),fit=one(host,'#sp-fit');selected.hidden=context.hidden;const selectionActions=one(selected,'.sp-ux-selection-actions'),placement=one(selected,'.sp-ux-placement-actions');selectionActions.hidden=!!s.roomPreset;selectionActions.classList.toggle('sp-ux-no-selection',!item);for(const btn of all(selectionActions,'button'))btn.disabled=!item;placement.hidden=!s.roomPreset;one(placement,'#sp-placement-clear').disabled=one(build,'#sp-clear-suggested').disabled;
     const fitLabel=s.key==='visual'&&s.drawings.visual.scaled?'Fit floor plan':'Fit diagram';fit.title=fitLabel;fit.dataset.tooltip=fitLabel;fit.setAttribute('aria-label',fitLabel);
-    if(!selected.hidden&&item){const f=s.drawings.visual.scaled?M.floorGeometry(s.plan):null;let size='';if(f){if('x' in item)size=' · '+((item.x-f.x)/f.scale).toFixed(2)+' m left / '+((item.y-f.y)/f.scale).toFixed(2)+' m top';else if(Number.isFinite(item.x1)){const x=Math.abs(item.x2-item.x1)/f.scale,y=Math.abs(item.y2-item.y1)/f.scale;size=' · '+(['Room','Rectangle','Obstacle','Furniture'].includes(item.type)?x.toFixed(2)+' × '+y.toFixed(2)+' m':Math.hypot(x,y).toFixed(2)+' m');}}
+    if(!selected.hidden&&s.roomPreset){const [,name,w,h]=s.roomPreset.room,caption=one(selected,'.sp-ux-selected-label');caption.textContent=s.roomFeedback||'Place '+name+' · '+w+' × '+h+' m';caption.title=caption.textContent;}
+    else if(!selected.hidden&&item){const f=s.drawings.visual.scaled?M.floorGeometry(s.plan):null;let size='';if(f){if('x' in item)size=' · '+((item.x-f.x)/f.scale).toFixed(2)+' m left / '+((item.y-f.y)/f.scale).toFixed(2)+' m top';else if(Number.isFinite(item.x1)){const x=Math.abs(item.x2-item.x1)/f.scale,y=Math.abs(item.y2-item.y1)/f.scale;size=' · '+(['Room','Rectangle','Obstacle','Furniture'].includes(item.type)?x.toFixed(2)+' × '+y.toFixed(2)+' m':Math.hypot(x,y).toFixed(2)+' m');}}
       const text=(item.label&&item.label!==item.type?item.label+' · '+item.type:item.type)+size;const caption=one(selected,'.sp-ux-selected-label');caption.textContent=text;caption.title=text;
-    }else{const caption=one(selected,'.sp-ux-selected-label');caption.textContent='Select a device or drawing for its details.';caption.title='';}
+    }else{const caption=one(selected,'.sp-ux-selected-label');caption.textContent=blankBoard(s.drawings.visual)?'Blank floor · choose Build floor to start.':'Select a device or drawing for its details.';caption.title='';}
   }
   function dirtyForms(host,signature){return all(host,'#sp-advanced-workspace form[data-sp-baseline]').filter(f=>signature(f)!==f.dataset.spBaseline);}
   function hasDraft(host,signature){return dirtyForms(host,signature).length>0;}
@@ -689,5 +748,5 @@
       const d=details('Edit saved review settings','sp-ux-details sp-ux-saved-edit');form.before(result,d);d.append(form,removeButton);
     }
   }
-  root.SriRangaPlannerUX=Object.freeze({requirements,reveal,requirementError,taskTabs,clearTaskUI,setupDesign,syncDesign,constructionPoint,prepareRoom,clearSuggested,enhanceAdvanced,fitCamera,switchView,fitPending,suggestedPosition,hitShape,roomAt,floorHover,nodePosition,metricInspector,gestureHint,baseline,hasDraft});
+  root.SriRangaPlannerUX=Object.freeze({requirements,reveal,requirementError,taskTabs,clearTaskUI,setupDesign,syncDesign,constructionPoint,prepareRoom,roomFeedback,clearSuggested,enhanceAdvanced,fitCamera,switchView,fitPending,suggestedPosition,hitShape,roomAt,floorHover,nodePosition,metricInspector,gestureHint,baseline,hasDraft});
 })(globalThis);
