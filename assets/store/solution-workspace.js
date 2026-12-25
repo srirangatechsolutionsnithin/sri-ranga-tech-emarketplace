@@ -119,7 +119,7 @@
   const toolGroups=[['Select','Pan','Connect'],['Room','Rectangle','Wall','Door','Window','Furniture'],['Dimension','Passage','Obstacle','Line','Text']];
   const optionalNumber=(name,label,min,max,value,step='any')=>'<label><span>'+label+'</span><input name="'+name+'" type="number" min="'+min+'" max="'+max+'" step="'+step+'" value="'+(value??'')+'" placeholder="Default"></label>';
   const tools=['Select','Pan','Connect','Room','Rectangle','Wall','Door','Window','Dimension','Passage','Obstacle','Line','Text','Furniture'];
-  const hint={Furniture:'Draw a scaled furniture footprint, then choose the symbol in Properties. Furniture is decorative, not a cable obstruction.',Obstacle:'Draw a solid rectangular no-cable zone within the floor. Routing avoids its area and clearance.',Passage:'Drag along a confirmed wall to mark a user-approved cable opening. The endpoints snap to the wall.',Room:'Draw a room within the scaled floor, then enter exact metre dimensions in Properties.',Door:'Drag along the wall to draw a door and swing.',Window:'Drag along a wall to draw a window.',Dimension:'Drag between two points to measure distance on the scaled floor.',Pan:'Drag anywhere to move the canvas. Wheel or pinch to zoom.',Select:'Drag empty space to pan; drag an object to move. Selected floor drawings have square resize handles; circular device handles connect.',Connect:'Click an edge handle, then click another handle; or drag between the handles.',Rectangle:'Drag to draw a room or zone rectangle.',Wall:'Drag to draw a wall segment.',Line:'Drag to draw a line or cable route.',Text:'Click to place a text annotation; rename it in the inspector.'};
+  const hint={Furniture:'Draw a scaled furniture footprint, then choose the symbol in Properties. Furniture is decorative, not a cable obstruction.',Obstacle:'Draw a solid rectangular no-cable zone within the floor. Routing avoids its area and clearance.',Passage:'Drag along a confirmed wall to mark a user-approved cable opening. The endpoints snap to the wall.',Room:'Draw a room within the scaled floor, then enter exact metre dimensions in Properties.',Door:'Drag along the wall to draw a door and swing.',Window:'Drag along a wall to draw a window.',Dimension:'Drag between two points to measure distance on the scaled floor.',Pan:'Drag anywhere to move the canvas. Wheel or pinch to zoom.',Select:'Drag empty space to pan or tap a room to select it. Drag an object to move; square handles resize, circular handles connect.',Connect:'Click an edge handle, then click another handle; or drag between the handles.',Rectangle:'Drag to draw a room or zone rectangle.',Wall:'Drag to draw a wall segment.',Line:'Drag to draw a line or cable route.',Text:'Click to place a text annotation; rename it in the inspector.'};
   const copy=d=>JSON.parse(JSON.stringify(d));
   function clearConnection(s){s.connectFrom=null;s.portDraft=null;s.hoverPort=null;}
   const portLabels={nw:'Top left',n:'Top',ne:'Top right',e:'Right',se:'Bottom right',s:'Bottom',sw:'Bottom left',w:'Left'};
@@ -153,7 +153,7 @@
     $('#sp-reference-forms').append($('#sp-blueprint'),$('#sp-cad'));
     $('#sp-review-controls').innerHTML='<div id="sp-review-single"></div><div id="sp-review-building"></div>';$('#sp-review-single').append($('#sp-3d'));$('#sp-review-building').append(buildingReview);
     $('#sp-blueprint').open=$('#sp-cad').open=$('#sp-3d').open=true;
-    UX.setupDesign(host,{focusSelection:()=>{UX.fitCamera(s,$('#sp-diagram'),true);drawViewport(s);}});
+    UX.setupDesign(host,{focusSelection:()=>{UX.fitCamera(s,$('#sp-diagram'),true);drawViewport(s);},emphasis:value=>{s.floorEmphasis=value;paintCanvas();},expand:value=>{s.floorExpanded=value;UX.syncDesign(host,s);UX.fitCamera(s,$('#sp-diagram'));drawViewport(s);}});
     $('#sp-diagram-workspace').addEventListener('click',()=>{if(!guardAdvanced(s))return;s.side=s.lastDiagramSide||'components';s.tool='Select';clearConnection(s);paintView();$('#sp-diagram-workspace').focus({preventScroll:true});});
     $('#sp-engineering-workspace').addEventListener('click',()=>{if(!isAdvanced(s)){s.lastDiagramSide=s.side;s.side=s.lastEngineeringSide||'floor';s.editorOpen=true;s.tool='Select';clearConnection(s);drag=null;paintView();}$('#sp-engineering-workspace').focus({preventScroll:true});});
     $('#sp-mobile-eng-category').addEventListener('change',ev=>{const value=ev.target.value;host.querySelector('[data-sp-side="'+value+'"]')?.click();ev.target.value=s.side;});
@@ -267,6 +267,7 @@
       }ctx.restore();
     }
     for(const h of shapeHandles(s)){const p=screenPoint(h.p,t);ctx.fillStyle='#fff8e5';ctx.strokeStyle='#a56b0d';ctx.lineWidth=1.8;ctx.fillRect(p.x-4.5,p.y-4.5,9,9);ctx.strokeRect(p.x-4.5,p.y-4.5,9,9);}
+    if(s.key==='visual'&&s.drawings.visual.scaled)E.floorViewportScale(ctx,s.plan,t);
     $('#sp-zoom').textContent=Math.round(s.camera.zoom*100)+'%';$('#sp-zoom-in').disabled=s.camera.zoom>=8;$('#sp-zoom-out').disabled=s.camera.zoom<=.75;
   }
   function bindCanvas(s){
@@ -295,8 +296,9 @@
     canvas.addEventListener('dragover',ev=>{if(s.editorOpen&&paletteDrag?.state===s){ev.preventDefault();ev.dataTransfer.dropEffect='copy';board.classList.add('sp-drop-ready');}});
     canvas.addEventListener('dragleave',()=>board.classList.remove('sp-drop-ready'));
     canvas.addEventListener('drop',ev=>{board.classList.remove('sp-drop-ready');if(!s.editorOpen||paletteDrag?.state!==s)return;ev.preventDefault();const p=coords(ev),item=paletteDrag;paletteDrag=null;if(inside(p)&&item.key===s.key)addComponent(item.type,p,item.asset);});
+    canvas.addEventListener('pointerleave',()=>UX.floorHover(host,s,null));
     canvas.addEventListener('pointerdown',ev=>{
-      if(!s.editorOpen||ev.button!==0&&ev.button!==1)return;ev.preventDefault();board.focus({preventScroll:true});
+      if(!s.editorOpen||ev.button!==0&&ev.button!==1)return;UX.floorHover(host,s,null);ev.preventDefault();board.focus({preventScroll:true});
       pointers.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});capture(ev);
       if(pointers.size>1){cancel();pinch=pair();paintCanvas();return;}
       const d=s.drawings[s.key],p=coords(ev);
@@ -331,6 +333,7 @@
       if(pinch&&pointers.size>=2){const next=pair(),t=transform(s);s.camera.cx+=(pinch.x-next.x)/t.scale;s.camera.cy+=(pinch.y-next.y)/t.scale;zoomAt(s,next.dist/pinch.dist,next.x,next.y);pinch=next;return;}
       if(!s.editorOpen)return;
       if(!drag||drag.link){
+        UX.floorHover(host,s,!drag&&!s.portDraft&&ev.pointerType==='mouse'?coords(ev):null);
         const anchor=hitPort(s,ev.clientX,ev.clientY,ev.pointerType==='touch'),old=s.hoverPort;
         s.hoverPort=anchor;canvas.dataset.gesture=anchor||s.portDraft?'link':'';
         if(s.portDraft){s.portDraft.point=coords(ev);drawViewport(s);}else if(old?.node!==anchor?.node||old?.port!==anchor?.port)drawViewport(s);
@@ -350,7 +353,7 @@
     canvas.addEventListener('pointerup',ev=>{
       pointers.delete(ev.pointerId);if(pinch){if(pointers.size<2)pinch=null;return;}
       if(!drag||drag.id!==ev.pointerId)return;
-      const action=drag;drag=null;canvas.dataset.gesture='';if(action.pan)return;
+      const action=drag;drag=null;canvas.dataset.gesture='';if(action.pan){if(s.tool==='Select'&&!space&&ev.button===0&&Math.hypot(ev.clientX-action.x,ev.clientY-action.y)<4){const room=UX.roomAt(s,coords(ev));if(room){s.selected=room.id;s.side='inspector';paintView();}}return;}
       if(action.link){const target=hitPort(s,ev.clientX,ev.clientY,ev.pointerType==='touch'),draft=s.portDraft;
         if(draft&&target&&target.node!==draft.node)connectNodes(draft.node,target.node,'','Cable',draft.port,target.port);
         else if(draft){draft.point=coords(ev);drawViewport(s);}return;}
@@ -380,7 +383,7 @@
     for(const event of ['pointercancel','lostpointercapture'])canvas.addEventListener(event,ev=>{pointers.delete(ev.pointerId);if(pointers.size<2)pinch=null;if(drag?.id!==ev.pointerId)return;cancel();paintView();});
   }
   function paintCanvas(){
-    const s=current;UX.gestureHint(host,s,drag);try{E.diagram(scene,s.key,s.drawings[s.key],s.plan,s.key==='visual'?s.blueprint:null,s.editorOpen?s.selected:null,{transparent:true,glass:s.editorOpen,resolution:s.editorOpen?2:1,preview:drag?.preview,blueprintPlacement:s.blueprintPlacement,skipEngineering:!!(drag?.item||drag?.preview),wallCandidates:s.wallCandidates,cadPreview:s.cadPreview?.fits?s.cadPreview.shapes:[]});drawViewport(s);const preview=s.side==='reference'?$('#sp-engineering-preview'):s.side==='engineering'?$('#sp-floor-analysis-preview'):null;if(preview&&s.key==='visual'){const ctx=preview.getContext('2d');ctx.fillStyle=E.editorBackground;ctx.fillRect(0,0,preview.width,preview.height);ctx.drawImage(scene,0,0,preview.width,preview.height);}}catch(err){status('Diagram rendering unavailable: '+err.message);}
+    const s=current;UX.gestureHint(host,s,drag);try{E.diagram(scene,s.key,s.drawings[s.key],s.plan,s.key==='visual'?s.blueprint:null,s.editorOpen?s.selected:null,{transparent:true,glass:s.editorOpen,resolution:s.editorOpen||s.key==='visual'?2:1,emphasis:s.floorEmphasis,viewport:!isAdvanced(s),floorGrid:s.editorOpen&&!isAdvanced(s),preview:drag?.preview,blueprintPlacement:s.blueprintPlacement,skipEngineering:!!(drag?.item||drag?.preview),wallCandidates:s.wallCandidates,cadPreview:s.cadPreview?.fits?s.cadPreview.shapes:[]});drawViewport(s);const preview=s.side==='reference'?$('#sp-engineering-preview'):s.side==='engineering'?$('#sp-floor-analysis-preview'):null;if(preview&&s.key==='visual'){const ctx=preview.getContext('2d');ctx.fillStyle=E.editorBackground;ctx.fillRect(0,0,preview.width,preview.height);ctx.drawImage(scene,0,0,preview.width,preview.height);}}catch(err){status('Diagram rendering unavailable: '+err.message);}
   }
   function paintView(){
     const s=current,v=s.key;

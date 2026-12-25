@@ -487,3 +487,22 @@ test('engineering draft protection preserves record selection, undo and contextu
   assert.match($('.sp-ux-next-task').textContent,/Create port profiles/);click('.sp-ux-next-task');assert.equal($('#sp-eng-tab-profiles').getAttribute('aria-selected'),'true');
  }finally{a.dom.window.close();}
 });
+
+test('floor emphasis, expanding the canvas and tapping a room preserve unchanged geometry, pending property inputs and history',()=>{
+ const a=workspace('growing'),{$,w,click,set,submit}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-editor-toggle');click('#sp-fit');
+  const M=w.SriRangaPlanner,p=M.calculate('growing',M.defaults('growing')),d=M.diagrams(p),room=d.visual.shapes.find(sh=>sh.roomUse==='flex');
+  const s={key:'visual',drawings:d,plan:p,selected:null};w.SriRangaPlannerUX.fitCamera(s,$('#sp-diagram'));
+  const x=500+((room.x1+room.x2)/2-s.camera.cx)*s.camera.zoom,y=300+((room.y1+room.y2)/2-s.camera.cy)*s.camera.zoom;
+  const pointer=(type,x,y)=>{const ev=new w.MouseEvent(type,{clientX:x,clientY:y,bubbles:true,cancelable:true,button:0});Object.defineProperties(ev,{pointerId:{value:1},pointerType:{value:'mouse'}});$('#sp-canvas').dispatchEvent(ev);};
+  pointer('pointermove',x,y);assert.equal($('#sp-floor-hover').hidden,false);assert.match($('#sp-floor-hover').textContent,/Flexible/);
+  pointer('pointerdown',x,y);pointer('pointerup',x,y);assert.equal($('#sp-object').value,room.id);assert.equal($('#sp-undo').disabled,true);
+  set('#sp-edit-item [name=label]','Unapplied room name');click('#sp-floor-expand');assert.equal($('#sp-designer').classList.contains('sp-floor-expanded'),true);
+  assert.equal($('#sp-edit-item [name=label]').value,'Unapplied room name');set('#sp-floor-emphasis','network');assert.equal($('#sp-edit-item [name=label]').value,'Unapplied room name');assert.equal($('#sp-undo').disabled,true);
+  click('#sp-floor-expand');assert.equal($('#sp-designer').classList.contains('sp-floor-expanded'),false);
+  click('#sp-to-export');click('#sp-json');const saved=a.downloads[0];
+  assert.equal(JSON.stringify(saved.drawings.visual),JSON.stringify(d.visual));assert.equal(saved.drawings.visual.floorEmphasis,undefined);
+  assert.doesNotThrow(()=>M.importProject({version:1,mode:saved.plan.mode,requirements:saved.plan.r,diagrams:saved.drawings,notes:''}));
+ }finally{a.dom.window.close();}
+});
