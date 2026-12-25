@@ -150,6 +150,32 @@
     const width=plan.r.width,depth=plan.r.area/width,scale=Math.min(900/width,466/depth),w=width*scale,h=depth*scale;
     return {width,depth,scale,x:(1000-w)/2,y:(596-h)/2,w,h};
   }
+  // A measured, simple polygon in floor-local metres, independent of sizing inputs.
+  function floorOutline(points,plan){
+    const f=plan?floorGeometry(plan):{width:250,depth:250};
+    if(!Array.isArray(points)||points.length<3||points.length>48)throw Error('An outline needs 3–48 distinct corners.');
+    const p=points.map(v=>{if(!v||![v.x,v.y].every(Number.isFinite)||v.x<0||v.y<0||v.x>f.width+1e-7||v.y>f.depth+1e-7)throw Error('Outline corners must be inside the measured floor envelope.');return {x:v.x,y:v.y};});
+    let area=0,perimeter=0;
+    for(let i=0;i<p.length;i++){
+      const a=p[i],b=p[(i+1)%p.length],c=p[(i+2)%p.length],len=distance(a,b);
+      if(len<.01)throw Error('Each outline edge must be at least 0.01 m.');
+      if(Math.abs(cross(a,b,c))<1e-8&&(b.x-a.x)*(c.x-b.x)+(b.y-a.y)*(c.y-b.y)<0)throw Error('Outline edges must not double back.');
+      for(let j=i+2;j<p.length;j++){if(i===0&&j===p.length-1)continue;if(segmentDistance(a,b,p[j],p[(j+1)%p.length])<1e-7)throw Error('Outline edges must not cross or touch other edges.');}
+      area+=a.x*b.y-b.x*a.y;perimeter+=len;
+    }
+    area=Math.abs(area)/2;if(area<.01)throw Error('Outline must enclose a positive area.');
+    return {points:p,area,perimeter};
+  }
+  function outlineContains(points,p){
+    if(!points)return true;let inside=false;
+    for(let i=0,j=points.length-1;i<points.length;j=i++){
+      const a=points[j],b=points[i];if(pointSegmentDistance(p,a,b)<1e-7)return true;
+      if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)inside=!inside;
+    }return inside;
+  }
+  function outlineRoute(points,a,b,pad){
+    return !points||points.every((p,i)=>segmentDistance(a,b,p,points[(i+1)%points.length])>pad+1e-7);
+  }
   function insideFloor(plan,sh){const f=floorGeometry(plan);return [sh.x1,sh.x2].every(x=>x>=f.x-1e-6&&x<=f.x+f.w+1e-6)&&[sh.y1,sh.y2].every(y=>y>=f.y-1e-6&&y<=f.y+f.h+1e-6)&&sh.x1!==sh.x2&&sh.y1!==sh.y2;}
   function roomSize(plan,sh){const f=floorGeometry(plan);return {width:Math.abs(sh.x2-sh.x1)/f.scale,depth:Math.abs(sh.y2-sh.y1)/f.scale};}
   function measuredRoom(plan,{left,top,width,depth}){
@@ -223,8 +249,8 @@
     return true;
   }
   function cableRoutes(plan,drawing,settings,wallData){
-    const f=floorGeometry(plan),inside=p=>p.x>=-1e-7&&p.y>=-1e-7&&p.x<=f.width+1e-7&&p.y<=f.depth+1e-7,
-      wallAt=z=>settings.route3d?wallData.barriers.filter(([, ,w])=>z+settings.clearance>=(w.bim?.base??0)&&z<=(w.bim?.base??0)+(w.height??settings.ceilingHeight)+settings.clearance):wallData.barriers,obstacleAt=z=>settings.route3d?wallData.obstacles.filter(r=>z+settings.clearance>=(r.base??0)&&z<=(r.base??0)+(r.height??settings.ceilingHeight)+settings.clearance):wallData.obstacles,trayWalls=wallAt(settings.trayHeight),trayObstacles=obstacleAt(settings.trayHeight),clearAt=(a,b,z=settings.trayHeight)=>inside(a)&&inside(b)&&(z===settings.trayHeight?trayWalls:wallAt(z)).every(([c,d,wall])=>{const pad=settings.clearance+(wall.wallThickness||0)/2+1e-7;return !boxesOverlap(a,b,c,d,pad)||segmentDistance(a,b,c,d)>pad;})&&(z===settings.trayHeight?trayObstacles:obstacleAt(z)).every(r=>!hitsRect(a,b,r,settings.clearance+1e-7)),
+    const f=floorGeometry(plan),inside=p=>p.x>=-1e-7&&p.y>=-1e-7&&p.x<=f.width+1e-7&&p.y<=f.depth+1e-7&&outlineContains(drawing.outline,p),
+      wallAt=z=>settings.route3d?wallData.barriers.filter(([, ,w])=>z+settings.clearance>=(w.bim?.base??0)&&z<=(w.bim?.base??0)+(w.height??settings.ceilingHeight)+settings.clearance):wallData.barriers,obstacleAt=z=>settings.route3d?wallData.obstacles.filter(r=>z+settings.clearance>=(r.base??0)&&z<=(r.base??0)+(r.height??settings.ceilingHeight)+settings.clearance):wallData.obstacles,trayWalls=wallAt(settings.trayHeight),trayObstacles=obstacleAt(settings.trayHeight),clearAt=(a,b,z=settings.trayHeight)=>inside(a)&&inside(b)&&outlineRoute(drawing.outline,a,b,settings.clearance)&&(z===settings.trayHeight?trayWalls:wallAt(z)).every(([c,d,wall])=>{const pad=settings.clearance+(wall.wallThickness||0)/2+1e-7;return !boxesOverlap(a,b,c,d,pad)||segmentDistance(a,b,c,d)>pad;})&&(z===settings.trayHeight?trayObstacles:obstacleAt(z)).every(r=>!hitsRect(a,b,r,settings.clearance+1e-7)),
       clear=(a,b)=>clearAt(a,b,settings.trayHeight),nodes=new Map(drawing.nodes.map(n=>[n.id,{x:(n.x-f.x)/f.scale,y:(n.y-f.y)/f.scale,label:n.label,z:n.mountHeight??settings.deviceHeight}]));
     const clearColumn=(p,z)=>{const lo=Math.min(z,settings.trayHeight)-settings.clearance,hi=Math.max(z,settings.trayHeight)+settings.clearance;
       return wallData.barriers.every(([a,b,w])=>hi<(w.bim?.base??0)||lo>(w.bim?.base??0)+(w.height??settings.ceilingHeight)||pointSegmentDistance(p,a,b)>settings.clearance+(w.wallThickness||0)/2+1e-7)&&wallData.obstacles.every(o=>hi<(o.base??0)||lo>(o.base??0)+(o.height??settings.ceilingHeight)||!hitsRect(p,p,o,settings.clearance+1e-7));};
@@ -273,12 +299,12 @@
     });
   }
   function rfCoverage(plan,drawing,settings,wallData){
-    const f=floorGeometry(plan),aps=drawing.nodes.filter(n=>n.type==='Access point').map(n=>({x:(n.x-f.x)/f.scale,y:(n.y-f.y)/f.scale,eirp:n.rfEirp??settings.eirp,frequency:n.rfFrequency??settings.frequency,bandwidth:n.rfBandwidth??settings.bandwidth,activity:n.rfActivity??settings.activity})).filter(p=>p.x>=0&&p.x<=f.width&&p.y>=0&&p.y<=f.depth);
+    const f=floorGeometry(plan),aps=drawing.nodes.filter(n=>n.type==='Access point').map(n=>({x:(n.x-f.x)/f.scale,y:(n.y-f.y)/f.scale,eirp:n.rfEirp??settings.eirp,frequency:n.rfFrequency??settings.frequency,bandwidth:n.rfBandwidth??settings.bandwidth,activity:n.rfActivity??settings.activity})).filter(p=>p.x>=0&&p.x<=f.width&&p.y>=0&&p.y<=f.depth&&outlineContains(drawing.outline,p));
     const totalAPs=drawing.nodes.filter(n=>n.type==='Access point').length;
     if(!aps.length)return {aps:0,totalAPs,cells:[],coverage:null,snrCoverage:null,sinrCoverage:null,redundancy:null};
     const sampleAxis=Math.max(12,Math.min(36,Math.floor(Math.sqrt(12000000/Math.max(1,aps.length*wallData.barriers.length))))),step=Math.max(f.width,f.depth)/sampleAxis,nx=Math.max(1,Math.ceil(f.width/step)),ny=Math.max(1,Math.ceil(f.depth/step)),w=f.width/nx,h=f.depth/ny,cells=[];let covered=0,snrCovered=0,sinrCovered=0,redundant=0,min=Infinity,max=-Infinity;
     for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
-      const center={x:(x+.5)*w,y:(y+.5)*h};let signal=-Infinity,second=-Infinity,serving=null;const powers=[];
+      const center={x:(x+.5)*w,y:(y+.5)*h};if(!outlineContains(drawing.outline,center))continue;let signal=-Infinity,second=-Infinity,serving=null;const powers=[];
       for(const a of aps){
         let loss=0;const crossed=new Set();
         for(const [c,d,wall] of wallData.barriers)if(!crossed.has(wall)&&boxesOverlap(a,center,c,d,1e-7)&&segmentDistance(a,center,c,d)<1e-7){crossed.add(wall);loss+=wall.wallLossDb??(wall.bim?bimMaterials[wall.bim.material].loss:settings.wallLoss);}
@@ -293,6 +319,7 @@
       const val=settings.rfView==='sinr'&&settings.interference?sinr:settings.rfView==='snr'?snr:settings.rfView==='redundancy'?second:signal,threshold=settings.rfView==='sinr'&&settings.interference?settings.sinrTarget:settings.rfView==='snr'?settings.snrTarget:settings.target;
       cells.push({x:f.x+x*w*f.scale,y:f.y+y*h*f.scale,w:w*f.scale,h:h*f.scale,signal,snr,sinr,second:Number.isFinite(second)?second:null,level:val>=threshold?'target':val>=threshold-10?'marginal':'weak'});
     }
+    if(!cells.length)return {aps:aps.length,totalAPs,cells,coverage:null,snrCoverage:null,sinrCoverage:null,redundancy:null};
     return {aps:aps.length,totalAPs,cells,coverage:100*covered/cells.length,snrCoverage:100*snrCovered/cells.length,sinrCoverage:settings.interference?100*sinrCovered/cells.length:null,redundancy:100*redundant/cells.length,min,max};
   }
   // Deterministic, bounded channel reuse recommendation. Only user-supplied
@@ -330,11 +357,11 @@
     const f=floorGeometry(plan),v=engineeringSettings(drawing.engineering),w=engineeringWalls(plan,drawing,v),aps=drawing.nodes.filter(n=>n.type==='Access point');
     if(!aps.length||aps.length>24||aps.some(n=>/×\s*\d+/.test(n.label)))throw Error('Use 1–24 individual, ungrouped physical AP markers.');
     if(w.barriers.length>300||w.obstacles.length>100)throw Error('Simplify the floor geometry before suggesting AP locations.');
-    const metres=n=>({x:(n.x-f.x)/f.scale,y:(n.y-f.y)/f.scale}),world=p=>({x:f.x+p.x*f.scale,y:f.y+p.y*f.scale}),within=p=>p.x>=0&&p.y>=0&&p.x<=f.width&&p.y<=f.depth;
+    const metres=n=>({x:(n.x-f.x)/f.scale,y:(n.y-f.y)/f.scale}),world=p=>({x:f.x+p.x*f.scale,y:f.y+p.y*f.scale}),within=p=>p.x>=0&&p.y>=0&&p.x<=f.width&&p.y<=f.depth&&outlineContains(drawing.outline,p);
     if(aps.some(n=>!within(metres(n))))throw Error('Place all existing AP markers within the floor first.');
     const rooms=(drawing.shapes||[]).filter(sh=>['Rectangle','Room'].includes(sh.type)&&['work','meeting','office','reception','focus'].includes(sh.roomUse)),weight=p=>{const q=world(p);return rooms.some(r=>q.x>=Math.min(r.x1,r.x2)&&q.x<=Math.max(r.x1,r.x2)&&q.y>=Math.min(r.y1,r.y2)&&q.y<=Math.max(r.y1,r.y2))?2:1;};
     const step=Math.max(f.width,f.depth)/12,nx=Math.max(2,Math.ceil(f.width/step)),ny=Math.max(2,Math.ceil(f.depth/step)),points=[];
-    for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){const p={x:(x+.5)*f.width/nx,y:(y+.5)*f.depth/ny};points.push({...p,weight:weight(p)});}
+    for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){const p={x:(x+.5)*f.width/nx,y:(y+.5)*f.depth/ny};if(within(p))points.push({...p,weight:weight(p)});}
     const clear=p=>{const q=world(p);return q.x>=85&&q.x<=915&&q.y>=45&&q.y<=555&&w.barriers.every(([a,b,wall])=>pointSegmentDistance(p,a,b)>.35+(wall.wallThickness||0)/2)&&w.obstacles.every(r=>!hitsRect(p,p,r,.35));};
     const candidates=points.filter(clear);if(candidates.length<aps.length)throw Error('Not enough clear candidate mounting locations; review the floor or move APs manually.');
     const losses=(p,q)=>{let loss=0;const seen=new Set();for(const [a,b,wall] of w.barriers)if(!seen.has(wall)&&boxesOverlap(p,q,a,b,1e-7)&&segmentDistance(p,q,a,b)<1e-7){seen.add(wall);loss+=wall.wallLossDb??(wall.bim?bimMaterials[wall.bim.material].loss:v.wallLoss);}return loss+10*v.exponent*Math.log10(Math.max(1,Math.hypot(distance(p,q),v.heightDifference)));};
@@ -352,7 +379,7 @@
   function engineeringAnalysis(plan,drawing){
     if(!drawing.scaled||!drawing.engineering)return null;
     const settings=engineeringSettings(drawing.engineering);if(!settings.routing&&!settings.heatmap)return null;
-    const signature=JSON.stringify([plan.r.width,plan.r.area,settings,drawing.nodes.map(({id,type,x,y,label,rfEirp,rfFrequency,rfBandwidth,rfActivity,mountHeight})=>[id,type,x,y,label,rfEirp,rfFrequency,rfBandwidth,rfActivity,mountHeight]),drawing.links,(drawing.shapes||[]).filter(s=>['Wall','Passage','Obstacle'].includes(s.type))]);
+    const signature=JSON.stringify([plan.r.width,plan.r.area,drawing.outline,settings,drawing.nodes.map(({id,type,x,y,label,rfEirp,rfFrequency,rfBandwidth,rfActivity,mountHeight})=>[id,type,x,y,label,rfEirp,rfFrequency,rfBandwidth,rfActivity,mountHeight]),drawing.links,(drawing.shapes||[]).filter(s=>['Wall','Passage','Obstacle'].includes(s.type))]);
     const cached=engineeringCache.get(drawing);if(cached?.signature===signature)return cached.result;
     const walls=engineeringWalls(plan,drawing,settings),complex=walls.barriers.length>600||walls.openings.length>300||walls.obstacles.length>100,warning=complex?'Engineering geometry is too complex for a reliable bounded browser calculation. Split the floor or reduce reviewed geometry.':null;
     const routes=settings.routing?(complex?drawing.links.flatMap((l,index)=>['Wireless','VPN'].includes(l.style)?[]:[{index,from:drawing.nodes.find(n=>n.id===l.from).label,to:drawing.nodes.find(n=>n.id===l.to).label,style:l.style||'Cable',status:'Geometry limit — review required'}]):cableRoutes(plan,drawing,settings,walls)):[],rf=settings.heatmap&&!complex?rfCoverage(plan,drawing,settings,walls):null;
@@ -1311,7 +1338,7 @@
     // snapshot limit; never capture private reference pixels/custom icon art.
     const shapes=drawing.shapes||[];
     if(shapes.length>180)throw Error('Simplify floor geometry to 180 drawings before saving a storey.');
-    return {scaled:true,nodes:drawing.nodes.map(({iconId,...n})=>({...n})),links:drawing.links.map(l=>({...l})),shapes:shapes.map(s=>({...s})),engineering:engineeringSettings({...drawing.engineering,routing:true,route3d:true,heatmap:false}),...(drawing.parametric?{parametric:true}:{})};
+    return {scaled:true,nodes:drawing.nodes.map(({iconId,...n})=>({...n})),links:drawing.links.map(l=>({...l})),shapes:shapes.map(s=>({...s})),engineering:engineeringSettings({...drawing.engineering,routing:true,route3d:true,heatmap:false}),...(drawing.parametric?{parametric:true}:{}),...(drawing.outline?{outline:drawing.outline.map(p=>({...p}))}:{})};
   }
   // Explicit connected tray routing. The network consists only of coincident
   // section ends and user-approved adjacent-level risers. No mid-span crossing
@@ -1419,8 +1446,8 @@
       // tray height. A wall/obstacle intersecting its column blocks the riser.
       for(const p of items.filter(p=>p.kind==='riser')){
         const point={x:(p.node.x-f.x)/f.scale,y:(p.node.y-f.y)/f.scale};
-        if(wallData.barriers.every(([a,c,w])=>pointSegmentDistance(point,a,c)>v.clearance+(w.wallThickness||0)/2+1e-7)&&wallData.obstacles.every(o=>!hitsRect(point,point,o,v.clearance+1e-7)))validRiserEnds.add(p.key);
-        else result.warnings.push(floor.label+' / '+p.label+': riser column intersects a known wall or obstacle.');
+        if(outlineContains(original.outline,point)&&outlineRoute(original.outline,point,point,v.clearance)&&wallData.barriers.every(([a,c,w])=>pointSegmentDistance(point,a,c)>v.clearance+(w.wallThickness||0)/2+1e-7)&&wallData.obstacles.every(o=>!hitsRect(point,point,o,v.clearance+1e-7)))validRiserEnds.add(p.key);
+        else result.warnings.push(floor.label+' / '+p.label+': riser column is outside the usable outline or intersects a known wall or obstacle.');
       }
       if(!wallData.walls.length)result.warnings.push(floor.label+': no reviewed walls included; open-floor assumption.');
       for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++){const a=items[i],c=items[j];if(a.kind==='device'&&c.kind==='device'||a.kind==='riser'&&!validRiserEnds.has(a.key)||c.kind==='riser'&&!validRiserEnds.has(c.key))continue;links.push({from:nodes[i].id,to:nodes[j].id,style:'Fibre',label:''});pairs.push([a.key,c.key]);}
@@ -1561,7 +1588,7 @@
     const f=floorGeometry(plan),v=floor.drawing.engineering,solids=buildingSolids(plan,b).filter(s=>s.type!=='obstacle'),freqBand=n=>n<3000?'2.4':n<5925?'5':'6',aps=[];
     for(const level of b.floors)for(const n of level.drawing.nodes)if(n.type==='Access point'){
       const s=level.drawing.engineering,freq=n.rfFrequency??s.frequency,point={x:(n.x-f.x)/f.scale,y:(n.y-f.y)/f.scale,z:level.elevation+(n.mountHeight??s.deviceHeight)};
-      if(freqBand(freq)!==band||point.x<0||point.x>f.width||point.y<0||point.y>f.depth||point.z>level.elevation+s.ceilingHeight)continue;
+      if(freqBand(freq)!==band||point.x<0||point.x>f.width||point.y<0||point.y>f.depth||!outlineContains(level.drawing.outline,point)||point.z>level.elevation+s.ceilingHeight)continue;
       aps.push({...point,id:n.id,label:n.label,floor:level.id,freq,eirp:n.rfEirp??s.eirp,width:n.rfBandwidth??s.bandwidth,activity:(n.rfActivity??s.activity)/100});
     }
     if(!aps.length)return {floor:floorId,band,aps:0,cells:[],coverage:null,sinrCoverage:null,crossFloor:0,receiverHeight:Math.min(1.1,v.ceilingHeight-.05)};
@@ -1570,7 +1597,7 @@
     const res=Math.max(6,Math.min(advanced?10:18,Math.floor(Math.sqrt(1800000/Math.max(1,aps.length*solids.length))))),step=Math.max(f.width,f.depth)/res,nx=Math.max(1,Math.ceil(f.width/step)),ny=Math.max(1,Math.ceil(f.depth/step)),w=f.width/nx,h=f.depth/ny,cells=[],receiverHeight=Math.min(1.1,v.ceilingHeight-.05);
     let good=0,quality=0,crossFloor=0;
     for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){
-      const p={x:(x+.5)*w,y:(y+.5)*h,z:floor.elevation+receiverHeight};
+      const p={x:(x+.5)*w,y:(y+.5)*h,z:floor.elevation+receiverHeight};if(!outlineContains(floor.drawing.outline,p))continue;
       const powers=aps.map(a=>{
         const result=rfPathStudy(a,p,solids,v,advanced);return {a,...result};
       }).sort((a,b)=>b.signal-a.signal);
@@ -1579,6 +1606,7 @@
       if(strongest.signal>=v.target)good++;if(sinr>=v.sinrTarget)quality++;if(strongest.a.floor!==floorId)crossFloor++;
       cells.push({x:f.x+x*w*f.scale,y:f.y+y*h*f.scale,w:w*f.scale,h:h*f.scale,signal:strongest.signal,sinr,sourceFloor:strongest.a.floor,pathMethod:strongest.method,directSignal:strongest.direct});
     }
+    if(!cells.length)return {floor:floorId,band,method,aps:aps.length,cells,coverage:null,sinrCoverage:null,crossFloor:0,receiverHeight};
     return {floor:floorId,band,method,aps:aps.length,cells,alternativeShare:100*cells.filter(c=>c.pathMethod!=='direct').length/cells.length,coverage:100*good/cells.length,sinrCoverage:100*quality/cells.length,crossFloor:100*crossFloor/cells.length,receiverHeight,target:v.target,sinrTarget:v.sinrTarget};
   }
   // Audit actual estimated or supplied 3D paths against physical prisms and
@@ -1650,19 +1678,20 @@
       if(d.engineering!==undefined&&(key!=='visual'||!d.scaled))throw Error('Engineering tools require a scaled floor.');
       if(d.parametric!==undefined&&(key!=='visual'||!d.scaled||d.parametric!==true))throw Error('Invalid linked floor setting.');
       if(d.building!==undefined&&(key!=='visual'||!d.scaled))throw Error('Building routing requires a scaled floor.');
-      result[key]={nodes,links,...(d.parametric?{parametric:true}:{}),...(d.building!==undefined?{building:buildingSettings(d.building)}:{}),...(d.engineering!==undefined?{engineering:engineeringSettings(d.engineering)}:{}),...(marks?{shapes:marks}:{}),...(d.scaled?{scaled:true}:{}),...(custom?{icons:custom}:{})};
+      if(d.outline!==undefined&&(key!=='visual'||!d.scaled))throw Error('Outline requires a measured floor.');
+      result[key]={nodes,links,...(d.outline!==undefined?{outline:floorOutline(d.outline).points}:{}),...(d.parametric?{parametric:true}:{}),...(d.building!==undefined?{building:buildingSettings(d.building)}:{}),...(d.engineering!==undefined?{engineering:engineeringSettings(d.engineering)}:{}),...(marks?{shapes:marks}:{}),...(d.scaled?{scaled:true}:{}),...(custom?{icons:custom}:{})};
     }
     return result;
   }
   function importProject(v){
     if(!v||v.version!==1||!Object.hasOwn(modes,v.mode))throw Error('Unsupported project format.');
     const plan=calculate(v.mode,v.requirements), drawings=validateDiagrams(v.diagrams);
-    const floor=drawings.visual;if(floor.scaled){for(const sh of floor.shapes||[])if(['Room','Obstacle','Furniture'].includes(sh.type)&&!insideFloor(plan,sh))throw Error('Room is outside the scaled floor or has no area.');}
+    const floor=drawings.visual;for(const d of [floor,...(floor.building?.floors||[]).map(l=>l.drawing)])if(d.outline)floorOutline(d.outline,plan);if(floor.scaled){for(const sh of floor.shapes||[])if(['Room','Obstacle','Furniture'].includes(sh.type)&&!insideFloor(plan,sh))throw Error('Room is outside the scaled floor or has no area.');}
     if(floor.building){const f=floorGeometry(plan);for(const r of floor.building.risers)if(r.x>f.width||r.y>f.depth)throw Error('Building riser is outside the supplied floor envelope.');for(const level of floor.building.floors)for(const sh of level.drawing.shapes||[])if(['Room','Obstacle','Furniture'].includes(sh.type)&&!insideFloor(plan,sh))throw Error('Saved floor geometry is outside the supplied envelope.');}
     if(floor.building)coordinationPrisms(plan,floor.building);reconcileBim(plan,floor);for(const level of floor.building?.floors||[])reconcileBim(plan,level.drawing);
     const notes=v.notes??'';if(typeof notes!=='string'||notes.length>4000)throw Error('Invalid notes.');
     // Private blueprints are omitted. Custom icons are bounded raw RGBA pixels, never URLs or executable image markup.
     return {plan,drawings,notes};
   }
-  root.SriRangaPlanner=Object.freeze({modes,fields,groups,groupMap,defaults,normalize,calculate,diagrams,validateDiagrams,importProject,nodeTypes,shapeTypes,linkStyles,portIds,linkKey,diagramNames,disclaimer,floorGeometry,insideFloor,roomSize,measuredRoom,blueprintGeometry,roomOverlaps,iconSide,iconLimit,validIconPixels,engineeringSettings,engineeringAnalysis,detectWallCandidates,recognizeLayout,parseDxf,parseIfc,placeBuildingIfc,placeDxf,cadUnits,shapeLimit,officeProgram,officeLayout,layoutSummary,roomUses,furnitureKinds,suggestChannels,suggestApPlacement,linkedGeometry,parseOcrTsv,semanticOcr,buildingLimits,buildingSettings,captureStorey,buildingRoutes,bimMaterials,bimProps,hostedOpenings,reconcileBim,bimRoomSchedule,segmentSolid,buildingSolids,buildingRf,buildingClashes,serviceKinds,coordinationPrisms,coordinationAnalysis,prismDistance,suggestTrayAssignments,prismOverlap,cableSpec,bendReview,rfPathStudy,fittingKinds,rackKinds,fittingReview,segregationReview,rackReview,pullingReview,systemTargets,profilePorts,pruneSystems,rackSystemsReview,suggestPortAllocation,equipmentLibrary,suggestRackPlacement,networkPathReview,modelObjects,moveModelObject});
+  root.SriRangaPlanner=Object.freeze({modes,fields,groups,groupMap,defaults,normalize,calculate,diagrams,validateDiagrams,importProject,nodeTypes,shapeTypes,linkStyles,portIds,linkKey,diagramNames,disclaimer,floorGeometry,floorOutline,outlineContains,insideFloor,roomSize,measuredRoom,blueprintGeometry,roomOverlaps,iconSide,iconLimit,validIconPixels,engineeringSettings,engineeringAnalysis,detectWallCandidates,recognizeLayout,parseDxf,parseIfc,placeBuildingIfc,placeDxf,cadUnits,shapeLimit,officeProgram,officeLayout,layoutSummary,roomUses,furnitureKinds,suggestChannels,suggestApPlacement,linkedGeometry,parseOcrTsv,semanticOcr,buildingLimits,buildingSettings,captureStorey,buildingRoutes,bimMaterials,bimProps,hostedOpenings,reconcileBim,bimRoomSchedule,segmentSolid,buildingSolids,buildingRf,buildingClashes,serviceKinds,coordinationPrisms,coordinationAnalysis,prismDistance,suggestTrayAssignments,prismOverlap,cableSpec,bendReview,rfPathStudy,fittingKinds,rackKinds,fittingReview,segregationReview,rackReview,pullingReview,systemTargets,profilePorts,pruneSystems,rackSystemsReview,suggestPortAllocation,equipmentLibrary,suggestRackPlacement,networkPathReview,modelObjects,moveModelObject});
 })(globalThis);

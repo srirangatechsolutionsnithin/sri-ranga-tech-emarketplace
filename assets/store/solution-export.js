@@ -107,11 +107,24 @@
   const tint=sh=>floorColors[sh.roomUse]||floorColors.other;
   const round=(ctx,x,y,w,h,r,fill,stroke,line=1)=>{if(w<=0||h<=0)return;ctx.beginPath();ctx.roundRect(x,y,w,h,Math.min(r,w/2,h/2));if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=line;ctx.stroke();}};
   const segment=(ctx,x1,y1,x2,y2,color,width=1)=>{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();};
-  function floorPlane(ctx,f,reference){
+  function outlinePath(ctx,f,points){
+    ctx.beginPath();points.forEach((p,i)=>(i?ctx.lineTo(f.x+p.x*f.scale,f.y+p.y*f.scale):ctx.moveTo(f.x+p.x*f.scale,f.y+p.y*f.scale)));ctx.closePath();
+  }
+  function outlineDimensions(ctx,f,points){
+    ctx.save();ctx.font='600 11px Arial';ctx.textAlign='center';
+    const winding=Math.sign(points.reduce((sum,p,i)=>{const q=points[(i+1)%points.length];return sum+p.x*q.y-q.x*p.y;},0));
+    for(let i=0;i<points.length;i++){
+      const a=points[i],b=points[(i+1)%points.length],d=Math.hypot(a.x-b.x,a.y-b.y),label=d.toFixed(2)+' m',w=ctx.measureText(label).width+10;
+      if(d*f.scale<w+14)continue;
+      const x=f.x+(a.x+b.x)*f.scale/2+winding*(b.y-a.y)/d*16,y=f.y+(a.y+b.y)*f.scale/2-winding*(b.x-a.x)/d*16;
+      round(ctx,x-w/2,y-9,w,18,3,'#fcf8ec','#d7c29a',.8);ctx.fillStyle=floorInk;ctx.fillText(label,x,y+4);
+    }ctx.restore();
+  }
+  function floorPlane(ctx,f,reference,outline){
     ctx.save();ctx.fillStyle=floorPaper;
     if(!reference){ctx.shadowColor='rgba(73,53,28,.23)';ctx.shadowBlur=14;ctx.shadowOffsetY=5;}
-    ctx.fillRect(f.x,f.y,f.w,f.h);ctx.shadowBlur=0;ctx.shadowOffsetY=0;
-    ctx.strokeStyle='#c6ad81';ctx.lineWidth=1;ctx.strokeRect(f.x,f.y,f.w,f.h);ctx.restore();
+    if(outline){outlinePath(ctx,f,outline);ctx.fill();}else ctx.fillRect(f.x,f.y,f.w,f.h);ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+    ctx.strokeStyle='#c6ad81';ctx.lineWidth=1;if(outline)ctx.stroke();else ctx.strokeRect(f.x,f.y,f.w,f.h);ctx.restore();
   }
   function floorDimensions(ctx,f){
     // Real supplied envelope, not inferred dimensions or a north arrow.
@@ -262,14 +275,14 @@
     const f=styled?M.floorGeometry(plan):null;
     if(key==='visual'){
       const f=drawing.scaled?M.floorGeometry(plan):{x:30,y:44,w:940,h:512};
-      if(styled)floorPlane(ctx,f,!!blueprint);
+      if(styled)floorPlane(ctx,f,!!blueprint,drawing.outline);
       if(blueprint){const scale=Math.min(f.w/blueprint.width,f.h/blueprint.height),w=blueprint.width*scale,h=blueprint.height*scale,b=drawing.scaled?M.blueprintGeometry(plan,blueprint.width,blueprint.height,options.blueprintPlacement):{x:f.x+(f.w-w)/2,y:f.y+(f.h-h)/2,w,h,opacity:.66};ctx.globalAlpha=b.opacity;ctx.drawImage(blueprint,b.x,b.y,b.w,b.h);ctx.globalAlpha=1;}
       if(styled){for(const sh of drawing.shapes||[])if(roomMark(sh))floorZone(ctx,sh,!!blueprint,emphasis);if(options.preview&&roomMark(options.preview))floorZone(ctx,options.preview,!!blueprint,emphasis);
         // Continue the editor grid across the modelled floor under objects.
         // Preview/export use the same architectural fills without dots.
         if(options.floorGrid&&!options.grid){ctx.save();ctx.fillStyle='rgba(106,91,63,.14)';ctx.beginPath();for(let x=Math.ceil(f.x/20)*20;x<f.x+f.w;x+=20)for(let y=Math.ceil(f.y/20)*20;y<f.y+f.h;y+=20){ctx.moveTo(x+.8,y);ctx.arc(x,y,.8,0,Math.PI*2);}ctx.fill();ctx.restore();}
       }
-      if(engineering?.rf?.cells.length){for(const c of engineering.rf.cells){ctx.fillStyle={target:'rgba(32,143,85,.26)',marginal:'rgba(231,168,36,.35)',weak:'rgba(197,55,62,.28)'}[c.level];ctx.fillRect(c.x,c.y,c.w+.1,c.h+.1);}}
+      if(engineering?.rf?.cells.length){ctx.save();if(styled&&drawing.outline){outlinePath(ctx,f,drawing.outline);ctx.clip();}for(const c of engineering.rf.cells){ctx.fillStyle={target:'rgba(32,143,85,.26)',marginal:'rgba(231,168,36,.35)',weak:'rgba(197,55,62,.28)'}[c.level];ctx.fillRect(c.x,c.y,c.w+.1,c.h+.1);}ctx.restore();}
       if(styled)floorDimensions(ctx,f);else{ctx.strokeStyle='#a99564';ctx.lineWidth=2;ctx.strokeRect(f.x,f.y,f.w,f.h);}
     }
     // Draw zones and drawing annotations behind the cables and device symbols.
@@ -298,6 +311,7 @@
         const tx=rect?x+7:Math.max(10,Math.min(780,x+4)),ty=rect?y+16:Math.min(575,y-5);
         ctx.fillText(wrap(ctx,sh.label,limit)[0],tx,Math.max(38,ty),limit);}
     }
+    if(styled&&drawing.outline){ctx.save();outlinePath(ctx,f,drawing.outline);ctx.strokeStyle='#a37329';ctx.lineWidth=2;ctx.setLineDash([5,3]);ctx.stroke();ctx.restore();outlineDimensions(ctx,f,drawing.outline);}
     // Room labels sit above furniture, not behind it. Use a compact backing
     // and measured text width instead of horizontally compressing long names.
     for(const sh of styled?[]:marks.filter(roomMark)){
@@ -376,11 +390,12 @@
       ['Validation and open risks',plan.risks.map((x,i)=>[String(i+1),x])],
       ['Deployment and acceptance plan',plan.actions.map((x,i)=>[String(i+1),x])],
       ['Customer / engineer notes',[['Notes',notes||'No additional notes.'],...(blueprintPlacement&&drawings.visual.scaled?[['Reference image alignment','User-supplied width '+blueprintPlacement.width+' m; offsets '+blueprintPlacement.left+' m, '+blueprintPlacement.top+' m; not surveyed.']]:[]),...M.roomOverlaps(drawings.visual).map(([a,b])=>['Room overlap to review',a+' / '+b])]],
+      ...(drawings.visual.outline?[['Measured outline', [['Scope','User-defined draft footprint. Sizing still uses supplied bounding envelope; review actual occupied area, exterior walls, room and device positions. Outline is not a surveyed wall or certified slab.'],['Area and perimeter',((o)=>o.area.toFixed(2)+' m² · '+o.perimeter.toFixed(2)+' m')(M.floorOutline(drawings.visual.outline,plan))],...drawings.visual.outline.map((p,i,a)=>['Edge '+(i+1),p.x.toFixed(3)+', '+p.y.toFixed(3)+' m → '+a[(i+1)%a.length].x.toFixed(3)+', '+a[(i+1)%a.length].y.toFixed(3)+' m · '+Math.hypot(p.x-a[(i+1)%a.length].x,p.y-a[(i+1)%a.length].y).toFixed(3)+' m'])]]]:[]),
       ...layoutRows(plan,drawings.visual),
       ...bimRows(plan,drawings.visual),
       ...engineeringRows(plan,drawings.visual),
       ...buildingRows(plan,drawings.visual),
-      ['Diagram schedules',Object.entries(drawings).flatMap(([key,d])=>d.nodes.map(n=>[M.diagramNames[key]+' / '+n.type,n.label+' (X '+Math.round(n.x)+', Y '+Math.round(n.y)+')'+(n.iconId?' — custom icon: '+(d.icons||[]).find(a=>a.id===n.iconId)?.name:'')]).concat(d.links.map(l=>[M.diagramNames[key]+' / connection',d.nodes.find(n=>n.id===l.from).label+' ↔ '+d.nodes.find(n=>n.id===l.to).label+(l.label?' — '+l.label:'')+(l.style?' ('+l.style+')':'')+(l.fromPort||l.toPort?' · '+(l.fromPort||'auto').toUpperCase()+' → '+(l.toPort||'auto').toUpperCase():'')])).concat((d.shapes||[]).map(sh=>[M.diagramNames[key]+' / '+sh.type,(sh.label||'Drawing annotation')+(key==='visual'&&d.scaled&&['Room','Rectangle'].includes(sh.type)?' — '+(sh.type==='Rectangle'?'estimated ':'')+M.roomSize(plan,sh).width.toFixed(2)+' × '+M.roomSize(plan,sh).depth.toFixed(2)+' m':key==='visual'&&d.scaled&&sh.type==='Dimension'?' — '+(Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)/M.floorGeometry(plan).scale).toFixed(2)+' m':'')])))],
+      ['Diagram schedules',Object.entries(drawings).flatMap(([key,d])=>d.nodes.map(n=>[M.diagramNames[key]+' / '+n.type,n.label+' (X '+Math.round(n.x)+', Y '+Math.round(n.y)+')'+(n.iconId?' — custom icon: '+(d.icons||[]).find(a=>a.id===n.iconId)?.name:'')]).concat(d.links.map(l=>[M.diagramNames[key]+' / connection',d.nodes.find(n=>n.id===l.from).label+' ↔ '+d.nodes.find(n=>n.id===l.to).label+(l.label?' — '+l.label:'')+(l.style?' ('+l.style+')':'')+(l.fromPort||l.toPort?' · '+(l.fromPort||'auto').toUpperCase()+' → '+(l.toPort||'auto').toUpperCase():'')])).concat((d.shapes||[]).map(sh=>[M.diagramNames[key]+' / '+sh.type,(sh.label||'Drawing annotation')+(key==='visual'&&d.scaled&&['Room','Rectangle'].includes(sh.type)?' — '+(sh.type==='Rectangle'?'estimated ':'')+M.roomSize(plan,sh).width.toFixed(2)+' × '+M.roomSize(plan,sh).depth.toFixed(2)+' m':key==='visual'&&d.scaled&&['Dimension','Wall','Door','Window'].includes(sh.type)?' — '+(Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)/M.floorGeometry(plan).scale).toFixed(2)+' m':'')])))],
     ];
     return {title:M.modes[plan.mode][0],date:new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Asia/Kolkata'}).replaceAll('/','-'),rows,disclaimer:plan.disclaimer};
   }
@@ -517,7 +532,7 @@
     const line=(layer,p,q)=>{entity('LINE',layer);pair(100,'AcDbLine');point(10,p.x,p.y);point(11,q.x,q.y);};
     const label=(layer,p,t)=>{const text=String(t).normalize('NFKD').replace(/[^\x20-\x7e]/g,' ').replace(/[\\{}]/g,' ').trim().slice(0,150);if(!text)return;entity('TEXT',layer);pair(100,'AcDbText');point(10,p.x,p.y);pair(40,Math.max(.05,Math.min(.25,f.width/100)));pair(1,text);pair(100,'AcDbText');};
     const rect=(layer,p,q)=>{const r={x:q.x,y:p.y},s={x:p.x,y:q.y};line(layer,p,r);line(layer,r,q);line(layer,q,s);line(layer,s,p);};
-    rect('DRAFT_FLOOR',{x:0,y:0},{x:f.width,y:f.depth});
+    if(drawing.outline){const p=drawing.outline.map(v=>({x:v.x,y:f.depth-v.y}));p.forEach((v,i)=>line('DRAFT_FLOOR',v,p[(i+1)%p.length]));}else rect('DRAFT_FLOOR',{x:0,y:0},{x:f.width,y:f.depth});
     label('DRAFT_ANNOTATION',{x:0,y:f.depth+Math.max(.1,f.depth*.02)},'SRI RANGA TECH SOLUTIONS - Preliminary engineering draft; verify on site');
     const map={Room:'DRAFT_ROOM',Rectangle:'DRAFT_ROOM',Wall:'DRAFT_WALL',Passage:'DRAFT_PASSAGE',Door:'DRAFT_DOOR',Window:'DRAFT_WINDOW',Obstacle:'DRAFT_OBSTACLE',Furniture:'DRAFT_FURNITURE'};
     for(const sh of drawing.shapes||[]){const p=toM({x:sh.x1,y:sh.y1}),q=toM({x:sh.x2,y:sh.y2}),layer=(sh.cadLayer&&cadLayers.get(JSON.stringify([sh.type,sh.cadLayer])))||(sh.type==='Wall'&&sh.proposed?'PROPOSED_WALL':map[sh.type])||'DRAFT_ANNOTATION';if(['Room','Rectangle','Obstacle','Furniture'].includes(sh.type))rect(layer,p,q);else if(sh.type!=='Text')line(layer,p,q);label(layer,p,sh.label|| (sh.type==='Dimension'?distanceLabel(p,q):''));}
@@ -576,7 +591,7 @@
     const f=M.floorGeometry(plan),v=M.engineeringSettings(drawing.engineering),a=M.engineeringAnalysis(plan,drawing),maxZ=Math.max(v.ceilingHeight,...(drawing.shapes||[]).map(s=>s.height||0),...drawing.nodes.map(n=>n.mountHeight??v.deviceHeight)),angle=(Number.isFinite(options.azimuth)?options.azimuth:45)*Math.PI/180,cs=Math.cos(angle),sn=Math.sin(angle),diag=Math.hypot(f.width,f.depth),extentX=Math.abs(cs)*f.width+Math.abs(sn)*f.depth,extentY=Math.abs(sn)*f.width+Math.abs(cs)*f.depth,q=Math.min(820/Math.max(extentX,1),460/(.64*extentY+1.1*maxZ)),project=(x,y,z=0)=>{const X=(x-f.x)/f.scale-f.width/2,Y=(y-f.y)/f.scale-f.depth/2;return{x:500+(X*cs-Y*sn)*q,y:70+((X*sn+Y*cs+extentY/2)*.64+(maxZ-z)*1.1)*q};};
     const poly=(pts,fill,stroke,width=1)=>{ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);for(const p of pts.slice(1))ctx.lineTo(p.x,p.y);if(fill){ctx.closePath();ctx.fillStyle=fill;ctx.fill();}ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();};
     const corners=(x1,y1,x2,y2,z=0)=>[project(x1,y1,z),project(x2,y1,z),project(x2,y2,z),project(x1,y2,z)];
-    poly(corners(f.x,f.y,f.x+f.w,f.y+f.h),'rgba(231,215,167,.36)','#a99564');
+    poly(drawing.outline?drawing.outline.map(p=>project(f.x+p.x*f.scale,f.y+p.y*f.scale)):corners(f.x,f.y,f.x+f.w,f.y+f.h),'rgba(231,215,167,.36)','#a99564');
     for(const sh of drawing.shapes||[]){const h=sh.height??v.ceilingHeight;
       if(sh.type==='Room'||sh.type==='Rectangle'&&sh.roomUse)poly(corners(sh.x1,sh.y1,sh.x2,sh.y2),'rgba(238,215,155,.35)','#a99564');
       if(sh.type==='Wall')for(const p of wallPanels(plan,sh,drawing.shapes||[],h))poly([project(p.a.x,p.a.y,p.low),project(p.b.x,p.b.y,p.low),project(p.b.x,p.b.y,p.high),project(p.a.x,p.a.y,p.high)],'rgba(170,139,84,.32)','#9b8053');
@@ -594,7 +609,7 @@
     const poly=(pts,fill,stroke,width=1)=>{if(!pts.length)return;ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);for(const p of pts.slice(1))ctx.lineTo(p.x,p.y);if(fill){ctx.closePath();ctx.fillStyle=fill;ctx.fill();}ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();};
     const metres=(x,y)=>[(x-f.x)/f.scale,(y-f.y)/f.scale],rect=(x1,y1,x2,y2,z)=>[project(x1,y1,z),project(x2,y1,z),project(x2,y2,z),project(x1,y2,z)];
     for(const floor of a.floors){
-      const z=floor.elevation;poly(rect(0,0,f.width,f.depth,z),'rgba(234,220,181,.30)','#b49e71',1.5);
+      const z=floor.elevation;poly(floor.drawing.outline?floor.drawing.outline.map(p=>project(p.x,p.y,z)):rect(0,0,f.width,f.depth,z),'rgba(234,220,181,.30)','#b49e71',1.5);
       for(const sh of floor.drawing.shapes||[]){
         const [x1,y1]=metres(sh.x1,sh.y1),[x2,y2]=metres(sh.x2,sh.y2),h=Math.min(floor.drawing.engineering.ceilingHeight,sh.height??floor.drawing.engineering.ceilingHeight);
         if(sh.type==='Room'||sh.type==='Rectangle'&&sh.roomUse)poly(rect(x1,y1,x2,y2,z),'rgba(224,207,165,.19)','#c9b78d');

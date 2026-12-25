@@ -690,3 +690,66 @@
 #v-solutions .sp-ux-floating[data-height="520"]>.sp-ux-float-panel{max-height:520px}
 #v-solutions .sp-ux-floating[data-height="560"]>.sp-ux-float-panel{max-height:560px}
 #v-solutions .sp-ux-floating[data-height="600"]>.sp-ux-float-panel{max-height:600px}
+
+/* Palette row: both touch controls share an immediate, stable popup anchor. */
+#v-solutions .sp-ux-palette-cluster{display:flex;align-items:center;gap:.55rem;flex:0 0 auto;min-width:0}
+#v-solutions .sp-ux-precision-launch{width:100%;min-height:44px;white-space:normal}
+@media(max-width:1199px){
+  #v-solutions .sp-ux-palette-cluster{position:relative;flex:1 1 100%;width:100%;gap:.5rem}
+  #v-solutions .sp-ux-palette-cluster>.sp-ux-floating{flex:1 1 0;min-width:0;position:static}
+  #v-solutions .sp-ux-palette-cluster>.sp-ux-floating>summary{justify-content:center;white-space:normal}
+  #v-solutions .sp-ux-palette-cluster .sp-ux-float-panel{inset-inline:0;width:100%;max-width:100%;bottom:100%}
+  #v-solutions .sp-ux-palette-cluster .sp-ux-floating[data-placement=below]>.sp-ux-float-panel{top:100%;bottom:auto}
+  #v-solutions .sp-ux-palette-cluster .sp-ux-floating[data-placement=floating]>.sp-ux-float-panel{position:fixed;inset: max(8rem,env(safe-area-inset-top)) 1rem auto;max-width:calc(100vw - 2rem);width:min(34rem,calc(100vw - 2rem));max-height:calc(100dvh - 10rem)}
+  #v-solutions .sp-ux-palette-cluster .sp-ux-more-items{justify-content:center}
+}
+@media(max-width:640px){
+  #v-solutions .sp-ux-palette-cluster .sp-ux-build-items{gap:.45rem;padding:.6rem}
+  #v-solutions .sp-ux-palette-cluster .sp-ux-build-items .sp-ux-palette-head{position:sticky;top:0;background:var(--bg);z-index:2;padding-bottom:.2rem}
+}
+#v-solutions .sp-precision:not([open]){display:none}
+#v-solutions .sp-precision{color:var(--ink);background:var(--bg);border:1px solid var(--line-strong);border-radius:var(--r-dialog);box-shadow:var(--sh-3);padding:clamp(.8rem,2vw,1.4rem);width:min(72rem,calc(100vw - 2rem));max-width:calc(100vw - 2rem);max-height:calc(100dvh - 2rem);margin:auto;overflow:auto;overscroll-behavior:contain}
+#v-solutions .sp-precision::backdrop{background:rgba(27,16,5,.65);backdrop-filter:blur(3px)}
+#v-solutions .sp-precision-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;margin-bottom:1rem}
+#v-solutions .sp-precision-heading h3{margin:0 0 .3rem}
+#v-solutions .sp-precision-heading p{margin:0}
+#v-solutions #sp-precision-close{width:44px;min-width:44px;height:44px;font-size:1.3rem;padding:0}
+#v-solutions .sp-precision-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 .9rem}
+#v-solutions .sp-precision-tabs button{font:inherit;font-weight:600;min-height:44px;border-radius:var(--r-sm);border:1px solid transparent;background:transparent;color:var(--ink-2);cursor:pointer}
+#v-solutions .sp-precision-tabs button[aria-pressed=true]{border-color:var(--saffron);background:var(--hover);color:var(--accent-ink);box-shadow:inset 0 -2px var(--saffron)}
+#v-solutions .sp-precision-layout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(240px,1fr);gap:1rem;align-items:start}
+#v-solutions .sp-precision-board,#v-solutions .sp-precision-controls{min-width:0;border:1px solid var(--line);border-radius:var(--r-md);background:var(--glass-inner);padding:.75rem;display:grid;gap:.65rem}
+#v-solutions .sp-precision-board{position:sticky;top:0}
+#v-solutions .sp-precision-board-head,#v-solutions .sp-precision-board-foot{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+#v-solutions .sp-precision-board-head p{flex:1 1 12rem;margin:0}
+#v-solutions #sp-precision-canvas{display:block;max-width:100%;width:100%;height:auto;border:1px solid var(--line-strong);border-radius:var(--r-sm);background:#f6efdf;cursor:crosshair;touch-action:manipulation}
+#v-solutions #sp-precision-measure{font-size:.85rem;font-weight:600;color:var(--accent-ink);overflow-wrap:anywhere}
+#v-solutions .sp-precision-board-foot>div,#v-solutions .sp-precision-actions{display:flex;gap:.4rem;flex-wrap:wrap}
+#v-solutions .sp-precision-controls>div,#v-solutions .sp-precision-polar{display:grid;gap:.6rem}
+#v-solutions .sp-precision-controls label{display:grid;gap:.3rem;min-width:0;font-size:.83rem;font-weight:600;color:var(--ink-2)}
+#v-solutions .sp-precision-controls label.sp-ux-wall-choice{display:flex;font-weight:500}
+#v-solutions .sp-precision-controls :is(input:not([type=checkbox]),select){width:100%;min-width:0;min-height:44px;box-sizing:border-box}
+#v-solutions .sp-precision-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
+#v-solutions .sp-precision-polar{padding:.65rem;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--bg)}
+#v-solutions .sp-precision-polar>summary{color:var(--accent-ink);font-weight:600;cursor:pointer}
+#v-solutions .sp-precision-polar:not([open])>*:not(summary){display:none}
+#v-solutions .sp-precision-controls p{margin:0}
+#v-solutions .sp-precision-controls .btn{min-height:44px;white-space:normal;justify-self:start}
+#v-solutions .sp-precision-footer{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;padding-top:.8rem;margin-top:.8rem;border-top:1px solid var(--line)}
+#v-solutions .sp-precision-footer>p{flex:1 1 14rem;margin:0;color:var(--accent-ink);font-size:.85rem;font-weight:600;overflow-wrap:anywhere}
+#v-solutions .sp-precision-footer .btn{min-height:44px}
+@media(max-width:760px){
+  #v-solutions .sp-precision{width:calc(100vw - 1rem);max-width:calc(100vw - 1rem);max-height:calc(100dvh - 1rem);padding:.75rem}
+  #v-solutions .sp-precision-layout{grid-template-columns:minmax(0,1fr);gap:.7rem}
+  #v-solutions .sp-precision-board{position:static}
+  #v-solutions .sp-precision-footer{position:sticky;bottom:0;background:var(--bg);z-index:3;padding:.65rem 0 .15rem}
+  #v-solutions .sp-precision-footer>p{flex-basis:100%}
+  #v-solutions .sp-precision-footer>.btn{flex:1 1 0}
+}
+
+#v-solutions #sp-precision-canvas.is-panning{cursor:grab;touch-action:none}
+#v-solutions #sp-precision-canvas.is-panning:active{cursor:grabbing}
+#v-solutions #sp-precision-pan[aria-pressed=true]{border-color:var(--saffron);color:var(--accent-ink);background:var(--hover)}
+@media(max-width:700px){#v-solutions .sp-precision-tabs{width:100%}#v-solutions .sp-precision-board-foot>div>.btn{min-height:44px;min-width:44px}}
+
+#v-solutions .sp-precision-fields>label+label{margin-top:0}
