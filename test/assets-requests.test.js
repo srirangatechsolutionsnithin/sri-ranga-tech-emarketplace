@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { loadConfig } from '../assets-worker/config.js';
-import { applyRequests, fingerprint as wfp, parseRequest } from '../assets-worker/requests.js';
+import { applyRequests, fingerprint as wfp, parseRequest, watchRequests } from '../assets-worker/requests.js';
 import { acquireLock, loadApprovals, loadLedger } from '../assets-worker/state.js';
 import { approverName, fingerprint as afp, previewFile, queueRequest, requestStatus } from '../src/assetRequests.js';
 import { assetOverview } from '../src/assetAdmin.js';
@@ -29,7 +29,7 @@ function world() {
   return { t, cfg, led };
 }
 const put = (cfg, body, by = 'Asha Rao') => queueRequest(body, by, { requestsDir: cfg.requestsDir, now: new Date(Date.now() + (++tick) * 1000) });
-const done = cfg => fs.readdirSync(path.join(cfg.requestsDir, 'done')).sort().map(n => JSON.parse(fs.readFileSync(path.join(cfg.requestsDir, 'done', n), 'utf8')));
+const done = cfg => fs.readdirSync(path.join(cfg.requestsDir, 'done')).filter(n => /^\d{8}T/.test(n)).sort().map(n => JSON.parse(fs.readFileSync(path.join(cfg.requestsDir, 'done', n), 'utf8')));
 
 test('the website and the worker compute the same fingerprint', () => {
   const { led } = world(); assert.equal(afp(led.items['SKU-A']), wfp(led.items['SKU-A'])); assert.match(afp(led.items['SKU-A']), /^[0-9a-f]{16}$/);
@@ -51,9 +51,10 @@ test('queueing validates input, refuses duplicates and works only when configure
   assert.equal(put(cfg, { type: 'approve_reviewed', items: [{ sku: 'SKU-A', fp }, { sku: 'SKU-A', fp }] }).error, 'invalid_items');
   assert.equal(put(cfg, { type: 'nope' }).error, 'invalid_type');
   assert.ok(put(cfg, { type: 'approve', sku: 'SKU-A', fp }).ok);
-  assert.equal(put(cfg, { type: 'approve', sku: 'SKU-A', fp }).status, 409);
-  assert.ok(put(cfg, { type: 'publish' }).ok); assert.equal(put(cfg, { type: 'publish' }).status, 409);
-  assert.equal(requestStatus({ requestsDir: cfg.requestsDir }).pending.length, 2);
+  assert.equal(put(cfg, { type: 'approve', sku: 'SKU-A', fp }).duplicate, true);   // a double click is not an error
+  assert.ok(put(cfg, { type: 'publish' }).ok); assert.equal(put(cfg, { type: 'publish' }).duplicate, true);
+  assert.ok(put(cfg, { type: 'approve', sku: 'SKU-B', fp: afp(led.items['SKU-B']) }).ok);   // another product is a separate request
+  assert.equal(requestStatus({ requestsDir: cfg.requestsDir }).pending.length, 3);
   assert.equal(requestStatus({ requestsDir: '' }).enabled, false);
 });
 
@@ -148,4 +149,20 @@ test('a publish request builds a release through the normal publish path', async
   const r = await applyRequests(cfg); assert.equal(r.applied + r.refused, 1);
   const d = done(cfg)[0]; assert.equal(d.request.type, 'publish');
   if (d.ok) { assert.match(d.message, /published release \d{8}T\d{6}Z/); assert.ok(fs.existsSync(path.join(cfg.publishedDir, 'manifest.json'))); } else assert.ok(d.message.length > 0);
+});
+
+test('approve all can include flagged photos only with the explicit confirmation, never held-back ones', async () => {
+  const { cfg, led } = world(), items = ['SKU-A', 'SKU-B', 'SKU-H'].map(sku => ({ sku, fp: afp(led.items[sku]) }));
+  assert.equal(parseRequest(JSON.stringify({ v: 1, type: 'approve', by: 'Asha Rao', sku: 'A1', fp: 'a'.repeat(16), flagged_ok: true })).error, 'invalid flagged_ok');
+  put(cfg, { type: 'approve_reviewed', items, flagged_ok: 'yes' }); await applyRequests(cfg);   // a non-true value is not passed on: behaves like the unflagged-only request
+  assert.deepEqual(Object.keys(loadApprovals(cfg).items), ['SKU-A']);
+  assert.ok(put(cfg, { type: 'approve_reviewed', items, flagged_ok: true }).ok); await applyRequests(cfg);
+  assert.deepEqual(Object.keys(loadApprovals(cfg).items).sort(), ['SKU-A', 'SKU-B']); assert.match(done(cfg).at(-1).message, /skipped 2|skipped 1/);
+});
+
+test('the worker checks in (heartbeat) and watch mode applies a request that arrives while it waits', async () => {
+  const { cfg, led } = world(); assert.equal(requestStatus({ requestsDir: cfg.requestsDir }).worker_at, null);
+  setTimeout(() => put(cfg, { type: 'approve', sku: 'SKU-A', fp: afp(led.items['SKU-A']) }), 300);
+  const r = await watchRequests(cfg, 2, 0.5); assert.ok(r.passes >= 2); assert.equal(r.applied, 1);
+  const st = requestStatus({ requestsDir: cfg.requestsDir }); assert.ok(Date.parse(st.now) - Date.parse(st.worker_at) < 5000);
 });

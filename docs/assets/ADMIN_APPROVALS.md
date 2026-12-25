@@ -9,7 +9,8 @@ Admin portal > Catalogue > **Photos**. Staff who may edit products (**super admi
 | **Approve** | row of a photo waiting for approval (original and processed previews are shown; click one to open it full size) | approve that product's processed photos, recorded with your account and the exact files |
 | **Reject** | same row, or an approved-but-not-published photo | withdraw every approval of the product (the website shows the category illustration) |
 | **Accept replacement** | row of a product whose Drive upload is a replacement waiting in quarantine | the same as `accept --sku` (the old original is kept; the new photo is then processed and still needs **Approve**) |
-| **Approve all unflagged shown** | above the table | approve every unflagged photo currently listed (max 100 per press). Flagged photos are never included; approve them one at a time |
+| **Approve all shown** | above the table | approve every photo currently listed that is waiting (max 400 per press). If some carry flags (for example "confirm source rights", low resolution) a confirmation asks you to confirm you reviewed them; only then are they included. Held-back photos are never approved |
+| **Approve unflagged only** | above the table (shown when some are flagged) | the same, skipping every flagged photo |
 | **Publish approved photos** | above the table | build and switch to a new release (the Cloud Storage copy follows automatically, as with `publish`) |
 
 Approving does **not** change the website. A release must be published afterwards, and the previous release stays available for `rollback`.
@@ -29,8 +30,8 @@ admin portal  --POST /admin/assets/requests-->  api writes ONE small file:  requ
 - **You approve exactly what you saw.** Each Approve button carries a *fingerprint* of the processed files shown. If the photo changes before the worker gets to it (re-processed, replaced), the request is refused with "the photo changed after it was shown".
 - **Who approved** is the signed-in staff account (its e-mail), taken from the server session, never from the browser. It is stored in `approvals.json` like a command-line approval and in the admin audit log (`photo.request`).
 - **Refused, not guessed.** The worker refuses held-back photos, photos that are not waiting for approval, unknown products, unknown fields, oversized or non-regular files (symlinks are never followed), and anything whose name is not the generated `<UTC time>-<8 hex>.json`.
-- **Bulk approval skips flagged photos**, including Drive uploads flagged "confirm source rights".
-- **Limits.** At most 200 requests wait at once, 30 button presses per minute per sign-in, one waiting request per product and kind, one waiting publish. A double click therefore does nothing.
+- **Bulk approval and flags.** *Approve unflagged only* never includes a flagged photo. *Approve all shown* includes them only after you press OK on the confirmation (the request then carries `flagged_ok`, which the website sets only from that confirmation). Held-back photos, changed photos and photos not waiting for approval are always skipped.
+- **Limits.** At most 200 requests wait at once, 30 button presses per minute per sign-in, one waiting request per product and kind, one waiting publish. A double click is simply "already queued" (no error), and the row shows a **Queued** chip instead of its buttons.
 - **Roles.** The server enforces `product:read` (view, previews) and `product:write` (buttons). Hiding a button is cosmetic.
 - **Review images** come from the worker's `staging/` folder (mounted read-only into the api) through an admin-only route that serves only files the ledger names for a photo that is waiting for approval, with `Cache-Control: private, no-store`.
 
@@ -41,12 +42,12 @@ admin portal  --POST /admin/assets/requests-->  api writes ONE small file:  requ
 1. Create the folder and update the containers (the Linux `update.sh` does the folder; the legacy path needs `sudo bash deploy/assets-setup.sh`):
    - Linux stack: `sudo bash deploy/linux/update.sh` (creates `<ASSET_HOST_DIR>/requests` and `staging`, mounts `requests` read-write and `staging` read-only into the api, sets `ASSET_REQUESTS_DIR` and `ASSET_STAGING_DIR`).
    - Legacy Compose: `sudo bash deploy/assets-setup.sh`, then recreate `api` once with `-f deploy/docker-compose.prod.yml -f deploy/docker-compose.assets.yml up -d api`.
-2. Install (or reinstall) the timers; this adds the one-minute `sri-ranga-assets-requests` timer next to the sync timer:
+2. Install (or reinstall) the timers. This **rebuilds the worker image** (a worker image built before this feature has no `apply-requests` command, and `docker compose run` never rebuilds it by itself) and adds the `sri-ranga-assets-requests` timer next to the sync timer. The timer starts once a minute and checks the queue every 5 seconds for 50 seconds, so a button press is applied within seconds:
    ```bash
    sudo bash deploy/assets-schedule.sh install --drive      # omit --drive if you do not use Drive
    sudo bash deploy/assets-schedule.sh status
    ```
-   Without that timer, requests are still applied at the start of every `run` (every 15 minutes) or by hand: `$C apply-requests`.
+   Without that timer, requests are only applied at the start of every `run` (every 15 minutes) or by hand: `$C apply-requests`. The Photos screen shows **Photo worker active / not running** from the worker's heartbeat so this is visible.
 3. Open the Photos screen. The buttons appear only when the server has `ASSET_REQUESTS_DIR` mounted and you can edit products; otherwise the page is read-only exactly as before.
 
 ## Using it
@@ -62,7 +63,8 @@ admin portal  --POST /admin/assets/requests-->  api writes ONE small file:  requ
 | No buttons | your role cannot edit products, or the api has no `ASSET_REQUESTS_DIR` (re-run step 1) |
 | "Approving from the portal is not switched on" | the `requests` folder is missing or not mounted; run step 1 |
 | "The server cannot write to the requests folder" | the folder is not owned by uid 1000: `sudo chown 1000:1000 <ASSET_HOST_DIR>/requests` |
-| Request stays "Waiting for the photo worker" | the timer is not installed (step 2), or another job holds the lock (it is retried next minute); `journalctl -u sri-ranga-assets-requests` |
+| Request stays **Queued**, banner says *Photo worker not running / idle* | the timer is not installed or the worker image is old: run `sudo bash deploy/assets-schedule.sh install --drive` (it rebuilds the image), then `sudo bash deploy/assets-schedule.sh status`. To apply by hand: `$C apply-requests` (the `$C` prefix is in `DEPLOYMENT.md`). Look at `journalctl -u sri-ranga-assets-requests -n 50` |
+| Queued, banner says *Photo worker active* | another job (processing or a sync) holds the lock; it is applied right after, within a minute or two |
 | "Refused: the photo changed after it was shown" | the photo was re-processed meanwhile; reload the page and review the new version |
 | "Refused: ... held back" | the catalogue holds that photo back (`hold_reason`); fix the catalogue, not the request |
 
