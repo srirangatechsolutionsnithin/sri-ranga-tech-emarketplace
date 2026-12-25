@@ -17,7 +17,7 @@ import { acquireLock, isApproved, loadApprovals, loadLedger } from './state.js';
 
 export const REQUEST_NAME = /^\d{8}T\d{6}Z-[0-9a-f]{8}\.json$/;
 export const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/, FP = /^[0-9a-f]{16}$/, BY = /^[\w .@-]{2,64}$/;
-export const MAX_BYTES = 16384, MAX_ITEMS = 100, KEEP_DONE = 200;
+export const MAX_BYTES = 65536, MAX_ITEMS = 400, KEEP_DONE = 200;
 const TYPES = new Set(['approve', 'approve_reviewed', 'reject', 'accept', 'publish']);
 
 // What the person approves is "these exact processed files": the fingerprint changes whenever any variant changes.
@@ -26,7 +26,8 @@ export const fingerprint = e => sha256((e?.outputs || []).filter(o => o.role ===
 export function parseRequest(text) {
   let r; try { r = JSON.parse(text); } catch { return { error: 'not valid JSON' }; }
   if (!r || typeof r !== 'object' || Array.isArray(r) || r.v !== 1 || !TYPES.has(r.type)) return { error: 'unknown request' };
-  const allowed = new Set(['v', 'type', 'by', 'at', 'sku', 'fp', 'items']);
+  const allowed = new Set(['v', 'type', 'by', 'at', 'sku', 'fp', 'items', 'flagged_ok']);
+  if (r.flagged_ok !== undefined && (r.flagged_ok !== true || r.type !== 'approve_reviewed')) return { error: 'invalid flagged_ok' };
   if (Object.keys(r).some(k => !allowed.has(k))) return { error: 'unexpected fields' };
   if (typeof r.by !== 'string' || !BY.test(r.by)) return { error: 'missing or invalid approver name' };
   if (['approve', 'reject', 'accept'].includes(r.type) && !(typeof r.sku === 'string' && ID.test(r.sku))) return { error: 'invalid product id' };
@@ -60,7 +61,7 @@ async function handle(cfg, r) {
       let done = 0, skipped = 0;
       for (const i of r.items) {
         const e = ledger.items[i.sku];
-        if (approvable(ledger, cat, i.sku, i.fp) || e.flags?.length) { skipped++; continue; }   // flagged photos are only ever approved one at a time
+        if (approvable(ledger, cat, i.sku, i.fp) || (e.flags?.length && !r.flagged_ok)) { skipped++; continue; }   // flagged photos need the person's explicit "I reviewed the flagged ones too" (flagged_ok) or a single approval
         if (alreadyApproved(cfg, e, i.sku) || approve(cfg, { sku: i.sku, by: r.by })) done++; else skipped++;
       }
       return { ok: done > 0, message: `approved ${done}${skipped ? `, skipped ${skipped} (changed, flagged or held back)` : ''}` };
@@ -83,9 +84,20 @@ async function handle(cfg, r) {
   }
 }
 
+// The screen shows "photo worker checked in X ago" from this file, so a stopped timer or an outdated worker image is visible instead of a silent wait.
+function heartbeat(cfg, extra = {}) { try { ensureDir(path.join(cfg.requestsDir, 'done')); atomicWrite(path.join(cfg.requestsDir, 'done', 'heartbeat.json'), JSON.stringify({ at: new Date().toISOString(), ...extra }) + '\n'); } catch { /* read-only or missing folder: the screen then says the worker has not checked in */ } }
+
+// Keep checking every few seconds for `seconds` (the systemd timer starts this once a minute), so a button press is applied within seconds.
+export async function watchRequests(cfg, seconds = 50, every = 5) {
+  const end = Date.now() + seconds * 1000, total = { applied: 0, refused: 0, deferred: 0, ignored: 0, passes: 0 };
+  do { const r = await applyRequests(cfg); for (const k of ['applied', 'refused']) total[k] += r[k]; total.deferred = r.deferred; total.ignored = r.ignored; total.passes++; if (Date.now() + every * 1000 >= end) break; await new Promise(res => setTimeout(res, every * 1000)); } while (Date.now() < end);
+  return total;
+}
+
 export async function applyRequests(cfg, { max = 50 } = {}) {
   const dir = cfg.requestsDir, doneDir = path.join(dir, 'done'), out = { applied: 0, refused: 0, deferred: 0, ignored: 0 };
   if (!fs.existsSync(dir)) return out;
+  heartbeat(cfg);
   const names = fs.readdirSync(dir).sort(); let release;
   try { release = acquireLock(cfg, 'process', 600e3); } catch (e) { if (e.code === 'LOCKED') return { ...out, deferred: names.filter(n => REQUEST_NAME.test(n)).length }; throw e; }
   try {

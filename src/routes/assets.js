@@ -17,12 +17,12 @@ export function mountAssetRoutes(app, { need, fail, parse, ah, z, V, pool, rateL
 
   const limit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } });
   const body = z.object({ type: z.enum(['approve', 'approve_reviewed', 'reject', 'accept', 'publish']), sku: z.string().max(64).optional(), fp: z.string().max(16).optional(),
-    items: z.array(z.object({ sku: z.string().max(64), fp: z.string().max(16) }).strict()).max(100).optional() }).strict();
+    items: z.array(z.object({ sku: z.string().max(64), fp: z.string().max(16) }).strict()).max(400).optional(), flagged_ok: z.boolean().optional() }).strict();
   app.post(`${V}/admin/assets/requests`, need('product:write'), limit, ah(async (req, res) => {
     const b = parse(body, req.body, res); if (!b) return;
     const r = queueRequest(b, approverName(req.user));
     if (!r.ok) return fail(res, r.status, r.error);
-    await audit(pool, req.user.id, 'photo.request', 'product_photo', b.sku ?? null, { type: b.type, sku: b.sku ?? null, items: b.items?.length ?? null, request: r.id });
-    res.status(202).json({ queued: true, id: r.id });
+    if (!r.duplicate) await audit(pool, req.user.id, 'photo.request', 'product_photo', b.sku ?? null, { type: b.type, sku: b.sku ?? null, items: b.items?.length ?? null, flagged_ok: b.flagged_ok === true, request: r.id });
+    res.status(202).json({ queued: true, duplicate: !!r.duplicate, id: r.id });
   }));
 }

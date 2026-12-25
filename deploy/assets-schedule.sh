@@ -19,6 +19,10 @@ case "$cmd" in
     [[ -f "$repo/deploy/docker-compose.assets.yml" && -f "$envf" ]] || { echo "need $repo/deploy/docker-compose.assets.yml and $envf" >&2; exit 1; }
     extra=""; if [[ $drive -eq 1 ]]; then [[ -f "$repo/deploy/docker-compose.assets-drive.yml" ]] || { echo "missing deploy/docker-compose.assets-drive.yml" >&2; exit 1; }; extra="-f $repo/deploy/docker-compose.assets-drive.yml"; fi
     C="/usr/bin/docker compose --env-file $envf -f $repo/deploy/docker-compose.prod.yml -f $repo/deploy/docker-compose.assets.yml $extra --profile assets run --rm assets-worker"
+    # `docker compose run` never rebuilds an existing image: without this step a worker image built before the admin approval buttons has no
+    # `apply-requests` command and every request would wait forever.
+    echo "Building the assets-worker image (so it includes the latest worker code)..."
+    ${C%% run --rm assets-worker} build assets-worker || { echo "build failed: fix the error above, then run this again" >&2; exit 1; }
     cat >"$DIR/$UNIT.service" <<U
 [Unit]
 Description=Sri Ranga eMarketplace: sync product photos from Google Drive and prepare them for review (never approves; publishes only if ASSET_AUTO_PUBLISH=true)
@@ -50,17 +54,17 @@ Requires=docker.service
 [Service]
 Type=oneshot
 WorkingDirectory=$repo
-ExecStart=$C apply-requests
+ExecStart=$C apply-requests --watch 50
 Nice=10
-TimeoutStartSec=900
+TimeoutStartSec=300
 U
     cat >"$DIR/$RUNIT.timer" <<U
 [Unit]
-Description=Apply queued photo approvals every minute
+Description=Apply queued photo approvals (checks every 5 seconds for 50 seconds, started every minute)
 [Timer]
-OnBootSec=2min
+OnBootSec=1min
 OnUnitActiveSec=1min
-AccuracySec=10s
+AccuracySec=5s
 [Install]
 WantedBy=timers.target
 U

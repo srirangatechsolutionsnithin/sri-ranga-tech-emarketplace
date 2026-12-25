@@ -6,7 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 
 export const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/, FP = /^[0-9a-f]{16}$/, NAME = /^\d{8}T\d{6}Z-[0-9a-f]{8}\.json$/;
-export const MAX_PENDING = 200, MAX_ITEMS = 100;
+export const MAX_PENDING = 200, MAX_ITEMS = 400;
 
 // Must match assets-worker/requests.js fingerprint(): the SHA-256 (16 hex) of the processed variants' sizes and checksums.
 export const fingerprint = e => crypto.createHash('sha256').update((e?.outputs || []).filter(o => o.role === 'webp').sort((a, b) => a.size - b.size).map(o => `${o.size}:${o.sha256}`).join(',')).digest('hex').slice(0, 16);
@@ -29,10 +29,12 @@ export function queueRequest(body, by, { requestsDir = process.env.ASSET_REQUEST
     const items = body.items;
     if (!Array.isArray(items) || !items.length || items.length > MAX_ITEMS || new Set(items.map(i => i?.sku)).size !== items.length || items.some(i => !ID.test(i?.sku || '') || !FP.test(i?.fp || ''))) return { error: 'invalid_items', status: 400 };
     r.items = items.map(i => ({ sku: i.sku, fp: i.fp }));
+    if (body.flagged_ok === true) r.flagged_ok = true;   // only the "I reviewed the flagged photos too" confirmation sets this
   }
   if (!['approve', 'approve_reviewed', 'reject', 'accept', 'publish'].includes(r.type)) return { error: 'invalid_type', status: 400 };
-  // one waiting request per product and kind, and one waiting publish: double clicks do nothing
-  for (const n of names) { const o = read(path.join(requestsDir, n), null); if (o && o.type === r.type && (r.type === 'publish' || (r.sku && o.sku === r.sku))) return { error: 'already_queued', status: 409 }; }
+  // one waiting request per product and kind, one waiting publish, one waiting identical bulk list: a double click is not an error, it simply is already queued
+  const key = x => x.type === 'publish' ? 'publish' : x.sku ? `${x.type}:${x.sku}` : `${x.type}:${(x.items || []).map(i => i.sku).sort().join(',')}:${x.flagged_ok ? 1 : 0}`;
+  for (const n of names) { const o = read(path.join(requestsDir, n), null); if (o && o.type === r.type && key(o) === key(r)) return { ok: true, duplicate: true, id: n.replace(/\.json$/, '') }; }
   const name = `${now.toISOString().replace(/[-:]/g, '').replace(/\..*/, '')}Z-${crypto.randomBytes(4).toString('hex')}.json`;
   try { fs.writeFileSync(path.join(requestsDir, name), JSON.stringify(r) + '\n', { flag: 'wx', mode: 0o640 }); }
   catch (e) { return { error: e.code === 'EACCES' || e.code === 'EROFS' ? 'not_writable' : 'write_failed', status: 503 }; }
@@ -41,12 +43,13 @@ export function queueRequest(body, by, { requestsDir = process.env.ASSET_REQUEST
 
 // What the screen shows next to the buttons: requests still waiting for the worker, and the last results.
 export function requestStatus({ requestsDir = process.env.ASSET_REQUESTS_DIR } = {}) {
-  if (!requestsDir) return { enabled: false, pending: [], recent: [] };
-  const names = list(requestsDir); if (!names) return { enabled: false, pending: [], recent: [] };
-  const pending = names.slice(-100).map(n => { const o = read(path.join(requestsDir, n), {}); return { id: n.replace(/\.json$/, ''), type: o.type || null, sku: o.sku || null, count: o.items?.length || null, by: o.by || null, at: o.at || null }; });
+  if (!requestsDir) return { enabled: false, pending: [], recent: [], worker_at: null };
+  const names = list(requestsDir); if (!names) return { enabled: false, pending: [], recent: [], worker_at: null };
+  const pending = names.slice(-100).map(n => { const o = read(path.join(requestsDir, n), {}); return { id: n.replace(/\.json$/, ''), type: o.type || null, sku: o.sku || null, skus: o.items ? o.items.map(i => i.sku).slice(0, 400) : null, count: o.items?.length || null, by: o.by || null, at: o.at || null }; });
   const done = list(path.join(requestsDir, 'done')) || [];
   const recent = done.slice(-15).reverse().map(n => { const o = read(path.join(requestsDir, 'done', n), {}); return { id: n.replace(/\.json$/, ''), type: o.request?.type || null, sku: o.request?.sku || null, by: o.request?.by || null, ok: !!o.ok, message: String(o.message || '').slice(0, 200), at: o.handled_at || null }; });
-  return { enabled: true, pending, recent };
+  const hb = read(path.join(requestsDir, 'done', 'heartbeat.json'), null);
+  return { enabled: true, pending, recent, worker_at: typeof hb?.at === 'string' ? hb.at : null, now: new Date().toISOString() };
 }
 
 // Review images: the processed variant (or the original side) of a photo that is waiting for approval. Only files the ledger names, inside the staging folder.
