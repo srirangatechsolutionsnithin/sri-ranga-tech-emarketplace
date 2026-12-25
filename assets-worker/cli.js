@@ -7,6 +7,7 @@
 //   approve --by NAME --sku SKU            approve the processed images of a SKU for storefront use (exact files + checksums are recorded)
 //   approve --by NAME --all-reviewed       same for every unflagged processed image;  add --original to approve the verified ORIGINAL of --sku, or --all-originals --confirm
 //   accept --by NAME --sku ID              accept a REPLACEMENT photo kept in quarantine (new bytes for a product that already had a verified photo); --all --confirm for every one. Not an approval.
+//   apply-requests                         carry out the approve / reject / accept / publish requests queued by the admin portal's Photos screen (re-checked one by one; see docs/assets/ADMIN_APPROVALS.md)
 //   run [--full]                           one automatic pass for the timer: sync (if enabled) -> process -> report; never approves; publishes only if ASSET_AUTO_PUBLISH=true
 //   mirror [--dry-run] [--full]            copy the current published release into the Cloud Storage bucket (needs ASSET_GCS_BUCKET); publish and rollback do this automatically
 //   extras [--source DIR] [--write]        find extra photos named <main-file>__2 ... __6 (e.g. cisco__cw9162__2.jpg); list them, --write records them as gallery candidates (still unapproved)
@@ -27,6 +28,7 @@ import { syncDrive } from './sync.js';
 import { scanExtras, writeExtras } from './catalogue.js';
 import { mirrorClient, mirrorRelease } from './mirror.js';
 import { acceptReplacements } from './accept.js';
+import { applyRequests } from './requests.js';
 import { DriveClient, makeAuth } from './drive.js';
 
 const run = promisify(execFile);
@@ -88,8 +90,10 @@ try {
     case 'accept':
       if (flag('all') && !flag('confirm')) { console.error('accepting every waiting replacement needs --confirm (review them first: status)'); process.exit(2); }
       console.log(JSON.stringify(acceptReplacements(cfg, { sku: opt('sku'), all: flag('all'), by: opt('by') || '' }), null, 1)); break;
+    case 'apply-requests': console.log(JSON.stringify(await applyRequests(cfg))); break;
     case 'run': {
       const out = {};
+      out.requests = await applyRequests(cfg).catch(e => ({ error: String(e.message).slice(0, 200) }));                                 // button presses from the admin portal first; never fails the pass
       if (cfg.sync.enabled) out.sync = await syncDrive(cfg, new DriveClient({ token: makeAuth(cfg.sync) }), { full: flag('full') }); else out.sync = 'disabled';
       out.process = await processAll(cfg, { source: cfg.originalsDir });
       out.report = report(cfg);

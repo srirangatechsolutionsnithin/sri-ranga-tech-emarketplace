@@ -38,8 +38,8 @@ What is deliberately manual: **approval** (and accepting a replacement of an alr
 | What the website serves | `published/manifest.json` + `published/files/` |
 | Cloud Storage bucket | `sri-ranga-tech-solutions-assets`, prefix `product-images/` |
 | CDN | `https://assets.sri-ranga.com/product-images/` via Cloudflare Worker `deploy/cloudflare/assets-proxy/` |
-| Admin screen (read-only) | Admin > Catalogue > Photos |
-| Timer | `deploy/assets-schedule.sh` (systemd `sri-ranga-assets-sync.timer`) |
+| Admin screen | Admin > Catalogue > Photos (view; approve/reject/accept/publish buttons for product managers: [ADMIN_APPROVALS.md](ADMIN_APPROVALS.md)) |
+| Timers | `deploy/assets-schedule.sh` (systemd `sri-ranga-assets-sync.timer` every 15 min; `sri-ranga-assets-requests.timer` every minute applies portal button presses) |
 
 ## 3. Security model (what protects customers and credentials)
 
@@ -47,7 +47,7 @@ What is deliberately manual: **approval** (and accepting a replacement of an alr
 - **Integrity.** Catalogue checksums are authoritative. A file with different bytes is quarantined and waits for `accept` (named, recorded, old original kept); it never replaces a verified photo silently. Downloads are verified against Drive's MD5 and the size limit.
 - **Unknown or unsafe input is ignored.** Names that are not a product id or a catalogue name, wrong content types and path tricks are never mapped or published.
 - **No secrets in git.** The Drive key is a file on the VM mounted read-only into the worker (or the VM's own identity). The worker cannot change Drive, and only the one bucket.
-- **Least privilege containers.** The worker runs as an unprivileged user with a read-only root filesystem, no Linux capabilities, resource limits and no Docker socket. The website container sees the worker's `published/` and `state/` folders **read-only**. The admin Photos screen is read-only.
+- **Least privilege containers.** The worker runs as an unprivileged user with a read-only root filesystem, no Linux capabilities, resource limits and no Docker socket. The website container sees the worker's `published/`, `state/` and `staging/` folders **read-only** and may write only the small `requests/` queue; the admin Photos buttons queue requests that the worker re-checks (exact file fingerprint, not flagged, not held back) before applying them, so the website still cannot change approvals or releases itself (see `ADMIN_APPROVALS.md`, including the trade-off that `product:write` can now approve).
 - **Public bucket, limited contents.** The bucket is public-read, so it holds only approved, published photos (never originals or staging). The Cloudflare Worker answers only `GET`/`HEAD` for image files and `manifest.json`, forwards no cookies or query strings, and cannot list the bucket.
 - **Content-Security-Policy.** The storefront allows images only from itself and `https://assets.sri-ranga.com` (the latter is added in the app only when `ASSET_CDN_BASE` is valid https; nginx allows it statically).
 - **Resilience.** A failed publish keeps the previous release. A failed or partial Cloud Storage copy never changes the website (it switches to the CDN only for a release that is fully copied) and never fails a publish. The website never needs Drive, the worker or the CDN to display photos.
@@ -75,7 +75,7 @@ Website (api container):
 
 | Setting | Meaning |
 |---|---|
-| `ASSET_PUBLISHED_DIR`, `ASSET_STATE_DIR` | Set by the Compose files (read-only mounts) |
+| `ASSET_PUBLISHED_DIR`, `ASSET_STATE_DIR`, `ASSET_STAGING_DIR`, `ASSET_REQUESTS_DIR` | Set by the Compose files (published, state, staging read-only; requests is the one writable queue folder) |
 | `ASSET_CDN_BASE` | `https://assets.sri-ranga.com/product-images/` switches the storefront to the CDN. Unset = everything stays on the website |
 
 ## 5. Command reference (worker)
@@ -109,7 +109,7 @@ Website (api container):
 
 ## 7. Not built / known limits
 
-Approve and reject buttons in the admin portal (it would give the internet-facing website write access to what is published); database tables for asset records (state is in JSON files); Terraform for the bucket, IAM and Cloudflare; AVIF with transparency; image CDN resizing (sizes are pre-generated). The bucket and CDN were designed and unit-tested with mocks; the Google Cloud and Cloudflare parts were set up by you and not verified from here.
+Database tables for asset records (state is in JSON files); Terraform for the bucket, IAM and Cloudflare; AVIF with transparency; image CDN resizing (sizes are pre-generated). The bucket and CDN were designed and unit-tested with mocks; the Google Cloud and Cloudflare parts were set up by you and not verified from here.
 
 ## 8. Guides
 

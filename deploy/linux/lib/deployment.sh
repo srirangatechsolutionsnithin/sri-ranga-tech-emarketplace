@@ -124,7 +124,7 @@ start_stack() {
   # The api bind-mounts <ASSET_HOST_DIR>/published read-only; Docker refuses to start when that folder does not exist yet
   # (fresh server, or the assets worker has never run). Creating the empty folder is harmless: the api then serves the illustrations.
   local ah; ah="$(env_get "$ENV_FILE" ASSET_HOST_DIR || true)"; ah="${ah:-/var/lib/sri-ranga-emarket/assets}"
-  local sub; for sub in published state; do [[ -d "$ah/$sub" ]] || run install -d -m 0750 -o "$APP_UID" -g "$APP_UID" "$ah/$sub"; done
+  local sub; for sub in published state staging requests; do [[ -d "$ah/$sub" ]] || run install -d -m 0750 -o "$APP_UID" -g "$APP_UID" "$ah/$sub"; done
   # Use the locally built image without contacting a registry.
   compose up --pull never -d api mail
 }

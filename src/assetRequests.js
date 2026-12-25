@@ -1,0 +1,64 @@
+// Queue for the admin "Photos" buttons (approve / reject / accept / publish). The website never changes approvals or published files itself: it writes one
+// small JSON file into the requests folder, and the assets worker (the only writer of approvals and releases) re-checks it against the exact photo the person
+// saw and then applies it (assets-worker/requests.js; docs/assets/ADMIN_APPROVALS.md). Without ASSET_REQUESTS_DIR nothing can be queued.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+export const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/, FP = /^[0-9a-f]{16}$/, NAME = /^\d{8}T\d{6}Z-[0-9a-f]{8}\.json$/;
+export const MAX_PENDING = 200, MAX_ITEMS = 100;
+
+// Must match assets-worker/requests.js fingerprint(): the SHA-256 (16 hex) of the processed variants' sizes and checksums.
+export const fingerprint = e => crypto.createHash('sha256').update((e?.outputs || []).filter(o => o.role === 'webp').sort((a, b) => a.size - b.size).map(o => `${o.size}:${o.sha256}`).join(',')).digest('hex').slice(0, 16);
+
+// The approver's name is taken from the signed-in staff account (never from the browser) in the form the worker records: letters, digits, space . _ @ -
+export const approverName = u => { const s = String(u?.email || u?.name || '').replace(/[^\w .@-]/g, '').trim().slice(0, 64); return s.length >= 2 ? s : null; };
+
+const read = (f, fb) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return fb; } };
+const list = dir => { try { return fs.readdirSync(dir).filter(n => NAME.test(n)).sort(); } catch { return null; } };
+
+export function queueRequest(body, by, { requestsDir = process.env.ASSET_REQUESTS_DIR, now = new Date() } = {}) {
+  if (!requestsDir) return { error: 'not_configured', status: 503 };
+  if (!by) return { error: 'no_approver_name', status: 400 };
+  const names = list(requestsDir); if (!names) return { error: 'not_configured', status: 503 };
+  if (names.length >= MAX_PENDING) return { error: 'queue_full', status: 429 };
+  const r = { v: 1, type: body.type, by, at: now.toISOString() };
+  if (['approve', 'reject', 'accept'].includes(body.type)) { if (!ID.test(body.sku || '')) return { error: 'invalid_sku', status: 400 }; r.sku = body.sku; }
+  if (['approve', 'accept'].includes(body.type)) { if (!FP.test(body.fp || '')) return { error: 'invalid_fingerprint', status: 400 }; r.fp = body.fp; }
+  if (body.type === 'approve_reviewed') {
+    const items = body.items;
+    if (!Array.isArray(items) || !items.length || items.length > MAX_ITEMS || new Set(items.map(i => i?.sku)).size !== items.length || items.some(i => !ID.test(i?.sku || '') || !FP.test(i?.fp || ''))) return { error: 'invalid_items', status: 400 };
+    r.items = items.map(i => ({ sku: i.sku, fp: i.fp }));
+  }
+  if (!['approve', 'approve_reviewed', 'reject', 'accept', 'publish'].includes(r.type)) return { error: 'invalid_type', status: 400 };
+  // one waiting request per product and kind, and one waiting publish: double clicks do nothing
+  for (const n of names) { const o = read(path.join(requestsDir, n), null); if (o && o.type === r.type && (r.type === 'publish' || (r.sku && o.sku === r.sku))) return { error: 'already_queued', status: 409 }; }
+  const name = `${now.toISOString().replace(/[-:]/g, '').replace(/\..*/, '')}Z-${crypto.randomBytes(4).toString('hex')}.json`;
+  try { fs.writeFileSync(path.join(requestsDir, name), JSON.stringify(r) + '\n', { flag: 'wx', mode: 0o640 }); }
+  catch (e) { return { error: e.code === 'EACCES' || e.code === 'EROFS' ? 'not_writable' : 'write_failed', status: 503 }; }
+  return { ok: true, id: name.replace(/\.json$/, '') };
+}
+
+// What the screen shows next to the buttons: requests still waiting for the worker, and the last results.
+export function requestStatus({ requestsDir = process.env.ASSET_REQUESTS_DIR } = {}) {
+  if (!requestsDir) return { enabled: false, pending: [], recent: [] };
+  const names = list(requestsDir); if (!names) return { enabled: false, pending: [], recent: [] };
+  const pending = names.slice(-100).map(n => { const o = read(path.join(requestsDir, n), {}); return { id: n.replace(/\.json$/, ''), type: o.type || null, sku: o.sku || null, count: o.items?.length || null, by: o.by || null, at: o.at || null }; });
+  const done = list(path.join(requestsDir, 'done')) || [];
+  const recent = done.slice(-15).reverse().map(n => { const o = read(path.join(requestsDir, 'done', n), {}); return { id: n.replace(/\.json$/, ''), type: o.request?.type || null, sku: o.request?.sku || null, by: o.request?.by || null, ok: !!o.ok, message: String(o.message || '').slice(0, 200), at: o.handled_at || null }; });
+  return { enabled: true, pending, recent };
+}
+
+// Review images: the processed variant (or the original side) of a photo that is waiting for approval. Only files the ledger names, inside the staging folder.
+export function previewFile(id, which, { stagingDir = process.env.ASSET_STAGING_DIR, stateDir = process.env.ASSET_STATE_DIR } = {}) {
+  if (!stagingDir || !stateDir || !ID.test(id || '') || !['before', 'after'].includes(which)) return null;
+  const e = read(path.join(stateDir, 'ledger.json'), null)?.items?.[id];
+  if (!e || !['PENDING_APPROVAL', 'APPROVED'].includes(e.status)) return null;
+  let name;
+  if (which === 'before') name = `${id.toLowerCase()}.before.webp`;
+  else { const w = (e.outputs || []).filter(o => o.role === 'webp').sort((a, b) => a.size - b.size), o = w.find(x => x.size >= 640) || w[w.length - 1]; name = o?.file; }
+  if (!name || !/^[A-Za-z0-9._-]{1,120}\.webp$/.test(name)) return null;
+  const dir = path.join(path.resolve(stagingDir), id), file = path.join(dir, name);
+  if (path.dirname(file) !== dir) return null;
+  try { const st = fs.lstatSync(file); return st.isFile() && st.size < 8 * 1048576 ? file : null; } catch { return null; }
+}
