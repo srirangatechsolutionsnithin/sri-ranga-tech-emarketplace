@@ -12,6 +12,8 @@
     "seed:missing": "node scripts/seed.js --missing",
     "catalogue:refresh": "node scripts/catalogue-refresh.js",
     "catalogue:sync-store": "node scripts/sync-store-catalogue.js",
+    "catalogue:reconcile-missing": "node scripts/catalogue-reconcile-missing.js",
+    "catalogue:sync-specifications": "node scripts/sync-product-specifications.js",
     "images:check": "node scripts/product-images.js check",
     "images:build": "node scripts/product-images.js build",
     "mail": "node scripts/send-mail.js",
