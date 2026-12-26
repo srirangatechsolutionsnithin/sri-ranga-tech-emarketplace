@@ -4,7 +4,7 @@ P.forEach(x=>{for(const k of ["pb","av","w","d","sec","br"])if(typeof x[k]==='nu
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const inr=n=>'₹'+Math.round(n).toLocaleString('en-IN');
 const ls={g(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},s(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let cart=ls.g('sr_cart',{}),cmp=ls.g('sr_cmp',[]),wish=ls.g('sr_wish',[]),st={q:'',c:'',b:'',p:'',m:'',s:''};
+let cart=ls.g('sr_cart',{}),cmp=ls.g('sr_cmp',[]),wish=ls.g('sr_wish',[]),st={q:'',c:'',b:'',p:'',m:'',s:''},serviceState={q:'',c:'',s:'name',n:24};
 function readCart(raw){raw=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{};const known={},other={};for(const[k,v]of Object.entries(raw)){if(!/^[A-Za-z0-9._-]{1,40}$/.test(k))continue;const q=Math.max(1,Math.min(10000,parseInt(v,10)||1));(byId[k]?known:other)[k]=q}return{known,other}}
 /* SKUs the shop list does not know (added from My Account) are preserved, never deleted, and are managed in the account */
 {const r=readCart(cart);cart=r.known;var cartExtra=r.other}
@@ -29,15 +29,26 @@ function pcard(x){const inC=cmp.includes(x.id),sv=wish.includes(x.id);return`<ar
 function drawList(){if(drawList.n===undefined)drawList.n=24;const key=JSON.stringify(st);if(key!==drawList.k){drawList.k=key;drawList.n=24}let L=P.map(x=>[x,score(x,st.q)]).filter(([x,s])=>s&&(!st.c||x.sec===st.c)&&(!st.b||x.br===st.b)&&(st.p!=='p'||x.p)&&(st.p!=='r'||!x.p)&&(!st.m||(x.p&&x.p<=+st.m)));
 if(st.s==='a')L.sort((a,b)=>(a[0].p??1e12)-(b[0].p??1e12));else if(st.s==='d')L.sort((a,b)=>(b[0].p??-1)-(a[0].p??-1));else if(st.s==='n')L.sort((a,b)=>a[0].n.localeCompare(b[0].n));else if(st.q)L.sort((a,b)=>b[1]-a[1]);
 $('#cnt').textContent=L.length+' of '+P.length+' products';$$('#chips button').forEach(b=>b.classList.toggle('on',b.dataset.c===st.c));$('#plist').innerHTML=L.length?L.slice(0,drawList.n).map(([x])=>pcard(x)).join('')+(L.length>drawList.n?'<button class="btn o col-all" id="more">Show more ('+(L.length-drawList.n)+' left)</button>':''):'<div class="card empty col-all"><h3>No products match</h3><p>Clear a filter or search a shorter term. We can also source items that are not listed: add a note to your quotation request.</p><div class="actions"><button type="button" class="btn s o" id="fr2">Reset filters</button><a class="btn s" href="#quote">Request a quote</a></div></div>'}
+function drawServices(){
+const q=serviceState.q.toLowerCase();
+let rows=S.filter(x=>(!serviceState.c||x.sec===serviceState.c)&&(!q||[x.n,x.sec,x.d,x.sac,x.u].join(' ').toLowerCase().includes(q)));
+if(serviceState.s==='category')rows.sort((a,b)=>a.sec.localeCompare(b.sec)||a.n.localeCompare(b.n));else rows.sort((a,b)=>a.n.localeCompare(b.n));
+$('#svc-count').textContent=rows.length+' of '+S.length+' services';
+const cards=rows.slice(0,serviceState.n).map(x=>`<article class="card pc svc-product-card ticks">
+<div class="pc-media"><div class="pc-img svc-img" role="img" aria-label="${esc(x.n)} image pending"><div class="svc-placeholder" aria-hidden="true"><span class="svc-placeholder-icon">＋</span><small>Image pending</small></div></div><div class="pc-strip"><span class="pc-cat">${esc(x.sec)}</span><span class="pc-flag q">Service</span></div></div>
+<div class="pc-body"><span class="kicker">Service · ${esc(x.sec)}</span><h3 class="pc-name">${esc(x.n)}</h3><p class="pc-desc">${esc(x.d)}</p><p class="pc-meta">Billed ${esc(x.u)} · SAC ${esc(x.sac)} · GST ${Math.round(x.gst*100)}%</p></div>
+<div class="pc-foot"><div class="pc-price"><span class="q">Priced on quotation</span></div><button type="button" class="btn s" data-add="${esc(x.id)}">Add to quote</button></div></article>`).join('');
+$('#slist').innerHTML=cards+(rows.length>serviceState.n?'<button type="button" class="btn o col-all" id="svc-more">Show more ('+(rows.length-serviceState.n)+' left)</button>':'')||'<div class="card empty col-all"><h3>No services match</h3><p>Try another search or choose all service categories.</p><button type="button" class="btn o s" id="svc-reset">Clear service filters</button></div>';
+}
 function init(){const secs=[...new Set(P.map(x=>x.sec))],brs=[...new Set(P.map(x=>x.br))];
-$('#fc').innerHTML='<option value="">All categories</option>'+secs.map(s=>`<option>${esc(s)}</option>`).join('');$('#fb').innerHTML='<option value="">All brands</option>'+brs.map(s=>`<option>${esc(s)}</option>`).join('');
+$('#fc').innerHTML='<option value="">All categories</option>'+secs.map(s=>`<option>${esc(s)}</option>`).join('');$('#fb').innerHTML='<option value="">All brands</option>'+brs.map(s=>`<option>${esc(s)}</option>`).join('');$('#svc-category').innerHTML='<option value="">All service categories</option>'+[...new Set(S.map(x=>x.sec))].sort().map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join('');
 $('#cats').innerHTML=secs.map((s,i)=>{const L=P.filter(x=>x.sec===s),b=[...new Set(L.map(x=>x.br))].slice(0,3).join(' · ');return`<button type="button" class="dom ticks ${i===0?'lg':''}" data-cat="${esc(s)}"><span class="num" aria-hidden="true">0${i+1}</span><span class="dom-n kicker">${L.length} products</span><h3>${esc(s)}</h3><p class="dom-b">${esc(b)}</p><span class="dom-go" aria-hidden="true">Browse &rarr;</span></button>`}).join('')+`<a class="dom wide no-ul" href="#services"><span class="num" aria-hidden="true">+</span><span class="dom-n kicker">On quotation</span><h3>Firewalls, cybersecurity, CCTV, AMC</h3><p class="dom-b">Supplied and supported on quotation</p><span class="dom-go" aria-hidden="true">See services &rarr;</span></a>`;
 $('#mm-cats').innerHTML=secs.map(s=>`<li><a href="#products" data-cat="${esc(s)}">${esc(s)}<small>${P.filter(x=>x.sec===s).length} products</small></a></li>`).join('');
 $('#mm-brands').innerHTML=brs.map(b=>`<li><a href="#products" data-brand="${esc(b)}">${esc(b)}<small>${P.filter(x=>x.br===b).length} SKUs</small></a></li>`).join('');
 $('#mm-svc').innerHTML=S.map(x=>`<li><a href="#services">${esc(x.n)}<small>${esc(x.sec)}</small></a></li>`).join('');
 $('#feat').innerHTML=(P.some(x=>x.p)?P.filter(x=>x.p):P).slice().sort((a,b)=>a.sec.localeCompare(b.sec)).filter((x,i,a)=>a.findIndex(y=>y.sec===x.sec)===i).slice(0,4).map(pcard).join('');
 $('#brands').innerHTML=brs.map(b=>`<button type="button" class="btile" data-brand="${esc(b)}"><span class="btile-m" aria-hidden="true">${esc(b[0])}</span><span><b>${esc(b)}</b><small>${P.filter(x=>x.br===b).length} SKUs</small></span></button>`).join('');
-$('#slist').innerHTML=S.map(x=>`<article class="card svc ticks">${ill(x.sec)}<span class="kicker">${esc(x.sec)}</span><h3>${esc(x.n)}</h3><p>${esc(x.d)}</p><small>Billed ${esc(x.u)} · SAC ${esc(x.sac)} · GST ${Math.round(x.gst*100)}%</small><div class="pc-foot"><span class="q">Priced on quotation</span><button class="btn s" data-add="${x.id}">Add to quote</button></div></article>`).join('');
+drawServices();
 drawList();upd()}
 function upd(){$('#cn').textContent=Object.values(cart).reduce((a,b)=>a+b,0);$('#cmpn').textContent=cmp.length;$('#cmpbar').classList.toggle('on',cmp.length>1);saveAll()}
 function go(sec,br){st.c=sec||'';st.b=br||'';$('#fc').value=st.c;$('#fb').value=st.b;drawList();location.hash='#products'}
@@ -85,6 +96,10 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-all]'))sug.hidd
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)&&!document.querySelector('dialog[open]')){e.preventDefault();qi.focus()}});
 document.addEventListener('click',e=>{if(e.target.closest('#fr2'))$('#fr').click()});
 document.addEventListener('click',e=>{if(!e.target.closest('.srch'))sug.hidden=true});
+$('#svc-q').addEventListener('input',e=>{serviceState.q=e.target.value.trim();serviceState.n=24;drawServices()});
+$('#svc-category').addEventListener('change',e=>{serviceState.c=e.target.value;serviceState.n=24;drawServices()});
+$('#svc-sort').addEventListener('change',e=>{serviceState.s=e.target.value;serviceState.n=24;drawServices()});
+document.addEventListener('click',e=>{if(e.target.closest('#svc-more')){serviceState.n+=24;drawServices()}if(e.target.closest('#svc-reset')){$('#svc-q').value='';$('#svc-category').value='';serviceState={q:'',c:'',s:serviceState.s,n:24};drawServices()}});
 init();route();{const am=document.querySelector('meta[name=emarket-account]')?.content;if(am){const a=$('#acct');a.href=am+'#new';a.hidden=false}}document.addEventListener('click',e=>{if(e.target.closest('#more')){drawList.n+=24;drawList()}});
 function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2200)}
 (()=>{const src=$('.brand img').src;$('#flogo').src=src;$('#hlimg').setAttribute('href',src);
