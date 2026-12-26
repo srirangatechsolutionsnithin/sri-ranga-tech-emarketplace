@@ -1,6 +1,6 @@
 // Catalogue = the committed db/product-images.json (one main photo per SKU) + an optional overlay of EXTRA photos kept in the worker's state folder
 // (extras.json), so adding gallery photos never edits a tracked file. An extra photo is an item with the id "<SKU>.g<2..6>". It is processed, reviewed and
-// approved exactly like a main photo (explicit approval of that exact id + file + SHA-256); the storefront cards never use it, product pages show it.
+// approved exactly like a main photo (explicit approval of that exact id + file + SHA-256); only the published manifest supplies gallery views to storefront cards and product pages.
 import fs from 'node:fs';
 import path from 'node:path';
 import { NAME, magic, sha } from '../scripts/product-images.js';

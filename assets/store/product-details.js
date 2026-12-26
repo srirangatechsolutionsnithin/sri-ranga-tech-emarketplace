@@ -158,3 +158,104 @@
   }
   window.SRProductDetails = Object.freeze({ open });
 })();
+
+/* Storefront card galleries consume only approved manifest entries, never Drive candidates.
+   The first photo remains the existing responsive/lazy image; other views load on demand. */
+(function () {
+  'use strict';
+  const sets = new Map(), states = new WeakMap();
+  const valid = entry => Array.isArray(entry) && /^[\w.-]+\.(avif|webp|png|jpg)$/.test(entry[0]) &&
+    Number.isInteger(entry[1]) && entry[1] > 0 && Number.isInteger(entry[2]) && entry[2] > 0 &&
+    /^[a-f0-9]{8}$/.test(entry[3]);
+  const button = (step, label, mark) => `<button type="button" class="pc-gallery-arrow" data-gallery-step="${step}" aria-label="${label}"><span aria-hidden="true">${mark}</span></button>`;
+  window.SRTSCardGallery = { markup(html, product, manifest, sizes, base, local, esc) {
+    const primary = manifest[product.id];
+    if (!valid(primary)) return html;
+    const entries = [primary], ids = [product.id], used = new Set([primary[0]]);
+    for (let n = 2; n <= 6; n++) {
+      const id = product.id + '.g' + n, entry = manifest[id];
+      if (!valid(entry) || used.has(entry[0])) continue;
+      used.add(entry[0]); entries.push(entry); ids.push(id);
+    }
+    if (entries.length < 2) return html;
+    sets.set(product.id, { entries, ids, sizes, base, local, name: product.n });
+    return html.replace('class="pc-img', 'role="group" aria-label="' + esc(product.n + ' product photos') + '" data-card-gallery="' + esc(product.id) + '" class="pc-img pc-gallery')
+      .replace(/<\/div>$/, button(-1, 'Previous product photo', '‹') + button(1, 'Next product photo', '›') +
+        '<span class="pc-gallery-count" aria-live="polite" aria-atomic="true">1 / ' + entries.length + '</span></div>');
+  } };
+  function state(box) {
+    if (!states.has(box)) {
+      const set = sets.get(box.dataset.cardGallery);
+      if (!set) return null;
+      states.set(box, { ...set, index: 0, failed: new Set(), touch: null });
+    }
+    return states.get(box);
+  }
+  function refresh(box, s) {
+    const available = s.entries.map((_, i) => i).filter(i => !s.failed.has(i));
+    const count = box.querySelector('.pc-gallery-count');
+    if (count) { count.textContent = (available.indexOf(s.index) + 1) + ' / ' + available.length; count.hidden = available.length < 2; }
+    box.querySelectorAll('[data-gallery-step]').forEach(b => { b.hidden = available.length < 2; });
+  }
+  function show(box, s, index) {
+    const img = box.querySelector('.pc-photo'), entry = s.entries[index];
+    if (!img || !entry) return;
+    s.index = index;
+    img.removeAttribute('srcset'); img.removeAttribute('sizes'); delete img.dataset.fb;
+    img.width = entry[1]; img.height = entry[2];
+    img.alt = s.name + ' product photo ' + (index + 1);
+    img.src = s.base + entry[0] + '?v=' + entry[3];
+    if (Array.isArray(s.sizes[s.ids[index]]) && s.sizes[s.ids[index]].length) {
+      img.srcset = s.sizes[s.ids[index]].map(r => s.base + r[1] + ' ' + r[0] + 'w').join(',');
+      img.sizes = '(max-width:40rem) 46vw,18rem';
+    }
+    refresh(box, s);
+  }
+  function step(box, direction) {
+    const s = state(box); if (!s) return;
+    const available = s.entries.map((_, i) => i).filter(i => !s.failed.has(i));
+    if (available.length < 2) return;
+    const next = (available.indexOf(s.index) + direction + available.length) % available.length;
+    show(box, s, available[next]);
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest?.('[data-gallery-step]'); if (!b) return;
+    const box = b.closest('[data-card-gallery]'); if (!box) return;
+    e.preventDefault(); step(box, Number(b.dataset.galleryStep));
+  });
+  document.addEventListener('keydown', e => {
+    const box = e.target.closest?.('[data-card-gallery]');
+    if (!box || !['ArrowLeft', 'ArrowRight'].includes(e.key) || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault(); step(box, e.key === 'ArrowLeft' ? -1 : 1);
+  });
+  document.addEventListener('touchstart', e => {
+    const box = e.target.closest?.('[data-card-gallery]'); if (!box) return;
+    const s = state(box); if (!s) return;
+    s.touch = e.touches.length === 1 && !e.target.closest('button') ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+  }, { passive: true });
+  document.addEventListener('touchend', e => {
+    const box = e.target.closest?.('[data-card-gallery]'); if (!box) return;
+    const s = state(box); if (!s?.touch) return;
+    const start = s.touch; s.touch = null;
+    if (e.touches.length || !e.changedTouches.length) return;
+    const dx = e.changedTouches[0].clientX - start.x, dy = e.changedTouches[0].clientY - start.y;
+    if (Math.abs(dx) >= 45 && Math.abs(dx) > 1.5 * Math.abs(dy)) step(box, dx < 0 ? 1 : -1);
+  }, { passive: true });
+  document.addEventListener('touchcancel', e => {
+    const box = e.target.closest?.('[data-card-gallery]'); if (box && states.has(box)) states.get(box).touch = null;
+  }, { passive: true });
+  document.addEventListener('error', e => {
+    const img = e.target, box = img.closest?.('[data-card-gallery]');
+    if (!box || !img.classList.contains('pc-photo')) return;
+    const s = state(box); if (!s) return;
+    e.stopImmediatePropagation(); // The existing primary-image handler continues to handle non-gallery images.
+    if (s.base !== s.local && !img.dataset.fb) {
+      img.dataset.fb = '1'; img.removeAttribute('srcset'); img.removeAttribute('sizes');
+      img.src = s.local + s.entries[s.index][0] + '?v=' + s.entries[s.index][3]; return;
+    }
+    s.failed.add(s.index);
+    if (s.failed.has(0)) {
+      img.remove(); box.querySelectorAll('[data-gallery-step],.pc-gallery-count').forEach(el => { el.hidden = true; });
+    } else show(box, s, 0);
+  }, true);
+}());
