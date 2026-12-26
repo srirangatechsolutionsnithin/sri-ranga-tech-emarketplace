@@ -18,6 +18,13 @@ health_report() {
     nginx -t >/dev/null 2>&1; hc "nginx configuration valid" "$?" ""
     code="$(curl -sk -o /dev/null -m 8 -w '%{http_code}' --resolve "$DOMAIN:443:127.0.0.1" "https://$DOMAIN/healthz" || true)"
     hc "via nginx https://$DOMAIN/healthz (local): HTTP $code" "$([[ "$code" == 200 ]] && echo 0 || echo 1)" "TLS files or server block"
+    # These routes bypass the static storefront and must reach the same Node app.
+    # Do not depend on a particular SKU (staff may legitimately withdraw it).
+    local route
+    for route in /products /products/static/page.css; do
+      code="$(curl -sk -o /dev/null -m 8 -w '%{http_code}' --resolve "$DOMAIN:443:127.0.0.1" "https://$DOMAIN$route" || true)"
+      hc "via nginx $route (local): HTTP $code" "$([[ "$code" == 200 ]] && echo 0 || echo 1)" "check the /products reverse-proxy routes in the installed eMarketplace server block"
+    done
   else warn "nginx not installed"; fi
   host_resources
   hc "disk free at $DATA_DIR: ${DISK_FREE_MB} MB" "$([[ $DISK_FREE_MB -ge 1000 ]] && echo 0 || echo 1)" "less than 1 GB free"

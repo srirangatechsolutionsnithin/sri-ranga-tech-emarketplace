@@ -24,4 +24,6 @@ test('build id changes when a stylesheet changes and is stable otherwise', () =>
   const a = buildId(raw, d); assert.equal(buildId(raw, d), a);
   fs.writeFileSync(path.join(d, 'store.css'), 'html{font-size:100%}'); assert.notEqual(buildId(raw, d), a);
   assert.notEqual(buildId(raw + ' ', d), buildId(raw, d));
+  const b = buildId(raw, d); fs.writeFileSync(path.join(d, 'product-details.css'), '.pd-panel{display:grid}');
+  assert.notEqual(buildId(raw, d), b, 'dialog stylesheet changes invalidate the build');
 });
