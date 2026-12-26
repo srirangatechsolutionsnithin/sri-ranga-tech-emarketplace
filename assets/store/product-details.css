@@ -108,3 +108,11 @@ dialog.product-detail-dialog[open] { display: grid; grid-template-rows: auto aut
   .pd-navigation, .pd-footer { padding-block: .4rem; }
   .pd-footer { display: flex; }
 }
+
+
+/* The quote footer follows the same light/dark design tokens as the product dialog. */
+.product-detail-dialog .pd-footer{background:var(--glass-solid);color:var(--ink);border-top:1px solid var(--line-strong);color-scheme:inherit}
+.product-detail-dialog .pd-footer .pd-price .q{color:var(--accent-ink)}
+.product-detail-dialog .pd-footer .pd-price small{color:var(--ink-2)}
+.product-detail-dialog .pd-footer .pd-actions .btn{color:var(--btn-ink)}
+.product-detail-dialog .pd-footer .pd-actions .btn.o{color:var(--accent-ink);border-color:var(--line-strong);background:var(--btn-o-bg)}
