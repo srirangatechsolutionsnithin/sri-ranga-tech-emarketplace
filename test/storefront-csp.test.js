@@ -17,7 +17,7 @@ test('every referenced store asset exists and only the known names are reference
   for (const n of refs) assert.ok(read('assets/store/' + n).length > 50, n);
 });
 test('script and style code no longer assign inline style attributes or use eval', () => {
-  const js = ['store-theme.js', 'store.js', 'store-live.js', 'store-nav.js', 'solution-engine.js', 'solution-network.js', 'solution-advanced-network.js', 'solution-advanced-network-ui.js', 'solution-export.js', 'solution-systems-ui.js', 'solution-ux.js', 'solution-workspace.js'].map(n => read('assets/store/' + n)).join('\n');
+  const js = ['store-theme.js', 'product-details.js', 'store.js', 'store-live.js', 'store-nav.js', 'solution-engine.js', 'solution-network.js', 'solution-advanced-network.js', 'solution-advanced-network-ui.js', 'solution-export.js', 'solution-systems-ui.js', 'solution-ux.js', 'solution-workspace.js'].map(n => read('assets/store/' + n)).join('\n');
   assert.equal(/setAttribute\(\s*['"]style['"]/.test(js), false);
   assert.equal(/\beval\(|new Function\(/.test(js), false);
   assert.equal(/\sstyle\s*=\s*\\?["']/.test(js), false, 'markup built in script must not carry style attributes');

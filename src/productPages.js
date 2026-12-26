@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LEGAL_PAGES } from './storefront.js';
+import { productSpecifications, documentLabel } from './productSpecifications.js';
 const IMG_MANIFEST = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'store', 'product-images', 'manifest.json');
 let imgCache = { t: -1, m: { i: {} } };
 // SKU -> { url, w, h } from the verified manifest (scripts/product-images.js); absent file or SKU means the page simply has no photo.
@@ -50,6 +51,21 @@ const shell = ({ title, description, body, robots = '' }) => `<!doctype html>
 <footer><p>${e(BUSINESS.name)}, ${e(BUSINESS.street)}, ${e(BUSINESS.locality)}, ${e(BUSINESS.region)} ${e(BUSINESS.postal)}. Phone ${e(BUSINESS.phone)}.</p><nav aria-label="Policies">${LEGAL_PAGES.map(n => `<a href="/legal/${n}">${e(LEGAL_LABEL[n] ?? n)}</a>`).join('')}</nav></footer>
 </body></html>`;
 
+function technicalBlock(p) {
+  if (p.kind !== 'product') return '';
+  const t = productSpecifications(p);
+  const groups = new Map();
+  for (const fact of t?.specifications || []) (groups.get(fact.group) ?? groups.set(fact.group, []).get(fact.group)).push(fact);
+  const documents = [
+    ...(p.has_datasheet ? [`<li><a href="/api/v1/catalogue/${encodeURIComponent(p.sku)}/datasheet">Attached datasheet (PDF)</a></li>`] : []),
+    ...(t?.documents || []).map(d => `<li><a href="${e(d.url)}" target="_blank" rel="noopener noreferrer">${e(d.title)}</a> <span class="note">· ${e(documentLabel(d.kind))}</span></li>`),
+  ];
+  if (!t && !documents.length) return '';
+  return `<section aria-labelledby="tech"><h2 id="tech">Technical specifications</h2>
+${t ? `<p class="fine">Manufacturer documentation reviewed ${e(dayText(t.reviewedOn))}. Actual performance depends on configuration and test conditions.</p>${[...groups].map(([heading, facts]) => `<h3 class="tech-group">${e(heading)}</h3><dl class="tech-facts">${facts.map(({label,value}) => `<div><dt>${e(label)}</dt><dd>${e(value)}</dd></div>`).join('')}</dl>`).join('')}` : '<p class="fine">Detailed specifications are available on request.</p>'}
+<h2>Manufacturer documentation</h2><ul class="list">${documents.join('')}</ul>
+${t ? `<h2>Confirm before ordering</h2><p class="fine">Check the exact hardware revision, regional options and licence or support terms. Unlisted measurements are not verified.</p><ul class="list">${t.checklist.map(v=>`<li>${e(v)}</li>`).join('')}</ul>` : ''}</section>`;
+}
 export function renderProduct(p, related, base, img = productImage(p.sku), gallery = img ? productGallery(p.sku) : []) {
   const name = p.name, desc = p.description || [p.brand, p.model, p.section].filter(Boolean).join(' ');
   const meta = clip(`${name}${p.model && !name.includes(p.model) ? ' (' + p.model + ')' : ''}. ${desc}. Request a GST-ready quotation from ${BUSINESS.name}, ${BUSINESS.locality}.`, 158);
@@ -59,7 +75,7 @@ export function renderProduct(p, related, base, img = productImage(p.sku), galle
 <article class="product"><h1>${e(name)}</h1>${p.brand ? `<p class="by">${e(p.brand)}${p.model ? ' · ' + e(p.model) : ''}</p>` : ''}${img ? `<figure class="shot"><img src="${e(img.url)}" width="${img.w}" height="${img.h}" alt="${e(name)} product photo" decoding="async"></figure>${gallery.length ? `<ul class="more-shots" aria-label="More photos of ${e(name)}">${gallery.map(g => `<li><a href="${e(g.url)}"><img src="${e(g.url)}" width="${g.w}" height="${g.h}" alt="${e(name)} photo ${g.n}" loading="lazy" decoding="async"></a></li>`).join('')}</ul>` : ''}` : ''}<p class="desc">${e(desc)}</p>
 ${priceBlock(p)}${p.min_order_qty > 1 ? `<p class="fine">Minimum order: ${e(p.min_order_qty)} units.</p>` : ''}<p class="fine">Availability and delivery time are confirmed on your quotation.</p>
 <p class="cta"><a class="btn" href="/account/#new">Request a quotation</a> <a class="btn alt" href="/#products">Compare other products</a></p>
-<h2>Details</h2><dl class="facts">${facts.map(([k, v]) => `<dt>${e(k)}</dt><dd>${e(v)}</dd>`).join('')}</dl></article>
+<h2>Details</h2><dl class="facts">${facts.map(([k, v]) => `<dt>${e(k)}</dt><dd>${e(v)}</dd>`).join('')}</dl>${technicalBlock(p)}</article>
 ${related.length ? `<section aria-labelledby="rel"><h2 id="rel">More in ${e(p.section || 'this catalogue')}</h2><ul class="list">${related.map(r => `<li><a href="/products/${encodeURIComponent(r.sku)}">${e(r.name)}</a></li>`).join('')}</ul></section>` : ''}`;
   let html = shell({ title: clip(`${name} | Sri Ranga Tech Emarketplace`, 70), description: meta, body });
   if (base) {
@@ -82,7 +98,7 @@ ${[...by].map(([k, list]) => `<section aria-labelledby="s-${e(slug(k))}"><h2 id=
 export function mountProductPages(app, { pool, base = '' }) {
   const send = (res, code, html) => { res.status(code).set({ 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': PRODUCT_CSP, 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' }).send(html); };
   const gone = res => send(res.set('X-Robots-Tag', 'noindex'), 404, shell({ title: 'Product not found | Sri Ranga Tech Emarketplace', robots: 'noindex', description: 'This product is not in the catalogue.', body: '<h1>Product not found</h1><p class="desc">This product is not in our catalogue.</p><p class="cta"><a class="btn" href="/products">See all products</a></p>' }));
-  const COLS = 'sku,kind,section,brand,model,name,description,hsn_sac,gst_bps,list_price_paise,price_type,price_verified_on::text AS price_verified_on,warranty,min_order_qty';
+  const COLS = 'sku,kind,section,brand,model,name,description,hsn_sac,gst_bps,list_price_paise,price_type,price_verified_on::text AS price_verified_on,warranty,min_order_qty,(datasheet_file_id IS NOT NULL) AS has_datasheet';
   app.use('/products', (req, res, next) => { try { decodeURIComponent(req.path); } catch { return gone(res); } next(); }); // a malformed %-sequence is a missing page, not a server error
   app.get('/products/static/page.css', (_q, res, next) => { let css; try { css = fs.readFileSync(CSS); } catch { return next(); } res.set({ 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' }).send(css); });
   app.get('/products', async (_q, res, next) => { try { send(res, 200, renderIndex((await pool.query(`SELECT ${COLS} FROM products WHERE active ORDER BY section NULLS LAST, name, sku LIMIT 1000`)).rows, base)); } catch (err) { next(err); } });

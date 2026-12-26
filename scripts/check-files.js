@@ -35,7 +35,7 @@ const required = [
   "assets/fonts/Carlito-Italic.ttf",
   "assets/fonts/Carlito-Regular.ttf",
   "assets/logo.png",
-  "db/catalogue.json",
+  "db/catalogue.json", "db/product-specifications.json", "src/productSpecifications.js", "assets/store/product-details.js", "test/product-specifications.test.js",
   "deploy/backup.sh",
   "deploy/docker-compose.prod.yml",
   "deploy/env.production.example",
