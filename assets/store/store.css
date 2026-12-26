@@ -943,3 +943,13 @@ footer .fcta .btn.o:hover{background:rgba(255,255,255,.5);color:var(--cta-ink);t
   #v-quote.wz .qwork{max-width:56rem}
   #v-quote.wz #cart .tw{max-width:100%}
 }
+
+/* Approved multi-view card photographs: controls stay on the media stage, not the quote actions. */
+.pc-gallery{touch-action:pan-y pinch-zoom}
+.pc-gallery-arrow{position:absolute;z-index:2;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid #b8a788;border-radius:50%;background:#fff;color:#493416;box-shadow:0 2px 8px #38281226;cursor:pointer;font:700 1.8rem/1 system-ui}
+.pc-gallery-arrow[data-gallery-step="-1"]{left:.5rem}
+.pc-gallery-arrow[data-gallery-step="1"]{right:.5rem}
+.pc-gallery-arrow:focus-visible{outline:2px solid #774b10;outline-offset:2px}
+.pc-gallery-arrow:hover{background:#f8f1e2}
+.pc-gallery-count{position:absolute;bottom:.55rem;left:50%;transform:translateX(-50%);padding:.2rem .55rem;border-radius:1rem;background:#fff;color:#493416;border:1px solid #b8a788;font-size:.72rem;font-weight:600;pointer-events:none}
+.pc-gallery-arrow[hidden],.pc-gallery-count[hidden]{display:none}
