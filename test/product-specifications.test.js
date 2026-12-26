@@ -49,7 +49,7 @@ test('unknown, mismatched or repurposed SKU never receives another product’s s
     assert.equal(isManufacturerDocument('Cisco', { title: 'PDF', kind: 'pdf', url }), false);
   }
 });
-test('product page renders the same facts and source links, including existing staff attachment, without scripts or commercial changes', () => {
+test('product page renders the same facts and source links, including existing staff attachment, with unchanged commercial data', () => {
   const p = row(first, { has_datasheet: true });
   const dom = new JSDOM(renderProduct(p, [], 'https://shop.test', null, []));
   const doc = dom.window.document, t = productSpecifications(p);
@@ -277,4 +277,41 @@ test('specification search and selected tab survive late attachment; query reset
     assert.equal(dialog.querySelector('#pd-spec-search').value, '');
     assert.equal(dialog.querySelector('#dlgt').textContent, second.n);
   } finally { dom.window.close(); }
+});
+
+test('two new Teltonika manufacturer PDF revisions use exact verified paths, no general shared-CDN trust', () => {
+  const examples = [
+    ['RUT906', '/ugd/9427d6_5d70d3c99ff64a459044c67eeb3c340a.pdf'],
+    ['RUTX11', '/ugd/9427d6_a1d4c6c14e2840cea4ed3c1305baaf53.pdf'],
+  ];
+  for (const [model, path] of examples) {
+    const product = catalogue.P.find(p => p.id === 'SRTS-RG-TEL-' + model);
+    const docs = productSpecifications(row(product)).documents;
+    const pdf = docs.find(d => d.kind === 'pdf');
+    assert.equal(pdf.url, 'https://download-files.wixmp.com'+path);
+    assert.ok(pdf.title.includes(model));
+    assert.ok(docs.some(d => d.kind === 'downloads' && d.url.endsWith('?tab=downloads')));
+    for (const doc of [{...pdf, url: pdf.url+'?redirect=bad'}, {...pdf, url: pdf.url.replace('download-files.wixmp.com','download-files.wixmp.com.evil.test')}, {...pdf, url: 'https://download-files.wixmp.com/ugd/9427d6_unreviewed.pdf'}, {...pdf, kind:'downloads'}]) assert.equal(isManufacturerDocument('Teltonika', doc), false);
+    assert.equal(isManufacturerDocument('Cisco', pdf), false);
+  }
+  assert.ok(Object.values(technical.products).filter(r=>r.documents.some(d=>d.kind === 'pdf')).length >= 354, 'verified PDF coverage must not regress');
+});
+
+
+test('new Sophos models retain their exact specifications and official product-family PDF documents', () => {
+  const switches = ['CS101-8','CS101-8FP','CS110-24','CS110-24FP','CS110-48','CS110-48P','CS110-48FP','CS210-8FP','CS210-48FP','CS1010-8FP'];
+  for (const model of switches) {
+    const item = catalogue.P.find(p=>p.id === 'SRTS-SW-SOP-'+model);
+    const docs = productSpecifications(row(item)).documents;
+    assert.ok(docs.some(d=>d.kind === 'pdf' && d.title.includes(model) && d.url.endsWith('/sophos-operating-instructions-sophos-switch-series.pdf')), model);
+    assert.ok(docs.some(d=>d.kind === 'specifications'), model);
+  }
+  const ap = catalogue.P.find(p=>p.id === 'SRTS-AP-SOP-AP6-420X');
+  assert.ok(productSpecifications(row(ap)).documents.some(d=>d.kind === 'pdf' && d.url.endsWith('/sophos-operating-instructions-ap6-420x.pdf')));
+  for (const [model,filename] of [['ENDPOINT','sophos-endpoint-br.pdf'],['EDR','sophos-endpoint-detection-and-response-sb.pdf'],['XDR','sophos-extended-detection-and-response-br.pdf']]) {
+    for (const suffix of ['','-SERVER']) {
+      const item = catalogue.P.find(p=>p.id === 'SRTS-SF-SOP-'+model+suffix);
+      assert.ok(productSpecifications(row(item)).documents.some(d=>d.kind === 'pdf' && d.url.endsWith('/'+filename)));
+    }
+  }
 });

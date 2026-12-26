@@ -1,36 +1,84 @@
-/* Styles for the server-rendered product pages (/products, /products/:sku). Same brand tokens and fonts as the storefront: saffron accent, Playfair Display headings, DM Sans text. */
-:root{--saffron:#D4811A;--saffron-deep:#9E5C10;--bg:#FFF9EF;--bg-alt:#F8F0E2;--ink:#302416;--ink-2:#5A4930;--ink-3:#6B5835;--link:#7A4608;--line:rgba(140,98,36,.16);--serif:'Playfair Display',Georgia,'Times New Roman',serif;--sans:'Google Sans','DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color-scheme:light}
-*{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans)}
-a{color:var(--link);text-underline-offset:3px}
-a:focus-visible{outline:3px solid var(--saffron-deep);outline-offset:2px;border-radius:2px}
-.skip{position:absolute;left:-999px;top:0;background:var(--ink);color:#fff;padding:10px 14px;z-index:10}.skip:focus{left:8px;top:8px}
-.top{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;justify-content:space-between;padding:14px 20px;background:var(--bg-alt);border-bottom:1px solid var(--line)}
-.brand{font:900 1.25rem var(--serif);color:var(--ink);text-decoration:none}.brand span{color:var(--saffron-deep)}
-.top nav{display:flex;flex-wrap:wrap;gap:6px 18px}.top nav a{font-weight:600;text-decoration:none;padding:6px 0}
-main{max-width:920px;margin:0 auto;padding:24px 20px 48px}
-h1{font:900 clamp(1.6rem,4vw,2.3rem)/1.2 var(--serif);margin:.4em 0 .2em}
-h2{font:700 1.3rem var(--serif);margin:1.6em 0 .6em}
-.crumbs{font-size:.9rem;color:var(--ink-3)}
-.by{margin:0;color:var(--ink-3);font-weight:600}
-.desc{color:var(--ink-2);max-width:68ch}
-.price{margin:1.2em 0 .2em}.amt{font:700 1.7rem var(--serif);color:var(--ink)}.note{color:var(--ink-3);font-size:.95rem}
-.fine{margin:.2em 0;color:var(--ink-3);font-size:.9rem}
-.cta{display:flex;flex-wrap:wrap;gap:12px;margin:1.4em 0}
-.btn{display:inline-block;padding:12px 20px;border-radius:10px;background:var(--saffron-deep);color:#fff;font-weight:700;text-decoration:none;border:2px solid var(--saffron-deep)}
-.btn.alt{background:transparent;color:var(--link)}
-.facts{display:grid;grid-template-columns:max-content 1fr;gap:6px 24px;margin:0}.facts dt{font-weight:600;color:var(--ink-2)}.facts dd{margin:0}
-.list{padding-left:20px}.list li{margin:.4em 0}
-.sections{display:flex;flex-wrap:wrap;gap:8px;margin:1.2em 0}.sections a{padding:6px 12px;border:1px solid var(--line);border-radius:999px;text-decoration:none;font-size:.92rem;background:#FFFCF4}
-footer{border-top:1px solid var(--line);background:var(--bg-alt);padding:20px;font-size:.9rem;color:var(--ink-2)}
-footer nav{display:flex;flex-wrap:wrap;gap:6px 16px}
-@media (max-width:520px){.facts{grid-template-columns:1fr}.facts dt{margin-top:.6em}}
-@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
-.shot{margin:1rem 0;padding:.5rem;max-width:30rem;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;background:#fff;border:1px solid var(--line,#e6dcc8);border-radius:12px}
-.shot img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
-.more-shots{list-style:none;display:flex;flex-wrap:wrap;gap:.5rem;margin:-.25rem 0 1rem;padding:0;max-width:30rem}.more-shots a{display:block;width:4.5rem;height:4.5rem;padding:.25rem;background:#fff;border:1px solid var(--line,#e6dcc8);border-radius:8px}.more-shots a:hover,.more-shots a:focus-visible{border-color:var(--link,#7a5a12)}.more-shots img{display:block;width:100%;height:100%;object-fit:contain}
-.tech-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:10px;margin:1rem 0}
-.tech-facts>div{padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg-alt);overflow-wrap:anywhere}
-.tech-facts dt{font-size:.85rem;color:var(--ink-3);font-weight:600}.tech-facts dd{margin:.35rem 0 0;font-weight:600}
-.tech-group{font-size:1rem;color:var(--ink-2);margin:1.2rem 0 .4rem}.tech-group+.tech-facts{margin-top:.4rem}
+/* Standalone product and index pages use the actual storefront store.css first.
+   No duplicated colors/fonts; all light and dark palettes come from that source.
+   This file only controls the page-specific layout and information hierarchy. */
+.pp-page .pp-site { position: sticky; top: 0; }
+.pp-bar { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); padding-block: var(--sp-3); }
+.pp-page .pp-brand { flex: 0 1 auto; order: 0; }
+.pp-page .pp-brand span { display: block; min-width: 0; }
+.pp-page .pp-brand b { font-size: clamp(1.1rem, 1rem + .5vw, 1.45rem); }
+.pp-page .pp-brand img { width: 2.75rem; height: 2.75rem; }
+.pp-head-actions { order: 1; display: flex; gap: var(--sp-2); flex-wrap: wrap; justify-content: flex-end; }
+.pp-head-actions .btn { min-height: 2.75rem; white-space: nowrap; }
+.pp-navstrip { border-bottom: 1px solid var(--hdr-line); background: linear-gradient(180deg, var(--lum-top), transparent), var(--lum-nav); }
+.pp-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
+.pp-nav a { min-height: 2.75rem; display: flex; align-items: center; justify-content: center; color: var(--ink-2); padding: .5rem .85rem; border-bottom: 3px solid transparent; font-weight: 600; text-decoration: none; }
+.pp-nav a:hover, .pp-nav a[aria-current] { border-color: var(--saffron); color: var(--accent-ink); background: var(--lum-tint); }
+.pp-main { padding-block: clamp(1rem, 3vw, 2rem) var(--sp-8); display: grid; gap: var(--sp-5); max-width: min(100%, 76rem); }
+.pp-page .crumbs { margin: 0; align-items: center; overflow-wrap: anywhere; }
+.pp-product { display: grid; gap: var(--sp-5); min-width: 0; }
+.pp-panel { min-width: 0; overflow-wrap: anywhere; padding: clamp(1rem, 2.8vw, 1.75rem); border: 1px solid var(--lum-edge); border-radius: var(--r-card); background: linear-gradient(155deg, var(--lum-top), transparent 70%), var(--lum-glass-2); box-shadow: var(--ch-shadow); }
+.pp-panel h2 { margin: 0 0 var(--sp-3); }
+.pp-title { border-bottom: 1px solid var(--lum-edge-hi); margin-bottom: var(--sp-4); padding-bottom: var(--sp-4); }
+.pp-title h1 { margin: .35rem 0 .5rem; }
+.pp-title .kicker { margin: 0; }
+.pp-page .by, .pp-page .fine { color: var(--ink-3); }
+.pp-page .by { font-weight: 600; }
+.pp-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-5); align-items: start; }
+.pp-hero.pp-no-photo { grid-template-columns: minmax(0, 1fr); }
+.pp-photos, .pp-purchase { min-width: 0; }
+.pp-photos .shot { display: grid; place-items: center; width: 100%; height: clamp(13rem, 32vw, 25rem); padding: var(--sp-4); background: #fff; border: 1px solid var(--lum-edge-hi); border-radius: var(--r-card); overflow: hidden; }
+.pp-photos .shot img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.pp-photos .more-shots { list-style: none; display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: 0; margin-top: var(--sp-3); }
+.pp-photos .more-shots a { display: block; width: 4.5rem; height: 4.5rem; padding: .25rem; background: #fff; border: 1px solid var(--lum-edge); border-radius: var(--r-md); }
+.pp-photos .more-shots a:hover { border-color: var(--accent-ink); }
+.pp-photos .more-shots img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.pp-purchase { display: grid; gap: var(--sp-3); }
+.pp-overview, .pp-price-block { padding: clamp(.9rem, 2vw, 1.25rem); background: var(--glass-inner); border: 1px solid var(--lum-edge); border-radius: var(--r-card); }
+.pp-overview h2 { font-size: var(--t-h3); }
+.pp-page .desc { color: var(--ink-2); line-height: 1.65; margin: .35rem 0; }
+.pp-page .price { display: grid; gap: .35rem; font-family: var(--sans); line-height: 1.4; margin-bottom: var(--sp-2); }
+.pp-page .amt { font: 700 clamp(1.25rem, 1rem + .65vw, 1.75rem)/1.25 var(--serif); color: var(--accent-ink); }
+.pp-page .note, .pp-page .fine { font: 400 .88rem/1.5 var(--sans); color: var(--ink-2); }
+.pp-page .fine { margin: .35rem 0; }
+.pp-page .cta { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: 1rem 0 0; }
+.pp-page .cta .btn { min-height: 2.75rem; flex: 1 1 auto; text-align: center; white-space: normal; }
+.pp-jumps, .pp-page .sections { display: flex; align-items: stretch; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-2); border: 1px solid var(--lum-edge); border-radius: var(--r-card); background: var(--lum-glass-2); }
+.pp-jumps a, .pp-page .sections a { padding: .55rem .85rem; min-height: 2.75rem; display: flex; align-items: center; justify-content: center; background: var(--glass-inner); color: var(--accent-ink); font-size: .92rem; border: 1px solid var(--lum-edge); border-radius: var(--r-md); text-decoration: none; font-weight: 600; }
+.pp-jumps a:hover, .pp-page .sections a:hover { border-color: var(--lum-edge-hi); box-shadow: var(--ch-shadow); }
+.pp-page .facts, .pp-page .tech-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--sp-2); margin: .75rem 0 0; }
+.pp-page .facts > div, .pp-page .tech-facts > div { min-width: 0; background: var(--glass-inner); padding: var(--sp-3); border: 1px solid var(--lum-edge); border-radius: var(--r-md); }
+.pp-page .facts dt, .pp-page .tech-facts dt { font-size: .83rem; color: var(--ink-3); font-weight: 600; }
+.pp-page .facts dd, .pp-page .tech-facts dd { font-size: .96rem; color: var(--ink); font-weight: 600; margin: .35rem 0 0; overflow-wrap: anywhere; }
+.pp-page .tech-group { color: var(--accent-ink); font: 700 1rem/1.4 var(--sans); margin: 1.25rem 0 .5rem; padding-top: .8rem; border-top: 1px solid var(--lum-edge); }
+.pp-page .list { padding-left: 1.15rem; color: var(--ink-2); }
+.pp-page .list li { margin: .45rem 0; }
+.pp-page .pp-docs, .pp-page .pp-links { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: var(--sp-2); }
+.pp-page .pp-docs li, .pp-page .pp-links li { margin: 0; padding: .8rem 1rem; min-width: 0; background: var(--glass-inner); border: 1px solid var(--lum-edge); border-radius: var(--r-md); }
+.pp-page .pp-docs a, .pp-page .pp-links a { color: var(--accent-ink); font-weight: 600; }
+.pp-page .pp-docs .note { display: block; margin-top: .35rem; }
+.pp-page .pp-index-title h1 { margin-bottom: var(--sp-3); }
+.pp-page .pp-foot { margin-top: 0; padding: var(--sp-6) 0; }
+.pp-foot-inner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-5); align-items: center; }
+.pp-foot nav { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); justify-content: flex-end; }
+.pp-foot p { overflow-wrap: anywhere; }
+@media (max-width: 48rem) {
+  .pp-page .pp-site { position: relative; }
+  .pp-hero, .pp-foot-inner { grid-template-columns: minmax(0, 1fr); }
+  .pp-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-block: .2rem; gap: 0; }
+  .pp-nav a { font-size: .85rem; padding: .3rem .4rem; text-align: center; }
+  .pp-foot nav { justify-content: flex-start; }
+  .pp-main, .pp-product { gap: var(--sp-3); }
+}
+@media (max-width: 35rem) {
+  .pp-bar { flex-wrap: wrap; }
+  .pp-head-actions { flex: 1 1 100%; justify-content: stretch; }
+  .pp-head-actions .btn { flex: 1; font-size: .85rem; padding-inline: .5rem; }
+  .pp-photos .shot { height: clamp(10rem, 56vw, 17rem); }
+  .pp-jumps a { flex: 1 1 6.5rem; }
+  .pp-page .facts, .pp-page .tech-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pp-page .facts dd, .pp-page .tech-facts dd { font-size: .9rem; }
+}
+@media (max-width: 22rem) {
+  .pp-page .facts, .pp-page .tech-facts { grid-template-columns: minmax(0, 1fr); }
+  .pp-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
