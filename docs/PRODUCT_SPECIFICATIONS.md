@@ -1,10 +1,10 @@
 # Product specifications and manufacturer documentation
 
-The public technical catalogue, `db/product-specifications.json`, supplements (does not replace) `db/catalogue.json` and the live commercial catalogue. It contains the existing 343 product SKUs, not service entries. Each record has the exact catalogue brand, model and category, a set of technical facts and the official manufacturer document(s) used for reference.
+The public technical catalogue, `db/product-specifications.json`, supplements (does not replace) `db/catalogue.json` and the live commercial catalogue. It contains the existing product SKUs (389 at this review), not service entries. Each record has the exact catalogue brand, model and category, a set of technical facts and the official manufacturer document(s) used for reference.
 
 ## Data and review rules
 
-- Use manufacturer domains only. `src/productSpecifications.js` validates protocol, document type, brand domain and exact SKU/brand/model/category identity before returning the record. Vendor URLs are user-initiated outbound links; no third-party scripts, iframes, live browser scraping or changes to CSP are required.
+- Use manufacturer domains or individually verified, exact manufacturer-authored document paths on a shared hosting platform only. `src/productSpecifications.js` validates protocol, document type, brand domain and exact SKU/brand/model/category identity before returning the record. Vendor URLs are user-initiated outbound links; no third-party scripts, iframes, live browser scraping or changes to CSP are required.
 - The review date is the date of the research, not a lifecycle, stock, price or manufacturer guarantee. Manufacturer metrics are laboratory ratings; include the stated packet size, traffic mix, radio configuration, hardware revision and units where provided.
 - A PDF is linked when a specific PDF URL was located. An official online datasheet, technical specifications page or revision-specific download page is distinguished from a PDF. Family data sheets may cover several SKUs; use the exact variant table. Never substitute third-party reseller sheets, undocumented numbers or PDFs from a different model. Some technical specifications are incomplete when no reliable model-specific figure was found.
 - Confirm the model/revision, region, licensing, optional power supplies, transceivers and support on quotation. The category checklist is a procurement guide, not a statement of features present on every model.

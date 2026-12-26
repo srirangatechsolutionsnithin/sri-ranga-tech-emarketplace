@@ -3,6 +3,7 @@
 // listed price is indicative and the confirmed price is the quotation (a structured "price" would claim more than we promise).
 import { withSeo, attr, ldScript, BUSINESS } from './seo.js';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LEGAL_PAGES } from './storefront.js';
@@ -22,9 +23,15 @@ export function productGallery(sku, file) {
   const out = []; for (let n = 2; n <= 6; n++) { const g = productImage(`${sku}.g${n}`, file); if (g) out.push({ ...g, n }); }
   return out;
 }
-const CSS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'store', 'product-page.css');
-
-export const PRODUCT_CSP = "default-src 'none'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const STORE_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'store');
+const CSS = path.join(STORE_DIR, 'product-page.css');
+// Share the actual storefront style and its saved light/dark preference. Only the
+// exact theme bootstrap may execute here (CSP hash + SRI); no storefront/cart JS.
+const hashFile = (name, encoding) => createHash('sha256').update(fs.readFileSync(path.join(STORE_DIR, name))).digest(encoding);
+const assetVersion = name => hashFile(name, 'hex').slice(0, 12);
+const COMMON_VERSION = assetVersion('store.css'), PAGE_VERSION = assetVersion('product-page.css'), LOGO_VERSION = assetVersion('logo.png');
+const THEME_HASH = 'sha256-' + hashFile('store-theme.js', 'base64');
+export const PRODUCT_CSP = `default-src 'none'; script-src '${THEME_HASH}'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'`;
 const SKU = /^[A-Za-z0-9._-]{1,60}$/;
 const e = attr;
 const inr = p => '₹' + (Number(p) / 100).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -43,17 +50,24 @@ const shell = ({ title, description, body, robots = '' }) => `<!doctype html>
 <title>${e(title)}</title><meta name="description" content="${e(description)}">${robots ? `<meta name="robots" content="${robots}">` : ''}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Google+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/products/static/page.css">
-</head><body>
+<link rel="stylesheet" href="/assets/store/store.css?v=${COMMON_VERSION}">
+<link rel="stylesheet" href="/products/static/page.css?v=${PAGE_VERSION}">
+<script src="/assets/store/store-theme.js" integrity="${THEME_HASH}"></script>
+</head><body class="pp-page">
 <a class="skip" href="#main">Skip to main content</a>
-<header class="top"><a class="brand" href="/">Sri Ranga Tech <span>Emarket</span></a><nav aria-label="Main"><a href="/products">All products</a><a href="/#products">Search and compare</a><a href="/account/">My account</a></nav></header>
-<main id="main">${body}</main>
-<footer><p>${e(BUSINESS.name)}, ${e(BUSINESS.street)}, ${e(BUSINESS.locality)}, ${e(BUSINESS.region)} ${e(BUSINESS.postal)}. Phone ${e(BUSINESS.phone)}.</p><nav aria-label="Policies">${LEGAL_PAGES.map(n => `<a href="/legal/${n}">${e(LEGAL_LABEL[n] ?? n)}</a>`).join('')}</nav></footer>
+<header class="site pp-site">
+  <div class="bar"><div class="wrap pp-bar">
+    <a class="brand pp-brand" href="/" aria-label="Sri Ranga Tech Emarket home"><img src="/assets/store/logo.png?v=${LOGO_VERSION}" alt="Sri Ranga Tech Solutions logo" width="44" height="44"><span><b>Sri Ranga</b><small>Tech eMarket</small></span></a>
+    <div class="pp-head-actions"><a class="btn o" href="/account/">My account</a><a class="btn" href="/#quote">Quote basket</a></div>
+  </div></div>
+  <div class="pp-navstrip"><nav class="wrap pp-nav" aria-label="Main"><a href="/">Home</a><a href="/products" aria-current="page">Products</a><a href="/#products">Search &amp; compare</a><a href="/#solutions">Solutions</a><a href="/#services">Services</a><a href="/#tools">Planning tools</a></nav></div>
+</header>
+<main id="main" class="wrap pp-main">${body}</main>
+<footer class="pp-foot"><div class="wrap pp-foot-inner"><div><div class="fbrand"><img src="/assets/store/logo.png?v=${LOGO_VERSION}" alt="" width="52" height="52"><span><b>Sri Ranga</b><small>Tech eMarket</small></span></div><p>${e(BUSINESS.name)}, ${e(BUSINESS.street)}, ${e(BUSINESS.locality)}, ${e(BUSINESS.region)} ${e(BUSINESS.postal)}. Phone ${e(BUSINESS.phone)}.</p></div><nav aria-label="Policies">${LEGAL_PAGES.map(n => `<a href="/legal/${n}">${e(LEGAL_LABEL[n] ?? n)}</a>`).join('')}</nav></div></footer>
 </body></html>`;
 
-function technicalBlock(p) {
+function technicalBlock(p, t) {
   if (p.kind !== 'product') return '';
-  const t = productSpecifications(p);
   const groups = new Map();
   for (const fact of t?.specifications || []) (groups.get(fact.group) ?? groups.set(fact.group, []).get(fact.group)).push(fact);
   const documents = [
@@ -61,22 +75,31 @@ function technicalBlock(p) {
     ...(t?.documents || []).map(d => `<li><a href="${e(d.url)}" target="_blank" rel="noopener noreferrer">${e(d.title)}</a> <span class="note">· ${e(documentLabel(d.kind))}</span></li>`),
   ];
   if (!t && !documents.length) return '';
-  return `<section aria-labelledby="tech"><h2 id="tech">Technical specifications</h2>
+  return `<section class="pp-panel" aria-labelledby="tech"><h2 id="tech">Technical specifications</h2>
 ${t ? `<p class="fine">Manufacturer documentation reviewed ${e(dayText(t.reviewedOn))}. Actual performance depends on configuration and test conditions.</p>${[...groups].map(([heading, facts]) => `<h3 class="tech-group">${e(heading)}</h3><dl class="tech-facts">${facts.map(({label,value}) => `<div><dt>${e(label)}</dt><dd>${e(value)}</dd></div>`).join('')}</dl>`).join('')}` : '<p class="fine">Detailed specifications are available on request.</p>'}
-<h2>Manufacturer documentation</h2><ul class="list">${documents.join('')}</ul>
-${t ? `<h2>Confirm before ordering</h2><p class="fine">Check the exact hardware revision, regional options and licence or support terms. Unlisted measurements are not verified.</p><ul class="list">${t.checklist.map(v=>`<li>${e(v)}</li>`).join('')}</ul>` : ''}</section>`;
+</section><section class="pp-panel" aria-labelledby="documents"><h2 id="documents">Manufacturer documentation</h2><ul class="list pp-docs">${documents.join('')}</ul></section>
+${t ? `<section class="pp-panel" aria-labelledby="ordering"><h2 id="ordering">Confirm before ordering</h2><p class="fine">Check the exact hardware revision, regional options and licence or support terms. Unlisted measurements are not verified.</p><ul class="list">${t.checklist.map(v=>`<li>${e(v)}</li>`).join('')}</ul></section>` : ''}`;
 }
 export function renderProduct(p, related, base, img = productImage(p.sku), gallery = img ? productGallery(p.sku) : []) {
   const name = p.name, desc = p.description || [p.brand, p.model, p.section].filter(Boolean).join(' ');
   const meta = clip(`${name}${p.model && !name.includes(p.model) ? ' (' + p.model + ')' : ''}. ${desc}. Request a GST-ready quotation from ${BUSINESS.name}, ${BUSINESS.locality}.`, 158);
   const facts = [['Brand', p.brand], ['Model', p.model], ['Category', p.section], ['SKU', p.sku], ['HSN/SAC', p.hsn_sac], ['GST rate', p.gst_bps != null ? p.gst_bps / 100 + '%' : null], ['Warranty', /^not stated/i.test(p.warranty ?? '') ? null : p.warranty]].filter(([, v]) => v); // seed text meaning "unknown" is not shown as a fact
   const crumbs = [['Home', '/'], ['Products', '/products'], [p.section || 'Other', '/products#' + slug(p.section)], [name, `/products/${encodeURIComponent(p.sku)}`]];
-  const body = `<nav class="crumbs" aria-label="Breadcrumb">${crumbs.slice(0, 3).map(([t, h]) => `<a href="${e(h)}">${e(t)}</a>`).join(' / ')} / <span aria-current="page">${e(name)}</span></nav>
-<article class="product"><h1>${e(name)}</h1>${p.brand ? `<p class="by">${e(p.brand)}${p.model ? ' · ' + e(p.model) : ''}</p>` : ''}${img ? `<figure class="shot"><img src="${e(img.url)}" width="${img.w}" height="${img.h}" alt="${e(name)} product photo" decoding="async"></figure>${gallery.length ? `<ul class="more-shots" aria-label="More photos of ${e(name)}">${gallery.map(g => `<li><a href="${e(g.url)}"><img src="${e(g.url)}" width="${g.w}" height="${g.h}" alt="${e(name)} photo ${g.n}" loading="lazy" decoding="async"></a></li>`).join('')}</ul>` : ''}` : ''}<p class="desc">${e(desc)}</p>
-${priceBlock(p)}${p.min_order_qty > 1 ? `<p class="fine">Minimum order: ${e(p.min_order_qty)} units.</p>` : ''}<p class="fine">Availability and delivery time are confirmed on your quotation.</p>
-<p class="cta"><a class="btn" href="/account/#new">Request a quotation</a> <a class="btn alt" href="/#products">Compare other products</a></p>
-<h2>Details</h2><dl class="facts">${facts.map(([k, v]) => `<dt>${e(k)}</dt><dd>${e(v)}</dd>`).join('')}</dl>${technicalBlock(p)}</article>
-${related.length ? `<section aria-labelledby="rel"><h2 id="rel">More in ${e(p.section || 'this catalogue')}</h2><ul class="list">${related.map(r => `<li><a href="/products/${encodeURIComponent(r.sku)}">${e(r.name)}</a></li>`).join('')}</ul></section>` : ''}`;
+  const t = productSpecifications(p);
+  const hasTechnical = p.kind === 'product' && (t || p.has_datasheet);
+  const photo = img ? `<div class="pp-photos"><figure class="shot"><img src="${e(img.url)}" width="${e(img.w)}" height="${e(img.h)}" alt="${e(name)} product photo" decoding="async"></figure>${gallery.length ? `<ul class="more-shots" aria-label="More photos of ${e(name)}">${gallery.map(g => `<li><a href="${e(g.url)}"><img src="${e(g.url)}" width="${e(g.w)}" height="${e(g.h)}" alt="${e(name)} photo ${e(g.n)}" loading="lazy" decoding="async"></a></li>`).join('')}</ul>` : ''}</div>` : '';
+  const body = `<nav class="crumbs" aria-label="Breadcrumb">${crumbs.slice(0, 3).map(([label, href]) => `<a href="${e(href)}">${e(label)}</a>`).join(' / ')} / <span aria-current="page">${e(name)}</span></nav>
+<article class="product pp-product">
+  <div class="pp-panel pp-summary">
+    <div class="pp-title"><p class="kicker">${e(p.section || 'Product catalogue')}</p><h1>${e(name)}</h1>${p.brand ? `<p class="by">${e(p.brand)}${p.model ? ' · ' + e(p.model) : ''}</p>` : ''}</div>
+    <div class="pp-hero${img ? '' : ' pp-no-photo'}">${photo}<div class="pp-purchase"><section class="pp-overview" aria-labelledby="overview"><h2 id="overview">Product overview</h2><p class="desc">${e(desc)}</p></section>
+    <div class="pp-price-block">${priceBlock(p)}${p.min_order_qty > 1 ? `<p class="fine">Minimum order: ${e(p.min_order_qty)} units.</p>` : ''}<p class="fine">Availability and delivery time are confirmed on your quotation.</p>
+    <p class="cta"><a class="btn" href="/account/#new">Request a quotation</a> <a class="btn o" href="/#products">Compare other products</a></p></div></div></div>
+  </div>
+  <nav class="pp-jumps" aria-label="Product information"><a href="#overview">Overview</a><a href="#commercial">Details</a>${hasTechnical ? '<a href="#tech">Specifications</a><a href="#documents">Documents</a>' : ''}${t ? '<a href="#ordering">Ordering</a>' : ''}</nav>
+  <section class="pp-panel" aria-labelledby="commercial"><h2 id="commercial">Commercial details</h2><dl class="facts">${facts.map(([k, v]) => `<div><dt>${e(k)}</dt><dd>${e(v)}</dd></div>`).join('')}</dl></section>${technicalBlock(p, t)}
+</article>
+${related.length ? `<section class="pp-panel pp-related" aria-labelledby="rel"><h2 id="rel">More in ${e(p.section || 'this catalogue')}</h2><ul class="list pp-links">${related.map(r => `<li><a href="/products/${encodeURIComponent(r.sku)}">${e(r.name)}</a></li>`).join('')}</ul></section>` : ''}`;
   let html = shell({ title: clip(`${name} | Sri Ranga Tech Emarketplace`, 70), description: meta, body });
   if (base) {
     const url = `${base}/products/${encodeURIComponent(p.sku)}`;
@@ -88,16 +111,16 @@ ${related.length ? `<section aria-labelledby="rel"><h2 id="rel">More in ${e(p.se
 }
 export function renderIndex(rows, base) {
   const by = new Map(); for (const r of rows) { const k = r.section || 'Other'; (by.get(k) ?? by.set(k, []).get(k)).push(r); }
-  const body = `<h1>Networking, security and IT products</h1><p class="desc">Products and services available through ${e(BUSINESS.name)}. Prices shown are indicative; every order is confirmed by a GST-ready quotation.</p>
+  const body = `<div class="pp-panel pp-index-title"><h1>Networking, security and IT products</h1><p class="desc">Products and services available through ${e(BUSINESS.name)}. Prices shown are indicative; every order is confirmed by a GST-ready quotation.</p></div>
 <nav class="sections" aria-label="Categories">${[...by.keys()].map(k => `<a href="#${e(slug(k))}">${e(k)}</a>`).join('')}</nav>
-${[...by].map(([k, list]) => `<section aria-labelledby="s-${e(slug(k))}"><h2 id="${e(slug(k))}"><span id="s-${e(slug(k))}">${e(k)}</span></h2><ul class="list">${list.map(r => `<li><a href="/products/${encodeURIComponent(r.sku)}">${e(r.name)}</a>${r.price_type === 'indicative' ? ` <span class="note">from ${e(inr(r.list_price_paise))} (indicative)</span>` : ''}</li>`).join('')}</ul></section>`).join('')}`;
+${[...by].map(([k, list]) => `<section class="pp-panel pp-index-section" aria-labelledby="s-${e(slug(k))}"><h2 id="${e(slug(k))}"><span id="s-${e(slug(k))}">${e(k)}</span></h2><ul class="list pp-links">${list.map(r => `<li><a href="/products/${encodeURIComponent(r.sku)}">${e(r.name)}</a>${r.price_type === 'indicative' ? ` <span class="note">from ${e(inr(r.list_price_paise))} (indicative)</span>` : ''}</li>`).join('')}</ul></section>`).join('')}`;
   const html = shell({ title: 'Products | Sri Ranga Tech Emarketplace', description: `Networking, wireless, security and IT products and services from ${BUSINESS.name}, ${BUSINESS.locality}. Request a GST-ready quotation.`, body });
   return base ? withSeo(html, { base, path: '/products' }) : html;
 }
 
 export function mountProductPages(app, { pool, base = '' }) {
   const send = (res, code, html) => { res.status(code).set({ 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': PRODUCT_CSP, 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' }).send(html); };
-  const gone = res => send(res.set('X-Robots-Tag', 'noindex'), 404, shell({ title: 'Product not found | Sri Ranga Tech Emarketplace', robots: 'noindex', description: 'This product is not in the catalogue.', body: '<h1>Product not found</h1><p class="desc">This product is not in our catalogue.</p><p class="cta"><a class="btn" href="/products">See all products</a></p>' }));
+  const gone = res => send(res.set('X-Robots-Tag', 'noindex'), 404, shell({ title: 'Product not found | Sri Ranga Tech Emarketplace', robots: 'noindex', description: 'This product is not in the catalogue.', body: '<section class="pp-panel"><h1>Product not found</h1><p class="desc">This product is not in our catalogue.</p><p class="cta"><a class="btn" href="/products">See all products</a></p></section>' }));
   const COLS = 'sku,kind,section,brand,model,name,description,hsn_sac,gst_bps,list_price_paise,price_type,price_verified_on::text AS price_verified_on,warranty,min_order_qty,(datasheet_file_id IS NOT NULL) AS has_datasheet';
   app.use('/products', (req, res, next) => { try { decodeURIComponent(req.path); } catch { return gone(res); } next(); }); // a malformed %-sequence is a missing page, not a server error
   app.get('/products/static/page.css', (_q, res, next) => { let css; try { css = fs.readFileSync(CSS); } catch { return next(); } res.set({ 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' }).send(css); });

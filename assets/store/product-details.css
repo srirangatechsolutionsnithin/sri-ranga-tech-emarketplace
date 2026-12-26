@@ -34,9 +34,10 @@ dialog.product-detail-dialog[open] { display: grid; grid-template-rows: auto aut
 .pd-panel { display: grid; gap: var(--sp-4); min-width: 0; }
 .pd-panel:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
 .pd-panel[hidden], .pd-search[hidden] { display: none !important; }
-.pd-overview-hero { display: grid; grid-template-columns: minmax(8rem, 13rem) minmax(0, 1fr); gap: var(--sp-5); align-items: center; }
+.pd-overview-hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); align-items: stretch; }
 .pd-vis { border: 1px solid var(--lum-edge-hi); background: var(--glass-inner); border-radius: var(--r-card); overflow: hidden; min-width: 0; }
-.pd-vis .pc-img { border: 0; aspect-ratio: 1/1; }
+.pd-vis .pc-img { border: 0; width: 100%; height: clamp(9rem, 30vw, 18rem); aspect-ratio: auto; padding: .75rem; }
+.pd-vis .pc-photo { width: 100%; height: 100%; object-fit: contain; }
 .pd-vis .pc-strip { flex-wrap: wrap; gap: .35rem; }
 .pd-vis .pc-cat { white-space: normal; overflow-wrap: anywhere; }
 .pd-intro, .pd-section { min-width: 0; padding: clamp(.9rem, 2vw, 1.3rem); border: 1px solid var(--lum-edge); border-radius: var(--r-card); overflow-wrap: anywhere; background: linear-gradient(155deg, var(--lum-top), transparent 75%), var(--lum-glass-2); box-shadow: var(--ch-shadow); }
@@ -76,7 +77,6 @@ dialog.product-detail-dialog[open] { display: grid; grid-template-rows: auto aut
 .pd-actions .btn { min-height: 2.75rem; justify-content: center; white-space: normal; text-align: center; }
 @media (max-width: 48rem) {
   dialog.product-detail-dialog { width: calc(100% - 1rem); height: min(46rem, calc(100dvh - 1rem)); max-height: calc(100dvh - 1rem); }
-  .pd-overview-hero { grid-template-columns: minmax(5.5rem, 9rem) minmax(0, 1fr); gap: .7rem; }
   .pd-key .pd-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pd-footer { display: grid; gap: .65rem; }
   .pd-actions { min-width: 0; }
@@ -90,8 +90,7 @@ dialog.product-detail-dialog[open] { display: grid; grid-template-rows: auto aut
   .product-detail-dialog .pd-tabs { gap: .15rem; padding: .2rem; }
   .product-detail-dialog .pd-tabs [role=tab] { font-size: .79rem; padding: .35rem .2rem; }
   .pd-body { scrollbar-gutter: auto; }
-  .pd-overview-hero { grid-template-columns: minmax(5rem, 7rem) minmax(0, 1fr); align-items: start; }
-  .pd-vis { width: 100%; }
+  .pd-vis .pc-img { height: clamp(8.5rem, 42vw, 13rem); }
   .pd-intro { padding: .7rem; }
   .pd-intro p { font-size: .92rem; }
   .pd-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -102,8 +101,6 @@ dialog.product-detail-dialog[open] { display: grid; grid-template-rows: auto aut
 @media (max-width: 22rem) {
   .product-detail-dialog .pd-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pd-metrics { grid-template-columns: minmax(0, 1fr); }
-  .pd-overview-hero { grid-template-columns: minmax(0, 1fr); }
-  .pd-vis { width: min(100%, 8rem); justify-self: center; }
 }
 @media (max-height: 30rem) and (min-width: 35rem) {
   .product-detail-dialog .pd-header { padding-block: .5rem; }

@@ -6866,8 +6866,13 @@
       },
       "documents": [
         {
-          "url": "https://www.teltonika-networks.com/products/routers/rut906",
-          "title": "Teltonika RUT906 — official specifications and downloads",
+          "url": "https://download-files.wixmp.com/ugd/9427d6_5d70d3c99ff64a459044c67eeb3c340a.pdf",
+          "title": "Teltonika RUT906 — manufacturer datasheet (v1.13, 2026-02-10)",
+          "kind": "pdf"
+        },
+        {
+          "url": "https://www.teltonika-networks.com/products/routers/rut906?tab=downloads",
+          "title": "Teltonika RUT906 — official document downloads (current revision)",
           "kind": "downloads"
         }
       ]
@@ -6885,8 +6890,8 @@
       },
       "documents": [
         {
-          "url": "https://www.teltonika-networks.com/products/routers/rut956",
-          "title": "Teltonika RUT956 — official specifications and downloads",
+          "url": "https://www.teltonika-networks.com/products/routers/rut956?tab=downloads",
+          "title": "Teltonika RUT956 — official document downloads (current revision)",
           "kind": "downloads"
         }
       ]
@@ -6904,8 +6909,13 @@
       },
       "documents": [
         {
-          "url": "https://www.teltonika-networks.com/products/routers/rutx11",
-          "title": "Teltonika RUTX11 — official specifications and downloads",
+          "url": "https://download-files.wixmp.com/ugd/9427d6_a1d4c6c14e2840cea4ed3c1305baaf53.pdf",
+          "title": "Teltonika RUTX11 — manufacturer datasheet (v1.41, 2026-02-26)",
+          "kind": "pdf"
+        },
+        {
+          "url": "https://www.teltonika-networks.com/products/routers/rutx11?tab=downloads",
+          "title": "Teltonika RUTX11 — official document downloads (current revision)",
           "kind": "downloads"
         }
       ]
@@ -6923,8 +6933,8 @@
       },
       "documents": [
         {
-          "url": "https://www.teltonika-networks.com/products/routers/rutx50",
-          "title": "Teltonika RUTX50 — official specifications and downloads",
+          "url": "https://www.teltonika-networks.com/products/routers/rutx50?tab=downloads",
+          "title": "Teltonika RUTX50 — official document downloads (current revision)",
           "kind": "downloads"
         }
       ]
@@ -9699,6 +9709,11 @@
       },
       "documents": [
         {
+          "title": "Sophos Switch Series operating instructions and technical specifications (includes CS101-8)",
+          "url": "https://docs.sophos.com/nsg/hardware/operatinginstructions/switch/sophos-operating-instructions-sophos-switch-series.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.sophos.com/en-gb/products/sophos-switch/100-series-network-switch-compare",
           "title": "Sophos official product information",
           "kind": "specifications"
@@ -9716,6 +9731,11 @@
         "Management": "Local; cloud management with applicable subscription"
       },
       "documents": [
+        {
+          "title": "Sophos Switch Series operating instructions and technical specifications (includes CS101-8FP)",
+          "url": "https://docs.sophos.com/nsg/hardware/operatinginstructions/switch/sophos-operating-instructions-sophos-switch-series.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.sophos.com/en-gb/products/sophos-switch/100-series-network-switch-compare",
           "title": "Sophos official product information",
@@ -9735,6 +9755,11 @@
       },
       "documents": [
         {
+          "title": "Sophos Switch Series operating instructions and technical specifications (includes CS110-24)",
+          "url": "https://docs.sophos.com/nsg/hardware/operatinginstructions/switch/sophos-operating-instructions-sophos-switch-series.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.sophos.com/en-gb/products/sophos-switch/100-series-network-switch-compare",
           "title": "Sophos official product information",
           "kind": "specifications"
@@ -9752,6 +9777,11 @@
         "Management": "Local; cloud management with applicable subscription"
       },
       "documents": [
+        {
+          "title": "Sophos Switch Series operating instructions and technical specifications (includes CS110-24FP)",
+          "url": "https://docs.sophos.com/nsg/hardware/operatinginstructions/switch/sophos-operating-instructions-sophos-switch-series.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.sophos.com/en-gb/products/sophos-switch/100-series-network-switch-compare",
           "title": "Sophos official product information",
@@ -9771,6 +9801,11 @@
       },
       "documents": [
         {
+          "title": "Sophos Switch Series operating instructions and technical specifications (includes CS110-48)",
+          "url": "https://docs.sophos.com/nsg/hardware/operatinginstructions/switch/sophos-operating-instructions-sophos-switch-series.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.sophos.com/en-gb/products/sophos-switch/100-series-network-switch-compare",
           "title": "Sophos official product information",
           "kind": "specifications"
@@ -9788,6 +9823,11 @@
         "Management": "Local; cloud management with applicable subscription"
       },
       "documents": [
+        {
+          "title": "Sophos Switch Series operating instructions and technical specifications (includes CS110-48P)",
+          "url": "https://docs.sophos.com/nsg/hardware/operatinginstructions/switch/sophos-operating-instructions-sophos-switch-series.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.sophos.com/en-gb/products/sophos-switch/100-series-network-switch-compare",
           "title": "Sophos official product information",
@@ -9807,6 +9847,11 @@
       },
       "documents": [
         {
+          "title": "Sophos Switch Series operating instructions and technical specifications (includes CS110-48FP)",
+          "url": "https://docs.sophos.com/nsg/hardware/operatinginstructions/switch/sophos-operating-instructions-sophos-switch-series.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.sophos.com/en-gb/products/sophos-switch/100-series-network-switch-compare",
           "title": "Sophos official product information",
           "kind": "specifications"
@@ -9824,6 +9869,11 @@
         "Management": "Local; cloud management with applicable subscription"
       },
       "documents": [
+        {
+          "title": "Sophos Switch Series operating instructions and technical specifications (includes CS210-8FP)",
+          "url": "https://docs.sophos.com/nsg/hardware/operatinginstructions/switch/sophos-operating-instructions-sophos-switch-series.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.sophos.com/en-gb/products/sophos-switch/200-1000-series-network-switch-compare",
           "title": "Sophos official product information",
@@ -9843,6 +9893,11 @@
       },
       "documents": [
         {
+          "title": "Sophos Switch Series operating instructions and technical specifications (includes CS210-48FP)",
+          "url": "https://docs.sophos.com/nsg/hardware/operatinginstructions/switch/sophos-operating-instructions-sophos-switch-series.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.sophos.com/en-gb/products/sophos-switch/200-1000-series-network-switch-compare",
           "title": "Sophos official product information",
           "kind": "specifications"
@@ -9861,6 +9916,11 @@
       },
       "documents": [
         {
+          "title": "Sophos Switch Series operating instructions and technical specifications (includes CS1010-8FP)",
+          "url": "https://docs.sophos.com/nsg/hardware/operatinginstructions/switch/sophos-operating-instructions-sophos-switch-series.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.sophos.com/en-gb/products/sophos-switch/200-1000-series-network-switch-compare",
           "title": "Sophos official product information",
           "kind": "specifications"
@@ -9878,6 +9938,11 @@
         "Power": "Separate PoE supply required"
       },
       "documents": [
+        {
+          "title": "Sophos AP6 420X operating instructions and technical specifications",
+          "url": "https://docs.sophos.com/nsg/hardware/operatinginstructions/ap6/en-us/sophos-operating-instructions-ap6-420x.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.sophos.com/en-us/products/secure-wifi/tech-specs",
           "title": "Sophos official product information",
@@ -9919,6 +9984,11 @@
       },
       "documents": [
         {
+          "title": "Sophos Endpoint solution brochure (endpoint and server product family)",
+          "url": "https://assets.sophos.com/X24WTUEQ/at/8cssp49fv8gjk55vxgw6n/sophos-endpoint-br.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.sophos.com/en-us/products/endpoint-security/tech-specs",
           "title": "Sophos official product information",
           "kind": "specifications"
@@ -9935,6 +10005,11 @@
         "Management": "Sophos cloud management"
       },
       "documents": [
+        {
+          "title": "Sophos EDR solution brief (endpoint and server product family)",
+          "url": "https://assets.sophos.com/X24WTUEQ/at/t4fxwr3qb8kk9hkpg65mm5r/sophos-endpoint-detection-and-response-sb.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.sophos.com/en-us/products/endpoint-security/tech-specs",
           "title": "Sophos official product information",
@@ -9953,6 +10028,11 @@
       },
       "documents": [
         {
+          "title": "Sophos XDR solution brochure (product family; confirm licence entitlement)",
+          "url": "https://assets.sophos.com/X24WTUEQ/at/hmqsbvkr2mfw65spx438ccb7/sophos-extended-detection-and-response-br.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.sophos.com/en-us/products/endpoint-security/tech-specs",
           "title": "Sophos official product information",
           "kind": "specifications"
@@ -9969,6 +10049,11 @@
         "Compatibility": "Confirm supported Windows Server or Linux versions"
       },
       "documents": [
+        {
+          "title": "Sophos Endpoint solution brochure (endpoint and server product family)",
+          "url": "https://assets.sophos.com/X24WTUEQ/at/8cssp49fv8gjk55vxgw6n/sophos-endpoint-br.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.sophos.com/en-us/products/endpoint-security/tech-specs",
           "title": "Sophos official product information",
@@ -9987,6 +10072,11 @@
       },
       "documents": [
         {
+          "title": "Sophos EDR solution brief (endpoint and server product family)",
+          "url": "https://assets.sophos.com/X24WTUEQ/at/t4fxwr3qb8kk9hkpg65mm5r/sophos-endpoint-detection-and-response-sb.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.sophos.com/en-us/products/endpoint-security/tech-specs",
           "title": "Sophos official product information",
           "kind": "specifications"
@@ -10003,6 +10093,11 @@
         "Compatibility": "Confirm supported server OS"
       },
       "documents": [
+        {
+          "title": "Sophos XDR solution brochure (product family; confirm licence entitlement)",
+          "url": "https://assets.sophos.com/X24WTUEQ/at/hmqsbvkr2mfw65spx438ccb7/sophos-extended-detection-and-response-br.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.sophos.com/en-us/products/endpoint-security/tech-specs",
           "title": "Sophos official product information",

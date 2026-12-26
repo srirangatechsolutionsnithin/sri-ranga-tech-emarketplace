@@ -58,3 +58,40 @@ test('public product route, index, CSS, missing SKU and versioned dialog stylesh
   const style = await get(match[1]);
   assert.equal(style.status, 200); assert.match(style.headers.get('content-type'), /text\/css/);
 });
+
+test('standalone product shell reuses the official logo, shared typography, secure theme bootstrap, navigation and section anchors', async () => {
+  const { JSDOM } = await import('jsdom');
+  const { createHash } = await import('node:crypto');
+  const { renderProduct, renderIndex } = await import('../src/productPages.js');
+  const c = JSON.parse(read('db/catalogue.json')).P;
+  const x = c.find(p => p.id === 'SRTS-FW-CIS-SECURE-FIREWALL-1210CE');
+  const row = { sku: x.id, kind: 'product', section: x.sec, brand: x.br, model: x.m, name: x.n, description: x.d, hsn_sac: x.hsn, gst_bps: 1800, price_type: 'quote_required', has_datasheet: true, warranty: x.w };
+  const expected = 'sha256-' + createHash('sha256').update(read('assets/store/store-theme.js')).digest('base64');
+  for (const html of [renderProduct(row, [], 'https://shop.test', {url: '/assets/store/product-images/cisco.png', w: 500, h: 300}, []), renderIndex([row], 'https://shop.test')]) {
+    const d = new JSDOM(html).window.document;
+    assert.equal(d.querySelectorAll('h1').length, 1);
+    const logo = d.querySelector('header .brand img'); assert.match(logo.getAttribute('src'), /^\/assets\/store\/logo\.png\?v=[0-9a-f]{12}$/);
+    assert.equal(logo.alt, 'Sri Ranga Tech Solutions logo');
+    assert.equal(d.querySelector('header .brand').getAttribute('href'), '/');
+    for (const href of ['/products','/#products','/#solutions','/#services','/#tools','/account/','/#quote']) assert.ok(d.querySelector('header a[href="'+href+'"]'), href);
+    const scripts = [...d.querySelectorAll('script:not([type="application/ld+json"])')];
+    assert.equal(scripts.length, 1); assert.equal(scripts[0].getAttribute('src'), '/assets/store/store-theme.js');
+    assert.equal(scripts[0].getAttribute('integrity'), expected);
+    assert.ok(PRODUCT_CSP.includes("script-src '"+expected+"';")); assert.doesNotMatch(PRODUCT_CSP, /unsafe-inline|unsafe-eval|script-src 'self'/);
+    for (const a of d.querySelectorAll('.pp-jumps a, .sections a')) assert.ok(d.getElementById(a.hash.slice(1)), a.hash);
+    if (d.querySelector('.pp-product')) {
+      assert.ok(d.querySelector('.pp-photos .shot img'));
+      assert.ok(d.querySelector('.facts').textContent.includes(row.sku));
+      assert.ok(d.querySelector('a[href="/account/#new"]'));
+      assert.ok(d.querySelector('a[href="/api/v1/catalogue/'+row.sku+'/datasheet"]'));
+      assert.ok(d.querySelector('#documents') && d.querySelector('#ordering') && d.querySelector('#tech'));
+    }
+    d.defaultView.close();
+  }
+  // Keep the shared header's absolute glass backdrop inside its own box on mobile.
+  assert.match(read('assets/store/product-page.css'), /@media \(max-width: 48rem\) \{\s*\.pp-page \.pp-site \{ position: relative; \}/);
+  const css = read('assets/store/product-details.css');
+  assert.equal([...css.matchAll(/\.pd-overview-hero\s*\{([^}]+)\}/g)].length, 1, 'no breakpoint overrides the single column');
+  assert.match(css, /\.pd-overview-hero\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/);
+  assert.match(css, /\.pd-vis \.pc-photo\s*\{[^}]*object-fit:\s*contain/);
+});

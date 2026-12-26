@@ -19,6 +19,16 @@ The storefront now requests an exact-model, build-versioned public technical sna
 
 Nine remaining products did not have a verified stable standalone public OEM PDF URL: Teltonika RUT906, RUT956, RUTX11, RUTX50; Ubiquiti UCG-Ultra, UDM-Pro-Max, USW-Ultra, USW-Ultra-60W, USW-Ultra-210W. Their exact official specifications/download pages remain available. Old Teltonika PDF links returned 404; proposed Ubiquiti PDF URLs redirected to HTML. Do not substitute compliance certificates, reseller PDFs, or self-generated sheets.
 
+## Follow-up: standalone pages and remaining document research (2026-12-26)
+
+- Two more exact-model manufacturer-authored PDFs were retrieved from publicly indexed Wix document URLs, with HTTP 200, `application/pdf`, PDF signature and manufacturer/model/revision verified on the first page: RUT906 v1.13 (2026-02-10, 15 pages) and RUTX11 v1.41 (2026-02-26, 20 pages). These are dated manufacturer revisions, not a promise of the latest revision; keep the current official Downloads tab alongside each link. Only those two exact shared-CDN paths are permitted, not Wix as a general trusted domain.
+- RUT956 and RUTX50: old manufacturer PDF URLs returned 404. Use the current official Downloads tab; its interactive manufacturer download does not expose a stable public PDF URL in the available research environment.
+- The exact five Ubiquiti tech-specification pages returned HTTP 200; their server-rendered product data explicitly has `datasheet: null` while supplying online specs. Retain the online sheets, not reseller copies or generated PDFs.
+- Original 343-product catalogue: **336/343** records with verified manufacturer PDF links; seven retain official online documentation or current downloads. Do not improvise direct links for those seven.
+- After the concurrent Sophos catalogue expansion, the latest main contains 389 products (335 with a PDF before this change). This follow-up also adds verified official PDF documents for ten Sophos switch models (the manufacturer operating instructions include their exact port/PoE tables), AP6 420X (manufacturer operating instructions with technical specifications), and six Sophos Endpoint/EDR/XDR user/server listings (manufacturer product-family solution brochures/briefs, not licence-entitlement guarantees). All five additional Sophos PDF URLs returned HTTP 200, application/pdf, and readable product documentation. The obsolete Sophos Mobile datasheet returned 404 and was not added. Total: **354/389** product records have manufacturer PDF links; all 389 retain their official technical source. The remaining 35 use official online sources, including seven from the original nine.
+
+Standalone product/index pages now load the actual shared storefront CSS, logo and hash-authorised theme bootstrap; their page-specific CSS only controls layout. No database or catalogue reconciliation is required for these visual/document-link updates.
+
 ## Production steps (after merge)
 
 From your production checkout, first verify a clean working tree:
@@ -47,7 +57,7 @@ sudo docker exec sri-ranga-emarket-api-1 node scripts/catalogue-reconcile-missin
 sudo docker exec sri-ranga-emarket-api-1 node scripts/catalogue-reconcile-missing.js
 ```
 
-The second audit should report `missingBefore: 0` and ideally all 343 exact identities matched. The apply transaction inserts **only** genuinely absent product SKUs with `ON CONFLICT(sku) DO NOTHING`, preserving all existing rows, price/stock/warranty decisions, document IDs, RFQs, quotations/orders, admin-created products and inactive products. It is idempotent; concurrent inserts are also protected. Do not run the ordinary overwriting seed or catalogue-refresh --apply for this repair.
+The second audit should report `missingBefore: 0` and ideally all current catalogue product identities matched. The apply transaction inserts **only** genuinely absent product SKUs with `ON CONFLICT(sku) DO NOTHING`, preserving all existing rows, price/stock/warranty decisions, document IDs, RFQs, quotations/orders, admin-created products and inactive products. It is idempotent; concurrent inserts are also protected. Do not run the ordinary overwriting seed or catalogue-refresh --apply for this repair.
 
 Verify:
 

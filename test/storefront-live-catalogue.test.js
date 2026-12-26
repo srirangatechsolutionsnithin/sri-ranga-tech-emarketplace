@@ -46,7 +46,12 @@ test('a product staff withdrew is no longer listed, counts follow, and the publi
     const api = await (await fetch(app.base + '/api/v1/catalogue-withdrawn')).json(); assert.ok(api.skus.includes(sku)); assert.deepEqual(Object.keys(api), ['skus']);
     const t = await shop(live); assert.deepEqual(t.errors, []);
     assert.equal(t.w.eval(`P.some(x=>x.id==='${sku}')`), false, 'withdrawn product removed from the list'); assert.equal(t.w.eval('P.length'), n0 - 1);
-    assert.equal(t.w.document.querySelector('#chips button[data-c=""] span').textContent, String(n0 - 1), 'category chip count follows');
+    // The withdrawn list is fetched before the paginated live catalogue. Under load,
+    // P can already be updated while the final redraw is still waiting for those requests.
+    const count = () => t.w.document.querySelector('#chips button[data-c=""] span').textContent;
+    const deadline = Date.now() + 10000;
+    while (count() !== String(n0 - 1) && Date.now() < deadline) await wait(50);
+    assert.equal(count(), String(n0 - 1), 'category chip count follows');
     assert.equal(t.w.document.querySelector(`#plist [data-det="${sku}"]`), null, 'not in the rendered list'); assert.equal(t.w.eval(`!!byId['${sku}']`), true, 'saved baskets can still resolve it by id');
     t.w.close();
     const off = await shop(() => Promise.reject(new Error('offline'))); assert.equal(off.w.eval(`P.some(x=>x.id==='${sku}')`), true, 'API down: embedded list unchanged'); off.w.close();

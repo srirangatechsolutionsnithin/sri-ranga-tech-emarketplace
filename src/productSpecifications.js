@@ -17,6 +17,13 @@ const domains = Object.freeze({
   Dell: ['dell.com', 'delltechnologies.com'],
   Microsoft: ['microsoft.com'],
 });
+// These two exact manufacturer-authored PDFs were retrieved as PDF bytes and
+// checked for model, revision and Teltonika attribution. The vendor uses Wix
+// document hosting; do not trust arbitrary files on a shared CDN.
+const teltonikaPdfPaths = new Set([
+  '/ugd/9427d6_5d70d3c99ff64a459044c67eeb3c340a.pdf', // RUT906 v1.13
+  '/ugd/9427d6_a1d4c6c14e2840cea4ed3c1305baaf53.pdf', // RUTX11 v1.41
+]);
 const kinds = new Set(['pdf', 'datasheet', 'specifications', 'downloads']);
 export const documentLabel = kind => ({ pdf: 'Manufacturer PDF', datasheet: 'Online datasheet', specifications: 'Technical specifications', downloads: 'Document downloads' })[kind] || 'Manufacturer document';
 export function isManufacturerDocument(brand, document) {
@@ -24,7 +31,9 @@ export function isManufacturerDocument(brand, document) {
   try {
     const u = new URL(document.url);
     return u.protocol === 'https:' && !u.username && !u.password && !u.port &&
-      (domains[brand] || []).some(d => u.hostname === d || u.hostname.endsWith('.' + d));
+      ((domains[brand] || []).some(d => u.hostname === d || u.hostname.endsWith('.' + d)) ||
+        (brand === 'Teltonika' && document.kind === 'pdf' && u.hostname === 'download-files.wixmp.com' &&
+          teltonikaPdfPaths.has(u.pathname) && !u.search && !u.hash));
   } catch { return false; }
 }
 

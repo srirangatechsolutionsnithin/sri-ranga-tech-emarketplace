@@ -1,8 +1,20 @@
-// The server-rendered product pages keep a small, light-only copy of the brand tokens. It must never drift from the shared design source.
+// Standalone pages import the shared theme, never copy only the light palette.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-const r = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-const light = r('design/ui-base.css').match(/:root,:root\[data-theme=light\]\{([\s\S]*?)\n\}/)[1], page = r('assets/store/product-page.css').split('\n')[1];
-const val = (css, name) => (css.match(new RegExp(`--${name}:([^;]+);`)) || [])[1]?.trim();
-test('product page tokens equal the shared light tokens', () => {
-  for (const n of ['bg', 'bg-alt', 'ink', 'ink-2', 'ink-3', 'link', 'line']) assert.ok(val(page, n), `product-page.css defines --${n}`), assert.equal(val(page, n), val(light, n), `--${n}`);
+import { JSDOM } from 'jsdom';
+import { renderIndex } from '../src/productPages.js';
+const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+test('product pages load the same light/dark storefront CSS and both fonts without redefining brand tokens', () => {
+  const d = new JSDOM(renderIndex([], '')).window.document;
+  const shared = d.querySelector('link[href^="/assets/store/store.css?v="]');
+  const page = d.querySelector('link[href^="/products/static/page.css?v="]');
+  assert.ok(shared && page && shared.compareDocumentPosition(page) & 4, 'shared CSS precedes page layout');
+  const fonts = d.querySelector('link[href*="fonts.googleapis.com/css2"]');
+  assert.match(fonts.href, /Google\+Sans/); assert.match(fonts.href, /Playfair\+Display/);
+  const css = read('assets/store/store.css');
+  assert.match(css, /--saffron:#D4811A/i); assert.match(css, /--sans:'Google Sans'/); assert.match(css, /--serif:'Playfair Display'/);
+  assert.match(css, /:root\[data-theme=dark\]/); assert.match(css, /prefers-color-scheme:dark/);
+  const layout = read('assets/store/product-page.css');
+  assert.doesNotMatch(layout, /--(?:bg|ink|saffron|sans|serif|lum-top)\s*:/, 'no duplicated theme definitions');
+  assert.match(layout, /var\(--lum-glass-2\)/); assert.match(layout, /var\(--lum-edge\)/);
+  d.defaultView.close();
 });
