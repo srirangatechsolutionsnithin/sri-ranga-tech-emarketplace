@@ -3,11 +3,11 @@ Object.assign(process.env, { PAYMENT_WEBHOOK_SECRET: 'test-webhook-secret-012345
 const { boot, Client, PW } = await import('./helpers.js'); const { pool } = await import('../src/db.js'); const { config } = await import('../src/config.js'); const { createApp } = await import('../src/app.js');
 const { hashPassword, newMfaSecret, totp, newBackupCodes, hashBackup } = await import('../src/security.js'); const { JSDOM } = await import('jsdom');
 let app; before(async () => { app = await boot(); }); after(async () => { await app.close(); });
-const PUBLIC = new Set(['POST /api/v1/public/enquiry', 'POST /api/v1/auth/register', 'POST /api/v1/auth/verify-email', 'POST /api/v1/auth/org-invite', 'POST /api/v1/auth/org-invite/accept', 'POST /api/v1/auth/login', 'POST /api/v1/auth/password-reset/request', 'POST /api/v1/auth/password-reset/confirm', 'GET /api/v1/catalogue', 'GET /api/v1/catalogue-withdrawn', 'GET /api/v1/catalogue/:sku', 'GET /api/v1/catalogue/:sku/datasheet', 'GET /api/v1/payments/config', 'POST /api/v1/payments/webhook', 'GET /healthz',
+const PUBLIC = new Set(['POST /api/v1/public/enquiry', 'POST /api/v1/public/website-enquiry', 'POST /api/v1/auth/register', 'POST /api/v1/auth/verify-email', 'POST /api/v1/auth/org-invite', 'POST /api/v1/auth/org-invite/accept', 'POST /api/v1/auth/login', 'POST /api/v1/auth/password-reset/request', 'POST /api/v1/auth/password-reset/confirm', 'GET /api/v1/catalogue', 'GET /api/v1/catalogue-withdrawn', 'GET /api/v1/catalogue/:sku', 'GET /api/v1/catalogue/:sku/datasheet', 'GET /api/v1/payments/config', 'POST /api/v1/payments/webhook', 'GET /healthz',
   // government-API integrations: intentionally public, each authenticated by something other than a session (HMAC signature, single-use state + PKCE) or reveals only on/off
   'POST /api/v1/esign/callback', 'GET /api/v1/digilocker/callback', 'POST /api/v1/digilocker/login/start', 'GET /api/v1/digilocker/availability',
   // static public pages served by src/storefront.js (no data, no session): the storefront and the six policy pages
-  'GET /', 'GET /marketplace', 'GET /marketplace/', 'GET /legal/:name', 'GET /robots.txt', 'GET /.well-known/security.txt', 'GET /sitemap.xml', 'GET /assets/logo.png', 'GET /assets/store/:name', 'GET /products', 'GET /products/:sku', 'GET /products/static/page.css']); /* product pages: public catalogue data only */ // // the storefront's own css/js (four whitelisted names, no session data)
+  'GET /', 'GET /marketplace', 'GET /marketplace/', 'GET /legal/:name', 'GET /robots.txt', 'GET /.well-known/security.txt', 'GET /sitemap.xml', 'GET /assets/logo.png', 'GET /assets/store/:name', 'GET /assets/store/product-images/:name', 'GET /products', 'GET /products/:sku', 'GET /products/static/page.css']); /* product pages: public catalogue data only */ // // the storefront's own css/js (four whitelisted names, no session data)
 const routes = createApp()._router.stack.filter(l => l.route).flatMap(l => Object.keys(l.route.methods).flatMap(m => [l.route.path].flat().map(path => ({ method: m.toUpperCase(), path }))));
 const url = p => app.base + p.replace(/:\w+/g, crypto.randomUUID());
 const call = (r, headers = {}) => fetch(url(r.path), { method: r.method, headers: { 'content-type': 'application/json', ...headers }, body: r.method === 'GET' ? undefined : '{}' });
@@ -16,6 +16,13 @@ test('authorization matrix: every route that is not on the public list refuses a
   assert.ok(routes.length > 40, `route discovery should find the API routes, found ${routes.length}`); const bad = [];
   for (const r of routes.filter(r => !PUBLIC.has(`${r.method} ${r.path}`))) { const s = (await call(r)).status; if (s !== 401) bad.push(`${r.method} ${r.path} -> ${s}`); }
   assert.deepEqual(bad, []);
+  // Both previously added public endpoints have narrow safeguards, not session auth.
+  assert.equal((await fetch(app.base + '/assets/store/product-images/manifest.json')).status, 200);
+  assert.equal((await fetch(app.base + '/assets/store/product-images/unapproved-file.png')).status, 404);
+  const website = { method: 'POST', path: '/api/v1/public/website-enquiry' };
+  assert.equal((await call(website)).status, 403, 'no origin is refused');
+  assert.equal((await call(website, { origin: 'https://elsewhere.example' })).status, 403, 'unapproved origin is refused');
+  assert.equal((await call(website, { origin: 'https://sri-ranga.com' })).status, 400, 'approved origin still validates the request');
 });
 test('authorization matrix: customers are refused on every /admin route, and CSRF is enforced on every authenticated write', async () => {
   const c = new Client(app.base); await c.loginCustomer('sec-c@x.in'); const bad = [];
