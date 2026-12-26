@@ -9686,6 +9686,805 @@
           "kind": "specifications"
         }
       ]
+    },
+    "SRTS-SW-SOP-CS101-8": {
+      "brand": "Sophos",
+      "model": "CS101-8",
+      "section": "Switches",
+      "specifications": {
+        "Access ports": "8 x 1 GbE",
+        "Uplinks": "2 x 1G SFP",
+        "Power over Ethernet": "No PoE",
+        "Management": "Local; cloud management with applicable subscription"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-gb/products/sophos-switch/100-series-network-switch-compare",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SW-SOP-CS101-8FP": {
+      "brand": "Sophos",
+      "model": "CS101-8FP",
+      "section": "Switches",
+      "specifications": {
+        "Access ports": "8 x 1 GbE",
+        "Uplinks": "2 x 1G SFP",
+        "Power over Ethernet": "Full PoE",
+        "Management": "Local; cloud management with applicable subscription"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-gb/products/sophos-switch/100-series-network-switch-compare",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SW-SOP-CS110-24": {
+      "brand": "Sophos",
+      "model": "CS110-24",
+      "section": "Switches",
+      "specifications": {
+        "Access ports": "24 x 1 GbE",
+        "Uplinks": "4 x SFP+",
+        "Power over Ethernet": "No PoE",
+        "Management": "Local; cloud management with applicable subscription"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-gb/products/sophos-switch/100-series-network-switch-compare",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SW-SOP-CS110-24FP": {
+      "brand": "Sophos",
+      "model": "CS110-24FP",
+      "section": "Switches",
+      "specifications": {
+        "Access ports": "24 x 1 GbE",
+        "Uplinks": "4 x SFP+",
+        "Power over Ethernet": "Full PoE",
+        "Management": "Local; cloud management with applicable subscription"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-gb/products/sophos-switch/100-series-network-switch-compare",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SW-SOP-CS110-48": {
+      "brand": "Sophos",
+      "model": "CS110-48",
+      "section": "Switches",
+      "specifications": {
+        "Access ports": "48 x 1 GbE",
+        "Uplinks": "4 x SFP+",
+        "Power over Ethernet": "No PoE",
+        "Management": "Local; cloud management with applicable subscription"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-gb/products/sophos-switch/100-series-network-switch-compare",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SW-SOP-CS110-48P": {
+      "brand": "Sophos",
+      "model": "CS110-48P",
+      "section": "Switches",
+      "specifications": {
+        "Access ports": "48 x 1 GbE",
+        "Uplinks": "4 x SFP+",
+        "Power over Ethernet": "PoE",
+        "Management": "Local; cloud management with applicable subscription"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-gb/products/sophos-switch/100-series-network-switch-compare",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SW-SOP-CS110-48FP": {
+      "brand": "Sophos",
+      "model": "CS110-48FP",
+      "section": "Switches",
+      "specifications": {
+        "Access ports": "48 x 1 GbE",
+        "Uplinks": "4 x SFP+",
+        "Power over Ethernet": "Full PoE",
+        "Management": "Local; cloud management with applicable subscription"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-gb/products/sophos-switch/100-series-network-switch-compare",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SW-SOP-CS210-8FP": {
+      "brand": "Sophos",
+      "model": "CS210-8FP",
+      "section": "Switches",
+      "specifications": {
+        "Access ports": "8 x 2.5 GbE",
+        "Uplinks": "4 x SFP+",
+        "Power over Ethernet": "Full PoE",
+        "Management": "Local; cloud management with applicable subscription"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-gb/products/sophos-switch/200-1000-series-network-switch-compare",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SW-SOP-CS210-48FP": {
+      "brand": "Sophos",
+      "model": "CS210-48FP",
+      "section": "Switches",
+      "specifications": {
+        "Access ports": "32 x 1 GbE + 16 x 2.5 GbE",
+        "Uplinks": "4 x SFP+",
+        "Power over Ethernet": "Full PoE",
+        "Management": "Local; cloud management with applicable subscription"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-gb/products/sophos-switch/200-1000-series-network-switch-compare",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SW-SOP-CS1010-8FP": {
+      "brand": "Sophos",
+      "model": "CS1010-8FP",
+      "section": "Switches",
+      "specifications": {
+        "Access ports": "8 x 10 GbE multi-gig",
+        "Uplinks": "4 x SFP+",
+        "Power over Ethernet": "Full PoE",
+        "Management": "Local; cloud management with applicable subscription"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-gb/products/sophos-switch/200-1000-series-network-switch-compare",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-AP-SOP-AP6-420X": {
+      "brand": "Sophos",
+      "model": "AP6 420X",
+      "section": "Wireless – Access Points",
+      "specifications": {
+        "Wi-Fi standard": "Wi-Fi 6",
+        "Mounting": "Outdoor wall or pole",
+        "Management": "Sophos cloud or local management",
+        "Power": "Separate PoE supply required"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-us/products/secure-wifi/tech-specs",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-RG-SOP-SD-RED-20": {
+      "brand": "Sophos",
+      "model": "SD-RED 20",
+      "section": "Routers & Gateways",
+      "specifications": {
+        "Maximum tunnel throughput": "250 Mbps (OEM laboratory rating)",
+        "LAN interfaces": "4 x 1 GbE",
+        "WAN interfaces": "1 x 1 GbE shared with SFP",
+        "Deployment": "Remote site with compatible firewall"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-gb/products/next-gen-firewall/sd-red-sd-wan-edge-device?id=001j000000r9Lsh",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        },
+        {
+          "url": "https://assets.sophos.com/X24WTUEQ/at/7wf85vbnnqf939bbhtxgfk/sophos-firewall-br.pdf",
+          "title": "Sophos Firewall brochure / SD-RED specifications",
+          "kind": "pdf"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-ENDPOINT": {
+      "brand": "Sophos",
+      "model": "Endpoint (user)",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License unit": "User",
+        "Protection": "Endpoint malware and ransomware prevention",
+        "Management": "Sophos cloud management"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-us/products/endpoint-security/tech-specs",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-EDR": {
+      "brand": "Sophos",
+      "model": "EDR (user)",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License unit": "User",
+        "Detection": "Endpoint detection and response",
+        "Management": "Sophos cloud management"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-us/products/endpoint-security/tech-specs",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-XDR": {
+      "brand": "Sophos",
+      "model": "XDR (user)",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License unit": "User",
+        "Detection": "Extended detection and response",
+        "Management": "Sophos cloud management"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-us/products/endpoint-security/tech-specs",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-ENDPOINT-SERVER": {
+      "brand": "Sophos",
+      "model": "Endpoint (server)",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License unit": "Server",
+        "Protection": "Server workload protection",
+        "Compatibility": "Confirm supported Windows Server or Linux versions"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-us/products/endpoint-security/tech-specs",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-EDR-SERVER": {
+      "brand": "Sophos",
+      "model": "EDR (server)",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License unit": "Server",
+        "Detection": "Endpoint detection and response",
+        "Compatibility": "Confirm supported server OS"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-us/products/endpoint-security/tech-specs",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-XDR-SERVER": {
+      "brand": "Sophos",
+      "model": "XDR (server)",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License unit": "Server",
+        "Detection": "Extended detection and response",
+        "Compatibility": "Confirm supported server OS"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-us/products/endpoint-security/tech-specs",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-ENDPOINT-100-USER": {
+      "brand": "Sophos",
+      "model": "Endpoint 100 (users)",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License unit": "User",
+        "Eligibility": "Organization up to 100 users",
+        "Protection": "Endpoint and ransomware protection"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-us/partner-news/sophos-endpoint-100-designed-to-accelerate-your-smb-business-growth",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-ENDPOINT-100-SERVER": {
+      "brand": "Sophos",
+      "model": "Endpoint 100 (servers)",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License unit": "Server",
+        "Eligibility": "Organization up to 100 users",
+        "Protection": "Server workload protection"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-us/partner-news/sophos-endpoint-100-designed-to-accelerate-your-smb-business-growth",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-MDR": {
+      "brand": "Sophos",
+      "model": "MDR (user)",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License unit": "User",
+        "Coverage": "24/7 managed monitoring and response",
+        "Service tier": "Confirm scope and response mode in quotation"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-us/products/Managed-detection-and-response",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-MDR-COMPLETE": {
+      "brand": "Sophos",
+      "model": "MDR Plus (user)",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License unit": "User",
+        "Coverage": "24/7 managed monitoring and response",
+        "Service tier": "Confirm scope and response mode in quotation"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-us/products/Managed-detection-and-response",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-SVRMDR": {
+      "brand": "Sophos",
+      "model": "MDR (server)",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License unit": "Server",
+        "Coverage": "24/7 managed monitoring and response",
+        "Service tier": "Confirm scope and response mode in quotation"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-us/products/Managed-detection-and-response",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-SVRMDR-COMPLETE": {
+      "brand": "Sophos",
+      "model": "MDR Plus (server)",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License unit": "Server",
+        "Coverage": "24/7 managed monitoring and response",
+        "Service tier": "Confirm scope and response mode in quotation"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-us/products/Managed-detection-and-response",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-EMAIL": {
+      "brand": "Sophos",
+      "model": "Email",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License unit": "User",
+        "Protection": "Email threat prevention",
+        "Deployment": "Confirm Microsoft 365 or Google Workspace integration"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-us/products/sophos-email?partner_referral_id=001f100001KbRLI",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-EMAIL-PLUS": {
+      "brand": "Sophos",
+      "model": "Email Plus",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License unit": "User",
+        "Protection": "Email security",
+        "Edition": "Plus; exact entitlement confirmed at quotation"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-us/products/sophos-email?partner_referral_id=001f100001KbRLI",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-EMAIL-DMARC": {
+      "brand": "Sophos",
+      "model": "Email DMARC Manager add-on",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License unit": "User",
+        "Prerequisite": "Sophos Email",
+        "Scope": "DMARC management"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-us/products/sophos-email?partner_referral_id=001f100001KbRLI",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-EMAIL-PORTAL-ENCRYPTION": {
+      "brand": "Sophos",
+      "model": "Email Portal Encryption add-on",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License unit": "User",
+        "Prerequisite": "Sophos Email",
+        "Scope": "Portal encryption"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-us/products/sophos-email?partner_referral_id=001f100001KbRLI",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-EMAIL-MONITORING": {
+      "brand": "Sophos",
+      "model": "Email Monitoring System",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License unit": "User",
+        "Scope": "Email monitoring",
+        "Deployment": "Works alongside existing email service"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-us/products/workspace-protection?cmp=701aJ000011EcqjQAC",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-MOBILE-STANDARD": {
+      "brand": "Sophos",
+      "model": "Mobile Standard",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License unit": "User",
+        "Scope": "Mobile device management",
+        "Management": "Sophos cloud management"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-us/products/mobile",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-MOBILE-ADVANCED": {
+      "brand": "Sophos",
+      "model": "Mobile Advanced",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License unit": "User",
+        "Scope": "Mobile management and security",
+        "Edition": "Advanced; confirm exact entitlements"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-us/products/mobile",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-MOBILE-INTERCEPT-X": {
+      "brand": "Sophos",
+      "model": "Intercept X for Mobile",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License unit": "User",
+        "Protection": "Mobile threat defense",
+        "Compatibility": "Confirm supported mobile OS"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-us/products/mobile",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-DEVICE-ENCRYPTION": {
+      "brand": "Sophos",
+      "model": "Central Device Encryption",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License unit": "Client",
+        "Windows": "BitLocker",
+        "macOS": "FileVault"
+      },
+      "documents": [
+        {
+          "url": "https://docs.sophos.com/central/customer/help/en-us/ManageYourProducts/Encryption/ConfigureDeviceEncryption/index.html",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-WORKSPACE": {
+      "brand": "Sophos",
+      "model": "Workspace Protection",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License unit": "User",
+        "Access": "Zero Trust Network Access",
+        "Security": "Protected browser, DNS and email monitoring"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-us/products/workspace-protection?cmp=701aJ000011EcqjQAC",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-ENDPOINT-WORKSPACE": {
+      "brand": "Sophos",
+      "model": "Endpoint Plus Workspace Protection",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License unit": "User",
+        "Scope": "Endpoint and Workspace Protection",
+        "Management": "Sophos cloud management"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-us/products/workspace-protection?cmp=701aJ000011EcqjQAC",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-AI-DEFENSE": {
+      "brand": "Sophos",
+      "model": "AI Defense",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License unit": "User or server",
+        "Scope": "Discover AI activity, policy enforcement",
+        "Management": "Sophos Fusion"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-us/products/ai-defense",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-PHISH-THREAT": {
+      "brand": "Sophos",
+      "model": "Central Phish Threat",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License unit": "User",
+        "Scope": "Phishing simulation",
+        "Use case": "Employee security awareness"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-us/legal/license-entitlement-and-usage-policy?id=001j000000r9Lsh",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-FW-STANDARD": {
+      "brand": "Sophos",
+      "model": "Firewall Standard Protection",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License scope": "Exact model / term; confirm entitlement",
+        "Deployment": "Compatible Sophos device or virtual instance",
+        "Management": "Sophos cloud management"
+      },
+      "documents": [
+        {
+          "url": "https://docs.sophos.com/nsg/sophos-Firewall/23.0/help/en-us/webhelp/onlinehelp/AdministratorHelp/Administration/Licensing/AdministrationLicensing/index.html",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-FW-XSTREAM": {
+      "brand": "Sophos",
+      "model": "Firewall Xstream Protection",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License scope": "Exact model / term; confirm entitlement",
+        "Deployment": "Compatible Sophos device or virtual instance",
+        "Management": "Sophos cloud management"
+      },
+      "documents": [
+        {
+          "url": "https://docs.sophos.com/nsg/sophos-Firewall/23.0/help/en-us/webhelp/onlinehelp/AdministratorHelp/Administration/Licensing/AdministrationLicensing/index.html",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-FW-XSTREAM-PLUS": {
+      "brand": "Sophos",
+      "model": "Firewall Xstream Plus",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License scope": "Exact model / term; confirm entitlement",
+        "Deployment": "Compatible Sophos device or virtual instance",
+        "Management": "Sophos cloud management"
+      },
+      "documents": [
+        {
+          "url": "https://docs.sophos.com/nsg/sophos-Firewall/23.0/help/en-us/webhelp/onlinehelp/AdministratorHelp/Administration/Licensing/AdministrationLicensing/index.html",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-FW-ADDONS": {
+      "brand": "Sophos",
+      "model": "Firewall protection add-ons",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License scope": "Exact model / term; confirm entitlement",
+        "Deployment": "Compatible Sophos device or virtual instance",
+        "Management": "Sophos cloud management"
+      },
+      "documents": [
+        {
+          "url": "https://docs.sophos.com/nsg/sophos-Firewall/23.0/help/en-us/webhelp/onlinehelp/AdministratorHelp/Administration/Licensing/AdministrationLicensing/index.html",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-FW-VIRTUAL": {
+      "brand": "Sophos",
+      "model": "Firewall software/virtual base license",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License scope": "Exact model / term; confirm entitlement",
+        "Deployment": "Compatible Sophos device or virtual instance",
+        "Management": "Sophos cloud management"
+      },
+      "documents": [
+        {
+          "url": "https://docs.sophos.com/nsg/sophos-Firewall/23.0/help/en-us/webhelp/onlinehelp/AdministratorHelp/Administration/Licensing/AdministrationLicensing/index.html",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-FW-SUPPORT": {
+      "brand": "Sophos",
+      "model": "Firewall Enhanced Support",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License scope": "Exact model / term; confirm entitlement",
+        "Deployment": "Compatible Sophos device or virtual instance",
+        "Management": "Sophos cloud management"
+      },
+      "documents": [
+        {
+          "url": "https://docs.sophos.com/nsg/sophos-Firewall/23.0/help/en-us/webhelp/onlinehelp/AdministratorHelp/Administration/Licensing/AdministrationLicensing/index.html",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-AP-SUPPORT": {
+      "brand": "Sophos",
+      "model": "AP6 Support and Services",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License scope": "Exact model / term; confirm entitlement",
+        "Deployment": "Compatible Sophos device or virtual instance",
+        "Management": "Sophos cloud management"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-us/products/secure-wifi/tech-specs",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-SW-SUPPORT": {
+      "brand": "Sophos",
+      "model": "Switch Support and Services",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License scope": "Exact model / term; confirm entitlement",
+        "Deployment": "Compatible Sophos device or virtual instance",
+        "Management": "Sophos cloud management"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-gb/products/sophos-switch/100-series-network-switch-compare",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
+    },
+    "SRTS-SF-SOP-CFR": {
+      "brand": "Sophos",
+      "model": "Central Firewall Reporting Advanced",
+      "section": "Software & Subscriptions",
+      "specifications": {
+        "License scope": "Exact model / term; confirm entitlement",
+        "Deployment": "Compatible Sophos device or virtual instance",
+        "Management": "Sophos cloud management"
+      },
+      "documents": [
+        {
+          "url": "https://www.sophos.com/en-us/blog/new-enhancements-to-central-firewall-reporting",
+          "title": "Sophos official product information",
+          "kind": "specifications"
+        }
+      ]
     }
   }
 }
