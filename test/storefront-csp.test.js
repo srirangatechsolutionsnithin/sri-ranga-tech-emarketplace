@@ -1,6 +1,6 @@
 // F-10: the storefront must not need inline script or style. The page references assets/store/* and its CSP has no 'unsafe-inline'.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { STORE_CSP, STORE_ASSETS, SPECIFICATION_ASSETS, OCR_ASSETS, OCR_WORKER, OCR_WORKER_CSP, mountStoreAssets } from '../src/storefront.js';
+import { STORE_CSP, STORE_ASSETS, SPECIFICATION_ASSETS, REPORT_IMAGES, OCR_ASSETS, OCR_WORKER, OCR_WORKER_CSP, mountStoreAssets } from '../src/storefront.js';
 const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const html = read('sri-ranga-emarket.html');
 
@@ -29,7 +29,7 @@ test('STORE_CSP has no unsafe-inline/unsafe-eval and keeps the other restriction
 test('the asset route serves only allow-listed names with the right type and nosniff', () => {
   const routes = []; mountStoreAssets({ get: (p, h) => routes.push({ p, h }) }); const h = routes[0].h;
   const call = name => { const res = { headers: {}, set(o) { Object.assign(this.headers, o); return this; }, send(b) { this.body = b; } }; let nexted = false; h({ params: { name } }, res, () => { nexted = true; }); return { res, nexted }; };
-  for (const [n, type] of Object.entries({ ...STORE_ASSETS, ...SPECIFICATION_ASSETS })) { const { res, nexted } = call(n); assert.equal(nexted, false, n); assert.equal(res.headers['Content-Type'], type); assert.equal(res.headers['X-Content-Type-Options'], 'nosniff'); assert.ok(res.body.length > 50); }
+  for (const [n, type] of Object.entries({ ...STORE_ASSETS, ...SPECIFICATION_ASSETS, ...REPORT_IMAGES })) { const { res, nexted } = call(n); assert.equal(nexted, false, n); assert.equal(res.headers['Content-Type'], type); assert.equal(res.headers['X-Content-Type-Options'], 'nosniff'); assert.ok(res.body.length > 50); }
   for (const bad of ['../../src/config.js', 'store.js/../../app.js', '..%2Fapp.js', 'constructor', '__proto__', 'toString', 'nope.js']) assert.equal(call(bad).nexted, true, bad);
 });
 test('nginx configs: storefront CSP has no unsafe-inline and the asset location exists', () => {

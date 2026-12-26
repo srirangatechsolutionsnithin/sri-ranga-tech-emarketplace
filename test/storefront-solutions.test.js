@@ -68,6 +68,16 @@ test('document encoder creates A4 PDF object graph and an editable Word OpenXML 
  assert.ok(word.includes(Buffer.from('word/media/image3.png')));
 });
 
+test('exports follow the Sri Ranga controlled-document layout: cover, document control, contents, numbered sections, sign-off, page x of y',()=>{
+ const c=vm.createContext({TextEncoder,atob});for(const f of ['solution-engine.js','solution-network.js','solution-advanced-network.js','solution-export.js'])vm.runInContext(read('assets/store/'+f),c);
+ const E=c.SriRangaPlanExport,P=c.SriRangaPlanner.calculate('small',c.SriRangaPlanner.defaults('small')),D=c.SriRangaPlanner.diagrams(P),rep=E.report(P,D,'');
+ const tiny='data:image/png;base64,iVBORw0KGgo=',zipText=b=>Buffer.from(b).toString('utf8');
+ const doc=zipText(E.docx(rep,[{key:'visual',url:tiny}],tiny));
+ for(const token of ['Your Network, Always ON. Always Secure.','PRELIMINARY PLAN','Document Control','Contents','1.  REQUIREMENTS','REVIEW AND SIGN-OFF','[REVIEWER – TO BE CONFIRMED]','SRS-PLAN-','w:tblHeader','Page ','NUMPAGES','Hemavathi Kumkumanahalli Narasimhaih'])assert.ok(doc.includes(token),token);
+ assert.ok(doc.includes('<w:sectPr><w:pgSz'),'cover section without header/footer');assert.ok(doc.includes('<w:sectPr><w:headerReference'),'body section with header/footer');assert.ok(!doc.includes('NaN'));
+ assert.equal(doc.includes('Preliminary solution plan'),true);
+});
+
 test('customer requirement list exposes a validated pending planner draft only; loading does not submit',async()=>{
  const requests=[],view={innerHTML:''},dlg={addEventListener(){}};
  const draft={version:1,created:Date.now(),title:'Small office',description:'Preliminary draft review needed',site_count:1,user_count:15};
