@@ -1,6 +1,7 @@
 // Fails fast with a clear message if a file the app needs is missing from the checkout.  Run: npm run check
 import fs from 'node:fs';
 import path from 'node:path';
+import { syncProductSpecifications } from './sync-product-specifications.js';
 import { fileURLToPath } from 'node:url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const required = [
@@ -35,7 +36,7 @@ const required = [
   "assets/fonts/Carlito-Italic.ttf",
   "assets/fonts/Carlito-Regular.ttf",
   "assets/logo.png",
-  "db/catalogue.json", "db/product-specifications.json", "src/productSpecifications.js", "assets/store/product-details.js", "test/product-specifications.test.js",
+  "db/catalogue.json", "db/product-specifications.json", "scripts/sync-product-specifications.js", "scripts/catalogue-reconcile-missing.js", "assets/store/product-specifications-0.json", "assets/store/product-specifications-1.json", "assets/store/product-specifications-2.json", "assets/store/product-specifications-3.json", "src/productSpecifications.js", "assets/store/product-details.js", "test/product-specifications.test.js", "test/catalogue-reconcile-missing.test.js",
   "deploy/backup.sh",
   "deploy/docker-compose.prod.yml",
   "deploy/env.production.example",
@@ -135,6 +136,7 @@ const runtimeImage = !has('Dockerfile') && !has('test/helpers.js');
 const list = runtimeImage ? required.filter(f => RUNTIME_ROOTS.has(f.split('/')[0]) && !/^scripts\/(check-files|sync-ui-base)\.js$/.test(f)) : required;
 const missing = missingOf(list);
 if (missing.length) { console.error('Missing or empty files:\n  ' + missing.join('\n  ') + '\nRestore them from the latest delivery zip, then run again.'); process.exit(1); }
+syncProductSpecifications({ check: true });
 console.log('All ' + list.length + ' required files are present' + (runtimeImage ? ' (runtime image: tests, docs and deploy files are not part of it).' : '.'));
 if (runtimeImage && process.env.npm_lifecycle_event === 'pretest') {
   console.error('\nThe tests cannot run inside the production container: it has no test files, and they reset the database they connect to.\nRun them from the source checkout against a throwaway database, see "Running the tests" in README.md.');

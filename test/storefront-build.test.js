@@ -1,6 +1,6 @@
 // The page is stamped with a build id (meta + ?v= on asset links) so a stale cached stylesheet cannot survive a deploy and the live build is visible.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import { buildId, stampBuild, storefrontHtml, STORE_ASSETS } from '../src/storefront.js';
+import { buildId, stampBuild, storefrontHtml, STORE_ASSETS, SPECIFICATION_ASSETS } from '../src/storefront.js';
 const raw = fs.readFileSync(new URL('../sri-ranga-emarket.html', import.meta.url), 'utf8');
 
 test('the source page has an empty build meta and unversioned asset links', () => {
@@ -20,7 +20,7 @@ test('the served page carries a 10-hex build id that matches buildId()', () => {
 });
 test('build id changes when a stylesheet changes and is stable otherwise', () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bid-'));
-  for (const n of Object.keys(STORE_ASSETS)) fs.writeFileSync(path.join(d, n), 'x ' + n);
+  for (const n of Object.keys({ ...STORE_ASSETS, ...SPECIFICATION_ASSETS })) fs.writeFileSync(path.join(d, n), 'x ' + n);
   const a = buildId(raw, d); assert.equal(buildId(raw, d), a);
   fs.writeFileSync(path.join(d, 'store.css'), 'html{font-size:100%}'); assert.notEqual(buildId(raw, d), a);
   assert.notEqual(buildId(raw + ' ', d), buildId(raw, d));

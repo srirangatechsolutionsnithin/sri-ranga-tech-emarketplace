@@ -8,6 +8,7 @@ import crypto from 'node:crypto';
 import { withSeo, robotsTxt, sitemapXml } from './seo.js';
 import { NAME as IMAGE_NAME, MIME as IMAGE_MIME } from '../scripts/product-images.js';
 import { cdnManifest, cdnOrigin } from './cdn.js';
+import { SPECIFICATION_SHARDS } from './productSpecifications.js';
 
 const FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'sri-ranga-emarket.html');
 export const STORE_PATHS = ['/', '/marketplace', '/marketplace/']; // /marketplace/ is where earlier deployments published it
@@ -16,6 +17,8 @@ export const STORE_CSP = "default-src 'self'; script-src 'self'; style-src 'self
 // The page's own script and stylesheet. Only these names are served (no path from the URL reaches the filesystem).
 const STORE_ASSET_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'store');
 export const STORE_ASSETS = { 'store.css': 'text/css; charset=utf-8', 'store-theme.js': 'text/javascript; charset=utf-8', 'product-details.js': 'text/javascript; charset=utf-8', 'store.js': 'text/javascript; charset=utf-8', 'store-nav.js': 'text/javascript; charset=utf-8', 'store-live.js': 'text/javascript; charset=utf-8', 'logo.png': 'image/png', 'solution-workspace.css': 'text/css; charset=utf-8', 'solution-engine.js': 'text/javascript; charset=utf-8', 'solution-network.js': 'text/javascript; charset=utf-8', 'solution-advanced-network.js': 'text/javascript; charset=utf-8', 'solution-advanced-network-ui.js': 'text/javascript; charset=utf-8', 'solution-export.js': 'text/javascript; charset=utf-8', 'solution-systems-ui.js': 'text/javascript; charset=utf-8', 'solution-ux.js': 'text/javascript; charset=utf-8', 'solution-workspace.js': 'text/javascript; charset=utf-8' };
+// Lazily requested, public OEM snapshots are not page script/style references.
+export const SPECIFICATION_ASSETS = Object.freeze(Object.fromEntries(Array.from({ length: SPECIFICATION_SHARDS }, (_, i) => ['product-specifications-' + i + '.json', 'application/json; charset=utf-8'])));
 // Reuse the repository's commercial-document fonts; requested only on PDF export.
 export const REPORT_FONTS = Object.freeze({'Carlito-Regular.ttf':'font/ttf','Carlito-Bold.ttf':'font/ttf','Caladea-Bold.ttf':'font/ttf'});
 // The OCR model is loaded only on explicit request. Keep the page CSP
@@ -38,7 +41,7 @@ export const OCR_ASSETS = Object.freeze({
 });
 export function mountStoreAssets(app, dir = STORE_ASSET_DIR) {
   app.get('/assets/store/:name', (req, res, next) => {
-    const type = Object.hasOwn(STORE_ASSETS, req.params.name) ? STORE_ASSETS[req.params.name] : Object.hasOwn(OCR_ASSETS, req.params.name) ? OCR_ASSETS[req.params.name] : Object.hasOwn(REPORT_FONTS, req.params.name) ? REPORT_FONTS[req.params.name] : null; if (!type) return next();
+    const type = Object.hasOwn(STORE_ASSETS, req.params.name) ? STORE_ASSETS[req.params.name] : Object.hasOwn(SPECIFICATION_ASSETS, req.params.name) ? SPECIFICATION_ASSETS[req.params.name] : Object.hasOwn(OCR_ASSETS, req.params.name) ? OCR_ASSETS[req.params.name] : Object.hasOwn(REPORT_FONTS, req.params.name) ? REPORT_FONTS[req.params.name] : null; if (!type) return next();
     let body; try { body = fs.readFileSync(path.join(Object.hasOwn(REPORT_FONTS, req.params.name) ? path.join(dir, '..', 'fonts') : dir, req.params.name)); } catch { return next(); }
     res.set({ 'Content-Type': type, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', ...(req.params.name === OCR_WORKER ? { 'Content-Security-Policy': OCR_WORKER_CSP } : {}) }); res.send(body);
   });
@@ -79,7 +82,7 @@ export function mountProductImages(app, dir = path.join(STORE_ASSET_DIR, 'produc
 // which build is live (view-source, or document.querySelector('meta[name=emarket-build]').content).
 export function buildId(rawHtml, dir = STORE_ASSET_DIR) {
   const h = crypto.createHash('sha256').update(rawHtml);
-  for (const n of Object.keys(STORE_ASSETS)) { try { h.update(fs.readFileSync(path.join(dir, n))); } catch { h.update('missing:' + n); } }
+  for (const n of [...Object.keys(STORE_ASSETS), ...Object.keys(SPECIFICATION_ASSETS)]) { try { h.update(fs.readFileSync(path.join(dir, n))); } catch { h.update('missing:' + n); } }
   for (const n of Object.keys(REPORT_FONTS)) { try { h.update(fs.readFileSync(path.join(dir, '..', 'fonts', n))); } catch { h.update('missing:' + n); } }
   return h.digest('hex').slice(0, 10);
 }

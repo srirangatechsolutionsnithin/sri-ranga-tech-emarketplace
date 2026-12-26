@@ -175,6 +175,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Secure Firewall 3100 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/security/firewalls/secure-firewall-3100-series-ds.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/security/firewalls/secure-firewall-3100-series-ds.html",
           "title": "Cisco Secure Firewall 3100 series data sheet",
           "kind": "datasheet"
@@ -199,6 +204,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Secure Firewall 3100 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/security/firewalls/secure-firewall-3100-series-ds.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/security/firewalls/secure-firewall-3100-series-ds.html",
           "title": "Cisco Secure Firewall 3100 series data sheet",
           "kind": "datasheet"
@@ -222,6 +232,11 @@
         "Optional interfaces": "10G SFP+"
       },
       "documents": [
+        {
+          "title": "Cisco Secure Firewall 3100 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/security/firewalls/secure-firewall-3100-series-ds.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/security/firewalls/secure-firewall-3100-series-ds.html",
           "title": "Cisco Secure Firewall 3100 series data sheet",
@@ -249,6 +264,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1200 series data sheet",
           "kind": "datasheet"
@@ -273,6 +293,11 @@
         "PoE output": "No"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 1200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1200 series data sheet",
@@ -299,6 +324,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1200 series data sheet",
           "kind": "datasheet"
@@ -323,6 +353,11 @@
         "Uplinks": "4 × 10G SFP+"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 1200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1200 series data sheet",
@@ -350,6 +385,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1200 series data sheet",
           "kind": "datasheet"
@@ -376,6 +416,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1200 series data sheet",
           "kind": "datasheet"
@@ -400,6 +445,11 @@
         "PoE output": "No"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 1200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1200 series data sheet",
@@ -426,6 +476,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1200 series data sheet",
           "kind": "datasheet"
@@ -450,6 +505,11 @@
         "Operating temperature": "−5–50 °C"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 1200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1200 series data sheet",
@@ -476,6 +536,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1200 series data sheet",
           "kind": "datasheet"
@@ -500,6 +565,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1200 series data sheet",
           "kind": "datasheet"
@@ -523,6 +593,11 @@
         "PoE output": "No"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 1200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1200 series data sheet",
@@ -550,6 +625,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1200 series data sheet",
           "kind": "datasheet"
@@ -575,6 +655,11 @@
         "Operating temperature": "−5–50 °C"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 1200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1200 series data sheet",
@@ -603,6 +688,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1200 series data sheet",
           "kind": "datasheet"
@@ -628,6 +718,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1200-series-switches/nb-06-cat1200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1200 series data sheet",
           "kind": "datasheet"
@@ -650,6 +745,11 @@
         "CPU / memory": "1.5 GHz dual-core ARM; 1 GB DDR4"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
@@ -675,6 +775,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
           "kind": "datasheet"
@@ -698,6 +803,11 @@
         "CPU / memory": "1.5 GHz dual-core ARM; 1 GB DDR4"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
@@ -723,6 +833,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
           "kind": "datasheet"
@@ -746,6 +861,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
           "kind": "datasheet"
@@ -768,6 +888,11 @@
         "CPU / memory": "1.5 GHz dual-core ARM; 1 GB DDR4"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
@@ -793,6 +918,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
           "kind": "datasheet"
@@ -816,6 +946,11 @@
         "CPU / memory": "1.5 GHz dual-core ARM; 1 GB DDR4"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
@@ -841,6 +976,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
           "kind": "datasheet"
@@ -864,6 +1004,11 @@
         "CPU / memory": "1.5 GHz dual-core ARM; 1 GB DDR4"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
@@ -889,6 +1034,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
           "kind": "datasheet"
@@ -911,6 +1061,11 @@
         "CPU / memory": "1.5 GHz dual-core ARM; 1 GB DDR4"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
@@ -935,6 +1090,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
           "kind": "datasheet"
@@ -957,6 +1117,11 @@
         "CPU / memory": "1.5 GHz dual-core ARM; 1 GB DDR4"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
@@ -981,6 +1146,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
           "kind": "datasheet"
@@ -1003,6 +1173,11 @@
         "CPU / memory": "1.5 GHz dual-core ARM; 1 GB DDR4"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
@@ -1028,6 +1203,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
           "kind": "datasheet"
@@ -1051,6 +1231,11 @@
         "CPU / memory": "1.5 GHz dual-core ARM; 1 GB DDR4"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
@@ -1076,6 +1261,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
           "kind": "datasheet"
@@ -1099,6 +1289,11 @@
         "CPU / memory": "1.5 GHz dual-core ARM; 1 GB DDR4"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
@@ -1124,6 +1319,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
           "kind": "datasheet"
@@ -1147,6 +1347,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
           "kind": "datasheet"
@@ -1169,6 +1374,11 @@
         "CPU / memory": "1.5 GHz dual-core ARM; 1 GB DDR4"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
@@ -1194,6 +1404,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
           "kind": "datasheet"
@@ -1217,6 +1432,11 @@
         "CPU / memory": "1.5 GHz dual-core ARM; 1 GB DDR4"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
@@ -1242,6 +1462,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
           "kind": "datasheet"
@@ -1264,6 +1489,11 @@
         "CPU / memory": "1.5 GHz dual-core ARM; 1 GB DDR4"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
@@ -1289,6 +1519,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
           "kind": "datasheet"
@@ -1312,6 +1547,11 @@
         "CPU / memory": "1.5 GHz dual-core ARM; 2 GB DDR4"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
@@ -1337,6 +1577,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
           "kind": "datasheet"
@@ -1361,6 +1606,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
           "kind": "datasheet"
@@ -1384,6 +1634,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
           "kind": "datasheet"
@@ -1406,6 +1661,11 @@
         "CPU / memory": "1.5 GHz dual-core ARM; 2 GB DDR4"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
@@ -1431,6 +1691,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
           "kind": "datasheet"
@@ -1453,6 +1718,11 @@
         "CPU / memory": "1.5 GHz dual-core ARM; 2 GB DDR4"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 1300 / 1300X series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-1300-series-switches/nb-06-cat1300-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 1300 / 1300X series data sheet",
@@ -1481,6 +1751,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
           "kind": "datasheet"
@@ -1507,6 +1782,11 @@
         "Form factor": "Rack mount"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
@@ -1535,6 +1815,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
           "kind": "datasheet"
@@ -1561,6 +1846,11 @@
         "Form factor": "Rack mount"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
@@ -1589,6 +1879,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
           "kind": "datasheet"
@@ -1615,6 +1910,11 @@
         "PoE output": "No"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
@@ -1643,6 +1943,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
           "kind": "datasheet"
@@ -1669,6 +1974,11 @@
         "Form factor": "Rack mount"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
@@ -1697,6 +2007,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
           "kind": "datasheet"
@@ -1723,6 +2038,11 @@
         "Form factor": "Rack mount"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
@@ -1751,6 +2071,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
           "kind": "datasheet"
@@ -1777,6 +2102,11 @@
         "Form factor": "Rack mount"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
@@ -1805,6 +2135,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
           "kind": "datasheet"
@@ -1831,6 +2166,11 @@
         "Form factor": "Rack mount"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
@@ -1859,6 +2199,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
           "kind": "datasheet"
@@ -1885,6 +2230,11 @@
         "PoE output": "No"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
@@ -1913,6 +2263,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
           "kind": "datasheet"
@@ -1939,6 +2294,11 @@
         "Form factor": "Rack mount"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
@@ -1967,6 +2327,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
           "kind": "datasheet"
@@ -1993,6 +2358,11 @@
         "Form factor": "Rack mount"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
@@ -2021,6 +2391,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
           "kind": "datasheet"
@@ -2047,6 +2422,11 @@
         "Form factor": "Rack mount"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
@@ -2075,6 +2455,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
           "kind": "datasheet"
@@ -2101,6 +2486,11 @@
         "Form factor": "Rack mount"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
@@ -2129,6 +2519,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
           "kind": "datasheet"
@@ -2155,6 +2550,11 @@
         "PoE output": "No"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
@@ -2183,6 +2583,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
           "kind": "datasheet"
@@ -2209,6 +2614,11 @@
         "PoE output": "No"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
@@ -2237,6 +2647,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
           "kind": "datasheet"
@@ -2263,6 +2678,11 @@
         "Form factor": "Rack mount"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
@@ -2291,6 +2711,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
           "kind": "datasheet"
@@ -2317,6 +2742,11 @@
         "Form factor": "Rack mount"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
@@ -2345,6 +2775,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
           "kind": "datasheet"
@@ -2371,6 +2806,11 @@
         "Form factor": "Rack mount"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
@@ -2399,6 +2839,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
           "kind": "datasheet"
@@ -2425,6 +2870,11 @@
         "Form factor": "Rack mount"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
@@ -2453,6 +2903,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
           "kind": "datasheet"
@@ -2479,6 +2934,11 @@
         "Form factor": "Rack mount"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
@@ -2507,6 +2967,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
           "kind": "datasheet"
@@ -2533,6 +2998,11 @@
         "Form factor": "Rack mount"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
@@ -2561,6 +3031,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
           "kind": "datasheet"
@@ -2587,6 +3062,11 @@
         "PoE output": "No"
       },
       "documents": [
+        {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
@@ -2615,6 +3095,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
           "kind": "datasheet"
@@ -2642,6 +3127,11 @@
       },
       "documents": [
         {
+          "title": "Cisco Catalyst 9200 series data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/switches/catalyst-9200-series-switches/nb-06-cat9200-ser-data-sheet-cte-en.html",
           "title": "Cisco Catalyst 9200 series data sheet",
           "kind": "datasheet"
@@ -2661,6 +3151,11 @@
       },
       "documents": [
         {
+          "title": "Cisco CW9162 data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/wireless/catalyst-9100ax-access-points/cat-9162-series-access-points-ds.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/wireless/catalyst-9100ax-access-points/cat-9162-series-access-points-ds.html",
           "title": "Cisco CW9162 data sheet",
           "kind": "datasheet"
@@ -2673,12 +3168,31 @@
       "section": "Wireless – Access Points",
       "specifications": {
         "Radio bands": "2.4 / 5 / 6 GHz (subject to local regulations)",
-        "MIMO": "2×2",
+        "MIMO": "2 × 2 per band with PoE+; 1 × 1 per band with 802.3af",
         "Mounting": "Outdoor; external antennas not included",
         "Management": "Catalyst controller or Meraki cloud; choose exact ordering variant",
-        "Wi-Fi standard": "Wi-Fi 6E"
+        "Wi-Fi standard": "Wi-Fi 6E",
+        "PHY data rates": "Up to 3.9 Gbps aggregate (6 GHz 160 MHz; 5 GHz 80 MHz; 2.4 GHz 20 MHz; regulatory and power dependent)",
+        "Channel widths": "2.4 GHz: 20 MHz; 5 GHz: up to 80 MHz; 6 GHz: up to 160 MHz",
+        "Ethernet interfaces": "1 × 100 Mbps/1 Gbps/2.5 Gbps RJ45; 1 × RJ45 console",
+        "Antenna connectors": "4 × N-type Wi-Fi; 1 × RP-SMA GNSS/GPS; external antennas sold separately",
+        "PoE input": "802.3at: 25.5 W max, 2.5 Gbps and 2 × 2 radios; 802.3af: 14 W max, 1 Gbps and 1 × 1 radios",
+        "Weather protection": "IP67",
+        "Operating temperature": "−40 to 65 °C without solar derating; −40 to 55 °C with solar derating",
+        "Operating humidity": "5–95% noncondensing",
+        "Dimensions": "245 × 245 × 63.5 mm, without brackets",
+        "Weight": "1.5 kg",
+        "System memory": "2 GB DRAM; 1 GB flash",
+        "Security": "WPA3",
+        "Supported software": "Cisco IOS XE 17.12.3 or later; Catalyst 9800 (physical or virtual); Meraki cloud for appropriate ordering variant",
+        "Manufacturer warranty": "Limited 1-year hardware warranty; confirm India warranty entitlement on quotation"
       },
       "documents": [
+        {
+          "title": "Cisco CW9163E data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/wireless/catalyst-9163e-access-point/nb-06-cat-9163e-series-access-ds-cte-en.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/wireless/catalyst-9163e-access-point/nb-06-cat-9163e-series-access-ds-cte-en.html",
           "title": "Cisco CW9163E data sheet",
@@ -2699,6 +3213,11 @@
       },
       "documents": [
         {
+          "title": "Cisco CW9164 data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/wireless/catalyst-9164-series-access-points/catalyst-9164-series-access-points-ds.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/wireless/catalyst-9164-series-access-points/catalyst-9164-series-access-points-ds.html",
           "title": "Cisco CW9164 data sheet",
           "kind": "datasheet"
@@ -2718,6 +3237,11 @@
       },
       "documents": [
         {
+          "title": "Cisco CW9166 data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/wireless/catalyst-9166-series-access-points/catalyst-9166-series-access-points-ds.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.cisco.com/c/en/us/products/collateral/wireless/catalyst-9166-series-access-points/catalyst-9166-series-access-points-ds.html",
           "title": "Cisco CW9166 data sheet",
           "kind": "datasheet"
@@ -2736,6 +3260,11 @@
         "Wi-Fi standard": "Wi-Fi 6E"
       },
       "documents": [
+        {
+          "title": "Cisco CW9166D1 data sheet (manufacturer PDF)",
+          "url": "https://www.cisco.com/c/en/us/products/collateral/wireless/catalyst-9166-series-access-points/catalyst-9166-series-access-points-ds.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.cisco.com/c/en/us/products/collateral/wireless/catalyst-9166-series-access-points/catalyst-9166-series-access-points-ds.html",
           "title": "Cisco CW9166D1 data sheet",
@@ -2763,6 +3292,11 @@
       },
       "documents": [
         {
+          "title": "D-Link DGS-1005A — manufacturer datasheet (revision/region as stated in PDF; confirm ordering revision)",
+          "url": "https://support.dlink.com/resource/products/DGS-1005A/REVF/DGS-1005A_F1_Datasheet_v1.10%28WW%29.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.dlink.com/in/en/products/dgs-1005a-5-port-gigabit-unmanaged-desktop-switch",
           "title": "Manufacturer specification — DGS-1005A",
           "kind": "specifications"
@@ -2784,6 +3318,11 @@
         "Operating humidity": "0% ~ 95% RH"
       },
       "documents": [
+        {
+          "title": "D-Link DGS-1008A — manufacturer datasheet (revision/region as stated in PDF; confirm ordering revision)",
+          "url": "https://www.dlink.com/in/en/-/media/consumer_products/dgs/dgs-1008a/datasheet/dgs1008af1datasheetin.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.dlink.com/en/products/dgs-1008a-8-port-gigabit-easy-desktop-switch",
           "title": "Manufacturer specification — DGS-1008A",
@@ -2829,6 +3368,11 @@
       },
       "documents": [
         {
+          "title": "D-Link DGS-1100-05PDV2 — manufacturer datasheet (revision/region as stated in PDF; confirm ordering revision)",
+          "url": "https://support.dlink.com/resource/products/dgs-1100-05pdv2/reva/DGS-1100-V2-SERIES_REVA_DATASHEET_v1.00_US.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.dlink.com/us/en/products/dgs-1100-05pdv2-5-port-gigabit-poe-smart-managed-switch-and-poe-extender",
           "title": "Manufacturer specification — DGS-1100-05PDV2",
           "kind": "specifications"
@@ -2854,6 +3398,11 @@
         "Cooling": "Fanless"
       },
       "documents": [
+        {
+          "title": "D-Link DGS-1100-05V2 — manufacturer datasheet (revision/region as stated in PDF; confirm ordering revision)",
+          "url": "https://www.dlink.com/en/-/media/business_products/dgs/dgs-1100/datasheet/dgs1100v2seriesdatasheetv100dus.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.dlink.com/us/en/products/dgs-1100-05v2-5-port-gigabit-smart-managed-switch",
           "title": "Manufacturer specification — DGS-1100-05V2",
@@ -2896,6 +3445,11 @@
         "Operating humidity": "0% to 90% RH, non-condensing"
       },
       "documents": [
+        {
+          "title": "D-Link DGS-1100-08V2 — manufacturer datasheet (revision/region as stated in PDF; confirm ordering revision)",
+          "url": "https://www.dlink.com/en/-/media/business_products/dgs/dgs-1100/datasheet/dgs1100v2seriesdatasheetv100dus.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.dlink.com/en/products/dgs-1100-08v2-8-port-gigabit-smart-managed-switch",
           "title": "Manufacturer specification — DGS-1100-08V2",
@@ -2985,6 +3539,11 @@
       },
       "documents": [
         {
+          "title": "D-Link DGS-F2800-10P — manufacturer datasheet (revision/region as stated in PDF; confirm ordering revision)",
+          "url": "https://www.dlink.com/in/en/-/media/business_products/dgs/dgs-f2800-10p/datasheet/dgs_f2800_10p_in.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.dlink.com/in/en/products/dgs-f2800-10p-lite-l3-poe-managed-switch",
           "title": "Manufacturer specification — DGS-F2800-10P",
           "kind": "specifications"
@@ -3014,6 +3573,11 @@
         "Wi-Fi standard": "Wi-Fi 6"
       },
       "documents": [
+        {
+          "title": "D-Link DAP-X2810 — manufacturer datasheet (revision/region as stated in PDF; confirm ordering revision)",
+          "url": "https://www.dlink.com/tw/zh/-/media/product-pages/dap/x2810/dapx2810a1datasheetv103ww.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.dlink.com/en/products/dap-x2810-ax1800-wifi-6-dualband-poe-access-point",
           "title": "Manufacturer specification — DAP-X2810",
@@ -3063,6 +3627,11 @@
       },
       "documents": [
         {
+          "title": "D-Link DAP-X3060 — manufacturer datasheet (revision/region as stated in PDF; confirm ordering revision)",
+          "url": "https://www.dlink.com/en/-/media/business_products/dap/dap-x3060/datasheet/dapx3060a1datasheetv102ww.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.dlink.com/in/en/products/dap-x3060-ax3000-wi-fi-6-dual-band-poe-access-point",
           "title": "Manufacturer specification — DAP-X3060",
           "kind": "specifications"
@@ -3091,6 +3660,11 @@
       },
       "documents": [
         {
+          "title": "D-Link DAP-X3060OU — manufacturer datasheet (revision/region as stated in PDF; confirm ordering revision)",
+          "url": "https://www.dlink.com/en/-/media/business_products/dap/dap-x3060ou/datasheet/dapx3060oua1datasheetv103ww.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.dlink.com/in/en/products/dap-x3060ou-ax3000-wi-fi-6-outdoor-poe-access-point",
           "title": "Manufacturer specification — DAP-X3060OU",
           "kind": "specifications"
@@ -3115,6 +3689,11 @@
         "Storage bay options": "2 × 3.5-inch SAS/SATA or up to 6 × 2.5-inch storage; configuration dependent"
       },
       "documents": [
+        {
+          "title": "Dell PowerEdge R260 — manufacturer datasheet",
+          "url": "https://www.delltechnologies.com/asset/en-us/products/servers/technical-support/poweredge-r260-spec-sheet.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.dell.com/en-in/shop/ipovw/poweredge-r260",
           "title": "Manufacturer specification — PowerEdge R260",
@@ -3148,6 +3727,11 @@
         "Storage bay options": "3 × 3.5-inch SAS/SATA, or 3 × 3.5-inch + 2 × 2.5-inch; up to 63.36 TB depending on configuration"
       },
       "documents": [
+        {
+          "title": "Dell PowerEdge T160 — manufacturer datasheet",
+          "url": "https://www.delltechnologies.com/asset/en-us/products/servers/technical-support/poweredge-t160-spec-sheet.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.dell.com/en-in/shop/ipovw/poweredge-t160",
           "title": "Manufacturer specification — PowerEdge T160",
@@ -4926,6 +5510,11 @@
       },
       "documents": [
         {
+          "title": "Microsoft 365 Apps licensing guide (includes Apps for business)",
+          "url": "https://www.microsoft.com/licensing/docs/documents/download/Microsoft_365_Apps_licensing_guidance.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.microsoft.com/en-in/microsoft-365/business/microsoft-365-plans-and-pricing?market=in",
           "title": "Microsoft India business plan specifications and comparison",
           "kind": "specifications"
@@ -4946,6 +5535,11 @@
       },
       "documents": [
         {
+          "title": "Microsoft 365 Business plan comparison (includes with/no Teams editions)",
+          "url": "https://cdn-dynmedia-1.microsoft.com/is/content/microsoftcorp/microsoft/final/en-us/microsoft-brand/documents/Modern-Work-Plan-Comparison-SMB1.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.microsoft.com/en-in/microsoft-365/business/microsoft-365-plans-and-pricing?market=in",
           "title": "Microsoft India business plan specifications and comparison",
           "kind": "specifications"
@@ -4965,6 +5559,11 @@
         "Teams": "Not included"
       },
       "documents": [
+        {
+          "title": "Microsoft 365 Business plan comparison (includes with/no Teams editions)",
+          "url": "https://cdn-dynmedia-1.microsoft.com/is/content/microsoftcorp/microsoft/final/en-us/microsoft-brand/documents/Modern-Work-Plan-Comparison-SMB1.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.microsoft.com/en-in/microsoft-365/business/microsoft-365-plans-and-pricing?market=in",
           "title": "Microsoft India business plan specifications and comparison",
@@ -4988,6 +5587,11 @@
       },
       "documents": [
         {
+          "title": "Microsoft 365 base-plan comparison (Copilot add-on/bundle not covered; see current online plan details)",
+          "url": "https://cdn-dynmedia-1.microsoft.com/is/content/microsoftcorp/microsoft/final/en-us/microsoft-brand/documents/Modern-Work-Plan-Comparison-SMB1.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.microsoft.com/en-in/microsoft-365/business/microsoft-365-plans-and-pricing?market=in",
           "title": "Microsoft India business plan specifications and comparison",
           "kind": "specifications"
@@ -5010,6 +5614,11 @@
       },
       "documents": [
         {
+          "title": "Microsoft 365 base-plan comparison (Copilot add-on/bundle not covered; see current online plan details)",
+          "url": "https://cdn-dynmedia-1.microsoft.com/is/content/microsoftcorp/microsoft/final/en-us/microsoft-brand/documents/Modern-Work-Plan-Comparison-SMB1.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.microsoft.com/en-in/microsoft-365/business/microsoft-365-plans-and-pricing?market=in",
           "title": "Microsoft India business plan specifications and comparison",
           "kind": "specifications"
@@ -5031,6 +5640,11 @@
       },
       "documents": [
         {
+          "title": "Microsoft 365 base-plan comparison (Copilot add-on/bundle not covered; see current online plan details)",
+          "url": "https://cdn-dynmedia-1.microsoft.com/is/content/microsoftcorp/microsoft/final/en-us/microsoft-brand/documents/Modern-Work-Plan-Comparison-SMB1.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.microsoft.com/en-in/microsoft-365/business/microsoft-365-plans-and-pricing?market=in",
           "title": "Microsoft India business plan specifications and comparison",
           "kind": "specifications"
@@ -5051,6 +5665,11 @@
         "AI": "Microsoft 365 Copilot Business included in named offer; verify current entitlement"
       },
       "documents": [
+        {
+          "title": "Microsoft 365 base-plan comparison (Copilot add-on/bundle not covered; see current online plan details)",
+          "url": "https://cdn-dynmedia-1.microsoft.com/is/content/microsoftcorp/microsoft/final/en-us/microsoft-brand/documents/Modern-Work-Plan-Comparison-SMB1.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.microsoft.com/en-in/microsoft-365/business/microsoft-365-plans-and-pricing?market=in",
           "title": "Microsoft India business plan specifications and comparison",
@@ -5196,6 +5815,11 @@
       },
       "documents": [
         {
+          "title": "NETGEAR GS724TPv3 / GS724TPPv3 datasheet (confirm hardware revision)",
+          "url": "https://www.downloads.netgear.com/files/GDC/GS724TPPv3/GS724TPv3_GS724TPPv3_DS.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.netgear.com/in/business/wired/switches/smart-cloud/gs724tpv3/",
           "title": "Manufacturer specification — GS724TP",
           "kind": "specifications"
@@ -5215,6 +5839,11 @@
       },
       "documents": [
         {
+          "title": "NETGEAR GS724TPv3 / GS724TPPv3 datasheet (confirm hardware revision)",
+          "url": "https://www.downloads.netgear.com/files/GDC/GS724TPPv3/GS724TPv3_GS724TPPv3_DS.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://docs.enterprise.netgear.com/en/switches/smart-switches/gs724tppv3/user-manual/software-default-settings-and-hardware-specifications/hardware-technical-specifications",
           "title": "Manufacturer specification — GS724TPPv3",
           "kind": "specifications"
@@ -5233,6 +5862,11 @@
         "Wi-Fi standard": "Wi-Fi 6"
       },
       "documents": [
+        {
+          "title": "NETGEAR WAX210 — manufacturer datasheet",
+          "url": "https://www.downloads.netgear.com/files/GDC/WAX210/WAX210_DS.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.netgear.com/in/business/wifi/access-points/wax210/",
           "title": "Manufacturer specification — WAX210",
@@ -5262,6 +5896,11 @@
       },
       "documents": [
         {
+          "title": "NETGEAR WAX620 — manufacturer datasheet",
+          "url": "https://www.downloads.netgear.com/files/GDC/WAX620/WAX620_DS.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.netgear.com/in/business/wifi/access-points/wax620/",
           "title": "Manufacturer specification — WAX620",
           "kind": "specifications"
@@ -5283,6 +5922,11 @@
       },
       "documents": [
         {
+          "title": "SonicWall TZ Gen 8 series datasheet (includes TZ280)",
+          "url": "https://assets-cms.sonicwall.com/v3/assets/blt281ecbfc2563bf9b/bltfceea0a5f8cce06e/6a0db8a8e87c5601f98dfaf4/Gen_8_TZ_Series_Datasheet.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.sonicwall.com/resources/datasheet/datasheet-sonicwall-tz-series-gen-8",
           "title": "SonicWall TZ Gen 8 data sheet",
           "kind": "datasheet"
@@ -5303,6 +5947,11 @@
         "Transceiver slots": "2 × SFP (1G)"
       },
       "documents": [
+        {
+          "title": "SonicWall TZ Gen 8 series datasheet (includes TZ280P)",
+          "url": "https://assets-cms.sonicwall.com/v3/assets/blt281ecbfc2563bf9b/bltfceea0a5f8cce06e/6a0db8a8e87c5601f98dfaf4/Gen_8_TZ_Series_Datasheet.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.sonicwall.com/resources/datasheet/datasheet-sonicwall-tz-series-gen-8",
           "title": "SonicWall TZ Gen 8 data sheet",
@@ -5326,6 +5975,11 @@
       },
       "documents": [
         {
+          "title": "SonicWall TZ Gen 8 series datasheet (includes TZ280W)",
+          "url": "https://assets-cms.sonicwall.com/v3/assets/blt281ecbfc2563bf9b/bltfceea0a5f8cce06e/6a0db8a8e87c5601f98dfaf4/Gen_8_TZ_Series_Datasheet.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.sonicwall.com/resources/datasheet/datasheet-sonicwall-tz-series-gen-8",
           "title": "SonicWall TZ Gen 8 data sheet",
           "kind": "datasheet"
@@ -5346,6 +6000,11 @@
         "Transceiver slots": "2 × SFP+ (1/2.5/5G)"
       },
       "documents": [
+        {
+          "title": "SonicWall TZ Gen 8 series datasheet (includes TZ380)",
+          "url": "https://assets-cms.sonicwall.com/v3/assets/blt281ecbfc2563bf9b/bltfceea0a5f8cce06e/6a0db8a8e87c5601f98dfaf4/Gen_8_TZ_Series_Datasheet.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.sonicwall.com/resources/datasheet/datasheet-sonicwall-tz-series-gen-8",
           "title": "SonicWall TZ Gen 8 data sheet",
@@ -5369,6 +6028,11 @@
       },
       "documents": [
         {
+          "title": "SonicWall TZ Gen 8 series datasheet (includes TZ380W)",
+          "url": "https://assets-cms.sonicwall.com/v3/assets/blt281ecbfc2563bf9b/bltfceea0a5f8cce06e/6a0db8a8e87c5601f98dfaf4/Gen_8_TZ_Series_Datasheet.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.sonicwall.com/resources/datasheet/datasheet-sonicwall-tz-series-gen-8",
           "title": "SonicWall TZ Gen 8 data sheet",
           "kind": "datasheet"
@@ -5389,6 +6053,11 @@
         "Transceiver slots": "2 × SFP+ (1/2.5/5G)"
       },
       "documents": [
+        {
+          "title": "SonicWall TZ Gen 8 series datasheet (includes TZ480)",
+          "url": "https://assets-cms.sonicwall.com/v3/assets/blt281ecbfc2563bf9b/bltfceea0a5f8cce06e/6a0db8a8e87c5601f98dfaf4/Gen_8_TZ_Series_Datasheet.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.sonicwall.com/resources/datasheet/datasheet-sonicwall-tz-series-gen-8",
           "title": "SonicWall TZ Gen 8 data sheet",
@@ -5411,6 +6080,11 @@
       },
       "documents": [
         {
+          "title": "SonicWall TZ Gen 8 series datasheet (includes TZ580)",
+          "url": "https://assets-cms.sonicwall.com/v3/assets/blt281ecbfc2563bf9b/bltfceea0a5f8cce06e/6a0db8a8e87c5601f98dfaf4/Gen_8_TZ_Series_Datasheet.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.sonicwall.com/resources/datasheet/datasheet-sonicwall-tz-series-gen-8",
           "title": "SonicWall TZ Gen 8 data sheet",
           "kind": "datasheet"
@@ -5431,6 +6105,11 @@
         "Transceiver slots": "2 × SFP+ (1/2.5/5/10G)"
       },
       "documents": [
+        {
+          "title": "SonicWall TZ Gen 8 series datasheet (includes TZ680)",
+          "url": "https://assets-cms.sonicwall.com/v3/assets/blt281ecbfc2563bf9b/bltfceea0a5f8cce06e/6a0db8a8e87c5601f98dfaf4/Gen_8_TZ_Series_Datasheet.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.sonicwall.com/resources/datasheet/datasheet-sonicwall-tz-series-gen-8",
           "title": "SonicWall TZ Gen 8 data sheet",
@@ -5453,6 +6132,11 @@
         "License": "Active subscription required"
       },
       "documents": [
+        {
+          "title": "SonicWall TZ80 — manufacturer datasheet",
+          "url": "https://assets-cms.sonicwall.com/v3/assets/blt281ecbfc2563bf9b/blt99408cff9043bb8c/6b1819564bd60f09d7d10ef4/TZ80_Datasheet-SonicWall.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.sonicwall.com/resources/datasheet/tz-80",
           "title": "SonicWall TZ80 data sheet",
@@ -5632,6 +6316,11 @@
       },
       "documents": [
         {
+          "title": "Sophos Firewall technical specifications brochure (includes XGS 2100)",
+          "url": "https://assets.sophos.com/X24WTUEQ/at/7wf85vbnnqf939bbhtxgfk/sophos-firewall-br.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-1u-distributed-edge-firewalls?=id0013Z00001qd4Bf",
           "title": "Sophos XGS rackmount performance specifications",
           "kind": "specifications"
@@ -5659,6 +6348,11 @@
         "Management": "Sophos Central / local management"
       },
       "documents": [
+        {
+          "title": "Sophos Firewall technical specifications brochure (includes XGS 2300)",
+          "url": "https://assets.sophos.com/X24WTUEQ/at/7wf85vbnnqf939bbhtxgfk/sophos-firewall-br.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-1u-distributed-edge-firewalls?=id0013Z00001qd4Bf",
           "title": "Sophos XGS rackmount performance specifications",
@@ -5688,6 +6382,11 @@
       },
       "documents": [
         {
+          "title": "Sophos Firewall technical specifications brochure (includes XGS 2380)",
+          "url": "https://assets.sophos.com/X24WTUEQ/at/7wf85vbnnqf939bbhtxgfk/sophos-firewall-br.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-1u-distributed-edge-firewalls?=id0013Z00001qd4Bf",
           "title": "Sophos XGS rackmount performance specifications",
           "kind": "specifications"
@@ -5715,6 +6414,11 @@
         "Management": "Sophos Central / local management"
       },
       "documents": [
+        {
+          "title": "Sophos Firewall technical specifications brochure (includes XGS 3100)",
+          "url": "https://assets.sophos.com/X24WTUEQ/at/7wf85vbnnqf939bbhtxgfk/sophos-firewall-br.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-1u-distributed-edge-firewalls?=id0013Z00001qd4Bf",
           "title": "Sophos XGS rackmount performance specifications",
@@ -5744,6 +6448,11 @@
       },
       "documents": [
         {
+          "title": "Sophos Firewall technical specifications brochure (includes XGS 3300)",
+          "url": "https://assets.sophos.com/X24WTUEQ/at/7wf85vbnnqf939bbhtxgfk/sophos-firewall-br.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-1u-distributed-edge-firewalls?=id0013Z00001qd4Bf",
           "title": "Sophos XGS rackmount performance specifications",
           "kind": "specifications"
@@ -5771,6 +6480,11 @@
         "Management": "Sophos Central / local management"
       },
       "documents": [
+        {
+          "title": "Sophos Firewall technical specifications brochure (includes XGS 3380)",
+          "url": "https://assets.sophos.com/X24WTUEQ/at/7wf85vbnnqf939bbhtxgfk/sophos-firewall-br.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-1u-distributed-edge-firewalls?=id0013Z00001qd4Bf",
           "title": "Sophos XGS rackmount performance specifications",
@@ -5800,6 +6514,11 @@
       },
       "documents": [
         {
+          "title": "Sophos Firewall technical specifications brochure (includes XGS 4300)",
+          "url": "https://assets.sophos.com/X24WTUEQ/at/7wf85vbnnqf939bbhtxgfk/sophos-firewall-br.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-1u-distributed-edge-firewalls?=id0013Z00001qd4Bf",
           "title": "Sophos XGS rackmount performance specifications",
           "kind": "specifications"
@@ -5828,6 +6547,11 @@
       },
       "documents": [
         {
+          "title": "Sophos Firewall technical specifications brochure (includes XGS 4500)",
+          "url": "https://assets.sophos.com/X24WTUEQ/at/7wf85vbnnqf939bbhtxgfk/sophos-firewall-br.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-1u-distributed-edge-firewalls?=id0013Z00001qd4Bf",
           "title": "Sophos XGS rackmount performance specifications",
           "kind": "specifications"
@@ -5855,6 +6579,11 @@
         "Management": "Sophos Central / local management"
       },
       "documents": [
+        {
+          "title": "Sophos Firewall technical specifications brochure (includes XGS 4580)",
+          "url": "https://assets.sophos.com/X24WTUEQ/at/7wf85vbnnqf939bbhtxgfk/sophos-firewall-br.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-1u-distributed-edge-firewalls?=id0013Z00001qd4Bf",
           "title": "Sophos XGS rackmount performance specifications",
@@ -5904,6 +6633,11 @@
         "Management": "Sophos Central / local management"
       },
       "documents": [
+        {
+          "title": "Sophos Firewall technical specifications brochure (includes XGS 5580)",
+          "url": "https://assets.sophos.com/X24WTUEQ/at/7wf85vbnnqf939bbhtxgfk/sophos-firewall-br.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.sophos.com/en-us/products/next-gen-firewall/xgs-1u-distributed-edge-firewalls?=id0013Z00001qd4Bf",
           "title": "Sophos XGS rackmount performance specifications",
@@ -6133,8 +6867,8 @@
       "documents": [
         {
           "url": "https://www.teltonika-networks.com/products/routers/rut906",
-          "title": "Manufacturer specification — RUT906",
-          "kind": "specifications"
+          "title": "Teltonika RUT906 — official specifications and downloads",
+          "kind": "downloads"
         }
       ]
     },
@@ -6152,8 +6886,8 @@
       "documents": [
         {
           "url": "https://www.teltonika-networks.com/products/routers/rut956",
-          "title": "Manufacturer specification — RUT956",
-          "kind": "specifications"
+          "title": "Teltonika RUT956 — official specifications and downloads",
+          "kind": "downloads"
         }
       ]
     },
@@ -6170,9 +6904,9 @@
       },
       "documents": [
         {
-          "url": "https://www.teltonika-networks.com/products/routers/rutx11?gad=1",
-          "title": "Manufacturer specification — RUTX11",
-          "kind": "specifications"
+          "url": "https://www.teltonika-networks.com/products/routers/rutx11",
+          "title": "Teltonika RUTX11 — official specifications and downloads",
+          "kind": "downloads"
         }
       ]
     },
@@ -6189,9 +6923,9 @@
       },
       "documents": [
         {
-          "url": "https://www.teltonika-networks.com/products/routers/rutx50?trk=public_post_main-feed-card_feed-article-content",
-          "title": "Manufacturer specification — RUTX50",
-          "kind": "specifications"
+          "url": "https://www.teltonika-networks.com/products/routers/rutx50",
+          "title": "Teltonika RUTX50 — official specifications and downloads",
+          "kind": "downloads"
         }
       ]
     },
@@ -6205,6 +6939,11 @@
         "Management": "Omada hardware controller; on-premises and cloud access"
       },
       "documents": [
+        {
+          "title": "Omada OC200 — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2026/202612/20261218/OC200%20V3_Datasheet.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-pro-controller-software/oc200/",
           "title": "Manufacturer specification — OC200",
@@ -6222,6 +6961,11 @@
         "Management": "Omada hardware controller; on-premises and cloud access"
       },
       "documents": [
+        {
+          "title": "Omada OC300 — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/document-and-bulletins/2026/202612/20261218/OC300_V1_Datasheet.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.omadanetworks.com/us/business-networking/omada-controller-hardware/oc300/?app=tethe",
           "title": "Manufacturer specification — OC300",
@@ -6245,6 +6989,11 @@
         "Power supply": "Redundant power supplies"
       },
       "documents": [
+        {
+          "title": "Omada OC400 — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2024/202406/20240611/OC400_Datasheet.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-controller-hardware/oc400/v1.20/",
           "title": "Manufacturer specification — OC400",
@@ -6278,6 +7027,11 @@
       },
       "documents": [
         {
+          "title": "Omada ER605 — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2026/202611/20261106/ER605(UN)2.30_Datasheet.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/nordic/business-networking/omada-router-wired-router/er605/",
           "title": "Manufacturer specification — ER605",
           "kind": "specifications"
@@ -6306,6 +7060,11 @@
       },
       "documents": [
         {
+          "title": "Omada ER707-M2 — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2024/202412/20241204/ER707-M2%28UN%29%201.20%20_Datasheet.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/us/business-networking/omada-router-wired-router/er707-m2/?trk=article-ssr-frontend-pulse_little-text-block",
           "title": "Manufacturer specification — ER707-M2",
           "kind": "specifications"
@@ -6330,6 +7089,11 @@
       },
       "documents": [
         {
+          "title": "Omada ER7206 — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2025/202509/20250907/ER7206%28UN%292.30_Datasheet.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-router-wired-router/er7206/",
           "title": "Manufacturer specification — ER7206",
           "kind": "specifications"
@@ -6353,6 +7117,11 @@
         "Management": "Omada (check hardware / controller compatibility)"
       },
       "documents": [
+        {
+          "title": "Omada ER7212PC — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2025/202505/20250521/ER7212PC%28UN%292.0_Datasheet.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.omadanetworks.com/nordic/business-networking/omada-router-integrated-router/er7212pc/",
           "title": "Manufacturer specification — ER7212PC",
@@ -6381,6 +7150,11 @@
       },
       "documents": [
         {
+          "title": "Omada ER8411 — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2026/202610/20261009/ER8411%28UN%291.20_Datasheet.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-router-wired-router/er8411/v1.20/",
           "title": "Manufacturer specification — ER8411",
           "kind": "specifications"
@@ -6406,6 +7180,11 @@
         "Management": "Omada (check hardware / controller compatibility)"
       },
       "documents": [
+        {
+          "title": "Omada ES224G — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2026/202612/20261211/ES224G(UN)1.20_datasheet.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.omadanetworks.com/nordic/business-networking/omada-switch-agile/es224g/",
           "title": "Manufacturer specification — ES224G",
@@ -6437,6 +7216,11 @@
       },
       "documents": [
         {
+          "title": "Omada ES228GP — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2026/202612/20261211/ES228GP(UN)1.0_datasheet.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-pro-switch-l2-managed/es228gp/",
           "title": "Manufacturer specification — ES228GP",
           "kind": "specifications"
@@ -6463,6 +7247,11 @@
         "Power consumption": "6.4 W at 220 V / 50 Hz"
       },
       "documents": [
+        {
+          "title": "Omada SG2008 — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2025/202512/20251226/SG2008%28UN%294.30_datasheet.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-switch-access/sg2008/",
           "title": "Manufacturer specification — SG2008",
@@ -6492,6 +7281,11 @@
       },
       "documents": [
         {
+          "title": "Omada SG2210MP — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2024/202408/20240802/Datasheet_SG2210MP%28UN%295.6.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-switch-access/sg2210mp/",
           "title": "Manufacturer specification — SG2210MP",
           "kind": "specifications"
@@ -6520,6 +7314,11 @@
       },
       "documents": [
         {
+          "title": "Omada SG2210P — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2026/202606/20260602/SG2210P_V5.30_datasheet.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/us/business-networking/omada-switch-access/sg2210p/",
           "title": "Manufacturer specification — SG2210P",
           "kind": "specifications"
@@ -6545,6 +7344,11 @@
         "Management": "Omada (check hardware / controller compatibility)"
       },
       "documents": [
+        {
+          "title": "Omada SG2218 — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2026/202601/20260113/SG2218%28UN%291.30_datasheet.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-switch-access/sg2218/",
           "title": "Manufacturer specification — SG2218",
@@ -6579,6 +7383,11 @@
       },
       "documents": [
         {
+          "title": "Omada SG2428P — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2026/202602/20260211/SG2428P%28UN%295.40_datasheet.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-switch-access/sg2428p/v5.40/",
           "title": "Manufacturer specification — SG2428P",
           "kind": "specifications"
@@ -6606,6 +7415,11 @@
       },
       "documents": [
         {
+          "title": "Omada SG3210 — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2025/202512/20251209/SG3210%28UN%293.30_datasheet.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-switch-access/sg3210/v3.30/",
           "title": "Manufacturer specification — SG3210",
           "kind": "specifications"
@@ -6627,6 +7441,11 @@
         "Management": "Omada (check hardware / controller compatibility)"
       },
       "documents": [
+        {
+          "title": "Omada SG3210X-M2 — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2025/202512/20251224/SG3210X-M2%28UN%29%201.20_datasheet.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://support.omadanetworks.com/en/product/sg3210x-m2/",
           "title": "Manufacturer downloads — SG3210X-M2",
@@ -6661,6 +7480,11 @@
       },
       "documents": [
         {
+          "title": "Omada SG3210XHP-M2 — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2024/202402/20240205/TL-SG3210XHP-M2.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-switch-l3-l2-managed/tl-sg3210xhp-m2/v1/",
           "title": "Manufacturer specification — SG3210XHP-M2",
           "kind": "specifications"
@@ -6683,6 +7507,11 @@
         "Management": "Omada (check hardware / controller compatibility)"
       },
       "documents": [
+        {
+          "title": "Omada SG3218XP-M2 — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2026/202605/20260519/SG3218XP-M2%28UN%29%202.0_datasheet.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.omadanetworks.com/us/business-networking/omada-switch-access-pro/sg3218xp-m2/",
           "title": "Manufacturer specification — SG3218XP-M2",
@@ -6711,6 +7540,11 @@
       },
       "documents": [
         {
+          "title": "Omada SG3428 — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2026/202606/20260617/DATASHEET_SG3428.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-switch-access/sg3428/?app=t",
           "title": "Manufacturer specification — SG3428",
           "kind": "specifications"
@@ -6738,6 +7572,11 @@
         "Dimensions": "440 × 330 × 44 mm"
       },
       "documents": [
+        {
+          "title": "Omada SG3428MP — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2026/202612/20261207/SG3428MP(UN)6.30_datasheet.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-switch-access/sg3428mp/",
           "title": "Manufacturer specification — SG3428MP",
@@ -6771,6 +7610,11 @@
       },
       "documents": [
         {
+          "title": "Omada SG3428X — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2025/202512/20251204/SG3428X%28UN%29%201.40_datasheet.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/sg/business-networking/omada-switch-access-plus/sg3428x/",
           "title": "Manufacturer specification — SG3428X",
           "kind": "specifications"
@@ -6792,6 +7636,11 @@
         "Management": "Omada (check hardware / controller compatibility)"
       },
       "documents": [
+        {
+          "title": "Omada SG3428X-M2 — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2026/202601/20260122/SG3428X-M2%28UN%29%201.30_datasheet.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-switch-access-pro/sg3428x-m2/",
           "title": "Manufacturer specification — SG3428X-M2",
@@ -6821,6 +7670,11 @@
       },
       "documents": [
         {
+          "title": "Omada SG3428XMP — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2025/202506/20250617/Omada%2010-Gigabit%20L2%2B%20Managed%20Switch%20SG3428XMP%20datasheet.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-switch-access-plus/sg3428xmp/?app=kasa",
           "title": "Manufacturer specification — SG3428XMP",
           "kind": "specifications"
@@ -6842,6 +7696,11 @@
         "Management": "Omada (check hardware / controller compatibility)"
       },
       "documents": [
+        {
+          "title": "Omada SG3428XMPP — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2026/202601/20260122/SG3428XMPP%28UN%29%201.20_datasheet.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-switch-access-plus/sg3428xmpp/",
           "title": "Manufacturer specification — SG3428XMPP",
@@ -6871,6 +7730,11 @@
       },
       "documents": [
         {
+          "title": "Omada SG3428XPP-M2 — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2026/202604/20260407/SG3428XPP-M2%28UN%29%202.0_datasheet.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-switch-access-pro/sg3428xpp-m2/",
           "title": "Manufacturer specification — SG3428XPP-M2",
           "kind": "specifications"
@@ -6897,6 +7761,11 @@
         "Management": "Omada (check hardware / controller compatibility)"
       },
       "documents": [
+        {
+          "title": "Omada SG3452 — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2026/202608/20260828/SG3452(UN)1.30_datasheet.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.omadanetworks.com/us/business-networking/omada-switch-access/sg3452/v1.30/",
           "title": "Manufacturer specification — SG3452",
@@ -6931,6 +7800,11 @@
       },
       "documents": [
         {
+          "title": "Omada SG3452P — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2026/202608/20260828/SG3452P%28UN%29%203.40_datasheet.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-switch-access/sg3452p/v3.40/",
           "title": "Manufacturer specification — SG3452P",
           "kind": "specifications"
@@ -6953,6 +7827,11 @@
         "Management": "Omada (check hardware / controller compatibility)"
       },
       "documents": [
+        {
+          "title": "Omada SG3452XP — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2026/202601/20260122/SG3452XP%28UN%292.30_datasheet.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-switch-access-plus/sg3452xp/v2.30/",
           "title": "Manufacturer specification — SG3452XP",
@@ -6980,6 +7859,11 @@
         "Management": "Omada (check hardware / controller compatibility)"
       },
       "documents": [
+        {
+          "title": "Omada SG6428X — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2025/202511/20251121/SG6428X%28UN%291.20_datasheet.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-switch-access-plus/sg6428x/",
           "title": "Manufacturer specification — SG6428X",
@@ -7009,6 +7893,11 @@
       },
       "documents": [
         {
+          "title": "Omada SG6428XHP — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2025/202512/20251209/SG6428XHP%28UN%291.20_datasheet.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-switch-aggregation/sg6428xhp/v1/",
           "title": "Manufacturer specification — SG6428XHP",
           "kind": "specifications"
@@ -7035,6 +7924,11 @@
         "Management": "Omada (check hardware / controller compatibility)"
       },
       "documents": [
+        {
+          "title": "Omada SG6654X — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2026/202610/20261016/SG6654X%28UN%291.0_Datasheet.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-switch-campus/sg6654x/",
           "title": "Manufacturer specification — SG6654X",
@@ -7064,6 +7958,11 @@
       },
       "documents": [
         {
+          "title": "Omada SG6654XHP — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2026/202610/20261014/SG6654XHP%28UN%291.20_datasheet.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-switch-campus/sg6654xhp/v1/",
           "title": "Manufacturer specification — SG6654XHP",
           "kind": "specifications"
@@ -7080,6 +7979,11 @@
         "Management": "Omada (check hardware / controller compatibility)"
       },
       "documents": [
+        {
+          "title": "Omada family datasheet (includes SX3008F; confirm hardware revision)",
+          "url": "https://static.tp-link.com/upload/product-overview/2023/202305/20230511/SDN%2010-Gigabit%20L2%2B%20Managed%20Switch.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://support.omadanetworks.com/en/product/sx3008f",
           "title": "Manufacturer downloads — SX3008F",
@@ -7108,6 +8012,11 @@
       },
       "documents": [
         {
+          "title": "Omada SX3016F — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2025/202512/20251209/SX3016F%28UN%29%201.30__datasheet.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-switch-aggregation/sx3016f/",
           "title": "Manufacturer specification — SX3016F",
           "kind": "specifications"
@@ -7132,6 +8041,11 @@
       },
       "documents": [
         {
+          "title": "Omada SX6632YF — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2024/202403/20240321/Omada%20L3%20switch%20SX6632YF%20datasheet.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-switch-campus/sx6632yf/",
           "title": "Manufacturer specification — SX6632YF",
           "kind": "specifications"
@@ -7149,6 +8063,11 @@
         "Mounting": "Indoor / outdoor bridge"
       },
       "documents": [
+        {
+          "title": "Omada EAP215-Bridge KIT — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2024/202408/20240826/Datasheet_EAP215-Bridge%20KIT.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.omadanetworks.com/us/business-networking/omada-wifi-wireless-bridge/eap215-bridge-kit/v1/",
           "title": "Manufacturer specification — EAP215-Bridge KIT",
@@ -7174,6 +8093,11 @@
       },
       "documents": [
         {
+          "title": "Omada family datasheet (includes EAP225; confirm hardware revision)",
+          "url": "https://static.tp-link.com/upload/product-overview/2022/202204/20220406/EAP%20Datasheet.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-wifi-ceiling-mount/eap225/",
           "title": "Manufacturer specification — EAP225",
           "kind": "specifications"
@@ -7192,6 +8116,11 @@
       },
       "documents": [
         {
+          "title": "Omada family datasheet (includes EAP225-Outdoor; confirm hardware revision)",
+          "url": "https://static.tp-link.com/upload/product-overview/2022/202212/20221212/EAP%20Datasheet%20%28full%20version%29.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/us/business-networking/omada-wifi-outdoor/eap225-outdoor/?app=web",
           "title": "Manufacturer specification — EAP225-Outdoor",
           "kind": "specifications"
@@ -7209,6 +8138,11 @@
         "Wi-Fi standard": "Wi-Fi 5"
       },
       "documents": [
+        {
+          "title": "Omada EAP230-Wall — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2025/202510/20251003/Datasheet_EAP230-Wall%201.20.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://support.omadanetworks.com/en/product/eap230-wall/?app=omada",
           "title": "Manufacturer downloads — EAP230-Wall",
@@ -7233,6 +8167,11 @@
       },
       "documents": [
         {
+          "title": "Omada family datasheet (includes EAP235-Wall; confirm hardware revision)",
+          "url": "https://static.tp-link.com/upload/product-overview/2023/202301/20230129/EAP%20Datasheet%20%28full%20version%29.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-wifi-wall-plate/eap235-wall/",
           "title": "Manufacturer specification — EAP235-Wall",
           "kind": "specifications"
@@ -7250,6 +8189,11 @@
         "Wi-Fi standard": "Wi-Fi 5"
       },
       "documents": [
+        {
+          "title": "Omada family datasheet (includes EAP245; confirm hardware revision)",
+          "url": "https://static.tp-link.com/upload/product-overview/2022/202204/20220406/EAP%20Datasheet.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-pro-wifi-ceiling-mount/eap245/",
           "title": "Manufacturer specification — EAP245",
@@ -7275,6 +8219,11 @@
       },
       "documents": [
         {
+          "title": "Omada EAP610 — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2025/202506/20250616/Datasheet_EAP610%20v4.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-wifi-ceiling-mount/eap610/",
           "title": "Manufacturer specification — EAP610",
           "kind": "specifications"
@@ -7295,6 +8244,11 @@
       },
       "documents": [
         {
+          "title": "Omada EAP610-Outdoor — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2026/202604/20260429/Datasheet_EAP610-Outdoor%20v1.30.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/us/business-networking/omada-wifi-outdoor/eap610-outdoor/v1.20/",
           "title": "Manufacturer specification — EAP610-Outdoor",
           "kind": "specifications"
@@ -7312,6 +8266,11 @@
         "Wi-Fi standard": "Wi-Fi 6"
       },
       "documents": [
+        {
+          "title": "Omada EAP615-Wall — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2025/202509/20250926/Datasheet_EAP615-Wall%201.20.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://support.omadanetworks.com/en/product/eap615-wall/?app=omada",
           "title": "Manufacturer downloads — EAP615-Wall",
@@ -7336,6 +8295,11 @@
       },
       "documents": [
         {
+          "title": "Omada EAP620 HD — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2026/202602/20260226/Datasheet_EAP620%20HD%203.30.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://support.omadanetworks.com/in/product/eap620-hd/",
           "title": "Manufacturer downloads — EAP620 HD",
           "kind": "downloads"
@@ -7359,6 +8323,11 @@
       },
       "documents": [
         {
+          "title": "Omada EAP650 — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2026/202603/20260327/Datasheet_EAP650%201.30.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-wifi-ceiling-mount/eap650/",
           "title": "Manufacturer specification — EAP650",
           "kind": "specifications"
@@ -7379,6 +8348,11 @@
         "Wi-Fi standard": "Wi-Fi 6"
       },
       "documents": [
+        {
+          "title": "Omada EAP650-Outdoor — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2026/202603/20260327/Datasheet_EAP650-Outdoor%20V1.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.omadanetworks.com/us/business-networking/omada-wifi-outdoor/eap650-outdoor/v1/",
           "title": "Manufacturer specification — EAP650-Outdoor",
@@ -7406,6 +8380,11 @@
       },
       "documents": [
         {
+          "title": "Omada EAP650-Wall — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2025/202503/20250326/Datasheet_EAP650-Wall%202.20.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-pro-wifi-wall-plate/eap650-wall/",
           "title": "Manufacturer specification — EAP650-Wall",
           "kind": "specifications"
@@ -7424,6 +8403,11 @@
       },
       "documents": [
         {
+          "title": "Omada EAP655-Wall — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2026/202605/20260508/Datasheet_EAP655-Wall%201.0.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://support.omadanetworks.com/en/product/eap655-wall",
           "title": "Manufacturer downloads — EAP655-Wall",
           "kind": "downloads"
@@ -7441,6 +8425,11 @@
         "Wi-Fi standard": "Wi-Fi 6"
       },
       "documents": [
+        {
+          "title": "Omada EAP660 HD — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2023/202309/20230913/Datasheet_EAP660%20HD.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-wifi-ceiling-mount/eap660-hd/v1/",
           "title": "Manufacturer specification — EAP660 HD",
@@ -7466,6 +8455,11 @@
       },
       "documents": [
         {
+          "title": "Omada EAP670 — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2025/202509/20250922/Datasheet_EAP670%202.20.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-wifi-ceiling-mount/eap670/",
           "title": "Manufacturer specification — EAP670",
           "kind": "specifications"
@@ -7484,6 +8478,11 @@
         "Wi-Fi standard": "Wi-Fi 6"
       },
       "documents": [
+        {
+          "title": "Omada EAP683 UR — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2025/202509/20250922/Datasheet_EAP683%20UR%201.20.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.omadanetworks.com/in/business-networking/omada-wifi-ceiling-mount/eap683-ur/?app=deco",
           "title": "Manufacturer specification — EAP683 UR",
@@ -7514,6 +8513,11 @@
       },
       "documents": [
         {
+          "title": "Omada EAP725-Wall — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2026/202604/20260402/Datasheet_EAP725-Wall%201.20.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/nordic/business-networking/omada-wifi-wall-plate/eap725-wall/",
           "title": "Manufacturer specification — EAP725-Wall",
           "kind": "specifications"
@@ -7538,6 +8542,11 @@
       },
       "documents": [
         {
+          "title": "Omada EAP772-Outdoor — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2026/202604/20260429/Datasheet_EAP772-Outdoor%20v1.20.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://www.omadanetworks.com/us/business-networking/omada-wifi-outdoor/eap772-outdoor/",
           "title": "Manufacturer specification — EAP772-Outdoor",
           "kind": "specifications"
@@ -7560,6 +8569,11 @@
         "Management": "Omada (check hardware / controller compatibility)"
       },
       "documents": [
+        {
+          "title": "Omada EAP787 — manufacturer datasheet (confirm PDF hardware revision and region)",
+          "url": "https://static.tp-link.com/upload/product-overview/2026/202610/20261010/Datasheet_EAP787%201.0.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://www.omadanetworks.com/us/business-networking/omada-wifi-ceiling-mount/eap787/",
           "title": "Manufacturer specification — EAP787",
@@ -7586,8 +8600,8 @@
       "documents": [
         {
           "url": "https://techspecs.ui.com/unifi/cloud-gateways/ucg-ultra?s=us",
-          "title": "Manufacturer specification — UCG-Ultra",
-          "kind": "specifications"
+          "title": "Ubiquiti UCG-Ultra — official online datasheet",
+          "kind": "datasheet"
         }
       ]
     },
@@ -7604,6 +8618,11 @@
         "SD-WAN": "Supported; additional failover using UniFi LTE Backup"
       },
       "documents": [
+        {
+          "title": "Ubiquiti UDM — manufacturer datasheet",
+          "url": "https://dl.ui.com/ds/udm_ds.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://techspecs.ui.com/unifi/cloud-gateways/udm",
           "title": "Manufacturer specification — UDM",
@@ -7627,6 +8646,11 @@
         "Management": "UniFi Network"
       },
       "documents": [
+        {
+          "title": "Ubiquiti UDM-Pro — manufacturer datasheet",
+          "url": "https://dl.ui.com/ds/udm-pro.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://techspecs.ui.com/unifi/cloud-gateways/udm-pro",
           "title": "Manufacturer specification — UDM-Pro",
@@ -7653,8 +8677,8 @@
       "documents": [
         {
           "url": "https://techspecs.ui.com/unifi/cloud-gateways/udm-pro-max?subcategory=all-cloud-gateways",
-          "title": "Manufacturer specification — UDM-Pro-Max",
-          "kind": "specifications"
+          "title": "Ubiquiti UDM-Pro-Max — official online datasheet",
+          "kind": "datasheet"
         }
       ]
     },
@@ -7674,6 +8698,11 @@
         "Management": "UniFi Network"
       },
       "documents": [
+        {
+          "title": "Ubiquiti UDM-SE — manufacturer datasheet",
+          "url": "https://dl.ui.com/ds/udm_se_ds.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://techspecs.ui.com/unifi/wifi/udm-se",
           "title": "Manufacturer specification — UDM-SE",
@@ -7701,6 +8730,11 @@
       },
       "documents": [
         {
+          "title": "Ubiquiti family datasheet (includes USW-16-POE)",
+          "url": "https://dl.ui.com/ds/usw_poe_ds.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://techspecs.ui.com/unifi/switching/usw-16-poe?subcategory=all-switching",
           "title": "Manufacturer specification — USW-16-POE",
           "kind": "specifications"
@@ -7724,6 +8758,11 @@
         "Management": "UniFi Network"
       },
       "documents": [
+        {
+          "title": "Ubiquiti USW-24 — manufacturer datasheet",
+          "url": "https://dl.ui.com/ds/usw-24_ds.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://techspecs.ui.com/unifi/switching/usw-24",
           "title": "Manufacturer specification — USW-24",
@@ -7751,6 +8790,11 @@
       },
       "documents": [
         {
+          "title": "Ubiquiti family datasheet (includes USW-24-POE)",
+          "url": "https://dl.ui.com/ds/usw_poe_ds.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://techspecs.ui.com/unifi/switching/usw-24-poe?subcategory=switching-standard",
           "title": "Manufacturer specification — USW-24-POE",
           "kind": "specifications"
@@ -7774,6 +8818,11 @@
         "Management": "UniFi Network"
       },
       "documents": [
+        {
+          "title": "Ubiquiti USW-48 — manufacturer datasheet",
+          "url": "https://dl.ui.com/ds/usw-48_ds.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://techspecs.ui.com/unifi/switching/usw-48?s=me",
           "title": "Manufacturer specification — USW-48",
@@ -7801,6 +8850,11 @@
       },
       "documents": [
         {
+          "title": "Ubiquiti family datasheet (includes USW-48-POE)",
+          "url": "https://dl.ui.com/ds/usw_poe_ds.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://techspecs.ui.com/unifi/switching/usw-48-poe?subcategory=switching-standard",
           "title": "Manufacturer specification — USW-48-POE",
           "kind": "specifications"
@@ -7824,6 +8878,11 @@
         "Management": "UniFi Network"
       },
       "documents": [
+        {
+          "title": "Ubiquiti USW-Aggregation — manufacturer datasheet",
+          "url": "https://dl.ui.com/ds/usw-aggregation-ds.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://techspecs.ui.com/unifi/switching/usw-aggregation?s=uk",
           "title": "Manufacturer specification — USW-Aggregation",
@@ -7850,6 +8909,11 @@
         "Management": "UniFi Network"
       },
       "documents": [
+        {
+          "title": "Ubiquiti USW-Enterprise-8-PoE — manufacturer datasheet",
+          "url": "https://dl.ui.com/ds/usw-enterprise-8-poe_ds.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://techspecs.ui.com/unifi/switching/usw-enterprise-8-poe?model=USW-ENTERP-8-POE",
           "title": "Manufacturer specification — USW-Enterprise-8-PoE",
@@ -7880,6 +8944,11 @@
       },
       "documents": [
         {
+          "title": "Ubiquiti USW-Flex — manufacturer datasheet",
+          "url": "https://dl.ui.com/datasheets/unifi/USW-Flex_DS.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://techspecs.ui.com/unifi/switching/usw-flex?s=tw",
           "title": "Manufacturer specification — USW-Flex",
           "kind": "specifications"
@@ -7907,6 +8976,11 @@
         "Management": "UniFi Network"
       },
       "documents": [
+        {
+          "title": "Ubiquiti USW-Flex-Mini — manufacturer datasheet",
+          "url": "https://dl.ui.com/ds/usw-flex-mini_ds.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://techspecs.ui.com/unifi/switching/usw-flex-mini?s=mx",
           "title": "Manufacturer specification — USW-Flex-Mini",
@@ -7936,6 +9010,11 @@
         "Management": "UniFi Network"
       },
       "documents": [
+        {
+          "title": "Ubiquiti USW-Flex-XG — manufacturer datasheet",
+          "url": "https://dl.ui.com/ds/usw-flex-xg_ds.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://techspecs.ui.com/unifi/switching/usw-flex-xg?subcategory=all-switching",
           "title": "Manufacturer specification — USW-Flex-XG",
@@ -7968,6 +9047,11 @@
       },
       "documents": [
         {
+          "title": "Ubiquiti USW-Lite-16-PoE — manufacturer datasheet",
+          "url": "https://dl.ui.com/ds/usw-lite-16-poe.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://techspecs.ui.com/unifi/switching/usw-lite-16-poe?subcategory=all-switching",
           "title": "Manufacturer specification — USW-Lite-16-PoE",
           "kind": "specifications"
@@ -7999,6 +9083,11 @@
       },
       "documents": [
         {
+          "title": "Ubiquiti USW-Lite-8-PoE — manufacturer datasheet",
+          "url": "https://dl.ui.com/ds/usw-lite-8-poe.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://techspecs.ui.com/unifi/switching/usw-lite-8-poe?subcategory=all-switching",
           "title": "Manufacturer specification — USW-Lite-8-PoE",
           "kind": "specifications"
@@ -8024,6 +9113,11 @@
         "Management": "UniFi Network"
       },
       "documents": [
+        {
+          "title": "Ubiquiti USW-Pro-24-POE — manufacturer datasheet",
+          "url": "https://dl.ui.com/ds/usw-pro-24-poe_ds.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://techspecs.ui.com/unifi/switching/usw-pro-24-poe?s=me",
           "title": "Manufacturer specification — USW-Pro-24-POE",
@@ -8051,6 +9145,11 @@
       },
       "documents": [
         {
+          "title": "Ubiquiti family datasheet (includes USW-Pro-48-POE)",
+          "url": "https://dl.ui.com/ds/usw_pro_poe_ds.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://techspecs.ui.com/unifi/switching/usw-pro-48-poe",
           "title": "Manufacturer specification — USW-Pro-48-POE",
           "kind": "specifications"
@@ -8074,6 +9173,11 @@
         "Management": "UniFi Network"
       },
       "documents": [
+        {
+          "title": "Ubiquiti USW-Pro-Aggregation — manufacturer datasheet",
+          "url": "https://dl.ui.com/ds/usw-pro-aggregation_ds.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://techspecs.ui.com/unifi/switching/usw-pro-aggregation",
           "title": "Manufacturer specification — USW-Pro-Aggregation",
@@ -8101,8 +9205,8 @@
       "documents": [
         {
           "url": "https://techspecs.ui.com/unifi/switching/usw-ultra",
-          "title": "Manufacturer specification — USW-Ultra",
-          "kind": "specifications"
+          "title": "Ubiquiti USW-Ultra — official online datasheet",
+          "kind": "datasheet"
         }
       ]
     },
@@ -8126,8 +9230,8 @@
       "documents": [
         {
           "url": "https://techspecs.ui.com/unifi/switching/usw-ultra-210w",
-          "title": "Manufacturer specification — USW-Ultra-210W",
-          "kind": "specifications"
+          "title": "Ubiquiti USW-Ultra-210W — official online datasheet",
+          "kind": "datasheet"
         }
       ]
     },
@@ -8151,8 +9255,8 @@
       "documents": [
         {
           "url": "https://techspecs.ui.com/unifi/switching/usw-ultra-60w",
-          "title": "Manufacturer specification — USW-Ultra-60W",
-          "kind": "specifications"
+          "title": "Ubiquiti USW-Ultra-60W — official online datasheet",
+          "kind": "datasheet"
         }
       ]
     },
@@ -8176,6 +9280,11 @@
         "Management": "UniFi Network"
       },
       "documents": [
+        {
+          "title": "Ubiquiti U6-Enterprise — manufacturer datasheet",
+          "url": "https://dl.ui.com/ds/u6-enterprise_ds.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://techspecs.ui.com/unifi/wifi/u6-enterprise",
           "title": "Manufacturer specification — U6-Enterprise",
@@ -8203,6 +9312,11 @@
         "Management": "UniFi Network"
       },
       "documents": [
+        {
+          "title": "Ubiquiti U6-IW — manufacturer datasheet",
+          "url": "https://dl.ui.com/ds/u6-iw_ds.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://techspecs.ui.com/unifi/wifi/u6-iw?subcategory=all-wifi",
           "title": "Manufacturer specification — U6-IW",
@@ -8232,6 +9346,11 @@
       },
       "documents": [
         {
+          "title": "Ubiquiti U6-LR — manufacturer datasheet",
+          "url": "https://dl.ui.com/ds/u6-lr_ds.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://techspecs.ui.com/unifi/wifi/u6-lr?subcategory=all-wifi",
           "title": "Manufacturer specification — U6-LR",
           "kind": "specifications"
@@ -8259,6 +9378,11 @@
         "Management": "UniFi Network"
       },
       "documents": [
+        {
+          "title": "Ubiquiti U6-Mesh — manufacturer datasheet",
+          "url": "https://dl.ui.com/ds/u6-mesh_ds.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://techspecs.ui.com/unifi/wifi/u6-mesh?s=me",
           "title": "Manufacturer specification — U6-Mesh",
@@ -8288,6 +9412,11 @@
       },
       "documents": [
         {
+          "title": "Ubiquiti U6-Pro — manufacturer datasheet",
+          "url": "https://dl.ui.com/ds/u6-pro_ds.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://techspecs.ui.com/unifi/wifi/u6-pro?subcategory=wifi-flagship",
           "title": "Manufacturer specification — U6-Pro",
           "kind": "specifications"
@@ -8314,6 +9443,11 @@
         "Management": "UniFi Network"
       },
       "documents": [
+        {
+          "title": "Ubiquiti U6+ — manufacturer datasheet",
+          "url": "https://dl.ui.com/ds/u6%2B_ds.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://techspecs.ui.com/unifi/wifi/u6-plus?subcategory=wifi-flagship",
           "title": "Manufacturer specification — U6+",
@@ -8346,6 +9480,11 @@
       },
       "documents": [
         {
+          "title": "Ubiquiti UAP-AC-HD — manufacturer datasheet",
+          "url": "https://dl.ui.com/datasheets/unifi/UniFi_UAP-AC-HD_DS.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://techspecs.ui.com/unifi/cloud-gateways/uap-ac-hd",
           "title": "Manufacturer specification — UAP-AC-HD",
           "kind": "specifications"
@@ -8371,6 +9510,11 @@
         "Management": "UniFi Network"
       },
       "documents": [
+        {
+          "title": "Ubiquiti family datasheet (includes UAP-AC-IW)",
+          "url": "https://dl.ui.com/datasheets/unifi/UniFi_AC_APs_DS.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://techspecs.ui.com/unifi/wifi/uap-ac-iw",
           "title": "Manufacturer specification — UAP-AC-IW",
@@ -8400,6 +9544,11 @@
       },
       "documents": [
         {
+          "title": "Ubiquiti family datasheet (includes UAP-AC-M)",
+          "url": "https://dl.ui.com/datasheets/unifi/UniFi_AC_Mesh_DS.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://techspecs.ui.com/unifi/wifi/uap-ac-mesh",
           "title": "Manufacturer specification — UAP-AC-M",
           "kind": "specifications"
@@ -8426,6 +9575,11 @@
         "Management": "UniFi Network"
       },
       "documents": [
+        {
+          "title": "Ubiquiti family datasheet (includes UAP-AC-PRO)",
+          "url": "https://dl.ui.com/datasheets/unifi/UniFi_AC_APs_DS.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://techspecs.ui.com/unifi/wifi/uap-ac-pro",
           "title": "Manufacturer specification — UAP-AC-PRO",
@@ -8458,6 +9612,11 @@
       },
       "documents": [
         {
+          "title": "Ubiquiti UAP-FlexHD — manufacturer datasheet",
+          "url": "https://dl.ui.com/datasheets/unifi/UniFi_FlexHD_AP_DS.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://techspecs.ui.com/unifi/wifi/uap-flexhd",
           "title": "Manufacturer specification — UAP-FlexHD",
           "kind": "specifications"
@@ -8485,6 +9644,11 @@
       },
       "documents": [
         {
+          "title": "Ubiquiti UAP-IW-HD — manufacturer datasheet",
+          "url": "https://dl.ui.com/ds/uap-iw-hd_ds.pdf",
+          "kind": "pdf"
+        },
+        {
           "url": "https://techspecs.ui.com/unifi/wifi/uap-iw-hd?subcategory=all-wifi",
           "title": "Manufacturer specification — UAP-IW-HD",
           "kind": "specifications"
@@ -8511,6 +9675,11 @@
         "Management": "UniFi Network"
       },
       "documents": [
+        {
+          "title": "Ubiquiti UAP-nanoHD — manufacturer datasheet",
+          "url": "https://dl.ui.com/datasheets/unifi/UniFi_nanoHD_AP_DS.pdf",
+          "kind": "pdf"
+        },
         {
           "url": "https://techspecs.ui.com/unifi/wifi/uap-nanohd?form=MG0AV3",
           "title": "Manufacturer specification — UAP-nanoHD",

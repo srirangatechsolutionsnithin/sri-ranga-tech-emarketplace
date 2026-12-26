@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { JSDOM } from 'jsdom';
-import { productSpecifications, isManufacturerDocument } from '../src/productSpecifications.js';
+import { productSpecifications, isManufacturerDocument, specificationShard, SPECIFICATION_SHARDS } from '../src/productSpecifications.js';
 import { renderProduct } from '../src/productPages.js';
 import { storefrontSource } from './support/storefront.js';
 
@@ -65,14 +65,14 @@ test('product page renders the same facts and source links, including existing s
   dom.window.close();
 });
 
-async function shop(handler) {
+async function shop(handler, snapshotHandler = async () => ({ ok: false })) {
   const dom = new JSDOM(storefrontSource(), {
     url: 'https://shop.test/', pretendToBeVisual: true, runScripts: 'dangerously',
     beforeParse(w) {
       w.scrollTo = () => {};
       w.HTMLDialogElement.prototype.showModal = function () { if (this.open) throw Error('already open'); this.setAttribute('open', ''); };
       w.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
-      w.fetch = async url => String(url).startsWith('/api/v1/catalogue/') ? handler(decodeURIComponent(String(url).split('/').pop())) : { ok: false };
+      w.fetch = async url => String(url).startsWith('/api/v1/catalogue/') ? handler(decodeURIComponent(String(url).split('/').pop())) : snapshotHandler(String(url));
     }
   });
   await wait();
@@ -117,4 +117,98 @@ test('rapid navigation between related products ignores an earlier response; req
     assert.match(dialog.querySelector('#pd-technical').textContent, /not available here/);
     assert.ok(dialog.querySelector('[data-add]') && dialog.querySelector('a[href^="/products/"]'));
   } finally { dom.window.close(); }
+});
+
+const snapshotResponse = async url => {
+  const match = url.match(/^\/assets\/store\/product-specifications-(\d)\.json(?:\?v=[0-9a-f]{10})?$/);
+  if (!match) return { ok: false };
+  const json = JSON.parse(fs.readFileSync(new URL('../assets/store/product-specifications-' + match[1] + '.json', import.meta.url)));
+  return { ok: true, json: async () => json };
+};
+
+test('all 343 public OEM records exactly match the canonical source; no commercial or private fields leak', () => {
+  const seen = [];
+  for (let i = 0; i < SPECIFICATION_SHARDS; i++) {
+    const path = new URL('../assets/store/product-specifications-' + i + '.json', import.meta.url);
+    assert.ok(fs.statSync(path).size < 200 * 1024);
+    const snapshot = JSON.parse(fs.readFileSync(path));
+    assert.equal(snapshot.schema, 1);
+    for (const [sku, r] of Object.entries(snapshot.products)) {
+      const p = catalogue.P.find(x => x.id === sku);
+      assert.ok(p); assert.equal(specificationShard(sku), i);
+      assert.deepEqual(Object.keys(r).sort(), ['brand','model','section','technical']);
+      assert.deepEqual(r, { brand: p.br, model: p.m, section: p.sec, technical: productSpecifications(row(p)) });
+      seen.push(sku);
+    }
+  }
+  assert.deepEqual(seen.sort(), catalogue.P.map(p => p.id).sort());
+});
+
+test('the screenshot Cisco CW9163E displays specifications and genuine manufacturer PDF despite a 404, with quote actions preserved', async () => {
+  const x = catalogue.P.find(p => p.id === 'SRTS-AP-CIS-CW9163E');
+  let snapshotsFetched = 0;
+  const dom = await shop(async () => ({ ok: false, status: 404 }), async url => {
+    if (url.includes('product-specifications-')) snapshotsFetched++;
+    return snapshotResponse(url);
+  });
+  try {
+    const w = dom.window, dialog = w.document.querySelector('#dlg');
+    w.document.querySelector('meta[name="emarket-build"]').content = 'abcdef1234';
+    detail(w, x); await wait();
+    assert.equal(dialog.querySelectorAll('#pd-technical .pd-metrics dt').length, productSpecifications(row(x)).specifications.length);
+    assert.ok(dialog.querySelector('a[href$="nb-06-cat-9163e-series-access-ds-cte-en.pdf"]'));
+    assert.ok(dialog.querySelector('[data-add]'));
+    dialog.querySelector('[data-add]').click();
+    assert.ok(Number(JSON.parse(w.localStorage.getItem('sr_cart') || '{}')[x.id]) >= 1);
+    dialog.querySelector('[data-close]').click();
+    detail(w, x); await wait();
+    assert.equal(snapshotsFetched, 1, 'only one snapshot request per shard');
+  } finally { dom.window.close(); }
+});
+
+test('snapshot works before delayed live response, retains a confirmed staff attachment and never displays a changed identity', async () => {
+  let complete;
+  const dom = await shop(async () => new Promise(resolve => { complete = resolve; }), snapshotResponse);
+  try {
+    const w = dom.window, dialog = w.document.querySelector('#dlg');
+    detail(w, first); await wait();
+    assert.ok(dialog.querySelector('#pd-technical .pd-metrics'));
+    complete(response(first, { technical: null, has_datasheet: true })); await wait();
+    assert.ok(dialog.querySelector('#pd-technical .pd-metrics'));
+    assert.ok(dialog.querySelector('a[href$="/datasheet"]'));
+    dialog.querySelector('[data-close]').click();
+    detail(w, first); await wait();
+    complete(response(first, { model: 'repurposed', has_datasheet: true })); await wait();
+    assert.equal(dialog.querySelector('#pd-technical .pd-metrics'), null);
+    assert.equal(dialog.querySelector('a[href$="/datasheet"]'), null);
+  } finally { dom.window.close(); }
+});
+
+test('a failed static request is retried on reopening, and a mismatched snapshot falls back to the live exact-model record', async () => {
+  let attempt = 0;
+  const dom = await shop(async () => ({ ok: false, status: 404 }), async url => {
+    if (!url.includes('product-specifications-')) return { ok: false };
+    if (++attempt === 1) return { ok: false };
+    return snapshotResponse(url);
+  });
+  try {
+    const w = dom.window, dialog = w.document.querySelector('#dlg');
+    detail(w, first); await wait();
+    assert.match(dialog.querySelector('#pd-technical').textContent, /not available here/);
+    dialog.querySelector('[data-close]').click();
+    detail(w, first); await wait();
+    assert.ok(dialog.querySelector('#pd-technical .pd-metrics'));
+    assert.equal(attempt, 2);
+  } finally { dom.window.close(); }
+  const dom2 = await shop(async () => response(first), async url => {
+    const r = await snapshotResponse(url);
+    if (!r.ok) return r;
+    const j = await r.json();
+    if (j.products[first.id]) j.products[first.id].model = 'other model';
+    return { ok: true, json: async () => j };
+  });
+  try {
+    detail(dom2.window, first); await wait();
+    assert.equal(dom2.window.document.querySelectorAll('#pd-technical .pd-metrics dt').length, productSpecifications(row(first)).specifications.length);
+  } finally { dom2.window.close(); }
 });

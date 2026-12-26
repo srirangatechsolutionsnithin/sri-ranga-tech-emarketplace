@@ -2,7 +2,7 @@
    Fetch only the selected product; stale requests cannot update a different dialog. */
 (function () {
   'use strict';
-  const labels = { pdf: 'PDF datasheet', datasheet: 'Online datasheet', specifications: 'Technical specifications', downloads: 'Document downloads' };
+  const labels = { pdf: 'Manufacturer PDF', datasheet: 'Online datasheet', specifications: 'Technical specifications', downloads: 'Document downloads' };
   const docLink = (d, esc) => {
     if (!d || !Object.hasOwn(labels, d.kind)) return '';
     try {
@@ -11,6 +11,29 @@
       return `<li><a href="${esc(url.href)}" target="_blank" rel="noopener noreferrer">${esc(d.title)}</a><small>${labels[d.kind]}</small></li>`;
     } catch { return ''; }
   };
+  const snapshots = new Map();
+  const matches = (row, x) => row && row.kind === 'product' && row.sku === x.id && row.brand === x.br && row.model === x.m && row.section === x.sec;
+  const shardFor = sku => [...sku].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 4;
+  async function staticTechnical(x) {
+    const shard = shardFor(x.id);
+    if (!snapshots.has(shard)) {
+      const version = document.querySelector('meta[name="emarket-build"]')?.content || '';
+      const url = '/assets/store/product-specifications-' + shard + '.json' + (/^[0-9a-f]{10}$/.test(version) ? '?v=' + version : '');
+      // Failed fetches are evicted, allowing a future product open to retry.
+      const loading = Promise.resolve().then(async () => {
+        const r = await fetch(url, { headers: { accept: 'application/json' } });
+        if (!r.ok) throw Error('snapshot unavailable');
+        const j = await r.json();
+        if (j?.schema !== 1 || !j.products || typeof j.products !== 'object') throw Error('invalid snapshot');
+        return j.products;
+      }).catch(e => { snapshots.delete(shard); throw e; });
+      snapshots.set(shard, loading);
+    }
+    const records = await snapshots.get(shard);
+    const record = Object.hasOwn(records, x.id) ? records[x.id] : null;
+    const row = record ? { ...record, kind: 'product', sku: x.id } : null;
+    return matches(row, x) ? row : null;
+  }
   function renderTechnical(region, row, x, esc) {
     const t = row?.technical;
     const docs = [
@@ -31,6 +54,7 @@
   }
   function open(dialog, x, related, { photo, esc, inr }) {
     const sku = encodeURIComponent(x.id);
+    const identity = { id: x.id, br: x.br, m: x.m, sec: x.sec };
     const commercial = [['Brand', x.br], ['Model', x.m], ['SKU', x.id], ['Category', x.sec], ['Price basis', x.p ? x.pb : 'Request a quote'], ['HSN / GST', x.hsn + ' · GST ' + Math.round(x.gst * 100) + '%'], ['Minimum order', (x.mq || 1) + ' unit(s)'], ['Availability', x.av || 'On request'], ['Warranty', x.w || 'On request']];
     dialog.classList.add('product-detail-dialog');
     dialog.innerHTML = `<div class="pd-top"><span class="kicker">${esc(x.sec)}</span><button type="button" class="btn s o" data-close aria-label="Close product details">Close</button></div>
@@ -47,15 +71,30 @@
     else dialog.querySelector('[data-close]').focus();
     dialog.scrollTop = 0;
     const current = () => region.isConnected && dialog.contains(region) && dialog.open;
-    // Promise wrapper also handles environments without fetch, including offline/statically hosted previews.
+    // Load curated specs independently of the live commercial record. A stale/missing
+    // database SKU, rate limit or API outage cannot erase an exact-model snapshot.
+    // The live endpoint supplies a confirmed attachment and fallback
+    // technical data, and an explicit live identity mismatch must never show old facts.
+    let staticRow = null, liveRow = null, staticDone = false, liveDone = false, identityChanged = false, shownTechnical, shownAttachment;
+    const paint = () => {
+      if (!current()) return;
+      const technical = identityChanged ? null : staticRow?.technical || liveRow?.technical;
+      const hasDatasheet = !identityChanged && liveRow?.has_datasheet === true;
+      if (technical || hasDatasheet || identityChanged || (staticDone && liveDone)) {
+        if (shownTechnical === technical && shownAttachment === hasDatasheet) return;
+        shownTechnical = technical; shownAttachment = hasDatasheet;
+        renderTechnical(region, { technical, has_datasheet: hasDatasheet }, identity, esc);
+      }
+    };
+    staticTechnical(identity).then(row => { staticRow = row; }).catch(() => {}).finally(() => { staticDone = true; paint(); });
     Promise.resolve().then(async () => {
       const response = await fetch('/api/v1/catalogue/' + sku, { headers: { accept: 'application/json' } });
-      if (!response.ok) throw new Error('unavailable');
+      if (!response.ok) return;
       const row = await response.json();
-      // Don't show stale facts when the storefront catalogue is out of sync with live data.
-      if (row.sku !== x.id || row.brand !== x.br || row.model !== x.m || row.section !== x.sec) throw new Error('identity changed');
-      if (current()) renderTechnical(region, row, x, esc);
-    }).catch(() => { if (current()) renderTechnical(region, null, x, esc); });
+      if (!matches(row, identity)) { identityChanged = true; return; }
+      liveRow = row;
+    }).catch(() => {}).finally(() => { liveDone = true; paint(); });
+
   }
   window.SRProductDetails = Object.freeze({ open });
 })();

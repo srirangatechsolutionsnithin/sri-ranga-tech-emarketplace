@@ -14,11 +14,11 @@ const domains = Object.freeze({
   NETGEAR: ['netgear.com'],
   MikroTik: ['mikrotik.com'],
   Teltonika: ['teltonika-networks.com'],
-  Dell: ['dell.com'],
+  Dell: ['dell.com', 'delltechnologies.com'],
   Microsoft: ['microsoft.com'],
 });
 const kinds = new Set(['pdf', 'datasheet', 'specifications', 'downloads']);
-export const documentLabel = kind => ({ pdf: 'PDF datasheet', datasheet: 'Online datasheet', specifications: 'Technical specifications', downloads: 'Document downloads' })[kind] || 'Manufacturer document';
+export const documentLabel = kind => ({ pdf: 'Manufacturer PDF', datasheet: 'Online datasheet', specifications: 'Technical specifications', downloads: 'Document downloads' })[kind] || 'Manufacturer document';
 export function isManufacturerDocument(brand, document) {
   if (!document || !kinds.has(document.kind) || typeof document.title !== 'string' || !document.title.trim()) return false;
   try {
@@ -64,3 +64,7 @@ export function productSpecifications(product) {
   if (!specifications.length || !documents.length) return null;
   return { reviewedOn: catalogue.reviewedOn, specifications, documents, checklist: selectionChecklist(product.section) };
 }
+
+// Stable four-way split: the browser loads only the relevant small public data file.
+export const SPECIFICATION_SHARDS = 4;
+export function specificationShard(sku) { return [...sku].reduce((sum, c) => sum + c.charCodeAt(0), 0) % SPECIFICATION_SHARDS; }
