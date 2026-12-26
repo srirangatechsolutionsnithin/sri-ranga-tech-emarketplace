@@ -100,7 +100,16 @@
 <div><label for="fc">Category</label><select id="fc"></select></div><div><label for="fb">Brand</label><select id="fb"></select></div><div><label for="fp">Price</label><select id="fp"><option value="">Any</option><option value="p">List price available</option><option value="r">Request a quote only</option></select></div><div><label for="fm">Max list price (₹)</label><input id="fm" type="number" min="0" step="1000" placeholder="e.g. 50000"></div><button class="btn o s" id="fr">Reset filters</button></div></details></aside>
 <div class="results"><div class="toolbar"><div class="note" id="cnt" aria-live="polite"></div><div class="tb-sort"><label for="fs">Sort by</label><select id="fs"><option value="">Relevance</option><option value="a">Price low to high</option><option value="d">Price high to low</option><option value="n">Name</option></select></div></div><div class="grid pgrid" id="plist"></div></div></div></div></section>
 
-<section class="view" id="v-services"><div class="wrap"><div class="pg-hd"><div><p class="kicker">What we deliver</p><h2>Services</h2></div><p class="lead">Priced on quotation after a free assessment. Add services to your quote and we will scope them.</p></div><div class="grid" id="slist"></div></div></section>
+<section class="view" id="v-services"><div class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="#home">Home</a><span aria-hidden="true">/</span><span aria-current="page">Services</span></nav>
+<div class="pg-hd"><div><p class="kicker">Service catalogue</p><h2>Services</h2></div><p class="lead">Browse installation, consulting and support services. Every service is scoped and priced on quotation before work begins.</p></div>
+<div class="svc-toolbar" role="search" aria-label="Search and filter services">
+<div class="svc-search"><label for="svc-q">Search services</label><input id="svc-q" type="search" placeholder="Search by service, category or SAC" autocomplete="off"></div>
+<div><label for="svc-category">Category</label><select id="svc-category"><option value="">All service categories</option></select></div>
+<div><label for="svc-sort">Sort by</label><select id="svc-sort"><option value="name">Name</option><option value="category">Category</option></select></div></div>
+<div class="toolbar"><div class="note" id="svc-count" aria-live="polite"></div></div>
+<div class="grid pgrid svc-grid" id="slist" aria-live="polite"></div>
+</div></section>
 
 <section class="view" id="v-tools"><div class="wrap"><div class="pg-hd"><div><p class="kicker">Plan before you buy</p><h2>Planning tools</h2></div><p class="lead">Preliminary estimates with stated assumptions. They are not a professional design, RF survey or final bill of materials, and Sri Ranga reviews every estimate.</p></div>
 <div class="card sp-quick-link"><div><h3>Need a complete architecture plan?</h3><p>Use the dedicated solution workspace for editable drawings, sizing and branded reports.</p></div><a class="btn" href="#solution-network">Open solution planner</a></div>
