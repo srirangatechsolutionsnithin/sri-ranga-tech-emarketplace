@@ -25,6 +25,7 @@ import { createIntegrations } from './integrations/index.js';
 import { safeNext, homeFor } from './redirect.js';
 import { mountStorefront } from './storefront.js';
 import { mountProductPages } from './productPages.js';
+import { productSpecifications } from './productSpecifications.js';
 import { mountPublicCallbacks, mountIntegrationRoutes } from './routes/integrations.js';
 import { mountOrgRoutes } from './routes/orgs.js';
 import { mountEmailPrefRoutes } from './routes/emailprefs.js';
@@ -387,7 +388,7 @@ export function createApp() {
   app.get(`${V}/catalogue-withdrawn`, ah(async (_q, res) => { res.json({ skus: (await pool.query('SELECT sku FROM products WHERE NOT active ORDER BY sku LIMIT 2000')).rows.map(r => r.sku) }); }));
   app.get(`${V}/catalogue/:sku`, ah(async (req, res) => {
     const { rows } = await pool.query(`SELECT ${pub}, list_price_paise IS NULL AS quote_only FROM products WHERE sku=$1 AND active`, [req.params.sku.slice(0, 40)]);
-    rows[0] ? res.json(rows[0]) : fail(res, 404, 'not_found');
+    rows[0] ? res.json({ ...rows[0], technical: productSpecifications(rows[0]) }) : fail(res, 404, 'not_found');
   }));
   app.put(`${V}/admin/products/:sku`, need('product:write'), ah(async (req, res) => {
     const b = parse(z.object({ list_price_paise: z.number().int().min(0).nullable().optional(), availability: z.string().max(200).optional(), min_order_qty: z.number().int().min(1).max(10000).optional(), active: z.boolean().optional(), price_type: z.enum(['indicative', 'quote_required', 'contact_availability']).optional(), price_verified_on: ymd.nullable().optional() }).strict(), req.body, res); if (!b) return;
