@@ -170,6 +170,8 @@ bid="$(sed -n 's/^ID=//p' <<<"$sf")"
 eq "build id is 10 hex chars" "$(grep -cE '^[0-9a-f]{10}$' <<<"$bid")" "1"
 has "page carries the build id" "$sf" "emarket-build\" content=\"$bid\""
 has "stylesheet link is versioned" "$sf" "/assets/store/store.css?v=$bid"
+has "product dialog stylesheet is published" "$sf" "product-details.css"
+grep -Fq "/assets/store/product-details.css?v=$bid" "$tmp/web/index.html" && PASS=$((PASS+1)) || { FAIL=$((FAIL+1)); echo "FAIL: product dialog stylesheet versioned"; }
 has "all four storefront assets are published" "$sf" "store-nav.js store-theme.js store.css store.js"
 
 # --- the one-off migration container must be able to load the app config (production requires PUBLIC_URL and a webhook secret) ---

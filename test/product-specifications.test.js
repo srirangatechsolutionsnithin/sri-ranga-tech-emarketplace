@@ -212,3 +212,69 @@ test('a failed static request is retried on reopening, and a mismatched snapshot
     assert.equal(dom2.window.document.querySelectorAll('#pd-technical .pd-metrics dt').length, productSpecifications(row(first)).specifications.length);
   } finally { dom2.window.close(); }
 });
+
+test('product dialog uses exclusive accessible subtabs, persistent quote footer and keyboard navigation', async () => {
+  const dom = await shop(async () => response(first), snapshotResponse);
+  try {
+    const w = dom.window, dialog = w.document.querySelector('#dlg');
+    detail(w, first); await wait();
+    const tabs = [...dialog.querySelectorAll('[role=tab]')];
+    assert.equal(tabs.length, 4);
+    assert.equal(dialog.querySelector('[data-close]').getAttribute('aria-label'), 'Close product details');
+    assert.equal(dialog.querySelector('[data-close]').textContent, '×');
+    const selected = i => {
+      assert.deepEqual(tabs.map(t => t.getAttribute('aria-selected')), tabs.map((_, j) => String(i === j)));
+      assert.deepEqual(tabs.map(t => dialog.querySelector('#' + t.getAttribute('aria-controls')).hidden), tabs.map((_, j) => i !== j));
+      assert.deepEqual(tabs.map(t => t.tabIndex), tabs.map((_, j) => i === j ? 0 : -1));
+      assert.equal(dialog.querySelector('[role=tabpanel]:not([hidden])').getAttribute('aria-labelledby'), tabs[i].id);
+      assert.ok(!dialog.querySelector('.pd-footer').closest('[hidden]'));
+    };
+    selected(0);
+    assert.ok(dialog.querySelectorAll('#pd-overview .pd-metrics dt').length <= 4);
+    dialog.querySelector('[data-pd-select="technical"]').click();
+    selected(1); assert.equal(w.document.activeElement, tabs[1]);
+    tabs[1].dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    selected(2); assert.equal(w.document.activeElement, tabs[2]);
+    assert.ok(dialog.querySelector('#pd-documents a[target="_blank"]'));
+    tabs[2].dispatchEvent(new w.KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    selected(3); assert.ok(dialog.querySelector('#pd-commercial .pd-check'));
+    tabs[3].dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    selected(0);
+    tabs[0].dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    selected(3);
+    tabs[3].dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+    selected(0);
+    tabs[2].click(); selected(2);
+    dialog.querySelector('.pd-footer [data-add]').click();
+    assert.ok(Number(JSON.parse(w.localStorage.getItem('sr_cart') || '{}')[first.id]) >= 1);
+  } finally { dom.window.close(); }
+});
+
+test('specification search and selected tab survive late attachment; query reset on opening another SKU', async () => {
+  let complete;
+  const dom = await shop(async () => new Promise(resolve => { complete = resolve; }), snapshotResponse);
+  try {
+    const w = dom.window, dialog = w.document.querySelector('#dlg');
+    detail(w, first); await wait();
+    dialog.querySelector('#pd-tab-technical').click();
+    const search = dialog.querySelector('#pd-spec-search');
+    const input = value => { search.value = value; search.dispatchEvent(new w.Event('input', { bubbles: true })); };
+    const exact = productSpecifications(row(first)).specifications[0].label;
+    input(exact); search.focus();
+    assert.ok(dialog.querySelectorAll('#pd-technical dt').length >= 1);
+    assert.ok([...dialog.querySelectorAll('#pd-technical dt')].some(dt => dt.textContent === exact));
+    complete(response(first, { has_datasheet: true })); await wait();
+    assert.equal(search.value, exact);
+    assert.equal(w.document.activeElement, search);
+    assert.equal(dialog.querySelector('#pd-tab-technical').getAttribute('aria-selected'), 'true');
+    assert.ok(dialog.querySelector('#pd-documents a[href$="/datasheet"]'));
+    input('zzz-no-such-spec-zzz');
+    assert.match(dialog.querySelector('.pd-spec-results').textContent, /No matching specifications/);
+    input(''); assert.equal(dialog.querySelectorAll('#pd-technical dt').length, productSpecifications(row(first)).specifications.length);
+    dialog.querySelector('#pd-tab-overview').click();
+    detail(w, second);
+    assert.equal(dialog.querySelector('#pd-tab-overview').getAttribute('aria-selected'), 'true');
+    assert.equal(dialog.querySelector('#pd-spec-search').value, '');
+    assert.equal(dialog.querySelector('#dlgt').textContent, second.n);
+  } finally { dom.window.close(); }
+});
