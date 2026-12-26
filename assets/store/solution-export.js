@@ -403,10 +403,12 @@
   function bytesFromURL(url){const binary=atob(url.split(',')[1]);return Uint8Array.from(binary,c=>c.charCodeAt(0));}
   function combine(parts){const total=parts.reduce((a,b)=>a+b.length,0),out=new Uint8Array(total);let offset=0;for(const p of parts){out.set(p,offset);offset+=p.length;}return out;}
   function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
-  function logoData(){
-    const img=document.querySelector('.brand img');if(!img||!img.complete||!img.naturalWidth)return '';
-    try{const c=document.createElement('canvas');c.width=180;c.height=180;c.getContext('2d').drawImage(img,0,0,180,180);return c.toDataURL('image/png');}catch{return '';}
+  function logoData(img=document.querySelector('.brand img'),size=180){
+    if(!img||!img.complete||!img.naturalWidth)return '';
+    try{const c=document.createElement('canvas');c.width=size;c.height=size;c.getContext('2d').drawImage(img,0,0,size,size);return c.toDataURL('image/png');}catch{return '';}
   }
+  // The round Sri Ranga logo used on the controlled documents; falls back to the small logo in the page header if it cannot be loaded.
+  function loadLogo(){return new Promise(done=>{const i=new Image(),fallback=()=>done(document.querySelector('.brand img')||null);i.onload=()=>done(i);i.onerror=fallback;i.src='/assets/store/report-logo.png';});}
   function diagramImages(plan,drawings,blueprint,blueprintPlacement){
     const images=Object.keys(M.diagramNames).map(k=>{const c=document.createElement('canvas');diagram(c,k,drawings[k],plan,k==='visual'?blueprint:null,null,{blueprintPlacement,resolution:k==='visual'?2:1});return {key:k,canvas:c,url:c.toDataURL('image/png')};});if(drawings.visual.engineering?.routing&&drawings.visual.engineering?.route3d&&drawings.visual.scaled){const c=document.createElement('canvas');diagram3d(c,drawings.visual,plan);images.push({key:'tray3d',title:'Height-aware cable review',canvas:c,url:c.toDataURL('image/png')});}if(drawings.visual.building?.floors.length){const c=document.createElement('canvas');building3d(c,plan,drawings.visual.building,{clashes:true,coordination:!!drawings.visual.building.coordination});images.push({key:'building3d',title:'Multi-floor cable routing review',canvas:c,url:c.toDataURL('image/png')});const cfg=drawings.visual.building.rfReview;if(cfg){try{const a=M.buildingRf(plan,drawings.visual.building,cfg.floor,cfg.band),rf=document.createElement('canvas');buildingRfView(rf,plan,drawings.visual.building,a);images.push({key:'buildingrf',title:'Multi-floor RF propagation review',canvas:rf,url:rf.toDataURL('image/png')});}catch(err){/* Report includes explicit unavailable reason. */}}}for(const [i,r] of (drawings.visual.building?.coordination?.racks||[]).entries()){const c=document.createElement('canvas');rackElevation(c,r);images.push({key:'rack'+i,title:'Rack elevation · '+r.label,canvas:c,url:c.toDataURL('image/png')});}return images;
   }
@@ -438,21 +440,63 @@
   // Canvas coordinates are approximately two pixels per PDF point (A4).
   // Font aliases load the exact font files used by src/documents/pdf.js.
   const docFont=(size,serif=false,bold=false)=> (bold?'700 ':'400 ')+(size*2)+'px '+(serif?'"SRS Report Serif", Cambria, Caladea, Georgia, serif':'"SRS Report Sans", Calibri, Carlito, Arial, sans-serif');
+  // Report structure shared by the PDF and Word exports: cover, document information, document control, contents, numbered sections, sign-off.
+  // Mirrors the Sri Ranga controlled documents (e.g. SRTS-DOC-049): green cover with gold frame, green running header and footer,
+  // maroon serif titles, cream label columns, green table header rows, "Page x of y".
+  const SERVICE_PROVIDER='Sri Ranga Tech Solutions – trade name of Hemavathi Kumkumanahalli Narasimhaih, proprietor of Sri Ranga Enterprises (GSTIN 29AVWPN4693B1ZW)';
+  const ADDRESS='Sahakaranagar, Bengaluru – 560 092, Karnataka, India  |  +91 81477 19129  |  www.sri-ranga.com';
+  const SERVICES=['Networking  •  Cybersecurity  •  Firewall & UTM  •  Wireless','Surveillance  •  Server & Storage  •  AMC & Support'];
+  const FOOT_NOTE='DRAFT DOCUMENT  |  Sri Ranga Tech Solutions  |  Preliminary planning estimate – verify before use';
+  const HEADS={'Requirements':['Requirement','Value'],'Sizing and analysis':['Measure','Result'],'Indicative bill of materials':['Item','Quantity and specification'],'Customer / engineer notes':['Topic','Note']};
+  const CONTROL_HEAD=['Version','Date','Description of change','Prepared by','Reviewed by'];
+  const planRef=rep=>{let h=2166136261;for(const c of JSON.stringify(rep.rows)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)>>>0;}return 'SRS-PLAN-'+rep.date.split('-').reverse().join('')+'-'+h.toString(16).toUpperCase().padStart(8,'0');};
+  function model(rep,images){
+    const sections=rep.rows.slice(0,-1).map(([name,rows])=>({name,rows,head:HEADS[name]||(rows.length&&rows.every(r=>/^\d+$/.test(r[0]))?['No.','Statement']:['Item','Detail'])}));
+    const list=sections.map(s=>s.name);if(images.length)list.push('Diagrams and views');list.push('Diagram schedules','Review and sign-off');
+    const ref=planRef(rep),project=projectLabel(rep);
+    return {sections,sched:rep.rows.at(-1)[1],list,ref,project,
+      info:[['Document reference',ref],['Version','Draft – preliminary'],['Issue date',rep.date],['Document status','DRAFT · Preliminary planning estimate'],['Service Provider',SERVICE_PROVIDER],['Customer / project',project],['Review','Customer / Sri Ranga engineering verification required'],['Language / currency','English; Indian Rupees (INR)']],
+      control:['Draft',rep.date,'First draft generated by the website planner','Sri Ranga Tech Solutions','[REVIEWER – TO BE CONFIRMED]'],
+      signoff:[['Prepared by','Sri Ranga Tech Solutions (website planner draft) · '+rep.date],['Reviewed by (Sri Ranga engineer)','[REVIEWER – TO BE CONFIRMED]'],['Customer acknowledgement','[TO BE CONFIRMED]']]};
+  }
+  const caption=n=>'Figure '+n+' – Illustrative and unverified; confirm actual positions, quantities and connections.';
+  // Two passes: the first only counts pages (so every footer can say "Page n of N"), the second draws and encodes them.
   function pdfPages(rep,images,logo){
-    const W=1190,H=1684,left=91,right=W-91,bottom=H-114,pages=[],labelW=292,pad=9,lineH=23;let ctx,y,currentCanvas;
+    const m=model(rep,images),total=pdfBuild(m,rep,images,logo,0).length;
+    return pdfBuild(m,rep,images,logo,total);
+  }
+  function pdfBuild(m,rep,images,logo,total){
+    const counting=!total,W=1190,H=1684,left=91,right=W-91,bottom=H-114,pages=[],labelW=292,pad=9,lineH=23,haveLogo=!!(logo&&logo.complete&&logo.naturalWidth);let ctx,y,currentCanvas,open=null;   // open = header of the table being drawn, repeated after a page break
+    const shared=counting?Object.assign(document.createElement('canvas'),{width:W,height:H}):null;
     const text=(s,x,z,font,color,max)=>{ctx.font=font;ctx.fillStyle=color;ctx.fillText(s,x,z,max);};
+    // Letter-spaced capitals drawn character by character (works in every browser, unlike ctx.letterSpacing).
+    function spaced(s,cx,z,font,color,gap){ctx.font=font;ctx.fillStyle=color;const w=[...s].map(c=>ctx.measureText(c).width),all=w.reduce((a,b)=>a+b,0)+gap*(w.length-1),was=ctx.textAlign;ctx.textAlign='left';let x=cx-all/2;[...s].forEach((c,i)=>{ctx.fillText(c,x,z);x+=w[i]+gap;});ctx.textAlign=was;}
+    function flush(){if(!currentCanvas)return;pages.push({width:W,height:H,data:counting?null:bytesFromURL(currentCanvas.toDataURL('image/jpeg',.94))});if(!counting){currentCanvas.width=1;currentCanvas.height=1;}currentCanvas=null;}
+    function fresh(){flush();currentCanvas=shared||document.createElement('canvas');currentCanvas.width=W;currentCanvas.height=H;ctx=currentCanvas.getContext('2d');ctx.fillStyle=D.white;ctx.fillRect(0,0,W,H);ctx.textAlign='left';}
+    function cover(){
+      fresh();ctx.fillStyle=D.green;ctx.fillRect(0,0,W,H);ctx.strokeStyle=D.gold;ctx.lineWidth=5;ctx.strokeRect(46,46,W-92,H-92);ctx.lineWidth=1.5;ctx.strokeRect(58,58,W-116,H-116);
+      if(haveLogo){try{ctx.drawImage(logo,(W-470)/2,200,470,470);}catch{}}
+      ctx.textAlign='center';text('SRI RANGA TECH SOLUTIONS',W/2,810,docFont(27,true,true),D.cream,right-left);
+      spaced('NETWORKING & SECURITY SOLUTIONS',W/2,856,docFont(8.5),D.gold,9);
+      ctx.fillStyle='rgba(251,243,213,.55)';ctx.fillRect(W/2-190,910,380,2);
+      let z=985;ctx.font=docFont(23,true,true);for(const l of wrap(ctx,rep.title,right-left-120)){text(l,W/2,z,docFont(23,true,true),D.cream,right-left-120);z+=52;}
+      z+=6;ctx.font=docFont(11);for(const l of wrap(ctx,'Prepared for '+m.project,right-left-160)){text(l,W/2,z,docFont(11),D.cream,right-left-160);z+=30;}
+      text('Plan reference '+m.ref+'  |  Prepared '+rep.date,W/2,z+6,docFont(10),D.cream,right-left);z+=62;
+      spaced('PRELIMINARY PLAN – DRAFT FOR VERIFICATION',W/2,z,docFont(9,false,true),D.gold,6);z+=54;
+      text('Your Network, Always ON. Always Secure.',W/2,z,docFont(11),D.cream,right-left);
+      SERVICES.forEach((s,i)=>text(s,W/2,H-232+i*30,docFont(9.5),D.gold,right-left));text(ADDRESS,W/2,H-150,docFont(9),D.white,right-left);ctx.textAlign='left';
+    }
     function page(){
-      if(currentCanvas){pages.push({width:W,height:H,data:bytesFromURL(currentCanvas.toDataURL('image/jpeg',.94))});currentCanvas.width=1;currentCanvas.height=1;}
-      const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;currentCanvas=canvas;ctx=canvas.getContext('2d');ctx.fillStyle=D.white;ctx.fillRect(0,0,W,H);
-      ctx.fillStyle=D.green;ctx.fillRect(left,34,right-left,60);ctx.fillRect(left,H-73,right-left,40);ctx.fillStyle=D.gold;ctx.fillRect(left,94,right-left,4);
-      text('SRI RANGA TECH SOLUTIONS',left+14,62,docFont(13,true,true),D.cream,640);
-      text('NETWORKING & SECURITY SOLUTIONS',left+16,82,docFont(7),D.gold,600);
-      ctx.textAlign='right';text('Preliminary solution plan',right-14,58,docFont(10,true,true),D.cream,420);text('DRAFT · '+rep.date,right-14,82,docFont(8),D.gold,350);ctx.textAlign='left';
-      text(footer+'  |  DRAFT',left+12,H-47,docFont(8),D.cream,760);ctx.textAlign='right';text('Page '+(pages.length+1),right-12,H-47,docFont(8,false,true),D.cream,160);ctx.textAlign='left';y=170;
+      fresh();ctx.fillStyle=D.green;ctx.fillRect(left,34,right-left,60);ctx.fillRect(left,H-73,right-left,40);ctx.fillStyle=D.gold;ctx.fillRect(left,94,right-left,4);
+      text('SRI RANGA TECH SOLUTIONS',left+14,62,docFont(13,true,true),D.cream,640);text('NETWORKING & SECURITY SOLUTIONS',left+16,82,docFont(7),D.gold,600);
+      ctx.textAlign='right';text('Preliminary solution plan',right-14,58,docFont(10,true,true),D.cream,420);text(m.ref+'  |  Draft',right-14,82,docFont(8),D.gold,420);ctx.textAlign='left';
+      text(FOOT_NOTE,left+12,H-47,docFont(8),D.cream,800);ctx.textAlign='right';text('Page '+(pages.length+1)+(total?' of '+total:''),right-12,H-47,docFont(8,false,true),D.cream,200);ctx.textAlign='left';y=170;if(open){const [a,b]=open;open=null;head(a,b);}
     }
     function need(n){if(y+n>bottom)page();}
-    function heading(s){ctx.font=docFont(11.5,true,true);const lines=wrap(ctx,s,right-left);need(lines.length*30+60);for(const l of lines){text(l,left,y+25,docFont(11.5,true,true),D.maroon,right-left);y+=30;}y+=8;}
+    function section(label){ctx.font=docFont(11.5,false,true);const lines=wrap(ctx,label,right-left);need(lines.length*30+110);y+=10;for(const l of lines){text(l,left,y+25,docFont(11.5,false,true),D.green,right-left);y+=30;}ctx.fillStyle=D.gold;ctx.fillRect(left,y+2,64,3);y+=18;}
+    function sub(s){ctx.font=docFont(11,true,true);const lines=wrap(ctx,s,right-left);need(lines.length*30+60);for(const l of lines){text(l,left,y+25,docFont(11,true,true),D.maroon,right-left);y+=30;}y+=8;}
     function para(s,color=D.ink,size=10){ctx.font=docFont(size);const lines=wrap(ctx,s,right-left);for(const l of lines){need(26);text(l,left,y+21,docFont(size),color,right-left);y+=26;}y+=12;}
+    function head(a,b){const h=lineH+pad*2;need(h+lineH*2+pad*2);ctx.fillStyle=D.green;ctx.fillRect(left,y,right-left,h);text(a,left+pad,y+pad+17,docFont(9,false,true),D.white,labelW-pad*2);text(b,left+labelW+pad,y+pad+17,docFont(9,false,true),D.white,right-left-labelW-pad*2);y+=h;open=[a,b];}
     function row(a,b,index=0){
       ctx.font=docFont(9,false,true);const al=wrap(ctx,a,labelW-pad*2);ctx.font=docFont(9);const bl=wrap(ctx,b,right-left-labelW-pad*2);
       for(let start=0;start<Math.max(al.length,bl.length);){if(bottom-y<lineH+pad*2)page();const capacity=Math.max(1,Math.floor((bottom-y-pad*2)/lineH)),count=Math.min(capacity,Math.max(al.length,bl.length)-start),aa=al.slice(start,start+count),bb=bl.slice(start,start+count),h=Math.max(aa.length,bb.length)*lineH+pad*2;
@@ -461,17 +505,29 @@
         aa.forEach((l,i)=>text(l,left+pad,y+pad+17+i*lineH,docFont(9,false,true),D.maroon,labelW-pad*2));bb.forEach((l,i)=>text(l,left+labelW+pad,y+pad+17+i*lineH,docFont(9),D.ink,right-left-labelW-pad*2));y+=h;start+=count;
       }
     }
-    page();
-    if(logo&&logo.complete&&logo.naturalWidth){try{const size=112;ctx.drawImage(logo,(W-size)/2,y,size,size);y+=size+16;}catch{}}
-    ctx.textAlign='center';text('ENGINEERING & SOLUTION PLAN – DRAFT',W/2,y+18,docFont(8.5,false,true),D.darkGold,right-left);y+=30;
+    function table(rows,labels){head(labels[0],labels[1]);rows.forEach(([a,b],i)=>row(a,b,i));open=null;y+=14;}
+    // Document control: version history in five columns.
+    function control(){
+      const cols=[110,150,336,200,right-left-796],xs=cols.map((_,i)=>left+cols.slice(0,i).reduce((a,b)=>a+b,0)),h0=lineH+pad*2;
+      need(h0+lineH*3+pad*2);ctx.fillStyle=D.green;ctx.fillRect(left,y,right-left,h0);CONTROL_HEAD.forEach((t,i)=>text(t,xs[i]+pad,y+pad+17,docFont(9,false,true),D.white,cols[i]-pad*2));y+=h0;
+      const cells=m.control.map((t,i)=>{ctx.font=docFont(9);return wrap(ctx,t,cols[i]-pad*2);}),lines=Math.max(...cells.map(c=>c.length)),h=lines*lineH+pad*2;
+      ctx.fillStyle=D.paper;ctx.fillRect(left,y,right-left,h);ctx.strokeStyle=D.line;ctx.lineWidth=1;ctx.strokeRect(left,y,right-left,h);cells.forEach((c,i)=>c.forEach((l,k)=>text(l,xs[i]+pad,y+pad+17+k*lineH,docFont(9),D.ink,cols[i]-pad*2)));y+=h+12;
+    }
+    cover();page();
+    if(haveLogo){try{ctx.drawImage(logo,(W-170)/2,y,170,170);y+=170+16;}catch{}}
+    ctx.textAlign='center';text('ENGINEERING & SOLUTION PLAN – DRAFT',W/2,y+16,docFont(8.5,false,true),D.darkGold,right-left);y+=34;
     ctx.font=docFont(24,true,true);for(const l of wrap(ctx,rep.title,right-left)){text(l,W/2,y+47,docFont(24,true,true),D.maroon,right-left);y+=55;}
-    text('Requirement analysis, architecture and engineering schedules',W/2,y+20,docFont(10.5),D.muted,right-left);ctx.textAlign='left';y+=39;ctx.fillStyle=D.gold;ctx.fillRect(left,y,right-left,3);y+=16;
-    docMeta(rep).forEach(([a,b],i)=>row(a,b,i));y+=18;para(rep.disclaimer,D.muted,9);
-    for(const [section,rows] of rep.rows.slice(0,-1)){heading(section);rows.forEach(([a,b],i)=>row(a,b,i));y+=12;}
-    for(const im of images){const aspect=im.canvas.width/im.canvas.height,w=Math.min(right-left,1050*aspect),h=w/aspect;need(h+146);heading(im.title||M.diagramNames[im.key]);ctx.drawImage(im.canvas,left+(right-left-w)/2,y,w,h);y+=h+10;para('Illustrative and unverified; confirm actual positions, quantities and connections.',D.muted,9);}
-    heading('Diagram schedules');rep.rows.at(-1)[1].forEach(([a,b],i)=>row(a,b,i));
-    if(currentCanvas){pages.push({width:W,height:H,data:bytesFromURL(currentCanvas.toDataURL('image/jpeg',.94))});currentCanvas.width=1;currentCanvas.height=1;}
-    return pages;
+    text('Requirement analysis, architecture and engineering schedules',W/2,y+20,docFont(10.5),D.muted,right-left);ctx.textAlign='left';y+=39;ctx.fillStyle=D.gold;ctx.fillRect(left,y,right-left,3);y+=22;
+    m.info.forEach(([a,b],i)=>row(a,b,i));y+=18;
+    ctx.font=docFont(9);{const lines=wrap(ctx,rep.disclaimer,right-left-32),h=lines.length*lineH+24;need(h+20);ctx.fillStyle=D.label;ctx.fillRect(left,y,right-left,h);ctx.strokeStyle=D.gold;ctx.lineWidth=1.5;ctx.strokeRect(left,y,right-left,h);lines.forEach((l,i)=>text(l,left+16,y+12+17+i*lineH,docFont(9),D.ink,right-left-32));y+=h+22;}
+    sub('Document Control');control();
+    sub('Contents');{const half=Math.ceil(m.list.length/2),colX=[left+8,left+(right-left)/2+8];m.list.forEach((n,i)=>{const c=i<half?0:1,r=i<half?i:i-half;text((i+1)+'.  '+n,colX[c],y+22+r*30,docFont(9.5),D.ink,(right-left)/2-24);});y+=half*30+22;}
+    page();
+    let n=0;for(const s of m.sections){n++;section(n+'.  '+s.name.toUpperCase());table(s.rows,s.head);}
+    if(images.length){n++;section(n+'.  DIAGRAMS AND VIEWS');let f=0;for(const im of images){f++;const aspect=im.canvas.width/im.canvas.height,w=Math.min(right-left,1050*aspect),h=w/aspect;need(h+146);sub(n+'.'+f+'  '+(im.title||M.diagramNames[im.key]));ctx.drawImage(im.canvas,left+(right-left-w)/2,y,w,h);y+=h+10;para(caption(f),D.muted,9);}}
+    n++;section(n+'.  DIAGRAM SCHEDULES');table(m.sched,['Item','Detail']);
+    n++;section(n+'.  REVIEW AND SIGN-OFF');table(m.signoff,['Role','Name / status']);
+    flush();return pages;
   }
   // Downloadable .docx with editable paragraphs/tables and inline diagram images, using ZIP store (no runtime library).
   function crc32(data){let c=0xffffffff;for(const v of data){c^=v;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;}
@@ -487,25 +543,53 @@
   }
   const xml=s=>esc(String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,''));
   function docx(rep,images,logo){
-    const declaration='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',ns='http://schemas.openxmlformats.org/',w=ns+'wordprocessingml/2006/main',rel=ns+'officeDocument/2006/relationships/',width=10092,labelW=2927;
+    const declaration='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',ns='http://schemas.openxmlformats.org/',w=ns+'wordprocessingml/2006/main',rel=ns+'officeDocument/2006/relationships/',width=10092,labelW=2927,m=model(rep,images);
     const color=k=>D[k].slice(1);
-    const run=(text,{bold=false,col='ink',size=20,font='Calibri',italic=false}={})=>'<w:r><w:rPr><w:rFonts w:ascii="'+font+'" w:hAnsi="'+font+'" w:cs="'+font+'" w:eastAsia="'+font+'"/>'+(bold?'<w:b/>':'')+(italic?'<w:i/>':'')+'<w:color w:val="'+color(col)+'"/><w:sz w:val="'+size+'"/><w:szCs w:val="'+size+'"/></w:rPr>'+String(text).split('\n').map((line,i)=>(i?'<w:br/>':'')+'<w:t xml:space="preserve">'+xml(line)+'</w:t>').join('')+'</w:r>';
-    const p=(text,o={})=>'<w:p><w:pPr>'+(o.style?'<w:pStyle w:val="'+o.style+'"/>':'')+(o.keep?'<w:keepNext/><w:keepLines/>':'')+'<w:spacing w:before="'+(o.before??0)+'" w:after="'+(o.after??90)+'" w:line="250" w:lineRule="auto"/>'+(o.align?'<w:jc w:val="'+o.align+'"/>':'')+'</w:pPr>'+run(text,o)+'</w:p>';
-    const title=t=>p(t,{bold:true,col:'maroon',font:'Cambria',size:23,style:'Heading1',before:180,after:70,keep:true});
+    const run=(text,{bold=false,col='ink',size=20,font='Calibri',italic=false,gap=0}={})=>'<w:r><w:rPr><w:rFonts w:ascii="'+font+'" w:hAnsi="'+font+'" w:cs="'+font+'" w:eastAsia="'+font+'"/>'+(bold?'<w:b/>':'')+(italic?'<w:i/>':'')+'<w:color w:val="'+color(col)+'"/>'+(gap?'<w:spacing w:val="'+gap+'"/>':'')+'<w:sz w:val="'+size+'"/><w:szCs w:val="'+size+'"/></w:rPr>'+String(text).split('\n').map((line,i)=>(i?'<w:br/>':'')+'<w:t xml:space="preserve">'+xml(line)+'</w:t>').join('')+'</w:r>';
+    const p=(text,o={})=>'<w:p><w:pPr>'+(o.style?'<w:pStyle w:val="'+o.style+'"/>':'')+(o.keep?'<w:keepNext/><w:keepLines/>':'')+(o.rule?'<w:pBdr><w:bottom w:val="single" w:sz="18" w:space="6" w:color="'+color('gold')+'"/></w:pBdr>':'')+'<w:spacing w:before="'+(o.before??0)+'" w:after="'+(o.after??90)+'" w:line="250" w:lineRule="auto"/>'+(o.align?'<w:jc w:val="'+o.align+'"/>':'')+'</w:pPr>'+run(text,o)+'</w:p>';
+    const heading=(label,n)=>p(n+'.  '+label.toUpperCase(),{bold:true,col:'green',size:25,style:'Heading1',before:300,after:100,keep:true});
+    const sub=t=>p(t,{bold:true,col:'maroon',font:'Cambria',size:23,style:'Heading2',before:200,after:70,keep:true});
     const borders='<w:tblBorders>'+['top','left','bottom','right','insideH','insideV'].map(x=>'<w:'+x+' w:val="single" w:sz="4" w:color="'+color('line')+'"/>').join('')+'</w:tblBorders>';
-    const cell=(body,wid,fill)=>'<w:tc><w:tcPr><w:tcW w:w="'+wid+'" w:type="dxa"/>'+(fill?'<w:shd w:val="clear" w:fill="'+color(fill)+'"/>':'')+'<w:vAlign w:val="center"/></w:tcPr>'+body+'</w:tc>';
-    const grid=(a,b)=>'<w:tblGrid><w:gridCol w:w="'+a+'"/><w:gridCol w:w="'+b+'"/></w:tblGrid>';
+    const cell=(body,wid,fill,extra='')=>'<w:tc><w:tcPr><w:tcW w:w="'+wid+'" w:type="dxa"/>'+(fill?'<w:shd w:val="clear" w:fill="'+color(fill)+'"/>':'')+extra+'<w:vAlign w:val="center"/></w:tcPr>'+body+'</w:tc>';
+    const grid=(...a)=>'<w:tblGrid>'+a.map(x=>'<w:gridCol w:w="'+x+'"/>').join('')+'</w:tblGrid>';
     const tp=border=>'<w:tblPr><w:tblW w:w="'+width+'" w:type="dxa"/>'+border+'<w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="65" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="65" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr>';
-    const table=rows=>'<w:tbl>'+tp(borders)+grid(labelW,width-labelW)+rows.map(([a,b],i)=>'<w:tr>'+cell(p(a,{bold:true,col:'maroon',size:18,after:0}),labelW,'label')+cell(p(b,{size:18,after:0}),width-labelW,i%2?'white':'paper')+'</w:tr>').join('')+'</w:tbl>';
-    const pic=(id,cx,cy)=>'<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="100"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr id="'+id+'" name="Plan image '+id+'"/><a:graphic><a:graphicData uri="'+ns+'drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="'+id+'" name="Plan image"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId'+id+'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
-    const imgs=images.map(im=>im.url);if(logo)imgs.push(logo);
+    // Table with an optional green header row (repeats on every page) and a cream label column.
+    const gt=(widths,headRow,rows,labelFirst=true)=>'<w:tbl>'+tp(borders)+grid(...widths)+(headRow?'<w:tr><w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>'+headRow.map((h,i)=>cell(p(h,{bold:true,col:'white',size:18,after:0}),widths[i],'green')).join('')+'</w:tr>':'')
+      +rows.map((r,ri)=>'<w:tr><w:trPr><w:cantSplit/></w:trPr>'+r.map((v,i)=>cell(i===0&&labelFirst?p(v,{bold:true,col:'maroon',size:18,after:0}):p(v,{size:18,after:0}),widths[i],i===0&&labelFirst?'label':ri%2?'white':'paper')).join('')+'</w:tr>').join('')+'</w:tbl>';
+    const two=[labelW,width-labelW];
+    const pic=(id,cx,cy,o={})=>'<w:p><w:pPr>'+(o.cover?'':'<w:keepNext/>')+'<w:jc w:val="center"/><w:spacing w:before="'+(o.before??0)+'" w:after="'+(o.after??100)+'"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr id="'+id+'" name="Plan image '+id+'"/><a:graphic><a:graphicData uri="'+ns+'drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="'+id+'" name="Plan image"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId'+(o.rid??id)+'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
+    const imgs=images.map(im=>im.url);if(logo)imgs.push(logo);const logoRid=imgs.length;
     const namespaces=' xmlns:w="'+w+'" xmlns:r="'+ns+'officeDocument/2006/relationships" xmlns:wp="'+ns+'drawingml/2006/wordprocessingDrawing" xmlns:a="'+ns+'drawingml/2006/main" xmlns:pic="'+ns+'drawingml/2006/picture"';
-    const header=declaration+'<w:hdr'+namespaces+'><w:tbl>'+tp('<w:tblBorders><w:bottom w:val="single" w:sz="18" w:color="'+color('gold')+'"/></w:tblBorders>')+grid(6650,width-6650)+'<w:tr>'+cell(p('SRI RANGA TECH SOLUTIONS',{font:'Cambria',bold:true,col:'cream',size:26,after:0})+p('NETWORKING & SECURITY SOLUTIONS',{col:'gold',size:14,after:0}),6650,'green')+cell(p('Preliminary solution plan',{font:'Cambria',bold:true,col:'cream',size:20,align:'right',after:0})+p('DRAFT · '+rep.date,{col:'gold',size:16,align:'right',after:0}),width-6650,'green')+'</w:tr></w:tbl><w:p><w:pPr><w:spacing w:after="0"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p></w:hdr>';
+    const header=declaration+'<w:hdr'+namespaces+'><w:tbl>'+tp('<w:tblBorders><w:bottom w:val="single" w:sz="18" w:color="'+color('gold')+'"/></w:tblBorders>')+grid(6650,width-6650)+'<w:tr>'+cell(p('SRI RANGA TECH SOLUTIONS',{font:'Cambria',bold:true,col:'cream',size:26,after:0})+p('NETWORKING & SECURITY SOLUTIONS',{col:'gold',size:14,after:0}),6650,'green')+cell(p('Preliminary solution plan',{font:'Cambria',bold:true,col:'cream',size:20,align:'right',after:0})+p(m.ref+'  |  Draft',{col:'gold',size:16,align:'right',after:0}),width-6650,'green')+'</w:tr></w:tbl><w:p><w:pPr><w:spacing w:after="0"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p></w:hdr>';
     const field=name=>'<w:fldSimple w:instr=" '+name+' "><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:color w:val="'+color('cream')+'"/><w:sz w:val="16"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple>';
     const footRight='<w:p><w:pPr><w:spacing w:after="0"/><w:jc w:val="right"/></w:pPr>'+run('Page ',{col:'cream',size:16})+field('PAGE')+run(' of ',{col:'cream',size:16})+field('NUMPAGES')+'</w:p>';
-    const foot=declaration+'<w:ftr'+namespaces+'><w:tbl>'+tp('<w:tblBorders><w:top w:val="single" w:sz="12" w:color="'+color('gold')+'"/></w:tblBorders>')+grid(7950,width-7950)+'<w:tr>'+cell(p(footer+'  |  DRAFT',{col:'cream',size:16,after:0}),7950,'green')+cell(footRight,width-7950,'green')+'</w:tr></w:tbl><w:p><w:pPr><w:spacing w:after="0"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p></w:ftr>';
-    const styles=declaration+'<w:styles xmlns:w="'+w+'"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:sz w:val="20"/><w:szCs w:val="20"/><w:color w:val="'+color('ink')+'"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="90" w:line="250" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:keepLines/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:rFonts w:ascii="Cambria" w:hAnsi="Cambria"/><w:b/><w:sz w:val="23"/><w:color w:val="'+color('maroon')+'"/></w:rPr></w:style></w:styles>';
-    const doc=declaration+'<w:document'+namespaces+'><w:body>'+(logo?pic(imgs.length,720000,720000):'')+p('ENGINEERING & SOLUTION PLAN – DRAFT',{bold:true,col:'darkGold',size:17,align:'center',after:70,keep:true})+p(rep.title,{bold:true,col:'maroon',font:'Cambria',size:48,align:'center',keep:true})+p('Requirement analysis, architecture and engineering schedules',{italic:true,col:'muted',font:'Cambria',size:21,align:'center',after:170,keep:true})+table(docMeta(rep))+p(rep.disclaimer,{col:'muted',size:18,before:160,after:120})+rep.rows.slice(0,-1).map(([name,rows])=>title(name)+table(rows)).join('')+images.map((im,i)=>{const aspect=im.canvas?im.canvas.width/im.canvas.height:5/3;return title(im.title||M.diagramNames[im.key])+pic(i+1,Math.round(Math.min(6000000,6500000*aspect)),Math.round(Math.min(6500000,6000000/aspect)))+p('Concept only; verify placement and connections.',{col:'muted',size:18});}).join('')+title('Diagram schedules')+table(rep.rows.at(-1)[1])+'<w:sectPr><w:headerReference w:type="default" r:id="rIdHeader"/><w:footerReference w:type="default" r:id="rIdFooter"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1701" w:right="907" w:bottom="1134" w:left="907" w:header="340" w:footer="397" w:gutter="0"/></w:sectPr></w:body></w:document>';
+    const foot=declaration+'<w:ftr'+namespaces+'><w:tbl>'+tp('<w:tblBorders><w:top w:val="single" w:sz="12" w:color="'+color('gold')+'"/></w:tblBorders>')+grid(7950,width-7950)+'<w:tr>'+cell(p(FOOT_NOTE,{col:'cream',size:16,after:0}),7950,'green')+cell(footRight,width-7950,'green')+'</w:tr></w:tbl><w:p><w:pPr><w:spacing w:after="0"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p></w:ftr>';
+    const styles=declaration+'<w:styles xmlns:w="'+w+'"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:sz w:val="20"/><w:szCs w:val="20"/><w:color w:val="'+color('ink')+'"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="90" w:line="250" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:keepLines/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:b/><w:sz w:val="25"/><w:color w:val="'+color('green')+'"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:keepLines/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:rFonts w:ascii="Cambria" w:hAnsi="Cambria"/><w:b/><w:sz w:val="23"/><w:color w:val="'+color('maroon')+'"/></w:rPr></w:style></w:styles>';
+    // Cover: one full-page green cell (zero margins) inside a gold double page border, like the Sri Ranga report covers. No header or footer on this section.
+    const cc=(t,o)=>p(t,{align:'center',...o});
+    const frameW=10706,frame=['top','left','bottom','right'].map(x=>'<w:'+x+' w:val="double" w:sz="12" w:space="0" w:color="'+color('gold')+'"/>').join('');
+    const coverBody=(logo?pic(logoRid+100,3000000,3000000,{rid:logoRid,before:1700,after:0,cover:true}):'<w:p><w:pPr><w:spacing w:before="1700" w:after="0"/></w:pPr></w:p>')
+      +cc('SRI RANGA TECH SOLUTIONS',{font:'Cambria',bold:true,col:'cream',size:52,before:500,after:60})+cc('NETWORKING & SECURITY SOLUTIONS',{col:'gold',size:17,gap:110,after:0})
+      +cc('_______________',{col:'muted',size:18,before:260,after:0})
+      +cc(rep.title,{font:'Cambria',bold:true,col:'cream',size:46,before:520,after:120})+cc('Prepared for '+m.project,{col:'cream',size:22,before:180,after:40})+cc('Plan reference '+m.ref+'  |  Prepared '+rep.date,{col:'cream',size:20,after:0})
+      +cc('PRELIMINARY PLAN – DRAFT FOR VERIFICATION',{bold:true,col:'gold',size:18,gap:90,before:420,after:0})+cc('Your Network, Always ON. Always Secure.',{col:'cream',size:22,before:420,after:0})
+      +SERVICES.map((s,i)=>cc(s,{col:'gold',size:19,before:i?40:1100,after:0})).join('')+cc(ADDRESS,{col:'white',size:18,before:300,after:0});
+    const tiny='<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p>';
+    const framed='<w:tbl><w:tblPr><w:tblW w:w="'+frameW+'" w:type="dxa"/><w:tblBorders>'+frame+'</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="1000" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="1000" w:type="dxa"/></w:tblCellMar></w:tblPr>'+grid(frameW)+'<w:tr><w:trPr><w:trHeight w:val="15500" w:hRule="exact"/></w:trPr><w:tc><w:tcPr><w:tcW w:w="'+frameW+'" w:type="dxa"/></w:tcPr>'+coverBody+'</w:tc></w:tr></w:tbl>'+tiny;
+    const coverCell='<w:tc><w:tcPr><w:tcW w:w="11906" w:type="dxa"/><w:shd w:val="clear" w:fill="'+color('green')+'"/><w:tcMar><w:top w:w="620" w:type="dxa"/><w:left w:w="600" w:type="dxa"/><w:right w:w="600" w:type="dxa"/></w:tcMar></w:tcPr>'+framed+'</w:tc>';
+    const coverSection='<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="0" w:right="0" w:bottom="0" w:left="0" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:pPr></w:p>';
+    const cover='<w:tbl><w:tblPr><w:tblW w:w="11906" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar></w:tblPr>'+grid(11906)+'<w:tr><w:trPr><w:trHeight w:val="16790" w:hRule="exact"/></w:trPr>'+coverCell+'</w:tr></w:tbl>'+coverSection;
+    const half=Math.ceil(m.list.length/2),contents='<w:tbl>'+tp('<w:tblBorders/>')+grid(width/2,width/2)+'<w:tr>'+[m.list.slice(0,half),m.list.slice(half)].map((col,c)=>cell(col.map((t,i)=>p((c*half+i+1)+'.  '+t,{size:19,after:30})).join('')||p('',{after:0}),width/2)).join('')+'</w:tr></w:tbl>';
+    const notice='<w:tbl>'+tp('<w:tblBorders>'+['top','left','bottom','right'].map(x=>'<w:'+x+' w:val="single" w:sz="8" w:color="'+color('gold')+'"/>').join('')+'</w:tblBorders>')+grid(width)+'<w:tr>'+cell(p(rep.disclaimer,{size:18,after:0}),width,'label')+'</w:tr></w:tbl>';
+    const titleBlock=(logo?pic(logoRid+200,1500000,1500000,{rid:logoRid,after:60}):'')+p('ENGINEERING & SOLUTION PLAN – DRAFT',{bold:true,col:'darkGold',size:17,align:'center',after:70,keep:true})+p(rep.title,{bold:true,col:'maroon',font:'Cambria',size:48,align:'center',keep:true})+p('Requirement analysis, architecture and engineering schedules',{italic:true,col:'muted',font:'Cambria',size:21,align:'center',after:120,keep:true,rule:true})+p('',{after:80});
+    let n=0;
+    const body=titleBlock+gt(two,null,m.info)+p('',{after:120})+notice+sub('Document Control')+gt([1100,1500,3300,2100,2092],CONTROL_HEAD,[m.control],false)+sub('Contents')+contents
+      +'<w:p><w:r><w:br w:type="page"/></w:r></w:p>'
+      +m.sections.map(s=>heading(s.name,++n)+gt(two,s.head,s.rows)+p('',{after:60})).join('')
+      +(images.length?heading('Diagrams and views',++n)+images.map((im,i)=>{const aspect=im.canvas?im.canvas.width/im.canvas.height:5/3;return sub(n+'.'+(i+1)+'  '+(im.title||M.diagramNames[im.key]))+pic(i+1,Math.round(Math.min(6000000,6500000*aspect)),Math.round(Math.min(6500000,6000000/aspect)))+p(caption(i+1),{col:'muted',size:18,italic:true});}).join(''):'')
+      +heading('Diagram schedules',++n)+gt(two,['Item','Detail'],m.sched)+p('',{after:60})
+      +heading('Review and sign-off',++n)+gt(two,['Role','Name / status'],m.signoff);
+    const doc=declaration+'<w:document'+namespaces+'><w:body>'+cover+body+'<w:sectPr><w:headerReference w:type="default" r:id="rIdHeader"/><w:footerReference w:type="default" r:id="rIdFooter"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1701" w:right="907" w:bottom="1134" w:left="907" w:header="340" w:footer="397" w:gutter="0"/></w:sectPr></w:body></w:document>';
     const override=(part,type)=>'<Override PartName="/word/'+part+'.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.'+type+'+xml"/>';
     const relationship=(id,type,target)=>'<Relationship Id="'+id+'" Type="'+rel+type+'" Target="'+target+'"/>';
     const files={'[Content_Types].xml':declaration+'<Types xmlns="'+ns+'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>'+override('document','document.main')+override('header1','header')+override('footer1','footer')+override('styles','styles')+'</Types>',
@@ -757,8 +841,8 @@
     if(format==='dxf'){download(new Blob([dxf(plan,drawings.visual)],{type:'application/dxf'}),filename+'.dxf');return;}
     if(format==='json'){download(new Blob([JSON.stringify({version:1,mode:plan.mode,requirements:plan.r,diagrams:drawings,notes},null,2)],{type:'application/json'}),filename+'.json');return;}
     const rep=report(plan,drawings,notes,blueprint?blueprintPlacement:null),images=diagramImages(plan,drawings,blueprint,blueprintPlacement),logo=logoData();
-    if(format==='pdf')return loadReportFonts().then(()=>download(new Blob([pdfBytes(pdfPages(rep,images,document.querySelector('.brand img')))],{type:'application/pdf'}),filename+'.pdf'));
-    else if(format==='docx')download(new Blob([docx(rep,images,logo)],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}),filename+'.docx');
+    if(format==='pdf')return Promise.all([loadReportFonts(),loadLogo()]).then(([,img])=>download(new Blob([pdfBytes(pdfPages(rep,images,img))],{type:'application/pdf'}),filename+'.pdf'));
+    else if(format==='docx')return loadLogo().then(img=>download(new Blob([docx(rep,images,logoData(img,360)||logo)],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}),filename+'.docx'));
     else if(format==='html')download(new Blob([htmlDoc(rep,images,logo)],{type:'text/html;charset=utf-8'}),filename+'.html');
     else throw Error('Unknown document format.');
   }
