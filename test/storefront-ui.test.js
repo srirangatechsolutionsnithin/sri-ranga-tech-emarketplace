@@ -29,3 +29,22 @@ test('planning tools are grouped by form size with a next-step card, then the au
   const t = await shop(); const kids = [...t.w.document.querySelector('.grid-tools').children].map(e => e.dataset.t || (e.id === 'audit' ? 'audit' : e.className.includes('tool-next') ? 'next' : '?'));
   assert.deepEqual(kids, ['net', 'wifi', 'srv', 'cctv', 'fw', 'next', 'audit']);
 });
+
+test('services render as a searchable, filterable catalogue and retain the existing quote action', async () => {
+  const t = await shop(); const d = t.w.document;
+  assert.ok(d.querySelectorAll('#slist .svc-product-card').length > 0);
+  assert.equal(d.querySelectorAll('#slist .svc-img').length, d.querySelectorAll('#slist .svc-product-card').length);
+  assert.match(d.querySelector('#svc-count').textContent, /services/);
+  const search = d.querySelector('#svc-q'); search.value = 'network audit'; search.dispatchEvent(new t.w.Event('input', { bubbles: true }));
+  assert.equal(d.querySelectorAll('#slist .svc-product-card').length, 1);
+  assert.match(d.querySelector('#slist').textContent, /Network audit \/ site survey/);
+  d.querySelector('#slist [data-add]').click(); await wait();
+  assert.equal(t.cart()['SV-NET-001'], 1);
+});
+test('service cards use a responsive 4:3 pending-image area and the product dialog footer uses theme tokens', () => {
+  const storeCss = fs.readFileSync(new URL('../assets/store/store.css', import.meta.url), 'utf8');
+  const detailsCss = fs.readFileSync(new URL('../assets/store/product-details.css', import.meta.url), 'utf8');
+  assert.match(storeCss, /\.svc-img\s*\{[^}]*aspect-ratio:\s*4\s*\/\s*3/s);
+  assert.match(detailsCss, /\.product-detail-dialog \.pd-footer\s*\{[^}]*background:\s*var\(--glass-solid\)/s);
+  assert.match(detailsCss, /\.product-detail-dialog \.pd-footer \.pd-price \.q\s*\{[^}]*color:\s*var\(--accent-ink\)/s);
+});
