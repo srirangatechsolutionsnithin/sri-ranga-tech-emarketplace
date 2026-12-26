@@ -126,7 +126,7 @@ const snapshotResponse = async url => {
   return { ok: true, json: async () => json };
 };
 
-test('all 343 public OEM records exactly match the canonical source; no commercial or private fields leak', () => {
+test('all public OEM records exactly match the canonical source; no commercial or private fields leak', () => {
   const seen = [];
   for (let i = 0; i < SPECIFICATION_SHARDS; i++) {
     const path = new URL('../assets/store/product-specifications-' + i + '.json', import.meta.url);
