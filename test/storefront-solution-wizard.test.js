@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { JSDOM } from 'jsdom';
+import { IDBFactory } from 'fake-indexeddb';
 const source=name=>fs.readFileSync(new URL('../assets/store/'+name,import.meta.url),'utf8');
-function workspace(mode='network'){
+function workspace(mode='network',db=new IDBFactory()){
  const dom=new JSDOM('<section id="solution-workspace"></section>',{url:'https://example.test/#solution-'+mode,runScripts:'outside-only'});
  const w=dom.window,doc=w.document,downloads=[];
+ Object.defineProperty(w,'indexedDB',{value:db});
  const ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}}),measureText:s=>({width:s.length*6})},{get:(o,k)=>k in o?o[k]:()=>{}});
  w.HTMLCanvasElement.prototype.getContext=()=>ctx;
  w.HTMLElement.prototype.scrollIntoView=()=>{};
@@ -723,4 +725,78 @@ test('engineering task navigator defaults to compact controls and safely switche
   other.click();chosen.click();assert.equal($('#sp-mobile-eng-task').value,'optical');
   click('#sp-eng-browse-tasks');assert.equal(work.dataset.spNavMode,'compact');assert.equal($('#sp-mobile-eng-task').value,'optical');
  }finally{a.dom.window.close();}
+});
+
+const waitFor=async(fn)=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,10));}assert.fail('Timed out waiting for project transaction');};
+test('named local projects persist across page sessions, restore old versions, and branch without overwriting',async()=>{
+ const db=new IDBFactory(),a=workspace('growing',db);let b;
+ const save=async(w,version,note='')=>{
+  const {$,click,set,submit}=w;click('#sp-save-project');set('#sp-project-name','Bengaluru office');set('#sp-project-note',note);submit('#sp-project-save-form');
+  await waitFor(()=>$('#sp-project-message').textContent.includes('version '+version+'.')&&!$('#sp-project-close').disabled);
+  click('#sp-project-close');
+ };
+ try{
+  a.submit('#sp-form');a.click('#sp-to-design');
+  await save(a,1,'Baseline');
+  a.click('#sp-editor-toggle');a.click('[data-sp-add=Router]');
+  await save(a,2,'Extra router');
+  a.dom.window.close();
+
+  b=workspace('growing',db);b.click('#sp-my-projects');await waitFor(()=>b.$('#sp-version-list').options.length===2&&!b.$('#sp-project-close').disabled);
+  assert.match(b.$('#sp-version-list').options[0].textContent,/v2 — Extra router/);
+  b.set('#sp-version-list',b.$('#sp-version-list').options[1].value);b.click('#sp-version-open');await waitFor(()=>b.$('#sp-tab-1').getAttribute('aria-selected')==='true');
+  assert.match(b.$('#sp-project-version').textContent,/v1/);
+  b.click('#sp-to-design');b.click('#sp-to-export');b.click('#sp-json');const baseline=b.downloads[0].drawings;
+  const M=b.w.SriRangaPlanner,plan=M.calculate('growing',M.defaults('growing'));assert.equal(baseline.logical.nodes.length,M.diagrams(plan).logical.nodes.length);
+  await save(b,3,'Branch from baseline');b.click('#sp-my-projects');await waitFor(()=>b.$('#sp-version-list').options.length===3&&!b.$('#sp-project-close').disabled);
+  assert.match(b.$('#sp-version-details').textContent,/Based on v1/);
+  const opts=[...b.$('#sp-version-list').options];b.set('#sp-version-list',opts[1].value);b.click('#sp-version-open');await waitFor(()=>b.$('#sp-project-version').textContent.includes('v2')&&b.$('#sp-tab-1').getAttribute('aria-selected')==='true');
+  b.click('#sp-to-design');b.click('#sp-to-export');b.click('#sp-json');assert.equal(b.downloads.at(-1).drawings.logical.nodes.length,baseline.logical.nodes.length+1);
+  b.click('#sp-my-projects');await waitFor(()=>b.$('#sp-version-list').options.length===3&&!b.$('#sp-project-close').disabled);
+  b.set('#sp-version-list',[...b.$('#sp-version-list').options].find(o=>o.textContent.startsWith('v1')).value);b.click('#sp-version-delete');await waitFor(()=>b.$('#sp-version-list').options.length===2&&!b.$('#sp-project-close').disabled);
+  assert.ok([...b.$('#sp-version-list').options].every(o=>!o.textContent.startsWith('v1')));b.click('#sp-project-close');
+  // A missing/current stale analysis cannot be saved as a silently outdated revision.
+  b.click('#sp-tab-0');b.set('[name=users]','41');b.click('#sp-save-project');b.submit('#sp-project-save-form');
+  await waitFor(()=>/refresh the analysis/.test(b.$('#sp-project-message').textContent));b.click('#sp-project-close');
+ }finally{b?.dom.window.close();try{a.dom.window.close();}catch{}}
+});
+
+test('Connect visually selects multiple devices, reviews mixed types, and commits one undoable batch',()=>{
+ const a=workspace('growing'),{$,w,click,submit,set}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('#sp-editor-toggle');
+  const M=w.SriRangaPlanner,p=M.calculate('growing',M.defaults('growing')),original=M.diagrams(p).logical,canvas=$('#sp-canvas'),n=id=>original.nodes.find(n=>n.id===id);
+  const tap=id=>{const {x,y}=n(id);for(const type of ['pointerdown','pointerup']){const ev=new w.MouseEvent(type,{clientX:x,clientY:y,bubbles:true,cancelable:true,button:0});Object.defineProperties(ev,{pointerId:{value:1},pointerType:{value:'mouse'}});canvas.dispatchEvent(ev);}};
+  click('[data-sp-tool=Connect]');tap('wan');tap('fw');tap('core');assert.match($('#sp-batch-review').textContent,/Review \(2\)/);assert.equal($('#sp-undo').disabled,true);
+  tap('core');assert.match($('#sp-batch-review').textContent,/Review \(1\)/);tap('core');
+  click('#sp-batch-review');assert.equal($('#sp-batch-dialog').open,true);const rows=[...a.doc.querySelectorAll('.sp-batch-target')];assert.equal(rows.length,2);
+  assert.match(rows[0].textContent,/Existing connection/);assert.match(rows[1].textContent,/New connection/);
+  const change=(el,v)=>{el.value=v;el.dispatchEvent(new w.Event('change',{bubbles:true}));};
+  change(rows[0].querySelectorAll('select')[1],'VPN');change(rows[1].querySelectorAll('select')[1],'Wireless');
+  click('#sp-batch-more');assert.equal($('#sp-batch-dialog').open,false);click('#sp-batch-review');
+  assert.equal(a.doc.querySelectorAll('.sp-batch-target')[1].querySelectorAll('select')[1].value,'Wireless');
+  click('#sp-batch-apply');assert.equal($('#sp-batch-dialog').open,false);assert.match($('#sp-status').textContent,/1 added · 1 updated/);
+  const exportBoard=()=>{click('#sp-to-export');click('#sp-json');const d=a.downloads.at(-1).drawings;click('#sp-back-design');return d;};
+  const changed=exportBoard();assert.equal(changed.logical.links.length,original.links.length+1);
+  assert.ok(changed.logical.links.some(l=>l.from==='wan'&&l.to==='fw'&&l.style==='VPN'));assert.ok(changed.logical.links.some(l=>l.from==='wan'&&l.to==='core'&&l.style==='Wireless'));
+  assert.doesNotThrow(()=>M.validateDiagrams(changed));click('#sp-undo');assert.deepEqual(exportBoard().logical,JSON.parse(JSON.stringify(original)));click('#sp-redo');assert.deepEqual(exportBoard(),changed);
+  // Other view, accessible selector fallback, then cancellation must not mutate drawings.
+  click('[data-sp-view=visual]');click('[data-sp-tool=Connect]');click('#sp-batch-review');const source=$('#sp-batch-source');set('#sp-batch-source',source.options[1].value);set('#sp-batch-destination',$('#sp-batch-destination').options[1].value);click('#sp-batch-add');assert.equal(a.doc.querySelectorAll('.sp-batch-target').length,1);click('#sp-batch-more');click('#sp-batch-cancel');assert.deepEqual(exportBoard(),changed);
+ }finally{a.dom.window.close();}
+});
+
+test('simultaneous local version saves allocate independent revision numbers and storage failures remain recoverable',async()=>{
+ const db=new IDBFactory(),a=workspace('growing',db),b=workspace('growing',db),c=workspace('growing',db),unavailable=workspace('growing',null);
+ const save=async(w,name,note)=>{w.click('#sp-save-project');w.set('#sp-project-name',name);w.set('#sp-project-note',note);w.submit('#sp-project-save-form');await waitFor(()=>/Saved .*version \d+\./.test(w.$('#sp-project-message').textContent)&&!w.$('#sp-project-close').disabled);w.click('#sp-project-close');};
+ const open=async w=>{w.click('#sp-my-projects');await waitFor(()=>w.$('#sp-version-list').options.length===1&&!w.$('#sp-project-close').disabled);w.click('#sp-version-open');await waitFor(()=>w.$('#sp-tab-1').getAttribute('aria-selected')==='true');};
+ try{
+  a.submit('#sp-form');await save(a,'Concurrent','Base');
+  await Promise.all([open(b),open(c)]);
+  await Promise.all([save(b,'Concurrent','Branch B'),save(c,'Concurrent','Branch C')]);
+  a.click('#sp-my-projects');await waitFor(()=>a.$('#sp-version-list').options.length===3&&!a.$('#sp-project-close').disabled);
+  assert.deepEqual([...a.$('#sp-version-list').options].map(o=>o.textContent.split(' — ')[0]),['v3','v2','v1']);
+  for(const o of [...a.$('#sp-version-list').options].slice(0,2)){a.set('#sp-version-list',o.value);assert.match(a.$('#sp-version-details').textContent,/Based on v1/);}
+  unavailable.submit('#sp-form');unavailable.click('#sp-save-project');unavailable.submit('#sp-project-save-form');await waitFor(()=>/unavailable/.test(unavailable.$('#sp-project-message').textContent));
+  assert.doesNotMatch(unavailable.$('#sp-project-version').textContent,/Saved version/);
+ }finally{for(const w of [a,b,c,unavailable])w.dom.window.close();}
 });

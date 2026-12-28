@@ -669,6 +669,7 @@
     for(const [button,glyph,name] of [[clearRoom,'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7','Clear suggestions'],[cancelRoom,'M6 6l12 12M18 6L6 18','Cancel']]){const symbol=svg.cloneNode(false),stroke=path.cloneNode(false);stroke.setAttribute('d',glyph);symbol.append(stroke);button.replaceChildren(symbol,make('span','sp-ux-selection-caption',name));button.setAttribute('aria-label',button.title);}placement.append(clearRoom,cancelRoom);placement.hidden=true;selected.append(placement);context.after(selected);
     clearRoom.addEventListener('click',()=>one(host,'#sp-clear-suggested').click());cancelRoom.addEventListener('click',()=>one(toolbar,'[data-sp-tool=Select]').click());
     focus.addEventListener('click',()=>callbacks.focusSelection());props.addEventListener('click',()=>{one(host,'[data-sp-side=inspector]').click();one(host,'#sp-editor').scrollIntoView?.({block:'nearest',behavior:'instant'});one(host,'#sp-object')?.focus({preventScroll:true});});
+    setupBatch(host,s,callbacks,selected);
     const live=make('p','sp-ux-gesture');live.id='sp-ux-gesture';live.hidden=true;
     const hover=make('div','sp-ux-floor-hover');hover.id='sp-floor-hover';hover.hidden=true;hover.setAttribute('aria-hidden','true');hover.append(make('strong'),make('span'));one(host,'#sp-diagram').append(live,hover);
     const back=make('button','btn o s sp-ux-board-return','Back to diagram');back.type='button';one(host,'#sp-edit-controls').before(back);back.addEventListener('click',()=>{one(host,'#sp-diagram').scrollIntoView?.({block:'center',behavior:'instant'});one(host,'#sp-diagram').focus({preventScroll:true});});
@@ -708,6 +709,7 @@
     else if(!selected.hidden&&item){const f=s.drawings.visual.scaled?M.floorGeometry(s.plan):null;let size='';if(f){if('x' in item)size=' · '+((item.x-f.x)/f.scale).toFixed(2)+' m left / '+((item.y-f.y)/f.scale).toFixed(2)+' m top';else if(Number.isFinite(item.x1)){const x=Math.abs(item.x2-item.x1)/f.scale,y=Math.abs(item.y2-item.y1)/f.scale;size=' · '+(['Room','Rectangle','Obstacle','Furniture'].includes(item.type)?x.toFixed(2)+' × '+y.toFixed(2)+' m':Math.hypot(x,y).toFixed(2)+' m');}}
       const text=(item.label&&item.label!==item.type?item.label+' · '+item.type:item.type)+size;const caption=one(selected,'.sp-ux-selected-label');caption.textContent=text;caption.title=text;
     }else{const caption=one(selected,'.sp-ux-selected-label');caption.textContent=blankBoard(s.drawings.visual)?'Blank floor · choose Build floor to start.':'Select a device or drawing for its details.';caption.title='';}
+    syncBatch(host,s);
   }
   function dirtyForms(host,signature){return all(host,'#sp-advanced-workspace form[data-sp-baseline]').filter(f=>signature(f)!==f.dataset.spBaseline);}
   function hasDraft(host,signature){return dirtyForms(host,signature).length>0;}
@@ -748,5 +750,247 @@
       const d=details('Edit saved review settings','sp-ux-details sp-ux-saved-edit');form.before(result,d);d.append(form,removeButton);
     }
   }
-  root.SriRangaPlannerUX=Object.freeze({requirements,reveal,requirementError,taskTabs,clearTaskUI,setupDesign,syncDesign,constructionPoint,prepareRoom,roomFeedback,clearSuggested,enhanceAdvanced,fitCamera,switchView,fitPending,suggestedPosition,hitShape,roomAt,floorHover,nodePosition,metricInspector,gestureHint,baseline,hasDraft});
+  const toolPaths={Select:'M5 3l13 10-6 1-3 6z',Pan:'M8 12V6a2 2 0 014 0v4-6a2 2 0 014 0v6-3a2 2 0 014 0v7a7 7 0 01-7 7h-1a6 6 0 01-5-3l-3-5a2 2 0 013-2l1 1',Connect:'M5 7h5m4 10h5M10 7v4a2 2 0 002 2h2v4M3 5h4v4H3zm14 10h4v4h-4z',Room:'M4 4h16v16H4zM4 12h7v8m0-8h3',Rectangle:'M4 5h16v14H4z',Wall:'M3 6h18v12H3zM3 12h18M9 6v6m6 0v6',Door:'M4 20V4h12v16M4 20l12-7v-9',Window:'M3 6h18v12H3zM3 10h18M3 14h18m9-8v12',Dimension:'M4 5v14m16-14v14M4 12h16m-12-3-4 3 4 3m8-6 4 3-4 3',Passage:'M3 6h5v12H3zm13 0h5v12h-5zM10 12h4',Obstacle:'M4 4h16v16H4zM4 9l5-5M4 15 15 4m-9 16L20 6m-8 14 8-8m-2 8 2-2',Line:'M4 19 20 5',Text:'M4 5h16m-8 0v14m-4 0h8',Furniture:'M4 5h16v9H4zM8 14v6m8-6v6M9 8h6v3H9z',Undo:'M9 5 4 10l5 5M4 10h10a6 6 0 0 1 6 6v2',Redo:'M15 5l5 5-5 5m5-5H10a6 6 0 0 0-6 6v2',Reset:'M4 12a8 8 0 1 0 2-6M4 4v6h6',Snap:'M4 3v9a8 8 0 0 0 16 0V3h-5v9a3 3 0 0 1-6 0V3z',Ortho:'M4 4v16h16M8 16v-5h5',Fit:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5'};
+  const toolGlyph=t=>'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+toolPaths[t]+'"/></svg>';
+  // Explicit local snapshots. Two object stores are committed together, so a
+  // failed/quota-limited write cannot publish a revision without its payload.
+  const projectDb='sri-ranga-planner-projects-v1',projectLimit=20,revisionLimit=30,projectBytes=1024*1024;
+  let dbPromise;
+  function openProjects(){
+    if(!root.indexedDB)return Promise.reject(Error('Local project storage is unavailable in this browser. Download JSON instead.'));
+    if(!dbPromise)dbPromise=new Promise((resolve,reject)=>{
+      const req=root.indexedDB.open(projectDb,1);
+      req.onupgradeneeded=()=>{const db=req.result;db.createObjectStore('projects',{keyPath:'id'});db.createObjectStore('revisions',{keyPath:'id'});};
+      req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('Close other planner tabs and try again.'));
+      req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>{db.close();dbPromise=null;};resolve(db);};
+    }).catch(err=>{dbPromise=null;throw err;});
+    return dbPromise;
+  }
+  async function projectTransaction(mode,run){
+    const db=await openProjects();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction(['projects','revisions'],mode),projects=tx.objectStore('projects'),revisions=tx.objectStore('revisions');let result,problem;
+      const fail=err=>{problem=err;try{tx.abort();}catch{reject(err);}};
+      const read=(req,fn)=>{req.onsuccess=()=>{try{fn(req.result);}catch(err){fail(err);}};};
+      tx.oncomplete=()=>resolve(result);tx.onabort=()=>reject(problem||tx.error||Error('Project storage transaction was cancelled.'));
+      try{run({projects,revisions,read,done:v=>result=v,fail});}catch(err){fail(err);}
+    });
+  }
+  const localId=()=>root.crypto.randomUUID?.()||Array.from(root.crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
+  const projectSignature=s=>JSON.stringify([s.plan?.r,s.drawings,s.notes,s.dirty?s.values:null]);
+  const unsaved=s=>!!s.plan&&(!s.localVersion||s.savedSignature!==projectSignature(s));
+  function snapshot(s){
+    if(!s.plan||s.dirty)throw Error('Generate or refresh the analysis before saving a version.');
+    const data={version:1,mode:s.mode,requirements:s.plan.r,diagrams:s.drawings,notes:s.notes};
+    const json=JSON.stringify(data,null,2),bytes=new TextEncoder().encode(json).length;
+    if(bytes>projectBytes)throw Error('Project exceeds the 1 MB editable project limit. Remove unused custom icons or drawings.');
+    M.importProject(JSON.parse(json));return {json,bytes,mode:s.mode,signature:projectSignature(s)};
+  }
+  function saveRevision(snap,ref,name,note){
+    name=name.trim();note=note.trim();if(!name||name.length>120||note.length>160)throw Error('Enter a project name (up to 120 characters) and optional version note (up to 160).');
+    const id=ref?.projectId||localId(),revisionId=localId(),saved=Date.now();
+    return projectTransaction('readwrite',({projects,revisions,read,done})=>{
+      const write=p=>{
+        if(p.mode!==snap.mode)throw Error('This project belongs to a different solution.');
+        if(p.versions.length>=revisionLimit)throw Error('This project has 30 saved versions. Delete an unneeded version or save as a new project.');
+        const v={id:revisionId,number:p.next++,parent:ref?.number||null,saved,note,bytes:snap.bytes};
+        p.name=name;p.updated=saved;p.versions.push(v);
+        // add rather than put on the immutable revision store.
+        revisions.add({id:revisionId,projectId:id,json:snap.json});projects.put(p);done({projectId:id,revisionId,number:v.number,name,parent:v.parent});
+      };
+      if(ref)read(projects.get(id),p=>{if(!p)throw Error('The saved project was deleted. Use Save as new project.');write(p);});
+      else read(projects.count(),count=>{if(count>=projectLimit)throw Error('20 local projects are saved. Delete an unneeded project first.');write({id,name,mode:snap.mode,updated:saved,next:1,versions:[]});});
+    });
+  }
+  const listProjects=()=>projectTransaction('readonly',({projects,read,done})=>read(projects.getAll(),p=>done(p.sort((a,b)=>b.updated-a.updated))));
+  function readRevision(projectId,revisionId){
+    return projectTransaction('readonly',({projects,revisions,read,done})=>read(projects.get(projectId),p=>{
+      const v=p?.versions.find(x=>x.id===revisionId);if(!v)throw Error('This version no longer exists. Refresh My projects.');
+      read(revisions.get(revisionId),r=>{if(!r||r.projectId!==projectId)throw Error('The saved revision is missing. Open another version.');done({data:M.importProject(JSON.parse(r.json)),ref:{projectId,revisionId,number:v.number,name:p.name,parent:v.parent}});});
+    }));
+  }
+  function deleteRevision(projectId,revisionId){
+    return projectTransaction('readwrite',({projects,revisions,read,done})=>read(projects.get(projectId),p=>{
+      if(!p)throw Error('This project was already removed.');
+      const targets=revisionId?p.versions.filter(v=>v.id===revisionId):p.versions;
+      if(!targets.length)throw Error('This version was already removed.');
+      for(const v of targets)revisions.delete(v.id);
+      const ids=new Set(targets.map(v=>v.id));p.versions=p.versions.filter(v=>!ids.has(v.id));
+      if(p.versions.length)projects.put(p);else projects.delete(p.id);done(true);
+    }));
+  }
+  const openDialog=d=>{if(d.showModal)d.showModal();else d.setAttribute('open','');};
+  const closeDialog=d=>{if(d.close&&d.open)d.close();else d.removeAttribute('open');};
+  const projectError=e=>e?.name==='QuotaExceededError'?'Browser storage is full. Download JSON and delete unneeded saved versions.':e?.message||'Local storage is unavailable. Download JSON to keep a copy.';
+  function projectHeader(host,s,callbacks){
+    const top=one(host,'.sp-topbar'),file=one(top,'.sp-import-button'),privacy=one(top,'.sp-privacy');
+    file.firstChild.textContent='Import JSON';one(privacy,'p').textContent='Save project stores applied plan data and custom icon pixels on this browser only. Private blueprint images are excluded. Do not save confidential plans on shared devices; download JSON for a portable backup.';
+    const controls=make('div','sp-project-actions'),save=make('button','btn s','Save project'),library=make('button','btn o s','My projects'),indicator=make('span','sp-project-indicator');
+    save.type=library.type='button';save.id='sp-save-project';library.id='sp-my-projects';indicator.id='sp-project-version';indicator.setAttribute('role','status');controls.append(save,library,file,indicator);top.append(controls,privacy);
+    const dialog=make('dialog','sp-workflow-dialog');dialog.id='sp-project-dialog';dialog.setAttribute('aria-labelledby','sp-project-dialog-title');
+    dialog.innerHTML='<header class="sp-workflow-head"><h3 id="sp-project-dialog-title">Save project</h3><button type="button" class="btn o s" id="sp-project-close" aria-label="Close project manager">×</button></header><p class="note">Stored on this browser only. Download JSON for a backup or another device. Reference images and unapplied edits are not included.</p><form id="sp-project-save-form" class="sp-workflow-fields"><label><span>Project name</span><input id="sp-project-name" required maxlength="120"></label><label><span>Version note (optional)</span><input id="sp-project-note" maxlength="160" placeholder="e.g. Updated switch placement"></label><p id="sp-project-parent" class="note"></p><div class="sp-workflow-actions"><button type="submit" class="btn" id="sp-save-version">Save version</button><button type="button" class="btn o" id="sp-save-as-new">Save as new project</button></div></form><section id="sp-project-library" class="sp-workflow-fields" hidden><label><span>Saved project</span><select id="sp-project-list"></select></label><label><span>Version</span><select id="sp-version-list"></select></label><p id="sp-version-details" class="note"></p><div class="sp-workflow-actions"><button type="button" class="btn" id="sp-version-open">Open selected version</button><button type="button" class="btn o" id="sp-version-delete">Delete version</button><button type="button" class="btn o" id="sp-project-delete">Delete project</button></div></section><p id="sp-project-message" class="sp-workflow-message" role="status" aria-live="polite"></p>';
+    host.append(dialog);const $=id=>one(dialog,'#sp-'+id),form=$('project-save-form'),list=$('project-library'),message=$('project-message');let items=[],busy=false,opener=null;
+    const valid=()=>dialog.isConnected&&callbacks.current(),say=t=>{message.textContent=t;};
+    if(s.localVersion&&s.savedSignature===undefined)s.savedSignature=projectSignature(s);
+    function update(){indicator.textContent=s.localVersion?s.localVersion.name+' · v'+s.localVersion.number+(unsaved(s)?' · Unsaved edits':' · Saved version'):(s.plan?'Unsaved project':'Not saved to this browser');callbacks.changed();}
+    s.updateProjectIndicator=update;
+    function dismiss(){if(busy)return;closeDialog(dialog);opener?.focus({preventScroll:true});}
+    function setBusy(value){busy=value;for(const b of all(dialog,'button,input,select'))b.disabled=value;if(!value&&list.hidden===false)renderVersions(false);}
+    async function run(fn){if(busy)return;setBusy(true);say('Working…');try{await fn();}catch(e){if(valid())say(projectError(e));}finally{if(valid())setBusy(false);}}
+    function choose(which){
+      if(!valid()||busy)return;opener=which==='save'?save:library;
+      form.hidden=which!=='save';list.hidden=which==='save';$('project-dialog-title').textContent=which==='save'?'Save project version':'My projects';say('');
+      if(which==='save'){
+        $('project-name').value=s.localVersion?.name||s.values.project||M.modes[s.mode][0];$('project-note').value='';
+        $('project-parent').textContent=s.localVersion?'New revision based on v'+s.localVersion.number+'. Earlier versions remain unchanged.':'Creates a new project with version 1.';
+        $('save-as-new').hidden=!s.localVersion;
+      }
+      openDialog(dialog);$('project-close').focus({preventScroll:true});
+      if(which==='library')run(()=>refreshList());
+    }
+    async function saveNow(asNew){
+      if(!callbacks.ready())throw Error('Finish the current drawing and apply any pending engineering changes before saving.');
+      const snap=snapshot(s),ref=await saveRevision(snap,asNew?null:s.localVersion,$('project-name').value,$('project-note').value);
+      if(!valid())return;s.localVersion=ref;s.savedSignature=snap.signature;update();say('Saved '+ref.name+' · version '+ref.number+'.');
+      $('project-parent').textContent='New revision based on v'+ref.number+'. Earlier versions remain unchanged.';$('project-note').value='';$('save-as-new').hidden=false;
+      callbacks.status('Project saved on this browser · version '+ref.number+'.');
+    }
+    const currentProject=()=>items.find(p=>p.id===$('project-list').value);
+    const currentVersion=()=>currentProject()?.versions.find(v=>v.id===$('version-list').value);
+    const option=(value,label)=>{const o=make('option','',label);o.value=value;return o;};
+    function renderVersions(rebuild=true){
+      const p=currentProject(),select=$('version-list'),prior=select.value;
+      if(rebuild){select.replaceChildren(...(p?.versions||[]).slice().reverse().map(v=>option(v.id,'v'+v.number+(v.note?' — '+v.note:''))));if(p?.versions.some(v=>v.id===prior))select.value=prior;}
+      const v=currentVersion();$('version-details').textContent=v?new Date(v.saved).toLocaleString()+' · '+(v.parent?'Based on v'+v.parent:'Initial version')+' · '+Math.ceil(v.bytes/1024)+' KB':items.length?'Choose a version.':'No local projects saved yet.';
+      for(const id of ['version-open','version-delete','project-delete'])$(id).disabled=busy||!v;
+    }
+    async function refreshList(){
+      const previous=$('project-list').value;items=await listProjects();if(!valid())return;
+      $('project-list').replaceChildren(...items.map(p=>option(p.id,p.name+' · '+(M.modes[p.mode]?.[0]||p.mode))));
+      if(items.some(p=>p.id===previous))$('project-list').value=previous;else if(items.some(p=>p.id===s.localVersion?.projectId))$('project-list').value=s.localVersion.projectId;
+      renderVersions();say(items.length?'Choose a project and revision to open.':'Save a project to create your first version.');
+    }
+    save.addEventListener('click',()=>choose('save'));library.addEventListener('click',()=>choose('library'));$('project-close').addEventListener('click',dismiss);dialog.addEventListener('cancel',ev=>{ev.preventDefault();dismiss();});
+    form.addEventListener('submit',ev=>{ev.preventDefault();if(form.reportValidity())run(()=>saveNow(false));});$('save-as-new').addEventListener('click',()=>{if(form.reportValidity())run(()=>saveNow(true));});
+    $('project-list').addEventListener('change',()=>renderVersions());$('version-list').addEventListener('change',()=>renderVersions(false));
+    $('version-open').addEventListener('click',()=>{const p=currentProject(),v=currentVersion();if(!p||!v)return;run(async()=>{const opened=await readRevision(p.id,v.id);if(valid()&&callbacks.open(opened.data,opened.ref)!==false)closeDialog(dialog);else say('Open cancelled.');});});
+    const remove=whole=>{const p=currentProject(),v=currentVersion();if(!p||!v||!root.confirm(whole?'Permanently delete this local project and all its saved versions?':'Permanently delete version '+v.number+'?'))return;
+      run(async()=>{await deleteRevision(p.id,whole?null:v.id);if(!valid())return;await refreshList();if(s.localVersion?.projectId===p.id){if(!items.some(x=>x.id===p.id))s.localVersion=null;else if(s.localVersion.revisionId===v.id)s.savedSignature=null;}update();say('Saved '+(whole?'project':'version')+' deleted.');});};
+    $('version-delete').addEventListener('click',()=>remove(false));$('project-delete').addEventListener('click',()=>remove(true));update();
+  }
+  // Multi-link drafts are editor state, never part of the exported drawings.
+  function beginBatch(s){
+    const node=s.drawings[s.key].nodes.find(n=>n.id===s.selected);
+    s.batch={source:node?{node:node.id,port:''}:null,targets:[]};
+  }
+  function pickBatch(s,start,end){
+    if(!s.batch)beginBatch(s);const b=s.batch;
+    const pick=a=>{
+      if(!a)return;
+      if(!b.source){b.source=a;return;}
+      if(b.source.node===a.node){if(a.port)b.source={...a};return;}
+      const i=b.targets.findIndex(t=>t.node===a.node);
+      if(i>=0)b.targets.splice(i,1);else b.targets.push({...a});
+    };
+    pick(start);if(end&&end.node!==start.node)pick(end);
+  }
+  const batchTypeLabels={Cable:'Wired / Ethernet',Fibre:'Fibre optic',Wireless:'Wireless',VPN:'VPN tunnel'};
+  function batchExisting(d,source,target){
+    const candidate={from:source.node,to:target.node,fromPort:source.port,toPort:target.port};
+    const pairs=d.links.map((l,i)=>({l,i})).filter(({l})=>l.from===candidate.from&&l.to===candidate.to||l.to===candidate.from&&l.from===candidate.to);
+    const exact=pairs.find(({l})=>M.linkKey(l)===M.linkKey(candidate));
+    if(exact)return exact;
+    const automatic=pairs.find(({l})=>!l.fromPort&&!l.toPort);
+    if(automatic&&source.port&&target.port)return automatic;
+    if(!source.port&&!target.port&&pairs.length===1)return pairs[0];
+    return !source.port&&!target.port&&pairs.length>1?{ambiguous:true}:null;
+  }
+  function batchLinks(d,b,choices){
+    if(!b?.source||!d.nodes.some(n=>n.id===b.source.node))throw Error('Select a source device.');
+    const links=d.links.map(l=>({...l})),ids=new Set(d.nodes.map(n=>n.id));let added=0,updated=0,skipped=0;
+    for(const t of b.targets){
+      const c=choices.get(t.node);if(!c||c.action==='skip'){skipped++;continue;}
+      if(!ids.has(t.node)||t.node===b.source.node||!M.linkStyles.includes(c.style)||c.label.length>40||[b.source.port,t.port].some(p=>p&&!M.portIds.includes(p)))throw Error('One connection is invalid. Review the source, destination, type and label.');
+      const old=batchExisting(d,b.source,t);
+      if(old?.ambiguous)throw Error('Multiple links already exist for this pair. Select exact anchors or edit in the Links inspector.');
+      if(old){
+        const l=links[old.i];if(c.action!=='update')throw Error('Review the existing connection before updating it.');
+        const next={...l,style:c.style,label:c.label};
+        if(b.source.port&&t.port&&!l.fromPort&&!l.toPort){next.fromPort=l.from===b.source.node?b.source.port:t.port;next.toPort=l.from===b.source.node?t.port:b.source.port;}
+        if(JSON.stringify(next)!==JSON.stringify(l)){links[old.i]=next;updated++;}else skipped++;
+      }else{
+        if(c.action!=='add')throw Error('A connection changed while reviewing. Reopen the review.');
+        links.push({from:b.source.node,to:t.node,style:c.style,label:c.label,...(b.source.port?{fromPort:b.source.port}:{}),...(t.port?{toPort:t.port}:{})});added++;
+      }
+    }
+    if(links.length>200)throw Error('Limit: 200 connections per diagram. No connections were applied.');
+    if(new Set(links.map(M.linkKey)).size!==links.length)throw Error('Duplicate connection anchors. No connections were applied.');
+    return {links,added,updated,skipped};
+  }
+  function batchOverlay(ctx,s,t){
+    const b=s.batch;if(s.tool!=='Connect'||!b?.source)return;
+    const d=s.drawings[s.key],node=id=>d.nodes.find(n=>n.id===id),source=node(b.source.node);if(!source)return;
+    const xy=(n,p)=>{const q=p?E.nodePort(s.key,n,p):n;return {x:t.x+q.x*t.scale,y:t.y+q.y*t.scale};},a=xy(source,b.source.port);
+    ctx.save();ctx.strokeStyle='#b77c16';ctx.lineWidth=2.2;ctx.setLineDash([5,4]);
+    for(const target of b.targets){const n=node(target.node);if(!n)continue;const z=xy(n,target.port);ctx.strokeStyle={Cable:'#b77c16',Fibre:'#397b9b',Wireless:'#53754e',VPN:'#81528c'}[target.previewStyle]||'#b77c16';ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(z.x,z.y);ctx.stroke();}
+    ctx.setLineDash([]);
+    for(const id of [b.source.node,...b.targets.map(x=>x.node)]){const n=node(id);if(!n)continue;const p=xy(n,''),box=E.nodeBounds(s.key,n),w=box.w*t.scale+10,h=box.h*t.scale+10;ctx.strokeStyle=id===b.source.node?'#b77c16':'#37846a';ctx.lineWidth=2.5;ctx.strokeRect(p.x-w/2,p.y-h/2,w,h);}
+    ctx.restore();
+  }
+  function syncBatch(host,s){
+    const row=one(host,'#sp-ux-selected'),actions=one(row,'.sp-ux-batch-actions');if(!actions)return;
+    const active=s.editorOpen&&s.tool==='Connect';actions.hidden=!active;if(!active)return;
+    if(!s.batch)beginBatch(s);row.hidden=false;one(row,'.sp-ux-selection-actions').hidden=true;one(row,'.sp-ux-placement-actions').hidden=true;
+    const b=s.batch,d=s.drawings[s.key],src=d.nodes.find(n=>n.id===b.source?.node),label=one(row,'.sp-ux-selected-label');
+    label.textContent=src?src.label+' → '+b.targets.length+' selected · tap devices to toggle':'Tap a source device, then its destinations.';label.title=label.textContent;
+    one(actions,'#sp-batch-review').textContent=b.targets.length?'Review ('+b.targets.length+')':'Choose devices';
+    one(host,'#sp-tool-hint').textContent='Connect — tap a source and multiple destinations, then review connection types. Use Select handles for a quick cable.';
+  }
+  function setupBatch(host,s,callbacks,selected){
+    const actions=make('div','sp-ux-selection-actions sp-ux-batch-actions'),review=make('button','btn s','Choose devices'),cancel=make('button','btn o s','Cancel');
+    actions.hidden=true;review.type=cancel.type='button';review.id='sp-batch-review';cancel.id='sp-batch-cancel';actions.append(review,cancel);selected.append(actions);
+    const dialog=make('dialog','sp-workflow-dialog sp-batch-dialog');dialog.id='sp-batch-dialog';dialog.setAttribute('aria-labelledby','sp-batch-title');
+    dialog.innerHTML='<header class="sp-workflow-head"><div><h3 id="sp-batch-title">Review connections</h3><p class="note">Choose connection types before applying the batch.</p></div><button type="button" class="btn o s" id="sp-batch-close" aria-label="Close connection review">×</button></header><div class="sp-workflow-fields"><label><span>Source device</span><select id="sp-batch-source"></select></label><p id="sp-batch-source-anchor" class="note" hidden></p><div class="sp-batch-add"><label><span>Add destination</span><select id="sp-batch-destination"></select></label><button class="btn o s" type="button" id="sp-batch-add">Add</button></div><div class="sp-batch-add"><label><span>Default connection type</span><select id="sp-batch-default"></select></label><button class="btn o s" type="button" id="sp-batch-set-all">Apply to all</button></div></div><div id="sp-batch-targets" class="sp-batch-targets"></div><p class="note">Wired and fibre links can be used by the existing cable estimates. Wireless and VPN are logical associations, not physical cable runs.</p><p id="sp-batch-message" class="sp-workflow-message" role="status" aria-live="polite"></p><div class="sp-workflow-actions"><button class="btn o" type="button" id="sp-batch-more">Continue selecting</button><button class="btn" type="button" id="sp-batch-apply">Apply connections</button></div>';
+    one(host,'#sp-designer').after(dialog);const $=id=>one(dialog,'#sp-batch-'+id),draft=()=>s.batch,drawing=()=>s.drawings[s.key],choices=new Map();let lastBatch=null;
+    const option=(v,l)=>{const o=make('option','',l);o.value=v;return o;},typeOptions=()=>M.linkStyles.map(t=>option(t,batchTypeLabels[t]));
+    $('default').append(...typeOptions());const say=t=>$('message').textContent=t;
+    const dismiss=()=>{closeDialog(dialog);callbacks.refresh();review.focus({preventScroll:true});};
+    function rowChoice(t){
+      const d=drawing(),b=draft(),prev=choices.get(t.node),existing=batchExisting(d,b.source,t),signature=[b.source.node,b.source.port,t.port,existing?.i,existing?.ambiguous].join('|');
+      if(prev?.signature===signature){t.previewStyle=prev.style;return prev;}
+      const c={signature,action:existing?.ambiguous?'skip':existing?'update':'add',style:existing?.l?.style||$('default').value||'Cable',label:existing?.l?.label||''};choices.set(t.node,c);t.previewStyle=c.style;return c;
+    }
+    function render(){
+      const b=draft(),d=drawing(),nodes=d.nodes,src=b.source?.node;
+      $('source').replaceChildren(option('','Choose source…'),...nodes.map(n=>option(n.id,n.label)));$('source').value=src||'';$('source-anchor').hidden=!b.source?.port;$('source-anchor').textContent=b.source?.port?'Source anchor: '+b.source.port.toUpperCase():'';
+      $('destination').replaceChildren(option('','Choose destination…'),...nodes.filter(n=>n.id!==src&&!b.targets.some(t=>t.node===n.id)).map(n=>option(n.id,n.label)));$('add').disabled=!src;
+      const out=$('targets');out.replaceChildren();let applicable=0;
+      for(const t of b.targets){
+        const n=nodes.find(n=>n.id===t.node);if(!n)continue;
+        const existing=batchExisting(d,b.source,t),c=rowChoice(t),row=make('article','sp-batch-target'),head=make('div','sp-batch-target-head'),title=make('strong','',n.label),remove=make('button','btn o s','Remove');remove.type='button';head.append(title,remove);row.append(head);
+        const note=make('p','note',existing?.ambiguous?'Multiple existing links: choose exact anchors or skip.':(existing?'Existing connection · review before updating':'New connection')+(t.port?' · '+t.port.toUpperCase()+' anchor':''));row.append(note);
+        const fields=make('div','sp-batch-fields'),label=(text,el)=>{const l=make('label');l.append(make('span','',text),el);return l;};
+        const style=make('select');style.append(...typeOptions());style.value=c.style;const name=make('input');name.maxLength=40;name.value=c.label;name.placeholder='Optional';
+        const action=make('select');action.append(option('skip','Skip'),...(!existing?.ambiguous?[option(existing?'update':'add',existing?'Update existing':'Add new')]:[]));action.value=c.action;
+        const update=()=>{c.action=action.value;c.style=style.value;t.previewStyle=c.style;c.label=name.value;style.disabled=name.disabled=c.action==='skip';$('apply').disabled=!b.targets.some(x=>choices.get(x.node)?.action!=='skip');};
+        style.addEventListener('change',update);name.addEventListener('input',update);action.addEventListener('change',update);style.disabled=name.disabled=c.action==='skip';if(c.action!=='skip')applicable++;
+        fields.append(label('Action',action),label('Connection type',style),label('Label',name));row.append(fields);out.append(row);
+        remove.addEventListener('click',()=>{b.targets=b.targets.filter(x=>x.node!==t.node);choices.delete(t.node);render();});
+      }
+      if(!b.targets.length)out.append(make('p','note','Select destinations on the canvas or add them above.'));
+      $('apply').disabled=!applicable;$('set-all').disabled=!b.targets.length;
+    }
+    review.addEventListener('click',()=>{if(!draft())beginBatch(s);if(lastBatch!==draft()){choices.clear();$('default').value='Cable';lastBatch=draft();}for(const key of choices.keys())if(!draft().targets.some(t=>t.node===key))choices.delete(key);say('');render();openDialog(dialog);$('close').focus({preventScroll:true});});
+    cancel.addEventListener('click',()=>one(host,'[data-sp-tool=Select]').click());
+    $('close').addEventListener('click',dismiss);$('more').addEventListener('click',dismiss);dialog.addEventListener('cancel',ev=>{ev.preventDefault();dismiss();});
+    $('source').addEventListener('change',()=>{const b=draft(),id=$('source').value;if(b.targets.length&&!root.confirm('Change the source and clear the selected destinations?')){$('source').value=b.source?.node||'';return;}b.source=id?{node:id,port:''}:null;b.targets=[];choices.clear();render();});
+    $('add').addEventListener('click',()=>{const id=$('destination').value;if(id&&draft().source&&!draft().targets.some(t=>t.node===id)){draft().targets.push({node:id,port:''});render();}});
+    $('set-all').addEventListener('click',()=>{for(const t of draft().targets){rowChoice(t).style=$('default').value;t.previewStyle=$('default').value;}render();});
+    $('apply').addEventListener('click',()=>{
+      try{const b=draft(),result=batchLinks(drawing(),b,choices);const msg=result.added+' added · '+result.updated+' updated · '+result.skipped+' unchanged/skipped.';
+        if(callbacks.commit(()=>{drawing().links=result.links;s.batch=null;s.tool='Select';s.side='connections';s.linkPane='edit';s.linkIndex=-1;},msg)){choices.clear();closeDialog(dialog);one(host,'[data-sp-tool=Connect]').focus({preventScroll:true});}
+      }catch(e){say(e.message);}
+    });
+  }
+  root.SriRangaPlannerUX=Object.freeze({toolGlyph,projectHeader,unsaved,beginBatch,pickBatch,batchOverlay,syncBatch,requirements,reveal,requirementError,taskTabs,clearTaskUI,setupDesign,syncDesign,constructionPoint,prepareRoom,roomFeedback,clearSuggested,enhanceAdvanced,fitCamera,switchView,fitPending,suggestedPosition,hitShape,roomAt,floorHover,nodePosition,metricInspector,gestureHint,baseline,hasDraft});
 })(globalThis);
