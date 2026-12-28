@@ -146,9 +146,64 @@ test('main, gallery, and no-preview cards have the same structural bands; scoped
   assert.doesNotMatch(css,/\.as-review-list\{align-items:start\}/);
   assert.match(css,/\.as-review-card\{display:grid;grid-row:span 3;grid-template-rows:subgrid/);
   assert.match(css,/\.as-review-card>\.as-review-media\{grid-row:2\}/);
-  assert.match(css,/\.as-no-image\{[^}]*align-self:stretch/);
+  assert.match(css,/\.as-photo-frame\{[^}]*flex:none;[^}]*block-size:var\(--as-preview-height,14rem\)/);
+  assert.match(css,/\.as-photos\{[^}]*align-items:start;align-content:start;flex:none/);
+  assert.doesNotMatch(css,/\.as-no-image\{[^}]*(?:min-block-size|align-self:stretch)/);
   assert.match(css,/\.as-workflows\{display:flex;flex-wrap:nowrap;[^}]*overflow-x:auto/);
   assert.doesNotMatch(css,/\.as-workflows\{[^}]*grid-template-columns/);
   assert.match(css,/#as-screen \.as-workflow-panel>\*\{margin:0\}/);
   assert.match(css,/@media\(max-width:38rem\)\{\.as-review-list,\.as-upload-list\{grid-template-columns:minmax\(0,1fr\)/);
+});
+
+
+test('Drive actions always occupy the last dedicated band, regardless of optional metadata or issue type',async()=>{
+  const duplicate={id:'dup-file',name:'netgear__gs724tp.avif',status:'DUPLICATE_NAME'};
+  const pendingFile={...file,id:'replacement-file',by:'Reviewer',modified:'2026-12-26T12:00:00Z'};
+  const unavailable={name:'unknown.jpg',status:'UNMAPPED',reason:'name_is_not_a_product_id'};
+  const s=screen({adapt:r=>r.view==='drive'&&r.kind==='product'?{...r,uploads:[duplicate,pendingFile,unavailable]}:r});
+  await s.views.assets();await s.select('drive');
+  const cards=[...s.html.matchAll(/<article class="glass as-upload-card">([\s\S]*?)<\/article>/g)].map(m=>m[1]);
+  assert.equal(cards.length,3);
+  assert.match(cards[0],/<div class="as-upload-body"><p>Different or unverified files[\s\S]*?<\/div><div class="as-upload-actions"><a[^>]*file\/d\/dup-file\/view[^>]*>Open in Drive<\/a><\/div>$/);
+  assert.match(cards[1],/<div class="as-upload-body">[\s\S]*Reviewer[\s\S]*?<\/div><div class="as-upload-actions"><button[^>]*data-as-review="SKU-A">Review replacement<\/button><\/div>$/);
+  assert.match(cards[2],/<div class="as-upload-body">[\s\S]*?<\/div>$/);
+  assert.doesNotMatch(cards[2],/as-upload-actions/,'no empty action bands');
+  // A replacement still opens the exact accept workflow with its SKU selected.
+  s.reviews['SKU-A'].click();await s.settle();
+  assert.match(s.calls.at(-1),/kind=product.*view=accept.*q=SKU-A/);
+  await s.section('service');await s.select('drive');
+  assert.match(s.html,/<div class="as-upload-actions"><a[^>]*file\/d\/service-drive-file\/view/);
+  assert.doesNotMatch(s.html,/dup-file|replacement-file/);
+  const css=fs.readFileSync(new URL('../admin/admin.css',import.meta.url),'utf8');
+  assert.match(css,/\.as-upload-card>\.as-upload-body\{[^}]*flex:1 0 auto/);
+  assert.match(css,/\.as-upload-card>\.as-upload-actions\{[^}]*flex:0 0 auto;[^}]*margin:0/);
+  assert.match(css,/#as-screen \.as-upload-actions>\.btn\{[^}]*margin:0/);
+  assert.doesNotMatch(css,/\.as-upload-card \.btn\{[^}]*margin-top:auto/);
+});
+
+test('all unavailable previews have exactly the same inert tile as each other and share the actual image frame',async()=>{
+  const extra=[row('SKU-NO1',{state:'problem',review_state:'problem',reason:'processor_crashed'}),row('SKU-NO2',{state:'problem',review_state:'problem',reason:'timeout'}),row('SKU-NO3',{state:'held',reason:'Duplicate source'}),row('SKU-LIVE',{thumb:'/live.webp'})];
+  const s=screen({extra});await s.views.assets();await s.select('catalogue');
+  const placeholders=()=>[...s.html.matchAll(/<div class="as-photo-tile as-photo-placeholder">[\s\S]*?<\/div>/g)].map(m=>m[0]);
+  const catalogue=placeholders();assert.ok(catalogue.length>=4);assert.equal(new Set(catalogue).size,1);
+  assert.match(catalogue[0],/<span class="as-photo-frame as-no-image">/);
+  assert.match(catalogue[0],/<span class="as-photo-caption">No preview available<\/span>/);
+  assert.doesNotMatch(catalogue[0],/<img|<button|data-as-photo|tabindex/);
+  assert.match(s.html,/<button[^>]*data-as-photo="\/live.webp"[^>]*><span class="as-photo-frame"><img/);
+  await s.select('problems');const problems=placeholders();assert.equal(problems.length,2);assert.equal(problems[0],catalogue[0]);
+  const css=fs.readFileSync(new URL('../admin/admin.css',import.meta.url),'utf8');
+  assert.match(css,/--as-preview-height:clamp\(9\.5rem,23vw,16rem\)/);
+  assert.match(css,/\.as-photo-frame\{[^}]*block-size:var\(--as-preview-height,14rem\)/);
+  assert.match(css,/\.as-photo-placeholder\{cursor:default\}/);
+  assert.match(css,/\.as-review-media\{[^}]*width:100%/);
+});
+
+test('replacement Drive link is in the action band rather than stretching the preview and stays accessible read-only',async()=>{
+  const s=screen({can_write:false});await s.views.assets();
+  const card=[...s.html.matchAll(/<article class="glass as-review-card" data-review-sku="SKU-A">([\s\S]*?)<\/article>/g)][0][1];
+  assert.match(card,/<div class="as-review-media"><div class="as-photos">[\s\S]*?<\/div><\/div>\s*<div class="as-review-bottom">/);
+  assert.match(card,/<div class="as-review-actions"[^>]*><a[^>]*as-drive-link[^>]*file\/d\/drive-id\/view/);
+  assert.doesNotMatch(card,/data-as="accept"|data-as="reject_replacement"/);
+  const ui=screen();await ui.views.assets();
+  assert.match(ui.html,/<div class="as-review-actions"[^>]*><a[^>]*as-drive-link[^>]*>[\s\S]*?<\/a><button[^>]*data-as="accept"[^>]*>[\s\S]*?data-as="reject_replacement"/);
 });
