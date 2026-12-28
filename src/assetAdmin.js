@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { fingerprint, requestStatus } from './assetRequests.js';
+import { fingerprint, requestStatus, queueSummary, MAX_PENDING } from './assetRequests.js';
 import { SERVICE_PHOTO_SCHEMA, isServicePhoto, photoIdFromName } from '../scripts/product-images.js';
 
 const read = (f, fb) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return fb; } };
@@ -21,7 +21,10 @@ const waitingForApproval = (l, a, sku, c) => {
 };
 
 export function assetOverview({ kind = 'product', stateDir = process.env.ASSET_STATE_DIR, publishedDir = process.env.ASSET_PUBLISHED_DIR, catalogueFile = path.join(ROOT, 'db', 'product-images.json'),
-  productsFile = path.join(ROOT, 'db', 'catalogue.json'), bundledManifest = path.join(ROOT, 'assets', 'store', 'product-images', 'manifest.json'), requestsDir = process.env.ASSET_REQUESTS_DIR } = {}) {
+  productsFile = path.join(ROOT, 'db', 'catalogue.json'), bundledManifest = path.join(ROOT, 'assets', 'store', 'product-images', 'manifest.json'), requestsDir = process.env.ASSET_REQUESTS_DIR, view = null, page = 1, q = '', filter = 'all' } = {}) {
+  // Snapshot the queue first: if a worker completes during the following ledger read,
+  // the pending token will change and the portal will refresh the current page.
+  const queue = requestStatus({ kind, requestsDir, ...(view ? { pendingLimit: MAX_PENDING, recentLimit: view === 'requests' ? 200 : 0 } : {}) });
   const services = new Map((read(productsFile, { S: [] }).S || []).map(i => [i.id, i]));
   const service = kind === 'service', inSection = id => service ? services.has(String(id).split('.g')[0]) : !isServicePhoto(id);
   const cat = Object.fromEntries(Object.entries(read(catalogueFile, { items: {} }).items || {}).filter(([id]) => inSection(id)));
@@ -93,11 +96,51 @@ export function assetOverview({ kind = 'product', stateDir = process.env.ASSET_S
       const id = photoIdFromName(d.name)?.id;
       const needs_resync = service && services.has(id) && d.status === 'UNMAPPED' && ['name_is_not_a_product_id', 'name_is_not_a_service_id'].includes(d.reason);
       return { id: /^[A-Za-z0-9_-]{1,128}$/.test(d.driveId) ? d.driveId : null, name: d.name, status: d.status, reason: d.reason || null, by: d.by || null, modified: d.modified || null, item: d.itemId || null, needs_resync };
-    }).sort((x, y) => String(y.modified).localeCompare(String(x.modified))).slice(0, 100);
+    }).sort((x, y) => String(y.modified).localeCompare(String(x.modified)) || String(x.id).localeCompare(String(y.id)) || String(x.name).localeCompare(String(y.name)));
   let catalogue_match = null;
   if (led?.catalogueFingerprint) { try { const fp = crypto.createHash('sha256').update(fs.readFileSync(productsFile)).update(fs.readFileSync(catalogueFile)).digest('hex'); catalogue_match = fp === led.catalogueFingerprint; } catch { /* cannot compare */ } }
-  const queue = requestStatus({ kind, requestsDir });
   const service_sync_current = led ? led.servicePhotoSchema === SERVICE_PHOTO_SCHEMA : null;
-  return { kind, queue, uploads, catalogue_match, service_sync_current, service_sync_schema: led?.servicePhotoSchema || null, expected_service_sync_schema: SERVICE_PHOTO_SCHEMA, gallery_items: galleryItems, review_counts: reviewCounts, extra_photos_live: extraLive, worker_state: !!led, published_manifest: !!pubManifest, release: manifest.release || null, counts, items, jobs,
+  const result = { kind, queue, uploads, catalogue_match, service_sync_current, service_sync_schema: led?.servicePhotoSchema || null, expected_service_sync_schema: SERVICE_PHOTO_SCHEMA, gallery_items: galleryItems, review_counts: reviewCounts, extra_photos_live: extraLive, worker_state: !!led, published_manifest: !!pubManifest, release: manifest.release || null, counts, items, jobs,
     hint: stateDir ? (led ? null : 'The worker has not run yet (no ledger found).') : 'Worker state is not mounted into the website container; showing the live release only.' };
+  if (!view) return { ...result, uploads: uploads.slice(0, 100) };
+  return paginateAssetOverview(result, { view, page, q, filter });
+}
+
+// Keep the legacy overview for non-paged consumers. The Photos UI requests exactly
+// one workflow and a bounded page; counts and searches cover the entire section.
+export const ASSET_VIEWS = ['accept', 'approve', 'processing', 'problems', 'drive', 'requests', 'catalogue'];
+export const ASSET_FILTERS = ['all', 'attention', 'gallery', 'live', 'no_photo', 'held', 'approved_not_live', 'flagged', 'pending', 'rejected'];
+export const ASSET_PAGE_SIZE = 24;
+const displayId = i => i.parent_sku ? `${i.parent_sku}__${i.gallery_slot}` : i.sku;
+const problem = i => i.review_state === 'problem' || (!i.review_state && ['problem', 'rejected'].includes(i.state));
+const workflow = (i, view) => view === 'accept' ? i.review_state === 'accept' || !!i.accept_fp
+  : view === 'approve' ? !!i.approve_fp && !i.accept_fp && i.review_state !== 'accept'
+  : view === 'processing' ? i.review_state === 'processing' : view === 'problems' ? problem(i) : view === 'catalogue';
+const catalogueFilter = (i, filter) => filter === 'all' || (filter === 'gallery' ? !!i.parent_sku : filter === 'flagged' ? !!i.flags?.length
+  : filter === 'attention' ? !!i.review_state || ['problem', 'pending', 'approved_not_live', 'rejected'].includes(i.state)
+  : i.state === filter || i.review_state === filter);
+const priority = i => i.accept_fp ? 0 : i.approve_fp ? 1 : i.review_state ? 2 : 3;
+export function paginateAssetOverview(r, { view, page, q, filter }) {
+  const rows = [...r.items, ...r.gallery_items];
+  const query = typeof q === 'string' ? q.trim().slice(0, 80).toLowerCase() : '';
+  const includes = (...values) => !query || values.some(x => String(x ?? '').toLowerCase().includes(query));
+  const tab_counts = Object.fromEntries(['accept', 'approve', 'processing', 'problems', 'catalogue'].map(v => [v, rows.filter(i => workflow(i, v)).length]));
+  tab_counts.drive = r.uploads.length;
+  const queue = queueSummary(r.queue);
+  tab_counts.requests = queue.pending_count; // number queued, not the size of the recent history
+  let matches;
+  if (view === 'drive') matches = r.uploads.filter(u => includes(u.name, u.item, u.status, u.reason, String(u.reason || '').replace(/_/g, ' '), String(u.status || '').replace(/_/g, ' ')));
+  else if (view === 'requests') matches = [...r.queue.pending.slice().reverse().map(x => ({ ...x, pending: true })), ...r.queue.recent.map(x => ({ ...x, pending: false }))]
+    .filter(x => includes(x.type, x.sku, x.by, x.message, ...(x.skus || [])));
+  else matches = rows.filter(i => workflow(i, view) && (view !== 'catalogue' || catalogueFilter(i, filter)) && includes(i.sku, displayId(i), i.name))
+    .sort((a, b) => priority(a) - priority(b) || a.sku.localeCompare(b.sku));
+  const total = matches.length, pages = Math.max(1, Math.ceil(total / ASSET_PAGE_SIZE));
+  const requested = Number(page), number = Number.isSafeInteger(requested) ? Math.min(pages, Math.max(1, requested)) : 1;
+  const slice = matches.slice((number - 1) * ASSET_PAGE_SIZE, number * ASSET_PAGE_SIZE);
+  const photoRows = ['drive', 'requests'].includes(view) ? [] : slice;
+  const pendingSkus = new Set(r.queue.pending.flatMap(x => x.sku ? [x.sku] : x.skus || []));
+  return { ...r, view, filter: view === 'catalogue' ? filter : 'all', queue, tab_counts, page_info: { number, size: ASSET_PAGE_SIZE, total, pages },
+    items: photoRows.filter(i => !i.parent_sku), gallery_items: photoRows.filter(i => i.parent_sku),
+    uploads: view === 'drive' ? slice : [], requests: view === 'requests' ? slice : [],
+    queued_skus: photoRows.filter(i => pendingSkus.has(i.sku)).map(i => i.sku) };
 }
