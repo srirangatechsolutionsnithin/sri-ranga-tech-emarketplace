@@ -236,9 +236,9 @@
     return {x:500,y:300};
   }
   const shapeLayer={Rectangle:0,Room:0,Furniture:1,Obstacle:1,Wall:2,Window:3,Door:3,Passage:4,Line:4,Dimension:5,Text:5};
-  function hitShape(shapes,p,scale){
+  function hitShapes(shapes,p,scale){
     const t=clamp(8/scale,3,22);
-    return [...shapes].reverse().sort((a,b)=>(shapeLayer[b.type]??5)-(shapeLayer[a.type]??5)).find(sh=>{
+    return [...shapes].reverse().sort((a,b)=>(shapeLayer[b.type]??5)-(shapeLayer[a.type]??5)).filter(sh=>{
       const x=Math.min(sh.x1,sh.x2),y=Math.min(sh.y1,sh.y2),r=Math.max(sh.x1,sh.x2),b=Math.max(sh.y1,sh.y2);
       if(['Rectangle','Room','Obstacle','Furniture'].includes(sh.type)){const inBox=p.x>=x-t&&p.x<=r+t&&p.y>=y-t&&p.y<=b+t;return inBox&&(Math.min(Math.abs(p.x-x),Math.abs(p.x-r),Math.abs(p.y-y),Math.abs(p.y-b))<=t||p.y<=y+18);}
       if(sh.type==='Text')return Math.abs(p.y-sh.y1)<Math.max(12,t)&&p.x>=sh.x1-t&&p.x<sh.x1+210;
@@ -246,6 +246,7 @@
       return Math.hypot(p.x-sh.x1-k*dx,p.y-sh.y1-k*dy)<=t;
     });
   }
+  const hitShape=(shapes,p,scale)=>hitShapes(shapes,p,scale)[0];
   function roomAt(s,p){
     if(s.key!=='visual'||!s.drawings.visual.scaled)return null;
     return (s.drawings.visual.shapes||[]).filter(sh=>sh.type==='Room'||sh.type==='Rectangle'&&sh.roomUse).filter(sh=>p.x>=Math.min(sh.x1,sh.x2)&&p.x<=Math.max(sh.x1,sh.x2)&&p.y>=Math.min(sh.y1,sh.y2)&&p.y<=Math.max(sh.y1,sh.y2)).sort((a,b)=>Math.abs((a.x2-a.x1)*(a.y2-a.y1))-Math.abs((b.x2-b.x1)*(b.y2-b.y1)))[0]||null;
@@ -960,6 +961,79 @@
       const existing=one(header,'#sp-editor-toggle');if(existing){existing.before(actions);actions.append(b,existing);}else{actions.append(b);header.append(actions);}b.addEventListener('click',launch);
     }
   }
+  // Read-only locator: the last pointer selection records a world point,
+  // not a new model object or a persistent edit. Preserve original hit order.
+  function pickCandidates(s,p,scale){
+    if(!p||!Number.isFinite(scale)||scale<=0)return [];
+    const d=s.drawings[s.key],nodes=[...d.nodes].reverse().filter(n=>{const b=E.nodeBounds(s.key,n);return Math.abs(n.x-p.x)<=b.w/2&&Math.abs(n.y-p.y)<=b.h/2;});
+    const shapes=d.shapes||[],hits=hitShapes(shapes,p,scale),interior=s.key==='visual'&&d.scaled?shapes.filter(sh=>['Room','Rectangle','Furniture','Obstacle'].includes(sh.type)&&p.x>=Math.min(sh.x1,sh.x2)&&p.x<=Math.max(sh.x1,sh.x2)&&p.y>=Math.min(sh.y1,sh.y2)&&p.y<=Math.max(sh.y1,sh.y2)):[];
+    return [...new Set([...nodes,...hits,...interior])];
+  }
+  function rememberPick(s,p,scale){s.pickContext=p&&selection(s)?{key:s.key,drawing:s.drawings[s.key],point:{...p},scale}:null;}
+  function recentCandidates(s){
+    const c=s.pickContext;if(!c||c.key!==s.key||c.drawing!==s.drawings[s.key])return [];
+    const hits=pickCandidates(s,c.point,c.scale);return hits.some(n=>n.id===s.selected)?hits:[];
+  }
+  function objectDetails(s,item){
+    const node='x' in item,category=node?'devices':isRoom(item)?'spaces':['Wall','Door','Window','Passage','Obstacle','Furniture','Rectangle','Line'].includes(item.type)?'geometry':'annotations';
+    const label=item.label||item.type,kind=item.type+(item.proposed?' · Proposed':''),f=s.key==='visual'&&s.drawings.visual.scaled?M.floorGeometry(s.plan):null;
+    let dimensions='',position='';
+    if(f){
+      const metres=n=>n.toFixed(2)+' m',point=(x,y)=>metres((x-f.x)/f.scale)+' left / '+metres((y-f.y)/f.scale)+' top';
+      if(node){position=point(item.x,item.y);if(Number.isFinite(item.mountHeight))dimensions='Mount '+metres(item.mountHeight);}
+      else{
+        position=point(Math.min(item.x1,item.x2),Math.min(item.y1,item.y2));
+        const w=Math.abs(item.x2-item.x1)/f.scale,h=Math.abs(item.y2-item.y1)/f.scale;
+        if(['Room','Rectangle','Obstacle','Furniture'].includes(item.type))dimensions=w.toFixed(2)+' × '+h.toFixed(2)+' m'+(isRoom(item)?' · '+(w*h).toFixed(2)+' m²':'');
+        else if(item.type!=='Text')dimensions=Math.hypot(w,h).toFixed(2)+' m'+(item.type==='Door'||item.type==='Window'?' opening':' length')+(item.type==='Wall'&&Number.isFinite(item.wallThickness)?' · '+metres(item.wallThickness)+' thick':'');
+      }
+    }else position='Diagram: '+(node?item.x:Math.min(item.x1,item.x2)).toFixed(1)+', '+(node?item.y:Math.min(item.y1,item.y2)).toFixed(1);
+    return {id:item.id,label,kind,category,dimensions,position,layer:item.cadLayer||'',roomUse:item.roomUse||''};
+  }
+  const pickerSignature=f=>JSON.stringify([...new FormData(f)].map(([k,v])=>[k,typeof v==='string'?v:v.name]));
+  function objectBaseline(host){for(const f of all(host,'#sp-edit-controls form'))f.dataset.spPickerBaseline=pickerSignature(f);}
+  function pickerDirty(host){return all(host,'#sp-edit-controls form[data-sp-picker-baseline]').some(f=>f.dataset.spPickerBaseline!==pickerSignature(f));}
+  function setupObjectPicker(host,s,callbacks,trigger){
+    const dialog=make('dialog','sp-workflow-dialog sp-object-picker');dialog.id='sp-object-picker';dialog.setAttribute('aria-labelledby','sp-picker-title');
+    dialog.innerHTML='<header class="sp-workflow-head"><div><h3 id="sp-picker-title">Find an object</h3><p class="note" id="sp-picker-view"></p></div><button type="button" class="btn o s" id="sp-picker-close" aria-label="Close object finder">×</button></header><div class="sp-picker-filters"><label class="sp-picker-search"><span>Search objects</span><input id="sp-picker-query" type="search" maxlength="100" placeholder="Name, type or CAD layer" autocomplete="off"></label><label><span>Location</span><select id="sp-picker-scope"><option value="all">All objects</option><option value="near">At last tap</option></select></label><label><span>Object type</span><select id="sp-picker-category"><option value="">All types</option><option value="devices">Devices</option><option value="spaces">Rooms &amp; spaces</option><option value="geometry">Walls &amp; drawings</option><option value="annotations">Annotations</option></select></label></div><label class="sp-picker-focus"><input id="sp-picker-focus" type="checkbox"><span>Zoom to selected object</span></label><p class="note" id="sp-picker-count" role="status"></p><div class="sp-picker-results" id="sp-picker-results"></div><div class="sp-picker-pages"><button type="button" class="btn o s" id="sp-picker-prev">Previous</button><span class="note" id="sp-picker-page"></span><button type="button" class="btn o s" id="sp-picker-next">Next</button></div><p id="sp-picker-message" class="sp-workflow-message" role="status"></p><div class="sp-workflow-actions"><button type="button" class="btn o" id="sp-picker-done">Return to diagram</button></div>';
+    one(host,'#sp-designer').after(dialog);
+    const $=id=>one(dialog,'#sp-picker-'+id),limit=6;let records=[],near=new Set(),page=0,view=null,drawing=null;
+    function dismiss(focus=true){closeDialog(dialog);if(focus&&trigger.isConnected)trigger.focus({preventScroll:true});}
+    function choose(record){
+      if(s.key!==view||s.drawings[s.key]!==drawing||!s.editorOpen||s.tool!=='Select'){ $('message').textContent='The active drawing changed. Close and reopen the finder.';return;}
+      if(![...drawing.nodes,...(drawing.shapes||[])].some(n=>n.id===record.id)){ $('message').textContent='This object is no longer present. Reopen the finder.';return; }
+      // Re-selecting the current inspector object need not rebuild its form.
+      const same=s.selected===record.id&&s.side==='inspector',zoom=$('focus').checked;
+      if(!same&&pickerDirty(host)&&!root.confirm('Select another object? Unapplied editor form changes will be discarded.')){ $('message').textContent='Selection unchanged. Apply or discard your edits first.';return; }
+      dismiss(false);
+      if(!same)callbacks.pick(record.id);
+      if(zoom)callbacks.focusSelection();
+      one(host,'#sp-diagram').scrollIntoView?.({block:'nearest',behavior:'instant'});trigger.focus({preventScroll:true});
+    }
+    function render(){
+      const terms=$('query').value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean),category=$('category').value,scope=$('scope').value;
+      const rows=records.filter(r=>(!category||r.category===category)&&(scope==='all'||near.has(r.id))&&terms.every(t=>[r.label,r.kind,r.layer,r.roomUse].join(' ').toLocaleLowerCase().includes(t)));
+      const pages=Math.max(1,Math.ceil(rows.length/limit));page=clamp(page,0,pages-1);
+      $('results').replaceChildren();$('count').textContent=rows.length?'Showing '+(page*limit+1)+'–'+Math.min((page+1)*limit,rows.length)+' of '+rows.length+' objects.':'No objects match the current filters.';
+      for(const r of rows.slice(page*limit,(page+1)*limit)){
+        const button=make('button','sp-picker-result');button.type='button';button.dataset.objectId=r.id;
+        const summary=make('span','sp-picker-result-info');summary.append(make('strong','',r.label),make('span','sp-picker-kind',r.kind+(s.selected===r.id?' · Selected':'')),make('span','sp-picker-detail',[r.dimensions,r.position,r.layer?'CAD: '+r.layer:''].filter(Boolean).join(' · ')));
+        const action=make('span','sp-picker-result-action',s.selected===r.id?'Locate':'Select');
+        button.append(summary,action);button.setAttribute('aria-label','Select '+r.label+' · '+r.kind+(r.position?' · '+r.position:''));button.addEventListener('click',()=>choose(r));$('results').append(button);
+      }
+      $('prev').disabled=page===0;$('next').disabled=page>=pages-1;$('page').textContent='Page '+(page+1)+' of '+pages;$('message').textContent='';
+    }
+    trigger.addEventListener('click',()=>{
+      if(!s.editorOpen||s.tool!=='Select')return;
+      view=s.key;drawing=s.drawings[view];const hits=recentCandidates(s);near=new Set(hits.map(n=>n.id));
+      records=[...drawing.nodes,...(drawing.shapes||[])].map(item=>objectDetails(s,item)).sort((a,b)=>a.label.localeCompare(b.label,undefined,{numeric:true})||a.kind.localeCompare(b.kind)||a.id.localeCompare(b.id));
+      $('view').textContent=M.diagramNames[view]+' · '+records.length+' objects. Choosing an object does not edit the plan.';
+      $('scope').options[1].textContent='At last tap ('+near.size+')';$('scope').options[1].disabled=!near.size;$('scope').value=near.size>1?'near':'all';$('query').value='';$('category').value='';$('focus').checked=$('scope').value==='all';page=0;render();openDialog(dialog);(root.matchMedia?.('(pointer: coarse)').matches?$('close'):$('query')).focus({preventScroll:true});
+    });
+    for(const id of ['query','scope','category'])$(id).addEventListener(id==='query'?'input':'change',()=>{if(id==='scope')$('focus').checked=$('scope').value==='all';page=0;render();});
+    $('prev').addEventListener('click',()=>{page--;render();});$('next').addEventListener('click',()=>{page++;render();});$('close').addEventListener('click',()=>dismiss());$('done').addEventListener('click',()=>dismiss());
+    dialog.addEventListener('cancel',ev=>{ev.preventDefault();dismiss();});
+  }
   function setupDesign(host,s,callbacks){
     setupDesignReview(host,s);
     const toolbar=one(host,'.sp-toolbar'),extra=details('More tools','sp-ux-more-tools'),items=make('div','sp-ux-more-items');
@@ -985,12 +1059,15 @@
     const rf=make('div','sp-ux-rf-key');rf.id='sp-floor-rf-key';rf.hidden=true;one(host,'#sp-grid-note').after(legend,rf);
     select.addEventListener('change',()=>{const [category,task]=select.value.split('/');select.value='';if(!category)return;one(host,'#sp-engineering-workspace').click();openTask(host,category,task);});
     const selected=make('div','sp-ux-selected');selected.id='sp-ux-selected';selected.hidden=true;
-    const label=make('p','sp-ux-selected-label');label.setAttribute('role','status');label.setAttribute('aria-live','polite');const buttons=make('div','sp-ux-selection-actions'),focus=make('button','btn o s','Focus'),props=make('button','btn o s','Properties'),links=make('button','btn o s','Links');
+    const label=make('span','sp-ux-selected-label');label.id='sp-selected-description';label.setAttribute('role','status');label.setAttribute('aria-live','polite');const buttons=make('div','sp-ux-selection-actions'),focus=make('button','btn o s','Focus'),props=make('button','btn o s','Properties'),links=make('button','btn o s','Links');
     focus.type=props.type=links.type='button';focus.setAttribute('aria-label','Focus selected object on diagram');props.setAttribute('aria-label','Open selected object properties');links.id='sp-selected-links';links.setAttribute('aria-label','Review links attached to selected device');
     for(const [button,glyph,label] of [[focus,'M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5M10 12h4M12 10v4','Focus'],[props,'M4 6h16M4 12h16M4 18h16M8 3v6M16 9v6M11 15v6','Properties'],[links,'M9 15l6-6M8.5 17l-2 2a4 4 0 01-5.5-5.5l4-4a4 4 0 015.5 0M15.5 7l2-2a4 4 0 015.5 5.5l-4 4a4 4 0 01-5.5 0','Links']]){
       const symbol=svg.cloneNode(false),stroke=path.cloneNode(false);stroke.setAttribute('d',glyph);symbol.append(stroke);button.replaceChildren(symbol,make('span','sp-ux-selection-caption',label));button.title=button.getAttribute('aria-label');
     }
-    buttons.append(focus,props,links);selected.append(label,buttons);links.addEventListener('click',()=>{const n=selection(s);if(!n||!('x' in n))return;s.linkFilter=n.id;s.linkIndex=-1;s.linkPane='edit';one(host,'[data-sp-side=connections]').click();one(host,'#sp-editor').scrollIntoView?.({block:'nearest',behavior:'instant'});one(host,'#sp-link-list')?.focus({preventScroll:true});});
+    const finder=make('button','sp-ux-pick-trigger');finder.type='button';finder.id='sp-find-object';finder.title='Find and select an object';finder.setAttribute('aria-label','Find and select an object');finder.setAttribute('aria-describedby',label.id);
+    const findIcon=svg.cloneNode(false),findPath=path.cloneNode(false);findPath.setAttribute('d','M15.5 15.5L21 21M17 10a7 7 0 11-14 0 7 7 0 0114 0');findIcon.append(findPath);
+    const finderText=make('span','sp-ux-pick-text');finderText.append(make('strong','sp-ux-pick-label','Find object'),label);finder.append(findIcon,finderText);
+    buttons.append(focus,props,links);selected.append(finder,buttons);setupObjectPicker(host,s,callbacks,finder);links.addEventListener('click',()=>{const n=selection(s);if(!n||!('x' in n))return;s.linkFilter=n.id;s.linkIndex=-1;s.linkPane='edit';one(host,'[data-sp-side=connections]').click();one(host,'#sp-editor').scrollIntoView?.({block:'nearest',behavior:'instant'});one(host,'#sp-link-list')?.focus({preventScroll:true});});
     const placement=make('div','sp-ux-selection-actions sp-ux-placement-actions'),clearRoom=make('button','btn o s','Clear suggestions'),cancelRoom=make('button','btn o s','Cancel');clearRoom.type=cancelRoom.type='button';clearRoom.id='sp-placement-clear';cancelRoom.id='sp-placement-cancel';clearRoom.title='Clear only suggested geometry, with confirmation';cancelRoom.title='Cancel room placement';
     for(const [button,glyph,name] of [[clearRoom,'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7','Clear suggestions'],[cancelRoom,'M6 6l12 12M18 6L6 18','Cancel']]){const symbol=svg.cloneNode(false),stroke=path.cloneNode(false);stroke.setAttribute('d',glyph);symbol.append(stroke);button.replaceChildren(symbol,make('span','sp-ux-selection-caption',name));button.setAttribute('aria-label',button.title);}placement.append(clearRoom,cancelRoom);placement.hidden=true;selected.append(placement);context.after(selected);
     clearRoom.addEventListener('click',()=>one(host,'#sp-clear-suggested').click());cancelRoom.addEventListener('click',()=>one(toolbar,'[data-sp-tool=Select]').click());
@@ -1029,12 +1106,11 @@
       if(d.scaled&&d.outline){const f=M.floorGeometry(s.plan),outside=d.nodes.filter(n=>!M.outlineContains(d.outline,metrePoint(f,n))).length,roomOutside=rooms.filter(sh=>{const p=[[sh.x1,sh.y1],[sh.x2,sh.y1],[sh.x2,sh.y2],[sh.x1,sh.y2]].map(([x,y])=>metrePoint(f,{x,y}));return !p.every((v,i)=>segmentWithin(d.outline,v,p[(i+1)%4]));}).length;outline=M.floorOutline(d.outline,s.plan).area.toFixed(2)+' m² outline · '+(outside||roomOutside?outside+' devices / '+roomOutside+' rooms outside — review · ':'');}
       one(context,'.sp-ux-floor-info').textContent=d.scaled?outline+r.width+' × '+(r.area/r.width).toFixed(2)+' m'+(d.outline?' envelope':'')+' · '+rooms.length+' spaces · '+(blankBoard(d)?'blank floor':(d.shapes||[]).some(generated)?'proposed layout':'custom layout'):'Unscaled concept · set metre scale before measuring';
     }
-    const selected=one(host,'#sp-ux-selected'),item=selection(s),fit=one(host,'#sp-fit');selected.hidden=!s.editorOpen;const selectionActions=one(selected,'.sp-ux-selection-actions'),placement=one(selected,'.sp-ux-placement-actions');selectionActions.hidden=!!s.roomPreset;selectionActions.classList.toggle('sp-ux-no-selection',!item);for(const btn of all(selectionActions,'button'))btn.disabled=!item;const focusButton=one(selectionActions,'button'),focusLabel='Focus selected object on '+(s.key==='visual'?'floor':'diagram');focusButton.setAttribute('aria-label',focusLabel);focusButton.title=focusLabel;const links=one(selected,'#sp-selected-links'),isDevice=item&&'x' in item;links.hidden=!isDevice;const count=isDevice?s.drawings[s.key].links.filter(l=>l.from===item.id||l.to===item.id).length:0;one(links,'.sp-ux-selection-caption').textContent='Links ('+count+')';links.setAttribute('aria-label','Review '+count+' '+(count===1?'link':'links')+' attached to selected device');links.title=links.getAttribute('aria-label');placement.hidden=!s.roomPreset;one(placement,'#sp-placement-clear').disabled=one(build,'#sp-clear-suggested').disabled;
+    const selected=one(host,'#sp-ux-selected'),item=selection(s),fit=one(host,'#sp-fit');selected.hidden=!s.editorOpen;const finder=one(selected,'#sp-find-object');finder.disabled=s.tool!=='Select';finder.title='Find and select an object';const selectionActions=one(selected,'.sp-ux-selection-actions'),placement=one(selected,'.sp-ux-placement-actions');selectionActions.hidden=!!s.roomPreset;selectionActions.classList.toggle('sp-ux-no-selection',!item);for(const btn of all(selectionActions,'button'))btn.disabled=!item;const focusButton=one(selectionActions,'button'),focusLabel='Focus selected object on '+(s.key==='visual'?'floor':'diagram');focusButton.setAttribute('aria-label',focusLabel);focusButton.title=focusLabel;const links=one(selected,'#sp-selected-links'),isDevice=item&&'x' in item;links.hidden=!isDevice;const count=isDevice?s.drawings[s.key].links.filter(l=>l.from===item.id||l.to===item.id).length:0;one(links,'.sp-ux-selection-caption').textContent='Links ('+count+')';links.setAttribute('aria-label','Review '+count+' '+(count===1?'link':'links')+' attached to selected device');links.title=links.getAttribute('aria-label');placement.hidden=!s.roomPreset;one(placement,'#sp-placement-clear').disabled=one(build,'#sp-clear-suggested').disabled;
     const snap=one(host,'#sp-snap'),snapLabel=scaled?'Snap to floor grid, walls and device alignment':'Snap to device alignment';snap.title=snap.dataset.tooltip=snapLabel;snap.setAttribute('aria-label',snapLabel);
     const fitLabel=s.key==='visual'&&s.drawings.visual.scaled?'Fit floor plan':'Fit diagram';fit.title=fitLabel;fit.dataset.tooltip=fitLabel;fit.setAttribute('aria-label',fitLabel);
     if(!selected.hidden&&s.roomPreset){const [,name,w,h]=s.roomPreset.room,caption=one(selected,'.sp-ux-selected-label');caption.textContent=s.roomFeedback||'Place '+name+' · '+w+' × '+h+' m';caption.title=caption.textContent;}
-    else if(!selected.hidden&&item){const f=s.key==='visual'&&s.drawings.visual.scaled?M.floorGeometry(s.plan):null;let size='';if(f){if('x' in item)size=' · '+((item.x-f.x)/f.scale).toFixed(2)+' m left / '+((item.y-f.y)/f.scale).toFixed(2)+' m top';else if(Number.isFinite(item.x1)){const x=Math.abs(item.x2-item.x1)/f.scale,y=Math.abs(item.y2-item.y1)/f.scale;size=' · '+(['Room','Rectangle','Obstacle','Furniture'].includes(item.type)?x.toFixed(2)+' × '+y.toFixed(2)+' m':Math.hypot(x,y).toFixed(2)+' m');}}
-      const text=(item.label&&item.label!==item.type?item.label+' · '+item.type:item.type)+size;const caption=one(selected,'.sp-ux-selected-label');caption.textContent=text;caption.title=text;
+    else if(!selected.hidden&&item){const record=objectDetails(s,item),size=[record.dimensions,record.position].filter(Boolean).join(' · '),text=record.label+(record.label!==item.type?' · '+record.kind:'')+(size?' · '+size:'');const caption=one(selected,'.sp-ux-selected-label');caption.textContent=text;caption.title=text;finder.title='Find and select another object · '+text;
     }else{const caption=one(selected,'.sp-ux-selected-label');caption.textContent=s.key==='visual'&&blankBoard(s.drawings.visual)?'Blank floor · choose Build floor to start.':'Select a device or drawing for its details.';caption.title='';}
     syncBatch(host,s);syncGroup(host,s);
   }
@@ -1646,5 +1722,5 @@
       }catch(e){say(e.message);}
     });
   }
-  root.SriRangaPlannerUX=Object.freeze({hint,toolGlyph,designReview,devicePosition,deviceGuides,snapFloor,openingStart,openingDrag,hostedSpec,adjustHosted,snapOverlay,groupBegin,groupFinish,groupOverlay,recoveryWork,projectHeader,unsaved,beginBatch,pickBatch,batchOverlay,syncBatch,requirements,reveal,requirementError,taskTabs,clearTaskUI,setupDesign,syncDesign,constructionPoint,prepareRoom,roomFeedback,clearSuggested,enhanceAdvanced,fitCamera,switchView,fitPending,suggestedPosition,hitShape,roomAt,floorHover,nodePosition,metricInspector,gestureHint,baseline,hasDraft});
+  root.SriRangaPlannerUX=Object.freeze({hint,toolGlyph,designReview,rememberPick,pickCandidates,objectBaseline,objectDetails,devicePosition,deviceGuides,snapFloor,openingStart,openingDrag,hostedSpec,adjustHosted,snapOverlay,groupBegin,groupFinish,groupOverlay,recoveryWork,projectHeader,unsaved,beginBatch,pickBatch,batchOverlay,syncBatch,requirements,reveal,requirementError,taskTabs,clearTaskUI,setupDesign,syncDesign,constructionPoint,prepareRoom,roomFeedback,clearSuggested,enhanceAdvanced,fitCamera,switchView,fitPending,suggestedPosition,hitShape,roomAt,floorHover,nodePosition,metricInspector,gestureHint,baseline,hasDraft});
 })(globalThis);
