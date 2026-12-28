@@ -303,3 +303,17 @@ test('service Drive primary and gallery require named approval and preserve scen
   approve(cfg,{ sku:'SV-NET-001',by:'Reviewer A' }); approve(cfg,{ sku:'SV-NET-001.g2',by:'Reviewer A' }); await publish(cfg);
   m = JSON.parse(fs.readFileSync(path.join(cfg.publishedDir,'manifest.json'))); assert.ok(m.i['SV-NET-001']); assert.ok(m.i['SV-NET-001.g2']); assert.equal(m.s['SV-NET-001'].length,2);
 });
+
+test('49-megapixel product source is processed into review-sized variants without modifying or approving the original', { skip: !hasPil }, async t => {
+  const { cfg, src, cat, t: root } = world({ ASSET_BG_PROVIDER: 'none' });
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const file = path.join(src,'acme__one.png');
+  execFileSync('python3',['-c','from PIL import Image,ImageDraw; import sys; im=Image.new("RGB",(7000,7000),"white"); ImageDraw.Draw(im).rectangle((1000,2500,6000,4500),fill="#364050"); im.save(sys.argv[1])',file]);
+  const hash=sha(fs.readFileSync(file));
+  Object.assign(cat.items['SKU-ONE'],{w:7000,h:7000,sha256:hash});
+  fs.writeFileSync(cfg.catalogueFile,JSON.stringify(cat));
+  const p=await processAll(cfg,{sku:'SKU-ONE'}); assert.equal(p.processed,1); assert.equal(p.failed,0);
+  const e=loadLedger(cfg).items['SKU-ONE']; assert.equal(e.status,'PENDING_APPROVAL'); assert.ok(e.flags.includes('large_source_working_copy_scaled'));
+  assert.ok(e.outputs.some(o=>o.role==='webp'&&o.size===1280));
+  assert.equal(sha(fs.readFileSync(file)),hash); assert.deepEqual(loadApprovals(cfg).items,{});
+});
