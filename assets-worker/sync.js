@@ -13,12 +13,12 @@ const DONE = new Set(['SYNCED', 'RECORDED', 'CHECKSUM_MISMATCH', 'ACCEPTED', 'SA
 export async function syncDrive(cfg, drive, { dryRun = false, full = false } = {}) {
   const release = dryRun ? () => {} : acquireLock(cfg, 'sync'), started = Date.now();
   const cat = loadCatalogue(cfg), driveItems = readJson(cfg.driveItemsFile, { v: 1, items: {} }), items = readJson(cfg.productsFile, { P: [], S: [] }), products = [...(items.P || []), ...(items.S || [])];
-  const ledger = loadLedger(cfg), seenIds = new Set(), seenNames = new Map();
+  const ledger = loadLedger(cfg), seenIds = new Set();
   const c = { discovered: 0, downloaded: 0, skipped: 0, unmapped: 0, quarantined: 0, failed: 0, missing: 0, duplicates: 0, bytes: 0 };
   // Drive can be unchanged even though a newer worker has a different product catalogue.
   // Reconcile once whenever the committed catalogue changes instead of waiting for the daily full scan.
   const catalogueFingerprint = sha(Buffer.concat([fs.readFileSync(cfg.productsFile), fs.readFileSync(cfg.catalogueFile)]));
-  const catalogueChanged = catalogueFingerprint !== ledger.catalogueFingerprint || ledger.servicePhotoSchema !== 1;
+  const catalogueChanged = catalogueFingerprint !== ledger.catalogueFingerprint || ledger.servicePhotoSchema !== 1 || ledger.duplicateSchema !== 1;
   try {
     ensureDir(cfg.originalsDir); ensureDir(cfg.stagingDir);
     // Incremental: when the Drive changes feed reports nothing since the last clean full sync (and a full reconcile is not due), skip the listing.
@@ -37,14 +37,31 @@ export async function syncDrive(cfg, drive, { dryRun = false, full = false } = {
         nextToken = await drive.startPageToken();
       } catch (e) { log('warn', 'Drive changes feed unavailable; doing a full listing', { category: e.category }); nextToken = null; }
     }
-    const files = [];
+    const files = [], groups = new Map();
     for await (const f of drive.listFiles(cfg.sync.folderId, { recursive: cfg.sync.recursive })) {
+      if (seenIds.has(f.id)) continue;
       c.discovered++; seenIds.add(f.id);
       const name = localName(f.name);
       if (!/^image\//.test(f.mimeType || '')) { c.skipped++; continue; }
       if (!NAME.test(name)) { c.quarantined++; ledger.drive[f.id] = { name: String(f.name).slice(0, 120), status: 'QUARANTINED', reason: 'unsafe_or_unsupported_name' }; continue; }
-      if (seenNames.has(name)) { c.duplicates++; log('warn', 'duplicate file name in Drive; only the first is considered', { name, id: f.id, first: seenNames.get(name) }); ledger.drive[f.id] = { name, status: 'DUPLICATE_NAME' }; continue; }
-      seenNames.set(name, f.id); files.push({ ...f, local: name });
+      const group = groups.get(name) || []; group.push({ ...f, local: name }); groups.set(name, group);
+    }
+    // Identical copies are informational, never new photos. Conflicting bytes must not be selected arbitrarily.
+    // Prefer the already recognised source, otherwise choose a stable ID. The canonical download is still verified.
+    for (const [name, group] of groups) {
+      if (group.length === 1) { files.push(group[0]); continue; }
+      const sameSha = group.every(f => /^[a-f0-9]{64}$/.test(f.sha256Checksum || '') && f.sha256Checksum === group[0].sha256Checksum && f.size === group[0].size);
+      const sameMd5 = group.every(f => !f.sha256Checksum && /^[a-f0-9]{32}$/.test(f.md5Checksum || '') && f.md5Checksum === group[0].md5Checksum && f.size === group[0].size && Number(f.size) > 0);
+      const same = sameSha || sameMd5;
+      const rank = f => DONE.has(ledger.drive[f.id]?.status) && ledger.drive[f.id]?.md5 === f.md5Checksum ? 0 : 1;
+      group.sort((a, b) => rank(a) - rank(b) || String(a.id).localeCompare(String(b.id)));
+      if (same) files.push(group[0]);
+      for (const f of same ? group.slice(1) : group) {
+        c.duplicates++;
+        ledger.drive[f.id] = { ...(ledger.drive[f.id] || {}), name, md5: f.md5Checksum, modified: f.modifiedTime, by: f.lastModifyingUser?.emailAddress || null, status: same ? 'DUPLICATE_IDENTICAL' : 'DUPLICATE_NAME',
+          reason: same ? 'identical_copy_ignored' : 'duplicate_name_different_or_unverified_bytes', ...(same ? { canonicalId: group[0].id } : {}) };
+      }
+      log(same ? 'info' : 'warn', same ? 'identical duplicate copies ignored' : 'conflicting duplicate names held for review', { name, copies: group.length });
     }
     // A main photo must exist before its numbered gallery uploads are mapped.
     files.sort((a, b) => Number(/__[2-6]\.[^.]+$/.test(a.local)) - Number(/__[2-6]\.[^.]+$/.test(b.local)));
@@ -90,9 +107,9 @@ export async function syncDrive(cfg, drive, { dryRun = false, full = false } = {
     for (const [id, e] of Object.entries(ledger.drive)) if (!seenIds.has(id) && ['SYNCED', 'RECORDED', 'ACCEPTED'].includes(e.status)) { e.status = 'SOURCE_MISSING'; c.missing++; }   // marked, never deleted
     // A removed/relocated unmapped or quarantined upload is historical, not a live review candidate.
     // Keep the ledger and quarantine bytes for audit, but do not offer an obsolete replacement.
-    for (const [id, e] of Object.entries(ledger.drive)) if (!seenIds.has(id) && ['UNMAPPED', 'CHECKSUM_MISMATCH', 'QUARANTINED', 'FAILED', 'DUPLICATE_NAME'].includes(e.status)) { e.previous_status = e.status; e.status = 'SOURCE_REMOVED'; }
+    for (const [id, e] of Object.entries(ledger.drive)) if (!seenIds.has(id) && ['UNMAPPED', 'CHECKSUM_MISMATCH', 'QUARANTINED', 'FAILED', 'DUPLICATE_NAME', 'DUPLICATE_IDENTICAL'].includes(e.status)) { e.previous_status = e.status; e.status = 'SOURCE_REMOVED'; }
     if (!dryRun) {
-      if (c.failed === 0) { ledger.catalogueFingerprint = catalogueFingerprint; ledger.servicePhotoSchema = 1; if (nextToken) { ledger.changeToken = nextToken; ledger.lastFullSync = Date.now(); } }   // only a clean full pass moves the checkpoint
+      if (c.failed === 0) { ledger.catalogueFingerprint = catalogueFingerprint; ledger.servicePhotoSchema = 1; ledger.duplicateSchema = 1; if (nextToken) { ledger.changeToken = nextToken; ledger.lastFullSync = Date.now(); } }   // only a clean full pass moves the checkpoint
       recordJob(cfg, ledger, { type: 'sync', mode: 'full', ms: Date.now() - started, ...c });
     }
     return c;
