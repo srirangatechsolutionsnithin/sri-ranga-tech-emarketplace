@@ -4,21 +4,23 @@ import fs from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { IDBFactory } from 'fake-indexeddb';
 const source=name=>fs.readFileSync(new URL('../assets/store/'+name,import.meta.url),'utf8');
-function workspace(mode='network',db=new IDBFactory()){
+function workspace(mode='network',db=new IDBFactory(),frameTest=false){
  const dom=new JSDOM('<section id="solution-workspace"></section>',{url:'https://example.test/#solution-'+mode,runScripts:'outside-only'});
- const w=dom.window,doc=w.document,downloads=[];
+ const w=dom.window,doc=w.document,downloads=[],frames=new Map();let nextFrame=0,renders=0;
+ if(frameTest){w.requestAnimationFrame=fn=>{frames.set(++nextFrame,fn);return nextFrame;};w.cancelAnimationFrame=id=>frames.delete(id);}
+ const flushFrames=()=>{const batch=[...frames.values()];frames.clear();for(const fn of batch)fn(0);};
  Object.defineProperty(w,'indexedDB',{value:db});
  const ctx=new Proxy({createLinearGradient:()=>({addColorStop(){}}),measureText:s=>({width:s.length*6})},{get:(o,k)=>k in o?o[k]:()=>{}});
  w.HTMLCanvasElement.prototype.getContext=()=>ctx;
  w.HTMLElement.prototype.scrollIntoView=()=>{};
  w.confirm=()=>true;w.TextEncoder=TextEncoder;
  w.eval(source('solution-engine.js'));w.eval(source('solution-network.js'));w.eval(source('solution-advanced-network.js'));w.eval(source('solution-advanced-network-ui.js'));w.eval(source('solution-export.js'));
- w.SriRangaPlanExport={...w.SriRangaPlanExport,exportFile:(format,plan,drawings,notes)=>downloads.push({format,plan,drawings:JSON.parse(JSON.stringify(drawings)),notes})};
- w.eval(source('solution-systems-ui.js'));w.eval(source('solution-ux.js'));w.eval(source('solution-workspace.js'));
+ const realDiagram=w.SriRangaPlanExport.diagram;w.SriRangaPlanExport={...w.SriRangaPlanExport,diagram:(...args)=>{renders++;return realDiagram(...args);},exportFile:(format,plan,drawings,notes)=>downloads.push({format,plan,drawings:JSON.parse(JSON.stringify(drawings)),notes})};
+ w.eval(source('solution-systems-ui.js'));w.eval(source('solution-ux.js'));w.eval(source('solution-render.js'));w.eval(source('solution-workspace.js'));
  const $=s=>doc.querySelector(s),click=s=>$(s).click(),set=(s,value)=>{const el=$(s);el.value=value;el.dispatchEvent(new w.Event('input',{bubbles:true}));el.dispatchEvent(new w.Event('change',{bubbles:true}));};
  const submit=s=>$(s).dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
  const visible=()=>[...doc.querySelectorAll('[data-sp-panel]')].filter(p=>!p.hidden).map(p=>p.dataset.spPanel);
- return {dom,w,doc,$,click,set,submit,visible,downloads};
+ return {dom,w,doc,$,click,set,submit,visible,downloads,frames,flushFrames,renderCount:()=>renders};
 }
 
 test('wizard locks steps until validated; one panel at a time; edits relock and block exports',()=>{
@@ -1088,5 +1090,46 @@ test('floor resize preserves the grip offset, ignores tap jitter and rolls cance
   assert.equal(moved.x1,wall.x1);assert.equal(moved.y1,wall.y1);
   assert.deepEqual(after.logical,before.logical);assert.deepEqual(after.physical,before.physical);
   click('#sp-undo');assert.deepEqual(saved(),before);click('#sp-redo');assert.deepEqual(saved(),after);
+ }finally{a.dom.window.close();}
+});
+
+test('animation-frame batching preserves the latest geometry, one-step history and camera-only redraws',()=>{
+ const a=workspace('growing',new IDBFactory(),true),{$,w,click,submit,frames,flushFrames,renderCount}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-editor-toggle');click('.sp-ux-build summary');click('#sp-start-blank');click('#sp-fit');
+  const M=w.SriRangaPlanner,UX=w.SriRangaPlannerUX,plan=M.calculate('growing',M.defaults('growing')),f=M.floorGeometry(plan);
+  const saved=()=>{click('#sp-to-export');click('#sp-json');const d=a.downloads.at(-1).drawings;click('#sp-back-design');return d;};
+  const state={key:'visual',drawings:saved(),plan,selected:null};UX.fitCamera(state,$('#sp-diagram'));
+  const at=(x,y)=>({x:f.x+x*f.scale,y:f.y+y*f.scale}),screen=p=>[500+(p.x-state.camera.cx)*state.camera.zoom,300+(p.y-state.camera.cy)*state.camera.zoom];
+  const pointer=(type,p)=>{const [clientX,clientY]=screen(p),ev=new w.MouseEvent(type,{clientX,clientY,bubbles:true,cancelable:true,button:0});Object.defineProperties(ev,{pointerId:{value:1},pointerType:{value:'mouse'}});$('#sp-canvas').dispatchEvent(ev);};
+  click('[data-sp-tool=Wall]');click('#sp-snap');pointer('pointerdown',at(2,4));let count=renderCount();
+  for(let i=1;i<=40;i++)pointer('pointermove',at(2+i/8,4));
+  assert.equal(renderCount(),count);assert.equal(frames.size,1);
+  flushFrames();assert.equal(renderCount(),count+1);assert.match($('#sp-ux-gesture').textContent,/Wall · 5\.00 m/);
+  for(let i=1;i<=40;i++)pointer('pointermove',at(7+i/10,4));
+  assert.equal(frames.size,1);pointer('pointerup',at(11,4));assert.equal(frames.size,0);count=renderCount();flushFrames();assert.equal(renderCount(),count);
+  const after=saved(),wall=after.visual.shapes[0];assert.equal(after.visual.shapes.length,1);assert.ok(Math.abs(wall.x2-at(11,4).x)<1e-7);
+  click('#sp-undo');assert.equal(saved().visual.shapes.length,0);click('#sp-redo');assert.deepEqual(saved(),after);
+  // A different view cancels a pending move rather than committing it silently.
+  pointer('pointerdown',at(6,4));pointer('pointermove',at(6,6));assert.equal(frames.size,1);
+  click('[data-sp-view=physical]');assert.equal(frames.size,0);count=renderCount();flushFrames();assert.equal(renderCount(),count);
+  assert.deepEqual(saved(),after);
+  click('[data-sp-view=visual]');click('[data-sp-tool=Pan]');count=renderCount();
+  pointer('pointerdown',at(15,15));for(let i=1;i<=30;i++)pointer('pointermove',at(15+i/30,15));pointer('pointerup',at(16,15));
+  assert.equal(frames.size,1);flushFrames();assert.equal(renderCount(),count,'camera-only burst does not rebuild scene');assert.deepEqual(saved(),after);
+ }finally{a.dom.window.close();}
+});
+
+test('leaving a solution during an uncommitted device drag cancels the render and restores the applied model',()=>{
+ const a=workspace('network',new IDBFactory(),true),{$,w,click,submit,frames,flushFrames,renderCount}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('#sp-editor-toggle');
+  const save=()=>{click('#sp-to-export');click('#sp-json');const d=a.downloads.at(-1).drawings;click('#sp-back-design');return d;};
+  const old=save(),n=old.logical.nodes[0];
+  const pointer=(type,x,y)=>{const ev=new w.MouseEvent(type,{clientX:x,clientY:y,bubbles:true,cancelable:true,button:0});Object.defineProperties(ev,{pointerId:{value:1},pointerType:{value:'mouse'}});$('#sp-canvas').dispatchEvent(ev);};
+  pointer('pointerdown',n.x,n.y);pointer('pointermove',n.x+25,n.y+20);assert.equal(frames.size,1);
+  const route=hash=>{w.location.hash=hash;w.dispatchEvent(new w.HashChangeEvent('hashchange'));};
+  route('#solution-wireless');assert.equal(frames.size,0);const count=renderCount();flushFrames();assert.equal(renderCount(),count);
+  route('#solution-network');assert.deepEqual(save(),old);assert.equal($('#sp-undo').disabled,true);
  }finally{a.dom.window.close();}
 });

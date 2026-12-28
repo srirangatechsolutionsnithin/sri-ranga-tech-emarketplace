@@ -248,3 +248,9 @@ Use the existing **Snap** control to align a wall or room to a real room edge, w
 At low zoom the snap radius is limited to 0.55 m as well as a screen-pixel threshold; zoom in for a tight fit. With Snap off, drawing retains its free-position behaviour, and Orthogonal continues to constrain walls independently. Door and window hosting still uses the existing wall-specific validation.
 
 A tap or very small pointer movement no longer changes a room, wall or endpoint. When dragging a resize handle on touch or mouse, the handle retains its original offset from the point you grabbed, so it does not jump to the pointer. A cancelled gesture restores the previous model, while a completed edit remains one undoable operation. These refinements do not change sizing inputs, RF models, routing or document schemas; verify actual dimensions on site.
+
+### Smooth diagram editing on larger plans
+
+The editor redraws only once per available browser animation frame during rapid dragging, resizing, wheel zoom, pinch zoom and panning. Camera-only actions reuse the existing diagram artwork. The latest measured geometry still updates immediately; releasing a drawing gesture commits the final position and regenerates the complete diagram, including its existing analysis overlays. Switching away from an unfinished gesture discards that temporary edit instead of carrying it to another view or project. No settings or extra controls are required. Exported documents use the original full-quality renderer, independent of editor frame scheduling.
+
+The dedicated local renderer is part of the storefront's normal asset allowlist and build fingerprint. Browsers without an animation-frame API retain synchronous rendering. Actual responsiveness depends on project complexity, device capability and zoom; split unusually dense layouts across representative storeys for easier review.
