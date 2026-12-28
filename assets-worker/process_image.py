@@ -30,10 +30,19 @@ try:
     im.load()
 except Image.DecompressionBombError: fail("too_many_pixels", "decompression bomb guard")
 except Exception as e: fail("undecodable", f"cannot decode image: {type(e).__name__}")
-im = ImageOps.exif_transpose(im).convert("RGBA")
+# Keep the verified original unchanged; bound the decoded working copy before allocating arrays.
+# Large 7000x7000 OEM photos otherwise consume gigabytes in int64 masks and coordinate arrays.
+ImageOps.exif_transpose(im, in_place=True)
+source_size = im.size
+requested = sorted({int(x) for x in a.sizes.split(",") if x})
+working_limit = max(2560, max(requested, default=1280))
+scaled = max(im.size) > working_limit
+if scaled:
+    im.thumbnail((working_limit, working_limit), Image.Resampling.LANCZOS, reducing_gap=3.0)
+im = im.convert("RGBA")
 im0 = im.copy()
 W, H = im.size
-flags, model = [], ""
+flags, model = (["large_source_working_copy_scaled"] if scaled else []), ""
 TOL = 14
 
 def border_colour(arr):
@@ -64,7 +73,7 @@ elif a.provider == "edge-flood":
     elif uniform < 0.97:
         flags.append("background_not_uniform_kept")   # a photo/scene background is not safe to cut with a colour rule
     else:
-        near = (np.abs(arr[:, :, :3].astype(int) - bg.astype(int)).max(axis=2) <= TOL)
+        near = (np.abs(arr[:, :, :3].astype(np.int16) - bg.astype(np.int16)).max(axis=2) <= TOL)
         m = Image.fromarray((near * 255).astype("uint8"), "L")
         pad = Image.new("L", (W + 2, H + 2), 255); pad.paste(m, (1, 1))
         ImageDraw.floodfill(pad, (0, 0), 128, thresh=0)
@@ -81,11 +90,11 @@ elif alpha is not None:
     if ratio < 0.02: flags.append("foreground_nearly_empty")
     if ratio > 0.985 and a.provider != "none": flags.append("nothing_removed")
     if a.provider in ("edge-flood", "rembg") and "already_transparent" not in flags and ratio < 0.12: flags.append("large_part_removed_review")
-    ys, xs = np.where(fg)
+    ys, xs = np.flatnonzero(fg.any(axis=1)), np.flatnonzero(fg.any(axis=0))
 else:
-    diff = np.abs(arr[:, :, :3].astype(int) - bg.astype(int)).max(axis=2) > TOL if uniform >= 0.97 else np.ones((H, W), bool)
+    diff = np.abs(arr[:, :, :3].astype(np.int16) - bg.astype(np.int16)).max(axis=2) > TOL if uniform >= 0.97 else np.ones((H, W), bool)
     if uniform < 0.97: flags.append("background_not_uniform_untrimmed")
-    ratio = float(diff.mean()); ys, xs = np.where(diff)
+    ratio = float(diff.mean()); ys, xs = np.flatnonzero(diff.any(axis=1)), np.flatnonzero(diff.any(axis=0))
 if len(xs) == 0: fail("empty_foreground", "no product pixels found")
 box = (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1)
 if not a.scene and (box[0] <= 0 or box[1] <= 0 or box[2] >= W or box[3] >= H): flags.append("product_touches_picture_edge")
@@ -99,8 +108,8 @@ if max(cw, ch) < 300: flags.append("low_resolution")
 os.makedirs(a.out, exist_ok=True)
 master = os.path.join(a.out, f"{a.stem}.master.png")
 canvas.save(master, "PNG", optimize=True)
-# a small "before" thumbnail of the untouched original, for the review sheet only (never published, never in the manifest)
-bt = im0.copy(); bt.thumbnail((320, 320), Image.LANCZOS); bt.save(os.path.join(a.out, f"{a.stem}.before.webp"), "WEBP", quality=80)
+# a full review-sized, uncropped image of the untouched source composition (never published or upscaled)
+bt = im0.copy(); bt.thumbnail((1280, 1280), Image.LANCZOS); bt.save(os.path.join(a.out, f"{a.stem}.before.webp"), "WEBP", quality=80)
 variants = []
 sizes = sorted({s for s in (int(x) for x in a.sizes.split(",") if x) if s <= side}) or [side]   # never upscale
 for s in sizes:
@@ -108,5 +117,5 @@ for s in sizes:
     p = os.path.join(a.out, f"{a.stem}.{s}.webp")
     (v if transparent else v.convert("RGB")).save(p, "WEBP", quality=a.quality, method=6)   # no EXIF/ICC copied
     variants.append({"size": s, "file": os.path.basename(p), "w": s, "h": s})
-print(json.dumps({"ok": True, "provider": a.provider, "model": model, "transparent": transparent, "source": [W, H], "content": [cw, ch], "canvas": side,
+print(json.dumps({"ok": True, "provider": a.provider, "model": model, "transparent": transparent, "source": list(source_size), "content": [cw, ch], "canvas": side,
                   "foreground_ratio": round(ratio, 4), "flags": flags, "master": {"file": os.path.basename(master), "w": side, "h": side}, "variants": variants}))
