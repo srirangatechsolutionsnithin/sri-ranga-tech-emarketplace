@@ -18,6 +18,7 @@ function screen(can_write = true) {
 test('default Needs attention view shows live replacement and gallery approval, before the diagnostics', async () => {
   const { views, elem } = screen(); await views.assets(); const html = elem('#view').innerHTML;
   assert.match(html, /data-as="accept" data-sku="SKU-A"/); assert.match(html, /data-as="approve" data-sku="SKU-A.g2"/);
+  assert.match(html, /class="glass as-review-card"/); assert.match(html, /data-as-photo=/); assert.match(html, /data-as-review="SKU-A"/);
   assert.match(html, /SKU-A__2/); assert.match(html, /preview\/SKU-A.g2\/after/);
   assert.match(html, /drive.google.com\/file\/d\/drive-id\/view/);
   assert.ok(html.indexOf('data-as="accept"') < html.indexOf('Drive uploads that need attention'));
