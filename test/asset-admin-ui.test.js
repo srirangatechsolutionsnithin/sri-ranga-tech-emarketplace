@@ -15,12 +15,27 @@ const svFile = { id:'service-drive-file',name:'sv-net-001__2.png',status:'UNMAPP
 function screen({ can_write = true, adapt = r=>r, extra = [], pending = [], recent = [] } = {}) {
   const views = {}, elements = new Map(), buttons = {}, tabs = {}, posts = [], calls = [], prompts = [], timers = new Map(), reviews = {};
   let html='', renders=0, nextTimer=0, allow=true, tab='assets';
-  const element = () => ({ value:'', innerHTML:'', addEventListener(type, cb){this[type]=cb;} });
+  const element = () => ({ value:'', innerHTML:'', attrs:{}, addEventListener(type, cb){this[type]=cb;}, setAttribute(k,v){this.attrs[k]=v;}, getAttribute(k){return this.attrs[k];} });
   const view = { get innerHTML(){return html;}, set innerHTML(v){html=v;renders++;elements.clear();for (const k of Object.keys(buttons)) delete buttons[k];for (const k of Object.keys(tabs)) delete tabs[k];},querySelectorAll(selector){
     const re = selector === '[data-as-tab]' ? /<button[^>]*data-as-tab="([^"]+)"/g : selector === 'button[data-as]' ? /<button[^>]*data-as="([^"]+)" data-sku="([^"]+)"(?: data-fp="([^"]+)")?/g : selector === '[data-as-review]' ? /<button[^>]*data-as-review="([^"]+)"/g : null;
-    return re ? [...html.matchAll(re)].map(m=>{const b=element(); if(selector==='[data-as-tab]'){b.dataset={asTab:m[1]};tabs[m[1]]=b;} else if(selector==='[data-as-review]'){b.dataset={asReview:m[1]}; reviews[m[1]]=b;} else{b.dataset={as:m[1],sku:m[2],fp:m[3]};buttons[m[1]+':'+m[2]]=b;}return b;}) : [];
+    return re ? [...html.matchAll(re)].map(m=>{const b=element(); if(selector==='[data-as-tab]'){b.dataset={asTab:m[1]};tabs[m[1]]=b; b.getBoundingClientRect=()=>{const left=Object.keys(tabs).indexOf(m[1])*140-elem('#as-workflows').scrollLeft;return {left,right:left+140};}; b.focus=()=>{};} else if(selector==='[data-as-review]'){b.dataset={asReview:m[1]}; reviews[m[1]]=b;} else{b.dataset={as:m[1],sku:m[2],fp:m[3]};buttons[m[1]+':'+m[2]]=b;}return b;}) : [];
   }};
-  const elem = id => { if(id==='#view')return view; if(!html.includes('id="'+id.slice(1)+'"'))return null; if(!elements.has(id))elements.set(id,element());return elements.get(id); };
+  const elem = id => {
+    if(id==='#view')return view;
+    if(!html.includes('id="'+id.slice(1)+'"'))return null;
+    if(!elements.has(id)){
+      const e=element();
+      if(id==='#as-workflows'){
+        let left=0; e.clientWidth=360;e.scrollWidth=980;
+        Object.defineProperty(e,'scrollLeft',{get:()=>left,set:v=>{left=Math.max(0,Math.min(e.scrollWidth-e.clientWidth,v));}});
+        e.scrollBy=({left:dx})=>{e.scrollLeft+=dx;e.scroll?.();};
+        e.getBoundingClientRect=()=>({left:0,right:e.clientWidth});
+        e.querySelector=()=>tabs[/data-as-tab="([^"]+)" aria-pressed="true"/.exec(html)?.[1]];
+      }
+      elements.set(id,e);
+    }
+    return elements.get(id);
+  };
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const api = async (method, path, body) => {
     if(method==='POST'){posts.push(JSON.parse(JSON.stringify(body)));return {};}
@@ -65,8 +80,8 @@ test('mismatched API response fails closed',async()=>{
 });
 test('replacement action groups remain transparent and reject only the exact replacement',async()=>{
   const css=fs.readFileSync(new URL('../admin/admin.css',import.meta.url),'utf8');
-  assert.match(css,/\.as-review-card>\.as-review-actions\{[^}]*margin:0;padding:0;border:0;background:transparent/);
-  assert.match(css,/\.as-review-card>\.as-review-actions\{grid-template-columns:minmax\(0,1fr\)\}/);
+  assert.match(css,/\.as-review-bottom>\.as-review-actions\{[^}]*margin:0;padding:0;border:0;background:transparent/);
+  assert.match(css,/\.as-review-bottom>\.as-review-actions\{grid-template-columns:minmax\(0,1fr\)\}/);
   const s=screen();await s.views.assets();s.allow(false);
   s.buttons['reject_replacement:SKU-A'].click();assert.equal(s.posts.length,0);assert.match(s.prompts[0],/current photo and its approval stay unchanged/i);
   s.allow(true);s.buttons['reject_replacement:SKU-A'].click();await s.settle();
@@ -94,4 +109,46 @@ test('a delayed previous section response cannot overwrite the current section',
   let unblock;const s=screen({adapt:(r,p)=>p.includes('kind=product')?new Promise(resolve=>{unblock=()=>resolve(r);}):r});
   const first=s.views.assets();await s.settle();await s.section('service');unblock();await first;
   assert.match(s.html,/Service image approvals/);assert.doesNotMatch(s.html,/data-sku="SKU-A"/);
+});
+
+
+test('the workflow rail scrolls without requests, exposes both arrows and reveals the selected tab after rerender',async()=>{
+  const s=screen();await s.views.assets();
+  assert.equal((s.html.match(/data-as-tab=/g)||[]).length,7);
+  assert.match(s.html,/id="as-nav-prev"[^>]*aria-label="Scroll workflows left"[^>]*aria-controls="as-workflows"/);
+  assert.match(s.html,/id="as-nav-next"[^>]*aria-label="Scroll workflows right"/);
+  const rail=s.elem('#as-workflows'),prev=s.elem('#as-nav-prev'),next=s.elem('#as-nav-next'),calls=s.calls.length;
+  assert.equal(prev.getAttribute('aria-disabled'),'true');assert.equal(next.getAttribute('aria-disabled'),'false');
+  prev.click();assert.equal(rail.scrollLeft,0);
+  next.click();assert.ok(rail.scrollLeft>0);assert.equal(prev.getAttribute('aria-disabled'),'false');
+  next.click();next.click();assert.equal(rail.scrollLeft,620);assert.equal(next.getAttribute('aria-disabled'),'true');
+  assert.equal(s.calls.length,calls,'navigation arrows only scroll');
+  await s.select('catalogue');assert.match(s.html,/data-as-tab="catalogue" aria-pressed="true"/);
+  assert.equal(s.elem('#as-workflows').scrollLeft,620);
+  await s.section('service');assert.match(s.calls.at(-1),/kind=service.*view=catalogue/);
+  assert.equal(s.elem('#as-workflows').scrollLeft,620);
+});
+
+test('main, gallery, and no-preview cards have the same structural bands; scoped responsive styles align row peers',async()=>{
+  const extra=[row('SKU-PROBLEM',{state:'problem',review_state:'problem',reason:'processor_crashed'}),row('SKU-LIVE',{thumb:'/live.webp',extra_live:1,extra_candidates:1,approved_by:'Reviewer'})];
+  const s=screen({extra});await s.views.assets();await s.select('catalogue');
+  const cards=[...s.html.matchAll(/<article class="glass as-review-card" data-review-sku="([^"]+)">([\s\S]*?)<\/article>/g)];
+  assert.ok(cards.length>=5);
+  for(const [,sku,html] of cards){
+    assert.match(html,/<header class="as-review-head">[\s\S]*?<\/header>\s*<div class="as-review-media">/,`consistent header/media: ${sku}`);
+    assert.match(html,/<div class="as-review-bottom">/,`lower content band: ${sku}`);
+  }
+  assert.match(cards.find(c=>c[1]==='SKU-PROBLEM')[2],/as-no-image/);
+  assert.match(cards.find(c=>c[1]==='SKU-LIVE')[2],/as-review-notes/);
+  assert.match(s.html,/data-as-photo=.*loading="lazy"/);
+  const css=fs.readFileSync(new URL('../admin/admin.css',import.meta.url),'utf8');
+  assert.match(css,/\.as-review-list,\.as-upload-list\{[^}]*align-items:stretch[^}]*gap:var\(--as-gap,1rem\)/);
+  assert.doesNotMatch(css,/\.as-review-list\{align-items:start\}/);
+  assert.match(css,/\.as-review-card\{display:grid;grid-row:span 3;grid-template-rows:subgrid/);
+  assert.match(css,/\.as-review-card>\.as-review-media\{grid-row:2\}/);
+  assert.match(css,/\.as-no-image\{[^}]*align-self:stretch/);
+  assert.match(css,/\.as-workflows\{display:flex;flex-wrap:nowrap;[^}]*overflow-x:auto/);
+  assert.doesNotMatch(css,/\.as-workflows\{[^}]*grid-template-columns/);
+  assert.match(css,/#as-screen \.as-workflow-panel>\*\{margin:0\}/);
+  assert.match(css,/@media\(max-width:38rem\)\{\.as-review-list,\.as-upload-list\{grid-template-columns:minmax\(0,1fr\)/);
 });
