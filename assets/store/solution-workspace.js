@@ -2,8 +2,8 @@
    No approval, product mutation, account access, payment or server-side file upload. */
 (function(){
   'use strict';
-  const M=globalThis.SriRangaPlanner,E=globalThis.SriRangaPlanExport,UX=globalThis.SriRangaPlannerUX,host=document.querySelector('#solution-workspace');
-  if(!M||!E||!UX||!host)return;
+  const M=globalThis.SriRangaPlanner,E=globalThis.SriRangaPlanExport,UX=globalThis.SriRangaPlannerUX,R=globalThis.SriRangaPlannerRender,host=document.querySelector('#solution-workspace');
+  if(!M||!E||!UX||!R||!host)return;
   const $=s=>host.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const button=(id,label,primary=false)=>'<button type="button" class="btn '+(primary?'':'o')+'" id="'+id+'">'+label+'</button>';
   const modeFromHash=()=>{const key=location.hash.slice(10);return location.hash.startsWith('#solution-')&&Object.hasOwn(M.modes,key)?key:null;};
@@ -16,6 +16,9 @@
   const makeState=(mode,extra={})=>({mode,values:M.defaults(mode),plan:null,drawings:null,notes:'',key:'logical',selected:null,blueprint:null,blueprintName:'',blueprintPlacement:null,wallCandidates:[],cadPending:null,cadPreview:null,dirty:false,edited:false,step:0,unlocked:0,group:'site',editorOpen:false,tool:'Select',side:'components',camera:{zoom:1,cx:500,cy:300},palettePage:0,paletteKind:'built-in',snapEnabled:true,ortho:false,azimuth:45,engineeringTasks:{},history:{},...extra});
   const state=mode=>{if(!projects.has(mode))projects.set(mode,makeState(mode));return projects.get(mode);};
   const status=message=>{UX.roomFeedback(host,current,message);const el=$('#sp-status');if(el)el.textContent=message;const advanced=$('#sp-eng-status');if(advanced)advanced.textContent=message;if(typeof toast==='function')toast(message);};
+  const renderer=R.create({M,E,UX,host,transform,shapeHandles,isAdvanced,status,getCurrent:()=>current,getDrag:()=>drag,getScene:()=>scene});
+  const paintCanvas=()=>renderer.paint(current),drawViewport=s=>renderer.viewport(s);
+  function abortGesture(s){renderer.clear();if(drag?.before&&s?.drawings)s.drawings[s.key]=drag.before;drag=null;}
   const input=(f,v)=>{const [key,label,min,max,step]=f; if(key==='ha')return '<label><span>Firewall availability</span><select name="ha"><option value="0"'+(!Number(v)?' selected':'')+'>Single appliance</option><option value="1"'+(Number(v)?' selected':'')+'>High availability pair</option></select></label>';return '<label><span>'+esc(label)+'</span><input required name="'+key+'" type="number" min="'+min+'" max="'+max+'" step="'+step+'" value="'+esc(v)+'"></label>';};
   const groupKeys=s=>['site',...M.groupMap[s.mode]];
   function requirementForm(s){
@@ -32,7 +35,7 @@
   }
   function setStep(n,focus=true){
     const s=current;if(!s||n<0||n>s.unlocked||n>3)return;if(s.step===2&&n!==2&&!guardAdvanced(s))return;
-    if(drag?.before&&s.drawings)s.drawings[s.key]=drag.before;s.step=n;drag=null;clearConnection(s);
+    abortGesture(s);s.step=n;clearConnection(s);
     host.querySelectorAll('[data-sp-step]').forEach(b=>{
       const i=+b.dataset.spStep,blocked=i>s.unlocked;
       b.disabled=blocked;b.setAttribute('aria-disabled',String(blocked));b.setAttribute('aria-selected',String(i===n));b.tabIndex=i===n?0:-1;b.classList.toggle('done',i<n&&i<=s.unlocked);
@@ -44,7 +47,7 @@
   }
   function advance(n){const s=current;if(!s.plan||s.dirty)return;s.unlocked=Math.max(s.unlocked,n);setStep(n);}
   function renderRoute(){
-    const mode=modeFromHash();if(current?.mode!==mode)current?.flushRecovery?.();if(!mode){current=null;drag=null;++loadToken;++iconToken;resizeObserver?.disconnect();taskObserver?.disconnect();return;}
+    const mode=modeFromHash();if(current?.mode!==mode){abortGesture(current);current?.flushRecovery?.();}if(!mode){current=null;drag=null;++loadToken;++iconToken;resizeObserver?.disconnect();taskObserver?.disconnect();return;}
     if(current&&current.mode===mode)return;
     current=state(mode);drag=null;clearConnection(current);++loadToken;++iconToken;resizeObserver?.disconnect();taskObserver?.disconnect();
     const s=current;
@@ -144,7 +147,7 @@
   }
   function renderDesign(){
     const s=current;if(!s.plan)return;
-    const d=$('#sp-design'),docs=$('#sp-docs');resizeObserver?.disconnect();taskObserver?.disconnect();scene=document.createElement('canvas');
+    const d=$('#sp-design'),docs=$('#sp-docs');resizeObserver?.disconnect();taskObserver?.disconnect();renderer.clear();scene=document.createElement('canvas');
     d.innerHTML='<div class="sp-form-head"><div><h3>Review your architecture</h3><p class="muted">Use the suggested plans or customise each independent view. Diagram changes are annotations, not recalculated equipment quantities.</p></div>'+button('sp-editor-toggle','Edit diagram',true)+'</div><div class="subtabs sp-viewbar" role="tablist" aria-label="Architecture views">'+Object.entries(M.diagramNames).map(([k,label])=>'<button type="button" role="tab" id="sp-view-'+k+'" aria-controls="sp-diagram" data-sp-view="'+k+'">'+esc(k==='logical'?'Logical network':k==='physical'?'Physical infrastructure':'Floor layout')+'</button>').join('')+'</div><p class="note" id="sp-view-note"></p><div id="sp-workspace-switch" class="sp-workspace-switch" role="group" aria-label="Floor layout workspace"><button type="button" id="sp-diagram-workspace" class="btn o" aria-pressed="true">Diagram editor</button><button type="button" id="sp-engineering-workspace" class="btn o" aria-pressed="false">Engineering workspace</button></div><section id="sp-advanced-workspace" class="sp-advanced-workspace" hidden aria-label="Engineering workspace"><div class="sp-eng-head"><div><h3>Engineering workspace</h3><p class="note">Choose a category, then one task. Apply changes before switching categories.</p></div><div class="sp-eng-actions" role="group" aria-label="Engineering history">'+toolButton('Undo','','Undo engineering change','sp-eng-undo')+toolButton('Redo','','Redo engineering change','sp-eng-redo')+'</div></div><nav class="sp-eng-nav" aria-label="Engineering categories">'+advancedGroups.map(([key,label])=>'<button type="button" data-sp-side="'+key+'" aria-pressed="false">'+label+'</button>').join('')+'</nav><div class="sp-eng-mobile-navigation"><label><span>Engineering category</span><select id="sp-mobile-eng-category">'+advancedGroups.map(([key,label])=>'<option value="'+key+'">'+label+'</option>').join('')+'</select></label><label id="sp-mobile-task-field"><span>Task</span><select id="sp-mobile-eng-task"></select></label></div><p id="sp-eng-status" class="sp-eng-status" role="status" aria-live="polite"></p><div id="sp-eng-task-nav" class="sp-eng-task-nav" role="tablist" aria-label="Engineering tasks"></div><div id="sp-advanced-controls"></div><div id="sp-reference-controls" hidden><div class="sp-reference-layout"><div id="sp-reference-forms"></div><figure class="sp-reference-preview"><figcaption>Floor preview · reviewed features and proposed geometry</figcaption><canvas id="sp-engineering-preview" width="1000" height="600" role="img" aria-label="Floor blueprint and candidate geometry preview"></canvas></figure></div></div><div id="sp-review-controls" hidden></div></section><div class="sp-editor-tools" id="sp-editor-tools" hidden><div class="sp-toolbar" role="group" aria-label="Drawing tools">'+toolGroups.map((group,i)=>'<div class="sp-tool-cluster" role="group" aria-label="'+['Navigation and links','Architectural drawing','Dimensions and annotations'][i]+'">'+group.map(t=>toolButton(t,'data-sp-tool="'+t+'" aria-pressed="false"')).join('')+'</div>').join('')+'<div class="sp-tool-cluster sp-floor-aids" role="group" aria-label="Floor drawing alignment">'+toolButton('Snap','aria-pressed="true"','Snap to 0.1 m and wall endpoints','sp-snap')+toolButton('Ortho','aria-pressed="false"','Orthogonal wall drawing','sp-ortho')+'</div><div class="sp-tool-cluster sp-history-tools" role="group" aria-label="Diagram history">'+toolButton('Undo','','Undo','sp-undo')+toolButton('Redo','','Redo','sp-redo')+toolButton('Reset','','Reset diagrams','sp-restore')+'</div></div><p id="sp-tool-hint" class="note"></p></div><div class="sp-designer" id="sp-designer"><div class="sp-board"><div class="sp-board-top"><span id="sp-board-name"></span><div class="sp-zoom-controls" role="group" aria-label="Diagram zoom"><button type="button" class="btn o s" id="sp-zoom-out" aria-label="Zoom out">−</button><output id="sp-zoom" aria-live="polite">100%</output><button type="button" class="btn o s" id="sp-zoom-in" aria-label="Zoom in">+</button>'+toolButton('Fit','','Fit diagram','sp-fit')+'</div></div><div class="sp-diagram-wrap" id="sp-diagram" role="tabpanel" tabindex="0"><canvas id="sp-canvas" width="1000" height="600" role="img" aria-label="Architecture diagram. Use the component and connection inspector for an accessible text alternative."></canvas></div><p class="note" id="sp-grid-note" hidden>Drag empty space to pan · Scroll or pinch to zoom · Connect via the eight edge handles · Editor aids are excluded from downloads.</p><span class="sp-connection-live" id="sp-connection-live" role="status" aria-live="polite"></span></div><aside class="sp-editor" id="sp-editor" hidden><div class="sp-inspector-tabs" role="group" aria-label="Design panels">'+[['components','Icons'],['inspector','Properties'],['connections','Links'],['drawings','Drawing tools']].map(([key,label])=>'<button type="button" data-sp-side="'+key+'" aria-pressed="false">'+label+'</button>').join('')+'</div><div id="sp-edit-controls"></div></aside></div><details class="sp-group sp-blueprint sp-3d" id="sp-3d" hidden><summary>Height-aware 3D cable review</summary><p class="note">Rotate the view to review this floor. Edit dimensions, heights and links on the 2D board. Gold: copper; blue: fibre. Unresolved routes are not drawn.</p><label class="sp-angle"><span>View rotation <output id="sp-3d-value">45°</output></span><input type="range" id="sp-3d-angle" min="0" max="360" value="45" step="5" aria-label="Rotate isometric floor view"></label><canvas id="sp-3d-canvas" width="1000" height="600" role="img" aria-label="Isometric wall, obstacle and estimated cable routes"></canvas></details><details class="sp-group sp-blueprint" id="sp-blueprint" hidden><summary>Optional reference blueprint</summary><p class="note">PNG/JPEG/WebP, up to 8 MB. The image stays in memory. Fit automatically, or enter the known full-image width and position in metres for manual alignment. No image-based measurement or survey is performed.</p><label><span>Choose reference image</span><input id="sp-file" type="file" accept="image/png,image/jpeg,image/webp"></label><div class="sp-blueprint-row"><p id="sp-file-name" class="note">'+esc(s.blueprintName||'No blueprint selected')+'</p>'+button('sp-remove-image','Remove image')+'</div><div id="sp-blueprint-placement"></div></details><details class="sp-group sp-blueprint" id="sp-cad" hidden><summary>Import editable CAD / BIM floor</summary><p class="note">ASCII DXF or simplified IFC4 STEP up to 2 MB. IFC supports rectangular vertical wall, space and proxy extrusions from one storey only. Review all objects; proxy geometry is not necessarily an obstruction. Native binary DWG is not supported: use your CAD application to export an ASCII DXF or simplified IFC4 file.</p><label><span>Choose CAD file</span><input id="sp-cad-file" type="file" accept=".dxf,.ifc,.dwg,application/dxf,application/x-step"></label><div id="sp-cad-panel"></div></details>';
     docs.innerHTML='<div class="sp-form-head"><div><h3>Save, export and request review</h3><p class="muted">Your preliminary sizing, assumptions, security, acceptance plan and all three diagrams are included in the branded report.</p></div></div><label class="sp-notes"><span>Additional plan notes (optional)</span><textarea id="sp-notes" rows="3" maxlength="4000" placeholder="Add design decisions or customer review notes">'+esc(s.notes)+'</textarea></label><div id="sp-export-controls"><h4>Download your plan</h4><div class="sp-export-grid">'+[['sp-pdf','PDF report','Share a draft with your team.'],['sp-docx','Word (.docx)','Editable report text and tables.'],['sp-json','Project (.json)','Reopen and edit all drawings in this planner.'],['sp-dxf','CAD floor (.dxf)','Editable working-floor geometry in metres; draft only.'],['sp-ifc','BIM coordination (.ifc)','IFC4 working-floor wall, room, obstacle and calculated cable geometry.'],['sp-building-ifc','Building BIM (.ifc)','All saved storeys, service envelopes, slabs, trays and estimated cables. Geometry-only coordination exchange.']].map(([id,label,desc])=>'<article class="sp-export-card"><h4>'+label+'</h4><p>'+desc+'</p>'+button(id,id==='sp-json'?'Download editable JSON':'Download '+(id==='sp-pdf'?'PDF':id==='sp-dxf'?'DXF':['sp-ifc','sp-building-ifc'].includes(id)?'IFC':'Word'),id==='sp-pdf')+'</article>').join('')+'</div><h4>Next steps</h4><div class="sp-export-grid">'+[['sp-review','Engineering review','Open your account with a draft requirement.','Continue to review'],['sp-audit','Network audit','Arrange a site assessment.','Book an audit'],['sp-quote','Request a quotation','Add your sizing summary to quote notes.','Add sizing to quote notes']].map(([id,label,desc,cta])=>'<article class="sp-export-card"><h4>'+label+'</h4><p>'+desc+'</p>'+button(id,cta)+'</article>').join('')+'</div></div><p class="note">PDF and Word include the reference image if selected, without editing dots or selection outlines. JSON includes custom icons and room geometry, but excludes blueprints. Reports are drafts, not quotations. Nothing is submitted automatically; review sensitive content before sharing. Use the existing Requirements attachment limit (5 MB).</p>';
     const buildingReview=document.createElement('details');buildingReview.id='sp-building-review';buildingReview.className='sp-group sp-blueprint sp-3d';buildingReview.hidden=true;
@@ -155,17 +158,17 @@
     $('#sp-blueprint').open=$('#sp-cad').open=$('#sp-3d').open=true;
     UX.setupDesign(host,s,{commit:(fn,message='Measured drawing updated.')=>mutate(message,fn),id:()=>freshId(s.drawings.visual),refresh:paintView,pick:id=>{s.selected=id;s.side='inspector';s.linkFilter=null;s.linkIndex=-1;clearConnection(s);paintView();},clear:()=>mutate('Suggested floor cleared. Build rooms visually or undo.',()=>UX.clearSuggested(s)),focusSelection:()=>{UX.fitCamera(s,$('#sp-diagram'),true);drawViewport(s);},emphasis:value=>{s.floorEmphasis=value;paintCanvas();},expand:value=>{s.floorExpanded=value;UX.syncDesign(host,s);UX.fitCamera(s,$('#sp-diagram'));drawViewport(s);}});
     $('#sp-diagram-workspace').addEventListener('click',()=>{if(!guardAdvanced(s))return;s.side=s.lastDiagramSide||'components';s.tool='Select';clearConnection(s);paintView();$('#sp-diagram-workspace').focus({preventScroll:true});});
-    $('#sp-engineering-workspace').addEventListener('click',()=>{if(!isAdvanced(s)){s.lastDiagramSide=s.side;s.side=s.lastEngineeringSide||'floor';s.editorOpen=true;s.tool='Select';clearConnection(s);drag=null;paintView();}$('#sp-engineering-workspace').focus({preventScroll:true});});
+    $('#sp-engineering-workspace').addEventListener('click',()=>{if(!isAdvanced(s)){abortGesture(s);s.lastDiagramSide=s.side;s.side=s.lastEngineeringSide||'floor';s.editorOpen=true;s.tool='Select';clearConnection(s);drag=null;paintView();}$('#sp-engineering-workspace').focus({preventScroll:true});});
     $('#sp-mobile-eng-category').addEventListener('change',ev=>{const value=ev.target.value;host.querySelector('[data-sp-side="'+value+'"]')?.click();ev.target.value=s.side;});
     $('#sp-eng-undo').addEventListener('click',()=>{if(guardAdvanced(s))historyMove('undo');});$('#sp-eng-redo').addEventListener('click',()=>{if(guardAdvanced(s))historyMove('redo');});
 
     $('#sp-building-wide-angle').addEventListener('input',ev=>{if(s.drawings.visual.building){$('#sp-building-wide-angle-value').textContent=ev.target.value+'°';E.building3d($('#sp-building-wide-canvas'),s.plan,s.drawings.visual.building,{azimuth:+ev.target.value});}});
     $('#sp-notes').addEventListener('input',ev=>{s.notes=ev.target.value;s.updateProjectIndicator?.();});
-    d.querySelectorAll('[data-sp-view]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.spView!==s.key&&!guardAdvanced(s))return;UX.switchView(s,b.dataset.spView);s.selected=null;s.linkIndex=-1;s.linkPane=null;clearConnection(s);s.tool='Select';s.palettePage=0;s.paletteKind='built-in';if(advancedSide(s.side)&&s.key!=='visual')s.side='components';drag=null;paintView();}));
+    d.querySelectorAll('[data-sp-view]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.spView!==s.key&&!guardAdvanced(s))return;abortGesture(s);UX.switchView(s,b.dataset.spView);s.selected=null;s.linkIndex=-1;s.linkPane=null;clearConnection(s);s.tool='Select';s.palettePage=0;s.paletteKind='built-in';if(advancedSide(s.side)&&s.key!=='visual')s.side='components';drag=null;paintView();}));
     d.querySelector('.sp-viewbar').addEventListener('keydown',ev=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(ev.key))return;ev.preventDefault();const keys=Object.keys(M.diagramNames),i=keys.indexOf(s.key),next=ev.key==='Home'?0:ev.key==='End'?keys.length-1:(i+(['ArrowRight','ArrowDown'].includes(ev.key)?1:-1)+keys.length)%keys.length;$('#sp-view-'+keys[next]).click();$('#sp-view-'+keys[next]).focus();});
-    $('#sp-editor-toggle').addEventListener('click',()=>{s.editorOpen=!s.editorOpen;if(s.key==='visual')s.fitPending=true;else if(!s.editorOpen)s.camera={zoom:1,cx:500,cy:300};s.tool='Select';clearConnection(s);s.selected=null;drag=null;paintView();});
-    d.querySelectorAll('[data-sp-tool]').forEach(b=>b.addEventListener('click',()=>{s.roomPreset=null;s.tool=b.dataset.spTool;clearConnection(s);drag=null;paintView();}));
-    d.querySelectorAll('[data-sp-side]').forEach(b=>b.addEventListener('click',()=>{const next=b.dataset.spSide;if(next===s.side)return;if(!guardAdvanced(s))return;if(advancedSide(next)&&s.key!=='visual')return;if(!advancedSide(s.side))s.lastDiagramSide=s.side;$('#sp-eng-status').textContent='';s.side=next;if(advancedSide(next)){s.editorOpen=true;s.lastEngineeringSide=next;s.tool='Select';clearConnection(s);drag=null;}renderEditor();$('#sp-edit-controls').scrollTop=0;}));
+    $('#sp-editor-toggle').addEventListener('click',()=>{abortGesture(s);s.editorOpen=!s.editorOpen;if(s.key==='visual')s.fitPending=true;else if(!s.editorOpen)s.camera={zoom:1,cx:500,cy:300};s.tool='Select';clearConnection(s);s.selected=null;drag=null;paintView();});
+    d.querySelectorAll('[data-sp-tool]').forEach(b=>b.addEventListener('click',()=>{abortGesture(s);s.roomPreset=null;s.tool=b.dataset.spTool;clearConnection(s);drag=null;paintView();}));
+    d.querySelectorAll('[data-sp-side]').forEach(b=>b.addEventListener('click',()=>{const next=b.dataset.spSide;if(next===s.side)return;if(!guardAdvanced(s))return;if(advancedSide(next)&&s.key!=='visual')return;if(!advancedSide(s.side))s.lastDiagramSide=s.side;$('#sp-eng-status').textContent='';s.side=next;if(advancedSide(next)){abortGesture(s);s.editorOpen=true;s.lastEngineeringSide=next;s.tool='Select';clearConnection(s);drag=null;}renderEditor();$('#sp-edit-controls').scrollTop=0;}));
     $('#sp-snap').addEventListener('click',()=>{s.snapEnabled=!s.snapEnabled;paintView();});$('#sp-ortho').addEventListener('click',()=>{s.ortho=!s.ortho;paintView();});
     $('#sp-3d-angle').addEventListener('input',ev=>{s.azimuth=+ev.target.value;$('#sp-3d-value').textContent=s.azimuth+'°';if(!$('#sp-3d').hidden)E.diagram3d($('#sp-3d-canvas'),s.drawings.visual,s.plan,{azimuth:s.azimuth});});
     $('#sp-undo').addEventListener('click',()=>historyMove('undo'));
@@ -178,7 +181,7 @@
     $('#sp-review').addEventListener('click',()=>handoff('review'));
     $('#sp-audit').addEventListener('click',()=>handoff('audit'));
     $('#sp-quote').addEventListener('click',()=>handoff('quote'));
-    bindCanvas(s);paintView();if(globalThis.MutationObserver){taskObserver=new MutationObserver(()=>paginateEngineering());taskObserver.observe($('#sp-advanced-workspace'),{childList:true,subtree:true});paginateEngineering();}if(globalThis.ResizeObserver){resizeObserver=new ResizeObserver(()=>{if(current===s&&s.step===2)drawViewport(s);});resizeObserver.observe($('#sp-diagram'));}
+    bindCanvas(s);paintView();if(globalThis.MutationObserver){taskObserver=new MutationObserver(()=>paginateEngineering());taskObserver.observe($('#sp-advanced-workspace'),{childList:true,subtree:true});paginateEngineering();}if(globalThis.ResizeObserver){resizeObserver=new ResizeObserver(()=>{if(current===s&&s.step===2)renderer.motion(s);});resizeObserver.observe($('#sp-diagram'));}
   }
   function connectNodes(from,to,label='',style='Cable',fromPort='',toPort=''){
     const s=current,d=s.drawings[s.key];s.linkFilter=null;
@@ -199,10 +202,10 @@
   }
   function worldPoint(s,clientX,clientY){const t=transform(s);return {x:(clientX-t.b.left-t.x)/t.scale,y:(clientY-t.b.top-t.y)/t.scale};}
   const boundedCamera=s=>{s.camera.cx=Math.max(0,Math.min(1000,s.camera.cx));s.camera.cy=Math.max(0,Math.min(600,s.camera.cy));};
-  function zoomAt(s,factor,clientX,clientY){
+  function zoomAt(s,factor,clientX,clientY,defer=false){
     const t=transform(s),x=clientX??t.b.left+t.w/2,y=clientY??t.b.top+t.h/2,p=worldPoint(s,x,y);
     s.camera.zoom=Math.max(.75,Math.min(8,s.camera.zoom*factor));const scale=transform(s).scale;
-    s.camera.cx=p.x-(x-t.b.left-t.w/2)/scale;s.camera.cy=p.y-(y-t.b.top-t.h/2)/scale;boundedCamera(s);drawViewport(s);
+    s.camera.cx=p.x-(x-t.b.left-t.w/2)/scale;s.camera.cy=p.y-(y-t.b.top-t.h/2)/scale;boundedCamera(s);if(defer)renderer.motion(s);else drawViewport(s);
   }
   const screenPoint=(p,t)=>({x:t.x+p.x*t.scale,y:t.y+p.y*t.scale});
   function hitPort(s,clientX,clientY,touch=false,visibleOnly=false){
@@ -225,45 +228,13 @@
     const t=transform(s),limit=touch?14:10;return shapeHandles(s).map(h=>({...h,dist:Math.hypot(clientX-t.b.left-(t.x+h.p.x*t.scale),clientY-t.b.top-(t.y+h.p.y*t.scale))})).filter(h=>h.dist<=limit).sort((a,b)=>a.dist-b.dist)[0];
   }
   const snapFloor=(s,p,opts)=>UX.snapFloor(s,p,opts,transform(s).scale);
-  function drawViewport(s){
-    const canvas=$('#sp-canvas');if(!canvas||!scene)return;
-    const t=transform(s),ratio=Math.min(2,globalThis.devicePixelRatio||1),w=Math.max(1,Math.round(t.w*ratio)),h=Math.max(1,Math.round(t.h*ratio));
-    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
-    const ctx=canvas.getContext('2d');if(!ctx)return;ctx.setTransform(ratio,0,0,ratio,0,0);ctx.fillStyle=E.editorBackground;ctx.fillRect(0,0,t.w,t.h);
-    if(s.editorOpen){
-      const step=20*t.scale*Math.max(1,Math.ceil(12/(20*t.scale))),mod=(v,n)=>((v%n)+n)%n;
-      ctx.fillStyle='rgba(106,91,63,.23)';ctx.beginPath();
-      for(let x=mod(t.x,step);x<t.w;x+=step)for(let y=mod(t.y,step);y<t.h;y+=step){ctx.moveTo(x+1,y);ctx.arc(x,y,1,0,Math.PI*2);}ctx.fill();
-    }
-    ctx.drawImage(scene,t.x,t.y,1000*t.scale,600*t.scale);
-    if(s.editorOpen&&['Select','Connect'].includes(s.tool)){
-      const draft=s.portDraft,nodes=s.drawings[s.key].nodes;
-      if(draft){
-        const from=nodes.find(n=>n.id===draft.node),target=s.hoverPort&&nodes.find(n=>n.id===s.hoverPort.node);
-        if(from&&draft.point){const a=screenPoint(E.nodePort(s.key,from,draft.port),t),b=screenPoint(target&&target.id!==from.id?E.nodePort(s.key,target,s.hoverPort.port):draft.point,t);
-          ctx.save();ctx.strokeStyle='#a56b0d';ctx.lineWidth=2;ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.restore();}
-      }
-      ctx.save();
-      for(const n of nodes)for(const port of M.portIds){
-        if(s.key==='visual'&&s.tool==='Select'&&s.selected!==n.id&&s.hoverPort?.node!==n.id&&draft?.node!==n.id)continue;
-        const p=screenPoint(E.nodePort(s.key,n,port),t);
-        if(p.x<-8||p.x>t.w+8||p.y<-8||p.y>t.h+8)continue;
-        const active=draft?.node===n.id&&draft.port===port||s.hoverPort?.node===n.id&&s.hoverPort.port===port;
-        const radius=active?5.5:Math.max(2.5,Math.min(4,5*t.scale));ctx.fillStyle=active?'#c48719':'#fff8e5';ctx.strokeStyle=active?'#7c4b03':'#a18449';ctx.lineWidth=active?2:1.1;ctx.beginPath();ctx.arc(p.x,p.y,radius,0,Math.PI*2);ctx.fill();ctx.stroke();
-      }ctx.restore();
-    }
-    for(const h of shapeHandles(s)){const p=screenPoint(h.p,t);ctx.fillStyle='#fff8e5';ctx.strokeStyle='#a56b0d';ctx.lineWidth=1.8;ctx.fillRect(p.x-4.5,p.y-4.5,9,9);ctx.strokeRect(p.x-4.5,p.y-4.5,9,9);}
-    UX.batchOverlay(ctx,s,t);UX.groupOverlay(ctx,s,t,drag);UX.snapOverlay(ctx,s,t,drag);UX.deviceGuides(ctx,s,t,drag);
-    if(s.key==='visual'&&s.drawings.visual.scaled)E.floorViewportScale(ctx,s.plan,t);
-    $('#sp-zoom').textContent=Math.round(s.camera.zoom*100)+'%';$('#sp-zoom-in').disabled=s.camera.zoom>=8;$('#sp-zoom-out').disabled=s.camera.zoom<=.75;
-  }
   function bindCanvas(s){
     const canvas=$('#sp-canvas'),board=$('#sp-diagram'),pointers=new Map();let pinch=null,space=false;
     const coords=ev=>worldPoint(s,ev.clientX,ev.clientY),inside=p=>p.x>=0&&p.x<=1000&&p.y>=0&&p.y<=600;
     const device=p=>inside(p)&&[...s.drawings[s.key].nodes].reverse().find(n=>{const b=E.nodeBounds(s.key,n);return Math.abs(n.x-p.x)<=b.w/2&&Math.abs(n.y-p.y)<=b.h/2;});
     const batchTarget=ev=>{const p=coords(ev),n=device(p),b=n&&E.nodeBounds(s.key,n);if(n&&Math.abs(n.x-p.x)<b.w/4&&Math.abs(n.y-p.y)<b.h/4)return {node:n.id,port:''};return hitPort(s,ev.clientX,ev.clientY,ev.pointerType==='touch',true)||(n?{node:n.id,port:''}:null);};
     const capture=ev=>{try{canvas.setPointerCapture(ev.pointerId);}catch{}};
-    const cancel=()=>{if(drag?.before)s.drawings[s.key]=drag.before;drag=null;clearConnection(s);canvas.dataset.gesture='';};
+    const cancel=()=>{abortGesture(s);clearConnection(s);canvas.dataset.gesture='';};
     const pair=()=>{const [a,b]=[...pointers.values()];return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,dist:Math.hypot(a.x-b.x,a.y-b.y)||1};};
     const pan=ev=>{drag={id:ev.pointerId,pan:true,x:ev.clientX,y:ev.clientY,cx:s.camera.cx,cy:s.camera.cy};canvas.dataset.gesture='pan';};
     const startLink=(ev,anchor,p)=>{
@@ -274,7 +245,7 @@
       drag={id:ev.pointerId,link:true};canvas.dataset.gesture='link';drawViewport(s);
       $('#sp-connection-live').textContent='Connection started. Drag to or click a handle on a different component.';
     };
-    canvas.addEventListener('wheel',ev=>{if(!s.editorOpen)return;ev.preventDefault();const delta=ev.deltaY*(ev.deltaMode===1?16:ev.deltaMode===2?500:1);zoomAt(s,Math.exp(-delta*.0025),ev.clientX,ev.clientY);},{passive:false});
+    canvas.addEventListener('wheel',ev=>{if(!s.editorOpen)return;ev.preventDefault();const delta=ev.deltaY*(ev.deltaMode===1?16:ev.deltaMode===2?500:1);zoomAt(s,Math.exp(-delta*.0025),ev.clientX,ev.clientY,true);},{passive:false});
     board.addEventListener('keydown',ev=>{if(!s.editorOpen)return;
       if(ev.key==='Escape'){ev.preventDefault();cancel();if(s.roomPreset||['Connect','Group'].includes(s.tool)){s.roomPreset=null;s.tool='Select';}paintView();status('Connection or drawing cancelled.');return;}
       if(ev.code==='Space'){ev.preventDefault();space=true;canvas.dataset.gesture='pan';return;}
@@ -314,18 +285,18 @@
     });
     canvas.addEventListener('pointermove',ev=>{
       if(pointers.has(ev.pointerId))pointers.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
-      if(pinch&&pointers.size>=2){const next=pair(),t=transform(s);s.camera.cx+=(pinch.x-next.x)/t.scale;s.camera.cy+=(pinch.y-next.y)/t.scale;zoomAt(s,next.dist/pinch.dist,next.x,next.y);pinch=next;return;}
+      if(pinch&&pointers.size>=2){const next=pair(),t=transform(s);s.camera.cx+=(pinch.x-next.x)/t.scale;s.camera.cy+=(pinch.y-next.y)/t.scale;zoomAt(s,next.dist/pinch.dist,next.x,next.y,true);pinch=next;return;}
       if(!s.editorOpen||drag?.batch)return;
       if(!drag||drag.link){
         UX.floorHover(host,s,!drag&&!s.portDraft&&ev.pointerType==='mouse'?coords(ev):null);
         const anchor=!s.roomPreset&&hitPort(s,ev.clientX,ev.clientY,ev.pointerType==='touch'),old=s.hoverPort;
         s.hoverPort=anchor;canvas.dataset.gesture=anchor||s.portDraft?'link':'';
-        if(s.portDraft){s.portDraft.point=coords(ev);drawViewport(s);}else if(old?.node!==anchor?.node||old?.port!==anchor?.port)drawViewport(s);
+        if(s.portDraft){s.portDraft.point=coords(ev);renderer.motion(s);}else if(old?.node!==anchor?.node||old?.port!==anchor?.port)renderer.motion(s);
         return;
       }
       if(drag.id!==ev.pointerId)return;
-      if(drag.group){drag.group.end=coords(ev);drawViewport(s);return;}
-      if(drag.pan){const t=transform(s);s.camera.cx=drag.cx+(drag.x-ev.clientX)/t.scale;s.camera.cy=drag.cy+(drag.y-ev.clientY)/t.scale;boundedCamera(s);drawViewport(s);return;}
+      if(drag.group){drag.group.end=coords(ev);renderer.motion(s);return;}
+      if(drag.pan){const t=transform(s);s.camera.cx=drag.cx+(drag.x-ev.clientX)/t.scale;s.camera.cy=drag.cy+(drag.y-ev.clientY)/t.scale;boundedCamera(s);renderer.motion(s);return;}
       let pt=coords(ev);const dx=pt.x-drag.point.x,dy=pt.y-drag.point.y,raw=drag.raw||drag.point;
       if((drag.shape||drag.resize||drag.preview)&&!drag.moved){
         if(Math.hypot(pt.x-raw.x,pt.y-raw.y)*transform(s).scale<4)return;drag.moved=true;
@@ -338,7 +309,7 @@
       else if(drag.resize){const h=drag.resize,o=drag.origin,v=drag.item,other={x:o[h.x==='x1'?'x2':'x1'],y:o[h.y==='y1'?'y2':'y1']},q=snapFloor(s,pt,{origin:other,type,exclude:v.id}),minimum=Math.max(.01,M.floorGeometry(s.plan).scale*.05);if(rectShape(v)&&(Math.abs(q.x-other.x)<minimum||Math.abs(q.y-other.y)<minimum)||!rectShape(v)&&Math.hypot(q.x-other.x,q.y-other.y)<minimum)return;v[h.x]=q.x;v[h.y]=q.y;}
       else if(drag.shape){const o=drag.origin,v=drag.item,ax=Math.max(minX-Math.min(o.x1,o.x2),Math.min(maxX-Math.max(o.x1,o.x2),dx)),ay=Math.max(minY-Math.min(o.y1,o.y2),Math.min(maxY-Math.max(o.y1,o.y2),dy));Object.assign(v,{x1:o.x1+ax,x2:o.x2+ax,y1:o.y1+ay,y2:o.y2+ay});}
       else Object.assign(drag.item,UX.devicePosition(s,drag,pt,transform(s).scale,ev.altKey));
-      paintCanvas();
+      renderer.motion(s,true);
     });
     canvas.addEventListener('pointerup',ev=>{
       pointers.delete(ev.pointerId);if(pinch){if(pointers.size<2)pinch=null;return;}
@@ -374,9 +345,6 @@
     });
     canvas.addEventListener('pointerleave',()=>{if(!drag){s.hoverPort=null;canvas.dataset.gesture='';drawViewport(s);}});
     for(const event of ['pointercancel','lostpointercapture'])canvas.addEventListener(event,ev=>{pointers.delete(ev.pointerId);if(pointers.size<2)pinch=null;if(drag?.id!==ev.pointerId)return;cancel();paintView();});
-  }
-  function paintCanvas(){
-    const s=current;UX.gestureHint(host,s,drag);try{E.diagram(scene,s.key,s.drawings[s.key],s.plan,s.key==='visual'?s.blueprint:null,s.editorOpen?s.selected:null,{transparent:true,glass:s.editorOpen,resolution:s.editorOpen||s.key==='visual'?2:1,emphasis:s.floorEmphasis,viewport:!isAdvanced(s),floorGrid:s.editorOpen&&!isAdvanced(s),preview:drag?.preview,blueprintPlacement:s.blueprintPlacement,skipEngineering:!!(drag?.item||drag?.preview),wallCandidates:s.wallCandidates,cadPreview:s.cadPreview?.fits?s.cadPreview.shapes:[]});drawViewport(s);const preview=s.side==='reference'?$('#sp-engineering-preview'):s.side==='engineering'?$('#sp-floor-analysis-preview'):null;if(preview&&s.key==='visual'){const ctx=preview.getContext('2d');ctx.fillStyle=E.editorBackground;ctx.fillRect(0,0,preview.width,preview.height);ctx.drawImage(scene,0,0,preview.width,preview.height);}}catch(err){status('Diagram rendering unavailable: '+err.message);}
   }
   function paintView(){
     const s=current,v=s.key;
