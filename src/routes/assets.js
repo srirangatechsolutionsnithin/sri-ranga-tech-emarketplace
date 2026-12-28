@@ -16,7 +16,7 @@ export function mountAssetRoutes(app, { need, fail, parse, ah, z, V, pool, rateL
   });
 
   const limit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } });
-  const body = z.object({ type: z.enum(['approve', 'approve_reviewed', 'reject', 'accept', 'publish']), sku: z.string().max(64).optional(), fp: z.string().max(16).optional(),
+  const body = z.object({ type: z.enum(['approve', 'approve_reviewed', 'reject', 'accept', 'reject_replacement', 'publish']), sku: z.string().max(64).optional(), fp: z.string().max(16).optional(),
     items: z.array(z.object({ sku: z.string().max(64), fp: z.string().max(16) }).strict()).max(400).optional(), flagged_ok: z.boolean().optional() }).strict();
   app.post(`${V}/admin/assets/requests`, need('product:write'), limit, ah(async (req, res) => {
     const b = parse(body, req.body, res); if (!b) return;

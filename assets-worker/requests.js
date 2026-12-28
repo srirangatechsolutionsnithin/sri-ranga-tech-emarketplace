@@ -3,13 +3,14 @@
 //   approve           one product's processed photos      { sku, fp }          fp = fingerprint of the exact files the person saw
 //   approve_reviewed  every listed unflagged product      { items: [{sku, fp}] }
 //   reject            withdraw approvals of a product     { sku }
+//   reject_replacement reject only a pending replacement  { sku, fp }          leaves existing approval and release intact
 //   accept            accept a replacement photo          { sku, fp }          fp = first 16 hex of the waiting file's SHA-256
 //   publish           build and switch to a new release   {}
 // The approver's name comes from the website's signed-in session (never from the browser). A request that no longer matches (photo changed, held back,
 // flagged, already handled) is refused and nothing is changed. Results are kept in requests/done/ for the screen to show.
 import fs from 'node:fs';
 import path from 'node:path';
-import { acceptReplacements } from './accept.js';
+import { acceptReplacements, rejectReplacement, waitingReplacement } from './accept.js';
 import { loadCatalogue } from './catalogue.js';
 import { atomicWrite, ensureDir, log, sha256 } from './fsutil.js';
 import { approve, derivName, publish } from './pipeline.js';
@@ -18,7 +19,7 @@ import { acquireLock, isApproved, loadApprovals, loadLedger } from './state.js';
 export const REQUEST_NAME = /^\d{8}T\d{6}Z-[0-9a-f]{8}\.json$/;
 export const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/, FP = /^[0-9a-f]{16}$/, BY = /^[\w .@-]{2,64}$/;
 export const MAX_BYTES = 65536, MAX_ITEMS = 400, KEEP_DONE = 200;
-const TYPES = new Set(['approve', 'approve_reviewed', 'reject', 'accept', 'publish']);
+const TYPES = new Set(['approve', 'approve_reviewed', 'reject', 'accept', 'reject_replacement', 'publish']);
 
 // What the person approves is "these exact processed files": the fingerprint changes whenever any variant changes.
 export const fingerprint = e => sha256((e?.outputs || []).filter(o => o.role === 'webp').sort((a, b) => a.size - b.size).map(o => `${o.size}:${o.sha256}`).join(',')).slice(0, 16);
@@ -30,8 +31,8 @@ export function parseRequest(text) {
   if (r.flagged_ok !== undefined && (r.flagged_ok !== true || r.type !== 'approve_reviewed')) return { error: 'invalid flagged_ok' };
   if (Object.keys(r).some(k => !allowed.has(k))) return { error: 'unexpected fields' };
   if (typeof r.by !== 'string' || !BY.test(r.by)) return { error: 'missing or invalid approver name' };
-  if (['approve', 'reject', 'accept'].includes(r.type) && !(typeof r.sku === 'string' && ID.test(r.sku))) return { error: 'invalid product id' };
-  if (['approve', 'accept'].includes(r.type) && !(typeof r.fp === 'string' && FP.test(r.fp))) return { error: 'missing fingerprint' };
+  if (['approve', 'reject', 'accept', 'reject_replacement'].includes(r.type) && !(typeof r.sku === 'string' && ID.test(r.sku))) return { error: 'invalid product id' };
+  if (['approve', 'accept', 'reject_replacement'].includes(r.type) && !(typeof r.fp === 'string' && FP.test(r.fp))) return { error: 'missing fingerprint' };
   if (r.type === 'approve_reviewed') {
     if (!Array.isArray(r.items) || !r.items.length || r.items.length > MAX_ITEMS) return { error: `items must list 1 to ${MAX_ITEMS} products` };
     const seen = new Set();
@@ -67,9 +68,11 @@ async function handle(cfg, r) {
       return { ok: done > 0, message: `approved ${done}${skipped ? `, skipped ${skipped} (changed, flagged or held back)` : ''}` };
     }
     case 'reject': {
+      if (Object.values(ledger.drive).some(d => d.itemId === r.sku && waitingReplacement(d))) return { ok: false, message: 'a replacement is waiting; use Reject replacement to keep the current photo' };
       const e = ledger.items[r.sku]; if (!e) return { ok: false, message: 'unknown product' };
       approve(cfg, { sku: r.sku, reject: true }); return { ok: true, message: `rejected ${r.sku}; the website shows the category illustration` };
     }
+    case 'reject_replacement': return rejectReplacement(cfg, { sku: r.sku, by: r.by, fp: r.fp });
     case 'accept': {
       const w = Object.values(ledger.drive).find(d => d.itemId === r.sku && d.status === 'CHECKSUM_MISMATCH' && d.reason === 'replacement_waiting_for_accept');
       if (!w) return { ok: false, message: 'no replacement photo is waiting for this product' };
