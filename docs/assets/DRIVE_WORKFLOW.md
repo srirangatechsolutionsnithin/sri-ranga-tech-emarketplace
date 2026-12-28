@@ -40,7 +40,7 @@ How long it takes: the VM checks Drive every 15 minutes. Typical wait before a p
 | held back product | The product's photo is held back (duplicate bytes across models) | Ask the administrator |
 | replacement waiting for accept | The product already has a verified photo and this is a different file | Admin Photos > Needs attention > View replacement in Drive > Accept replacement (or administrator runs `accept`, section 3). It then needs processing and a separate approval. |
 | content type mismatch / unsafe name | The file is not really that image type, or the name has odd characters | Re-export the image and use a simple name |
-| duplicate name | Two files in Drive share a name | Rename or remove one |
+| duplicate name | Two different or unverifiable files share a normalized name (identical verified copies are ignored) | Check both in Drive. Keep the correct file and move the incorrect copy outside the synced folder or rename a genuine additional view to an unused numbered slot; then run a full sync. |
 
 ## 2. One-time setup (administrator)
 
