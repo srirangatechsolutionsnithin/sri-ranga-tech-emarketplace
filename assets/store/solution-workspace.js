@@ -44,7 +44,7 @@
   }
   function advance(n){const s=current;if(!s.plan||s.dirty)return;s.unlocked=Math.max(s.unlocked,n);setStep(n);}
   function renderRoute(){
-    const mode=modeFromHash();if(!mode){current=null;drag=null;++loadToken;++iconToken;resizeObserver?.disconnect();taskObserver?.disconnect();return;}
+    const mode=modeFromHash();if(current?.mode!==mode)current?.flushRecovery?.();if(!mode){current=null;drag=null;++loadToken;++iconToken;resizeObserver?.disconnect();taskObserver?.disconnect();return;}
     if(current&&current.mode===mode)return;
     current=state(mode);drag=null;clearConnection(current);++loadToken;++iconToken;resizeObserver?.disconnect();taskObserver?.disconnect();
     const s=current;
@@ -59,23 +59,22 @@
     $('#sp-back-analysis').addEventListener('click',()=>setStep(1));
     $('#sp-to-export').addEventListener('click',()=>advance(3));
     $('#sp-back-design').addEventListener('click',()=>setStep(2));
-    UX.projectHeader(host,s,{current:()=>current===s,ready:()=>!drag&&!UX.hasDraft(host,formSignature),open:openProject,status,changed:syncUnload});UX.requirements(host);bindForm();selectCategory(s.group);renderResult();if(s.plan)renderDesign();setStep(Math.min(s.step,s.unlocked),false);
+    UX.projectHeader(host,s,{current:()=>current===s,stable:()=>!drag,ready:()=>!drag&&!UX.hasDraft(host,formSignature),open:openProject,status,changed:syncUnload});UX.requirements(host);bindForm();selectCategory(s.group);renderResult();if(s.plan)renderDesign();setStep(Math.min(s.step,s.unlocked),false);
   }
-  function openProject(data,localVersion=null){
+  function openProject(data,localVersion=null,recovery=null){
     if(current&&!guardAdvanced(current))return false;
-    const mode=data.plan.mode,previous=projects.get(mode);
-    if(previous&&(previous.plan||previous.values.description)&&!confirm('Replace the existing '+M.modes[mode][0]+' working project? Save any unsaved changes first.'))return false;
-    projects.set(mode,makeState(mode,{values:{...data.plan.r},plan:data.plan,drawings:data.drawings,notes:data.notes,edited:true,step:1,unlocked:1,localVersion}));
-    current=null;location.hash='solution-'+mode;renderRoute();setStep(1,false);status('Project opened. Re-select any private blueprint image to restore its background.');return true;
+    const mode=data.plan?.mode||recovery.mode,previous=projects.get(mode);
+    if(previous&&(UX.recoveryWork(previous)||previous.plan)&&!confirm('Replace the existing '+M.modes[mode][0]+' working project? Save any unsaved changes first.'))return false;
+    const step=data.plan&&!recovery?.dirty?1:0;projects.set(mode,makeState(mode,{values:recovery?.values||{...data.plan.r},plan:data.plan,drawings:data.drawings,notes:data.notes,edited:!!data.plan,dirty:!!recovery?.dirty,step,unlocked:step,localVersion,...(recovery?{recoveryId:recovery.id,savedSignature:null}:{})}));
+    current=null;location.hash='solution-'+mode;renderRoute();setStep(step,false);status(recovery&&!data.plan?'Recovery draft opened. Continue editing your requirements.':(recovery?'Recovery draft opened.':'Project opened.')+' Re-select any private blueprint image to restore its background.');return true;
   }
   function bindForm(){
     const f=$('#sp-form'),s=current;
     const updateRequirements=()=>{
-      // A browser may dispatch a late change when replacing a focused form on import.
-      // Old/detached forms must never relock or navigate the newly imported project.
+      // Ignore events from detached forms.
       if(current!==s||!f.isConnected)return;
       let changed=false;for(const [k,v] of new FormData(f)){if(String(s.values[k]??'')!==v)changed=true;s.values[k]=v;}
-      if(changed&&s.plan){s.dirty=true;s.unlocked=0;setStep(0,false);$('#sp-status').textContent='Requirements updated. Generate the analysis again to unlock the next steps.';}
+      if(changed)s.updateProjectIndicator?.();if(changed&&s.plan){s.dirty=true;s.unlocked=0;setStep(0,false);$('#sp-status').textContent='Requirements updated. Generate the analysis again to unlock the next steps.';}
     };
     f.addEventListener('input',updateRequirements);f.addEventListener('change',updateRequirements);
     const revealInvalid=(only=false)=>{
@@ -116,13 +115,11 @@
     const p=s.plan;
     el.innerHTML='<h3>Analysis and recommendations</h3><p><strong>'+esc(p.r.project||M.modes[s.mode][0])+'</strong> · '+p.r.users+' users/site · '+p.r.sites+' site(s)</p><p class="sp-warning" id="sp-stale"'+(s.dirty?'':' hidden')+'>Inputs changed. Generate again before exporting or sharing. The displayed results reflect the last generated values.</p><div class="sp-metrics">'+p.metrics.map(m=>'<div class="sp-metric"><span>'+esc(m.label)+'</span><strong>'+esc(m.value)+'</strong><small>'+esc(m.detail)+'</small></div>').join('')+'</div><h4>Indicative equipment schedule (all sites)</h4><div class="tw sp-table"><table><thead><tr><th scope="col">Component</th><th scope="col">Qty</th><th scope="col">Selection guidance</th></tr></thead><tbody>'+p.bom.map(b=>'<tr><td>'+esc(b.name)+'</td><td>'+esc(b.qty)+' '+esc(b.unit)+'</td><td>'+esc(b.spec)+'</td></tr>').join('')+'</tbody></table></div><details class="sp-group" open><summary>Assumptions and validation risks</summary>'+list([...p.assumptions,...p.risks])+'</details><details class="sp-group"><summary>Security architecture</summary>'+list(p.security)+'</details><details class="sp-group"><summary>Implementation and acceptance checklist</summary><ol class="sp-list">'+p.actions.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol></details><p class="note">'+esc(p.disclaimer)+'</p><a class="btn o" href="#products">Explore products (no automatic SKU selection)</a>';
   }
-  // Original geometric toolbar glyphs, using the existing Sri Ranga button tokens.
   const toolGlyph=UX.toolGlyph;
-  const toolButton=(t,attr,label=t,id='')=>'<button type="button" class="btn o s sp-icon-tool" '+attr+(id?' id="'+id+'"':'')+' aria-label="'+esc(label)+'" data-tooltip="'+esc(label)+'" title="'+esc(label)+'">'+toolGlyph(t)+'</button>';
-  const toolGroups=[['Select','Pan','Connect'],['Room','Rectangle','Wall','Door','Window','Furniture'],['Dimension','Passage','Obstacle','Line','Text']];
+  const toolButton=(t,attr,label=t==='Group'?'Group select':t,id='')=>'<button type="button" class="btn o s sp-icon-tool" '+attr+(id?' id="'+id+'"':'')+' aria-label="'+esc(label)+'" data-tooltip="'+esc(label)+'" title="'+esc(label)+'">'+toolGlyph(t)+'</button>';
+  const toolGroups=[['Select','Pan','Connect','Group'],['Room','Rectangle','Wall','Door','Window','Furniture'],['Dimension','Passage','Obstacle','Line','Text']];
   const optionalNumber=(name,label,min,max,value,step='any')=>'<label><span>'+label+'</span><input name="'+name+'" type="number" min="'+min+'" max="'+max+'" step="'+step+'" value="'+(value??'')+'" placeholder="Default"></label>';
-  const tools=['Select','Pan','Connect','Room','Rectangle','Wall','Door','Window','Dimension','Passage','Obstacle','Line','Text','Furniture'];
-  const hint={Furniture:'Draw a scaled furniture footprint, then choose the symbol in Properties. Furniture is decorative, not a cable obstruction.',Obstacle:'Draw a solid rectangular no-cable zone within the floor. Routing avoids its area and clearance.',Passage:'Drag along a confirmed wall to mark a user-approved cable opening. The endpoints snap to the wall.',Room:'Draw a room within the scaled floor, then enter exact metre dimensions in Properties.',Door:'Drag along the wall to draw a door and swing.',Window:'Drag along a wall to draw a window.',Dimension:'Drag between two points to measure distance on the scaled floor.',Pan:'Drag anywhere to move the canvas. Wheel or pinch to zoom.',Select:'Drag empty space to pan or tap a room to select it. Drag an object to move; square handles resize, circular handles connect.',Connect:'Click an edge handle, then click another handle; or drag between the handles.',Rectangle:'Drag to draw a room or zone rectangle.',Wall:'Drag to draw a wall segment.',Line:'Drag to draw a line or cable route.',Text:'Click to place a text annotation; rename it in the inspector.'};
+  const tools=['Select','Pan','Connect','Group','Room','Rectangle','Wall','Door','Window','Dimension','Passage','Obstacle','Line','Text','Furniture'];
   const copy=d=>JSON.parse(JSON.stringify(d));
   function clearConnection(s){s.connectFrom=null;s.portDraft=null;s.hoverPort=null;s.batch=null;}
   const portLabels={nw:'Top left',n:'Top',ne:'Top right',e:'Right',se:'Bottom right',s:'Bottom',sw:'Bottom left',w:'Left'};
@@ -132,7 +129,7 @@
   const hist=s=>s.history[s.key]||(s.history[s.key]={undo:[],redo:[]});
   function remember(s,before){const h=hist(s);h.undo.push(before);if(h.undo.length>30)h.undo.shift();h.redo=[];s.edited=true;}
   function mutate(message,fn){const s=current,before=copy(s.drawings[s.key]);try{fn();if(s.key==='visual')M.reconcileBim(s.plan,s.drawings[s.key]);}catch(err){s.drawings[s.key]=before;paintView();status(err.message);return false;}if(JSON.stringify(before)!==JSON.stringify(s.drawings[s.key]))remember(s,before);paintView();status(message);return true;}
-  function historyMove(direction){const s=current,h=hist(s),from=h[direction],to=h[direction==='undo'?'redo':'undo'];if(!from.length)return;to.push(copy(s.drawings[s.key]));s.drawings[s.key]=from.pop();s.edited=true;s.selected=null;s.linkIndex=-1;clearConnection(s);paintView();status(direction==='undo'?'Change undone.':'Change restored.');}
+  function historyMove(direction){const s=current,h=hist(s),from=h[direction],to=h[direction==='undo'?'redo':'undo'];if(!from.length)return;to.push(copy(s.drawings[s.key]));s.drawings[s.key]=from.pop();s.edited=true;s.selected=null;s.groupIds=[];s.linkIndex=-1;clearConnection(s);paintView();status(direction==='undo'?'Change undone.':'Change restored.');}
   function freshId(d){let id;do{id='custom'+(++version);}while(d.nodes.some(x=>x.id===id)||(d.shapes||[]).some(x=>x.id===id)||(d.icons||[]).some(x=>x.id===id));return id;}
   const getSelection=(s,d)=>d.nodes.find(n=>n.id===s.selected)||(d.shapes||[]).find(n=>n.id===s.selected);
   function addComponent(type,point=null,asset=null){
@@ -141,7 +138,7 @@
     const id=freshId(d);mutate((asset?.name||type)+' added.',()=>{d.nodes.push({id,type,label:asset?.name||type,...{x:clamp(pos.x,85,915),y:clamp(pos.y,45,555)},...(asset?{iconId:asset.id}:{})});s.selected=id;if(!point)s.side='inspector';s.tool='Select';});
   }
   function newMark(type,x,y,x2,y2){
-    const s=current,d=s.drawings[s.key],f=['Room','Passage','Obstacle','Furniture'].includes(type)&&s.key==='visual'&&d.scaled?M.floorGeometry(s.plan):null;
+    const s=current,d=s.drawings[s.key],f=s.key==='visual'&&d.scaled&&type!=='Text'?M.floorGeometry(s.plan):null;
     const limit=(v,axis)=>f?Math.max(f[axis],Math.min(f[axis]+f[axis==='x'?'w':'h'],v)):clamp(v,axis==='x'?10:35,axis==='x'?990:580);
     return {id:freshId(d),type,label:type==='Furniture'?'':type==='Obstacle'?'No-cable zone':type==='Rectangle'?'New zone':type==='Room'?(s.roomPreset?.room[1]||'New room'):type==='Text'?'New annotation':'',x1:limit(x,'x'),y1:limit(y,'y'),x2:limit(x2,'x'),y2:limit(y2,'y'),...(type==='Furniture'?{furnitureKind:'desk'}:{})};
   }
@@ -184,20 +181,18 @@
     bindCanvas(s);paintView();if(globalThis.MutationObserver){taskObserver=new MutationObserver(()=>paginateEngineering());taskObserver.observe($('#sp-advanced-workspace'),{childList:true,subtree:true});paginateEngineering();}if(globalThis.ResizeObserver){resizeObserver=new ResizeObserver(()=>{if(current===s&&s.step===2)drawViewport(s);});resizeObserver.observe($('#sp-diagram'));}
   }
   function connectNodes(from,to,label='',style='Cable',fromPort='',toPort=''){
-    const s=current,d=s.drawings[s.key];
+    const s=current,d=s.drawings[s.key];s.linkFilter=null;
     if(!from||!to||from===to||!d.nodes.some(n=>n.id===from)||!d.nodes.some(n=>n.id===to))return status('Choose two different components.');
     if([fromPort,toPort].some(port=>port&&!M.portIds.includes(port)))return status('Choose a valid connection anchor.');
     const proposed={from,to,label,style,...(fromPort?{fromPort}:{}),...(toPort?{toPort}:{})};
     const pair=d.links.filter(l=>l.from===from&&l.to===to||l.from===to&&l.to===from);
     const duplicate=pair.find(l=>M.linkKey(l)===M.linkKey(proposed)),legacy=fromPort&&toPort&&pair.find(l=>!l.fromPort&&!l.toPort);
     if(duplicate){clearConnection(s);drawViewport(s);return status('This exact link already exists. Edit it in Links.');}
-    // Attach a generated automatic link to the chosen handles rather than
-    // silently creating a second connection between existing devices.
+    // Attach generated links to anchors instead of duplicating them.
     if(legacy){mutate('Existing connection attached to the selected anchors.',()=>{if(legacy.from===from){legacy.fromPort=fromPort;legacy.toPort=toPort;}else{legacy.fromPort=toPort;legacy.toPort=fromPort;}clearConnection(s);s.side='connections';s.linkPane='edit';s.linkIndex=d.links.indexOf(legacy);});$('#sp-edit-controls').scrollTop=0;return;}
     if(d.links.length>=200){clearConnection(s);drawViewport(s);return status('Limit: 200 connections per diagram.');}
     mutate('Connection added.',()=>{d.links.push(proposed);clearConnection(s);s.side='connections';s.linkPane='edit';s.linkIndex=d.links.length-1;});$('#sp-edit-controls').scrollTop=0;
   }
-  // The visible canvas is a camera over an unchanged 1000×600 world, not a scrolling element.
   function transform(s){
     const b=$('#sp-diagram').getBoundingClientRect(),w=b.width||1000,h=b.height||600,scale=Math.min(w/1000,h/600)*s.camera.zoom;
     return {b,w,h,scale,x:w/2-s.camera.cx*scale,y:h/2-s.camera.cy*scale};
@@ -229,17 +224,7 @@
   function shapeHandleAt(s,clientX,clientY,touch){
     const t=transform(s),limit=touch?14:10;return shapeHandles(s).map(h=>({...h,dist:Math.hypot(clientX-t.b.left-(t.x+h.p.x*t.scale),clientY-t.b.top-(t.y+h.p.y*t.scale))})).filter(h=>h.dist<=limit).sort((a,b)=>a.dist-b.dist)[0];
   }
-  function snapFloor(s,p,{origin,type,exclude}={}){
-    if(s.key!=='visual'||!s.drawings.visual.scaled)return p;
-    const f=M.floorGeometry(s.plan),clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));let q={x:clamp(p.x,f.x,f.x+f.w),y:clamp(p.y,f.y,f.y+f.h)};
-    if(s.snapEnabled){
-      const threshold=9/transform(s).scale,ends=(s.drawings.visual.shapes||[]).filter(sh=>['Wall','Room','Rectangle'].includes(sh.type)&&sh.id!==exclude).flatMap(sh=>rectShape(sh)?[{x:sh.x1,y:sh.y1},{x:sh.x2,y:sh.y1},{x:sh.x2,y:sh.y2},{x:sh.x1,y:sh.y2}]:[{x:sh.x1,y:sh.y1},{x:sh.x2,y:sh.y2}]);
-      const near=ends.map(p=>({p,d:Math.hypot(p.x-q.x,p.y-q.y)})).filter(v=>v.d<=threshold).sort((a,b)=>a.d-b.d)[0];
-      q=near?near.p:{x:clamp(f.x+Math.round((q.x-f.x)/f.scale*10)/10*f.scale,f.x,f.x+f.w),y:clamp(f.y+Math.round((q.y-f.y)/f.scale*10)/10*f.scale,f.y,f.y+f.h)};
-    }
-    if(s.ortho&&origin&&type==='Wall')q=Math.abs(q.x-origin.x)>=Math.abs(q.y-origin.y)?{x:q.x,y:origin.y}:{x:origin.x,y:q.y};
-    return q;
-  }
+  const snapFloor=(s,p,opts)=>UX.snapFloor(s,p,opts,transform(s).scale);
   function drawViewport(s){
     const canvas=$('#sp-canvas');if(!canvas||!scene)return;
     const t=transform(s),ratio=Math.min(2,globalThis.devicePixelRatio||1),w=Math.max(1,Math.round(t.w*ratio)),h=Math.max(1,Math.round(t.h*ratio));
@@ -268,7 +253,7 @@
       }ctx.restore();
     }
     for(const h of shapeHandles(s)){const p=screenPoint(h.p,t);ctx.fillStyle='#fff8e5';ctx.strokeStyle='#a56b0d';ctx.lineWidth=1.8;ctx.fillRect(p.x-4.5,p.y-4.5,9,9);ctx.strokeRect(p.x-4.5,p.y-4.5,9,9);}
-    UX.batchOverlay(ctx,s,t);
+    UX.batchOverlay(ctx,s,t);UX.groupOverlay(ctx,s,t,drag);UX.snapOverlay(ctx,s,t,drag);UX.deviceGuides(ctx,s,t,drag);
     if(s.key==='visual'&&s.drawings.visual.scaled)E.floorViewportScale(ctx,s.plan,t);
     $('#sp-zoom').textContent=Math.round(s.camera.zoom*100)+'%';$('#sp-zoom-in').disabled=s.camera.zoom>=8;$('#sp-zoom-out').disabled=s.camera.zoom<=.75;
   }
@@ -291,7 +276,7 @@
     };
     canvas.addEventListener('wheel',ev=>{if(!s.editorOpen)return;ev.preventDefault();const delta=ev.deltaY*(ev.deltaMode===1?16:ev.deltaMode===2?500:1);zoomAt(s,Math.exp(-delta*.0025),ev.clientX,ev.clientY);},{passive:false});
     board.addEventListener('keydown',ev=>{if(!s.editorOpen)return;
-      if(ev.key==='Escape'){ev.preventDefault();cancel();if(s.roomPreset||s.tool==='Connect'){s.roomPreset=null;s.tool='Select';}paintView();status('Connection or drawing cancelled.');return;}
+      if(ev.key==='Escape'){ev.preventDefault();cancel();if(s.roomPreset||['Connect','Group'].includes(s.tool)){s.roomPreset=null;s.tool='Select';}paintView();status('Connection or drawing cancelled.');return;}
       if(ev.code==='Space'){ev.preventDefault();space=true;canvas.dataset.gesture='pan';return;}
       if(['+','=','-','0'].includes(ev.key)){ev.preventDefault();if(ev.key==='0'){$('#sp-fit').click();}else zoomAt(s,ev.key==='-'?1/1.25:1.25);}else if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(ev.key)){ev.preventDefault();s.camera.cx+=ev.key==='ArrowLeft'?-40:ev.key==='ArrowRight'?40:0;s.camera.cy+=ev.key==='ArrowUp'?-40:ev.key==='ArrowDown'?40:0;boundedCamera(s);drawViewport(s);}
     });
@@ -308,6 +293,7 @@
       const d=s.drawings[s.key],p=coords(ev);
       if(s.tool==='Pan'||ev.button===1||space){pan(ev);return;}
       if(s.tool==='Connect'){const pick=batchTarget(ev);if(pick){drag={id:ev.pointerId,batch:pick};return;}pan(ev);return;}
+      if(s.tool==='Group'){drag={id:ev.pointerId,...UX.groupBegin(s,device(p),p)};drawViewport(s);return;}
       const handle=!s.roomPreset&&shapeHandleAt(s,ev.clientX,ev.clientY,ev.pointerType==='touch');if(handle){drag={id:ev.pointerId,resize:handle,item:handle.sh,origin:copy(handle.sh),point:p,before:copy(d)};canvas.dataset.gesture='move';return;}
       const anchor=!s.roomPreset&&hitPort(s,ev.clientX,ev.clientY,ev.pointerType==='touch',true);
       if(anchor){startLink(ev,anchor,p);return;}
@@ -316,13 +302,13 @@
         if(s.portDraft){clearConnection(s);drawViewport(s);}
         const shape=!node&&inside(p)&&UX.hitShape(d.shapes||[],p,transform(s).scale),item=node||shape;
         if(!item){pan(ev);return;}
-        const before=copy(d);s.selected=item.id;s.side='inspector';paintView();
+        const before=copy(d);s.selected=item.id;s.linkFilter=null;s.side='inspector';paintView();
         drag={id:ev.pointerId,item,shape:!!shape,origin:copy(item),point:p,before};canvas.dataset.gesture='move';
       }else{
         if(!inside(p)||!UX.constructionPoint(s,p))return s.roomPreset&&status('Choose a point inside the floor outline.');
         if(!s.roomPreset&&(d.shapes||[]).length>=drawingLimit(s))return status('Drawing limit: '+drawingLimit(s)+' per view.');
         if(['Room','Dimension','Passage','Obstacle','Furniture'].includes(s.tool)&&(!d.scaled||s.key!=='visual'))return status('Enable the scaled floor layout in the Floor panel first.');
-        const start=s.key==='visual'&&d.scaled&&s.tool!=='Text'?snapFloor(s,p,{type:s.tool}):p,preview=newMark(s.tool,start.x,start.y,start.x,start.y);drag={id:ev.pointerId,preview,point:start,before:copy(d)};
+        const opening=UX.openingStart(s,p,transform(s).scale),start=opening?.point||(s.key==='visual'&&d.scaled&&s.tool!=='Text'?snapFloor(s,p,{type:s.tool}):p),preview=newMark(s.tool,start.x,start.y,start.x,start.y);drag={id:ev.pointerId,preview,opening,point:start,before:copy(d)};
       }
       paintCanvas();
     });
@@ -338,20 +324,23 @@
         return;
       }
       if(drag.id!==ev.pointerId)return;
+      if(drag.group){drag.group.end=coords(ev);drawViewport(s);return;}
       if(drag.pan){const t=transform(s);s.camera.cx=drag.cx+(drag.x-ev.clientX)/t.scale;s.camera.cy=drag.cy+(drag.y-ev.clientY)/t.scale;boundedCamera(s);drawViewport(s);return;}
       const pt=coords(ev),dx=pt.x-drag.point.x,dy=pt.y-drag.point.y;
       const d=s.drawings[s.key],type=drag.preview?.type||drag.item?.type,f=s.key==='visual'&&d.scaled&&(drag.preview||drag.resize||drag.item?.proposed||['Room','Passage','Obstacle','Furniture'].includes(type)||drag.item?.cadLayer)?M.floorGeometry(s.plan):null;
       const minX=f?f.x:10,maxX=f?f.x+f.w:990,minY=f?f.y:35,maxY=f?f.y+f.h:580;
-      if(drag.preview){const q=f&&type!=='Text'?snapFloor(s,pt,{origin:{x:drag.preview.x1,y:drag.preview.y1},type}):pt;drag.preview.x2=Math.max(minX,Math.min(maxX,q.x));drag.preview.y2=Math.max(minY,Math.min(maxY,q.y));}
+      if(drag.preview){const q=drag.opening?UX.openingDrag(s,drag.opening,pt):f&&type!=='Text'?snapFloor(s,pt,{origin:{x:drag.preview.x1,y:drag.preview.y1},type}):pt;drag.preview.x2=Math.max(minX,Math.min(maxX,q.x));drag.preview.y2=Math.max(minY,Math.min(maxY,q.y));}
+      else if(UX.adjustHosted(s,drag,pt,dx,dy)){}
       else if(drag.resize){const h=drag.resize,o=drag.origin,v=drag.item,other={x:o[h.x==='x1'?'x2':'x1'],y:o[h.y==='y1'?'y2':'y1']},q=snapFloor(s,pt,{origin:other,type,exclude:v.id}),minimum=Math.max(.01,M.floorGeometry(s.plan).scale*.05);if(rectShape(v)&&(Math.abs(q.x-other.x)<minimum||Math.abs(q.y-other.y)<minimum)||!rectShape(v)&&Math.hypot(q.x-other.x,q.y-other.y)<minimum)return;v[h.x]=q.x;v[h.y]=q.y;}
       else if(drag.shape){const o=drag.origin,v=drag.item,ax=Math.max(minX-Math.min(o.x1,o.x2),Math.min(maxX-Math.max(o.x1,o.x2),dx)),ay=Math.max(minY-Math.min(o.y1,o.y2),Math.min(maxY-Math.max(o.y1,o.y2),dy));Object.assign(v,{x1:o.x1+ax,x2:o.x2+ax,y1:o.y1+ay,y2:o.y2+ay});}
-      else {drag.item.x=clamp(drag.origin.x+dx,85,915);drag.item.y=clamp(drag.origin.y+dy,45,555);}
+      else Object.assign(drag.item,UX.devicePosition(s,drag,pt,transform(s).scale,ev.altKey));
       paintCanvas();
     });
     canvas.addEventListener('pointerup',ev=>{
       pointers.delete(ev.pointerId);if(pinch){if(pointers.size<2)pinch=null;return;}
       if(!drag||drag.id!==ev.pointerId)return;
-      const action=drag;drag=null;canvas.dataset.gesture='';if(action.pan){if(s.tool==='Select'&&!space&&ev.button===0&&Math.hypot(ev.clientX-action.x,ev.clientY-action.y)<4){const room=UX.roomAt(s,coords(ev));if(room){s.selected=room.id;s.side='inspector';paintView();}}return;}
+      const action=drag;drag=null;canvas.dataset.gesture='';if(action.pan){if(s.tool==='Select'&&!space&&ev.button===0&&Math.hypot(ev.clientX-action.x,ev.clientY-action.y)<4){const room=UX.roomAt(s,coords(ev));if(room||s.selected){s.selected=room?.id||null;s.linkFilter=null;if(room)s.side='inspector';paintView();}}return;}
+      if(action.group){UX.groupFinish(s,action,coords(ev),transform(s).scale,mutate,paintView);return;}
       if(action.batch){UX.pickBatch(s,action.batch,batchTarget(ev));UX.syncBatch(host,s);drawViewport(s);return;}
       if(action.link){const target=hitPort(s,ev.clientX,ev.clientY,ev.pointerType==='touch'),draft=s.portDraft;
         if(draft&&target&&target.node!==draft.node)connectNodes(draft.node,target.node,'','Cable',draft.port,target.port);
@@ -368,6 +357,7 @@
         if(sh.type==='Dimension'&&Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)<1){paintCanvas();return status('Drag between two distinct points to measure distance.');}
         if(['Room','Obstacle','Furniture'].includes(sh.type)&&(Math.abs(sh.x2-sh.x1)<1||Math.abs(sh.y2-sh.y1)<1)){paintCanvas();return status('Drag a room with positive width and depth, or add one by dimensions in Floor.');}
         if(!(s.key==='visual'&&d.scaled)&&Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)<6&&!['Room','Dimension','Passage','Obstacle','Furniture'].includes(sh.type)){sh.x2=clamp(sh.x1+120,10,990);sh.y2=clamp(sh.y1+(sh.type==='Rectangle'?80:0),35,580);}
+        try{UX.hostedSpec(s,sh,action.opening);}catch(err){paintCanvas();return status(err.message);}
         marks(d).push(sh,...walls);s.roomPreset=null;s.selected=sh.id;s.side='inspector';s.tool='Select';
       }
       if(JSON.stringify(action.before)===JSON.stringify(d)){paintView();return;}
@@ -376,7 +366,7 @@
         catch(err){s.drawings[s.key]=action.before;paintView();return status(err.message);}
       }
       if(s.key==='visual'){try{M.reconcileBim(s.plan,d);}catch(err){s.drawings[s.key]=action.before;paintView();return status(err.message);}}
-      if(JSON.stringify(action.before)!==JSON.stringify(d))remember(s,action.before);paintView();if(action.preview?.type==='Room')status('Room placed. Choose Build floor to add another.');
+      if(JSON.stringify(action.before)!==JSON.stringify(d))remember(s,action.before);paintView();if(action.preview?.type==='Room')status('Room placed. Choose Build floor to add another.');else if(action.opening)status('Wall-hosted opening placed. Review exact height and sill in BIM; not an approved cable passage.');
     });
     canvas.addEventListener('pointerleave',()=>{if(!drag){s.hoverPort=null;canvas.dataset.gesture='';drawViewport(s);}});
     for(const event of ['pointercancel','lostpointercapture'])canvas.addEventListener(event,ev=>{pointers.delete(ev.pointerId);if(pointers.size<2)pinch=null;if(drag?.id!==ev.pointerId)return;cancel();paintView();});
@@ -397,7 +387,7 @@
     host.querySelectorAll('[data-sp-tool]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.spTool===s.tool));b.hidden=(['Room','Door','Window','Dimension','Passage','Obstacle','Furniture'].includes(b.dataset.spTool)&&v!=='visual')||(['Passage','Obstacle','Furniture'].includes(b.dataset.spTool)&&!s.drawings.visual.scaled);});
     host.querySelector('[data-sp-side=floor]').hidden=v!=='visual';host.querySelector('[data-sp-side=engineering]').hidden=v!=='visual';$('#sp-dxf').disabled=$('#sp-ifc').disabled=!s.drawings.visual.scaled;$('#sp-building-ifc').disabled=!s.drawings.visual.building?.floors.length;const three=$('#sp-3d');three.hidden=v!=='visual'||!s.drawings.visual.scaled||!s.drawings.visual.engineering?.route3d||!s.drawings.visual.engineering?.routing;if(!three.hidden){try{E.diagram3d($('#sp-3d-canvas'),s.drawings.visual,s.plan,{azimuth:s.azimuth});}catch(err){status('3D review unavailable: '+err.message);}}
     const buildingReview=$('#sp-building-review');if(buildingReview){const data=s.drawings.visual.building;if(s.buildingPreview!==data||s.buildingPreviewSignature!==JSON.stringify(data)||v!=='visual'){buildingReview.hidden=true;buildingReview.open=false;}}
-    host.querySelector('.sp-floor-aids').hidden=v!=='visual'||!s.drawings.visual.scaled;$('#sp-snap').setAttribute('aria-pressed',String(s.snapEnabled));$('#sp-ortho').setAttribute('aria-pressed',String(s.ortho));$('#sp-3d-angle').value=s.azimuth;$('#sp-3d-value').textContent=s.azimuth+'°';$('#sp-tool-hint').textContent=s.tool+' — '+hint[s.tool]+(s.connectFrom?' Start selected.':'');
+    host.querySelector('.sp-floor-aids').hidden=false;$('#sp-ortho').hidden=v!=='visual'||!s.drawings.visual.scaled;$('#sp-snap').setAttribute('aria-pressed',String(s.snapEnabled));$('#sp-ortho').setAttribute('aria-pressed',String(s.ortho));$('#sp-3d-angle').value=s.azimuth;$('#sp-3d-value').textContent=s.azimuth+'°';$('#sp-tool-hint').textContent=s.tool+' — '+UX.hint[s.tool]+(s.connectFrom?' Start selected.':'');
     $('#sp-undo').disabled=!hist(s).undo.length;$('#sp-redo').disabled=!hist(s).redo.length;
     s.updateProjectIndicator?.();UX.syncDesign(host,s);paintCanvas();if(s.editorOpen)renderEditor();else syncAdvanced(s);if(s.fitPending&&!$('#sp-designer').hidden){UX.fitPending(s,$('#sp-diagram'));drawViewport(s);}
   }
@@ -941,11 +931,13 @@
       return;
     }
     const pane=s.linkPane||(d.links.length?'edit':'add');
-    const edgeIndex=Number.isInteger(s.linkIndex)&&s.linkIndex<d.links.length?s.linkIndex:-1,edge=d.links[edgeIndex],nodeName=id=>d.nodes.find(n=>n.id===id)?.label||'Component';
-    el.innerHTML='<h4>Connections</h4><div class="sp-library-switch" role="group" aria-label="Connection panel"><button type="button" class="btn o s" data-sp-link-pane="edit" aria-pressed="'+(pane==='edit')+'">Edit links ('+d.links.length+')</button><button type="button" class="btn o s" data-sp-link-pane="add" aria-pressed="'+(pane==='add')+'">Add link</button></div><form id="sp-add-link" class="fg"'+(pane==='add'?'':' hidden')+'><label class="col-all"><span>From</span><select name="from" required>'+nodeOptions(s.connectFrom||'')+'</select></label><label class="col-all"><span>To</span><select name="to" required>'+nodeOptions()+'</select></label><label><span>From anchor</span><select name="fromPort">'+portOptions(s.portDraft?.port)+'</select></label><label><span>To anchor</span><select name="toPort">'+portOptions()+'</select></label><label class="col-all"><span>Connection type</span><select name="style">'+types(M.linkStyles,'Cable')+'</select></label><label class="col-all"><span>Label (optional)</span><input name="label" maxlength="40" placeholder="e.g. 10 Gb fibre"></label><button type="submit" class="btn s col-all">Add connection</button></form><section id="sp-existing-links"'+(pane==='edit'?'':' hidden')+'><label><span>Select connection</span><select id="sp-link-list">'+option('','Choose connection',edgeIndex<0?'':String(edgeIndex))+d.links.map((l,i)=>option(String(i),nodeName(l.from)+' ↔ '+nodeName(l.to)+(l.label?' · '+l.label:''),String(edgeIndex))).join('')+'</select></label>'+
+    const filter=s.linkFilter===s.selected&&d.nodes.find(n=>n.id===s.selected),visible=l=>!filter||l.from===filter.id||l.to===filter.id;
+    const edgeIndex=Number.isInteger(s.linkIndex)&&s.linkIndex<d.links.length&&d.links[s.linkIndex]&&visible(d.links[s.linkIndex])?s.linkIndex:-1,edge=d.links[edgeIndex],nodeName=id=>d.nodes.find(n=>n.id===id)?.label||'Component';
+    el.innerHTML='<h4>Connections</h4><div class="sp-library-switch" role="group" aria-label="Connection panel"><button type="button" class="btn o s" data-sp-link-pane="edit" aria-pressed="'+(pane==='edit')+'">Edit links ('+d.links.length+')</button><button type="button" class="btn o s" data-sp-link-pane="add" aria-pressed="'+(pane==='add')+'">Add link</button></div><form id="sp-add-link" class="fg"'+(pane==='add'?'':' hidden')+'><label class="col-all"><span>From</span><select name="from" required>'+nodeOptions(s.connectFrom||'')+'</select></label><label class="col-all"><span>To</span><select name="to" required>'+nodeOptions()+'</select></label><label><span>From anchor</span><select name="fromPort">'+portOptions(s.portDraft?.port)+'</select></label><label><span>To anchor</span><select name="toPort">'+portOptions()+'</select></label><label class="col-all"><span>Connection type</span><select name="style">'+types(M.linkStyles,'Cable')+'</select></label><label class="col-all"><span>Label (optional)</span><input name="label" maxlength="40" placeholder="e.g. 10 Gb fibre"></label><button type="submit" class="btn s col-all">Add connection</button></form><section id="sp-existing-links"'+(pane==='edit'?'':' hidden')+'>'+(filter?'<div class="sp-link-filter"><p class="note">Showing '+d.links.filter(visible).length+' links for '+esc(filter.label)+'.</p>'+button('sp-show-all-links','Show all')+'</div>':'')+'<label><span>Select connection</span><select id="sp-link-list">'+option('','Choose connection',edgeIndex<0?'':String(edgeIndex))+d.links.map((l,i)=>visible(l)?option(String(i),nodeName(l.from)+' ↔ '+nodeName(l.to)+(l.label?' · '+l.label:''),String(edgeIndex)):'').join('')+'</select></label>'+
       (edge?'<form id="sp-edit-link" class="fg"><label><span>From anchor</span><select name="fromPort">'+portOptions(edge.fromPort)+'</select></label><label><span>To anchor</span><select name="toPort">'+portOptions(edge.toPort)+'</select></label><label class="col-all"><span>Connection type</span><select name="style">'+types(M.linkStyles,edge.style||'Cable')+'</select></label><label class="col-all"><span>Connection label</span><input name="label" maxlength="40" value="'+esc(edge.label)+'"></label><div class="sp-inspector-actions col-all"><button class="btn s" type="submit">Apply changes</button>'+button('sp-delete-link','Remove link')+'</div></form>':'<p class="note">Choose a link to edit or remove it. Use Add link or the canvas handles to create a new connection.</p>')+'</section>';
     el.querySelectorAll('[data-sp-link-pane]').forEach(b=>b.addEventListener('click',()=>{s.linkPane=b.dataset.spLinkPane;renderEditor();$('#sp-edit-controls').scrollTop=0;}));
     $('#sp-add-link').addEventListener('submit',ev=>{ev.preventDefault();const data=Object.fromEntries(new FormData(ev.target));connectNodes(data.from,data.to,data.label,data.style,data.fromPort,data.toPort);});
+    $('#sp-show-all-links')?.addEventListener('click',()=>{s.linkFilter=null;renderEditor();$('#sp-link-list').focus();});
     $('#sp-link-list').addEventListener('change',ev=>{s.linkIndex=ev.target.value===''?-1:+ev.target.value;renderEditor();$('#sp-link-list').focus();});
     if(edge){
       $('#sp-edit-link').addEventListener('submit',ev=>{ev.preventDefault();const data=Object.fromEntries(new FormData(ev.target));const proposed={...edge,fromPort:data.fromPort,toPort:data.toPort};if(d.links.some(l=>l!==edge&&M.linkKey(l)===M.linkKey(proposed)))return status('This exact connection already exists.');mutate('Connection updated.',()=>{edge.label=data.label;edge.style=data.style;for(const k of ['fromPort','toPort'])if(data[k])edge[k]=data[k];else delete edge[k];});$('#sp-link-list').focus();});
