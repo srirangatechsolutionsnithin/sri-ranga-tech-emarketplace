@@ -186,10 +186,10 @@
       if (!valid(entry) || used.has(entry[0])) continue;
       used.add(entry[0]); entries.push(entry); ids.push(id);
     }
-    if (entries.length < 2) return html;
     sets.set(product.id, { entries, ids, sizes, base, local, name: product.n, service: product.id.startsWith('SV-') });
-    return html.replace('class="pc-img', 'role="group" aria-label="' + esc(product.n + (product.id.startsWith('SV-')?' service images':' product photos')) + '" data-card-gallery="' + esc(product.id) + '" class="pc-img pc-gallery')
-      .replace(/<\/div>$/, button(-1, product.id.startsWith('SV-')?'Previous service image':'Previous product photo', '‹') + button(1, product.id.startsWith('SV-')?'Next service image':'Next product photo', '›') +
+    const zoomable = html.replace('<img class="pc-photo"', '<img role="button" tabindex="0" data-photo-zoom aria-label="Enlarge image" class="pc-photo"');
+    const group = zoomable.replace('class="pc-img', 'role="group" aria-label="' + esc(product.n + (product.id.startsWith('SV-')?' service images':' product photos')) + '" data-card-gallery="' + esc(product.id) + '" class="pc-img pc-gallery');
+    return entries.length < 2 ? group : group.replace(/<\/div>$/, button(-1, product.id.startsWith('SV-')?'Previous service image':'Previous product photo', '‹') + button(1, product.id.startsWith('SV-')?'Next service image':'Next product photo', '›') +
         '<span class="pc-gallery-count" aria-live="polite" aria-atomic="true">1 / ' + entries.length + '</span></div>');
   } };
   function state(box) {
@@ -227,12 +227,53 @@
     const next = (available.indexOf(s.index) + direction + available.length) % available.length;
     show(box, s, available[next]);
   }
+
+  // Only approved gallery entries are available in the viewer; never expose candidates.
+  let viewer, opener, active;
+  function renderViewer() {
+    if (!active) return;
+    const {s,index} = active, entry=s.entries[index], img=viewer.querySelector('img');
+    const sizes=(Array.isArray(s.sizes[s.ids[index]]) ? s.sizes[s.ids[index]] : []).filter(r=>Array.isArray(r)&&Number.isInteger(r[0])&&/^[\w.-]+\.(avif|webp|png|jpg)$/.test(r[1])).sort((a,b)=>b[0]-a[0]);
+    const file=sizes[0]?.[1] || entry[0];
+    viewer.querySelector('h3').textContent=s.name;
+    const available=s.entries.map((_,i)=>i).filter(i=>!s.failed.has(i));
+    viewer.querySelector('.sr-viewer-count').textContent=(available.indexOf(index)+1)+' / '+available.length;
+    viewer.querySelectorAll('[data-viewer-step]').forEach(b=>{b.hidden=available.length<2;});
+    const msg=viewer.querySelector('.sr-viewer-error'); msg.hidden=true; img.hidden=false;
+    img.alt=s.name+(s.service?' illustrative service image ':' product photo ')+(index+1);
+    let attempts=0;
+    img.onerror=()=>{ if(attempts++===0 && (s.base!==s.local || file!==entry[0])) img.src=s.local+entry[0]+'?v='+entry[3]; else {img.hidden=true;msg.hidden=false;} };
+    img.src=s.base+file+'?v='+entry[3];
+  }
+  function viewerStep(direction) {
+    if(!active)return;
+    const {s,index}=active, available=s.entries.map((_,i)=>i).filter(i=>!s.failed.has(i));
+    if(available.length<2)return;
+    active.index=available[(available.indexOf(index)+direction+available.length)%available.length];renderViewer();
+  }
+  function zoom(img) {
+    const box=img.closest('[data-card-gallery]'), s=box&&state(box);
+    if(!s || s.failed.has(s.index) || Date.now()-(s.lastSwipe||0)<350)return;
+    if(!viewer){
+      viewer=document.createElement('dialog'); viewer.className='sr-photo-viewer'; viewer.setAttribute('aria-labelledby','sr-viewer-title');
+      viewer.innerHTML='<header><div><h3 id="sr-viewer-title"></h3><span class="sr-viewer-count" aria-live="polite"></span></div><button type="button" class="btn s o" data-viewer-close aria-label="Close image viewer">Close ×</button></header><div class="sr-viewer-stage"><img alt=""><p class="sr-viewer-error" hidden>Image unavailable.</p><button type="button" class="pc-gallery-arrow" data-gallery-step="-1" data-viewer-step="-1" aria-label="Previous image">‹</button><button type="button" class="pc-gallery-arrow" data-gallery-step="1" data-viewer-step="1" aria-label="Next image">›</button></div>';
+      document.body.append(viewer);
+      viewer.querySelector('[data-viewer-close]').addEventListener('click',()=>viewer.close());
+      viewer.querySelectorAll('[data-viewer-step]').forEach(b=>b.addEventListener('click',()=>viewerStep(Number(b.dataset.viewerStep))));
+      viewer.addEventListener('click',e=>{if(e.target===viewer)viewer.close();});
+      viewer.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();viewerStep(e.key==='ArrowLeft'?-1:1);}});
+      viewer.addEventListener('close',()=>{viewer.querySelector('img').removeAttribute('src');active=null;if(opener?.isConnected)opener.focus();});
+    }
+    opener=img;active={s,index:s.index};renderViewer();if(!viewer.open)viewer.showModal();viewer.querySelector('[data-viewer-close]').focus();
+  }
   document.addEventListener('click', e => {
+    const img = e.target.closest?.('[data-photo-zoom]'); if (img) { e.preventDefault(); zoom(img); return; }
     const b = e.target.closest?.('[data-gallery-step]'); if (!b) return;
     const box = b.closest('[data-card-gallery]'); if (!box) return;
     e.preventDefault(); step(box, Number(b.dataset.galleryStep));
   });
   document.addEventListener('keydown', e => {
+    const img = e.target.closest?.('[data-photo-zoom]'); if (img && ['Enter',' '].includes(e.key)) { e.preventDefault(); zoom(img); return; }
     const box = e.target.closest?.('[data-card-gallery]');
     if (!box || !['ArrowLeft', 'ArrowRight'].includes(e.key) || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault(); step(box, e.key === 'ArrowLeft' ? -1 : 1);
@@ -248,7 +289,7 @@
     const start = s.touch; s.touch = null;
     if (e.touches.length || !e.changedTouches.length) return;
     const dx = e.changedTouches[0].clientX - start.x, dy = e.changedTouches[0].clientY - start.y;
-    if (Math.abs(dx) >= 45 && Math.abs(dx) > 1.5 * Math.abs(dy)) step(box, dx < 0 ? 1 : -1);
+    if (Math.abs(dx) >= 45 && Math.abs(dx) > 1.5 * Math.abs(dy)) { s.lastSwipe=Date.now(); step(box, dx < 0 ? 1 : -1); }
   }, { passive: true });
   document.addEventListener('touchcancel', e => {
     const box = e.target.closest?.('[data-card-gallery]'); if (box && states.has(box)) states.get(box).touch = null;
