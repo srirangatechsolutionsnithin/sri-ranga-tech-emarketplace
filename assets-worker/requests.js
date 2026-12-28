@@ -74,7 +74,7 @@ async function handle(cfg, r) {
       const w = Object.values(ledger.drive).find(d => d.itemId === r.sku && d.status === 'CHECKSUM_MISMATCH' && d.reason === 'replacement_waiting_for_accept');
       if (!w) return { ok: false, message: 'no replacement photo is waiting for this product' };
       if (String(w.got || '').slice(0, 16) !== r.fp) return { ok: false, message: 'the uploaded file changed after it was shown; reload the page' };
-      const out = acceptReplacements(cfg, { sku: r.sku, by: r.by });
+      const out = acceptReplacements(cfg, { sku: r.sku, by: r.by, fp: r.fp });
       return out.accepted.includes(r.sku) ? { ok: true, message: `accepted the replacement for ${r.sku}; it is processed on the next pass and then needs approval` } : { ok: false, message: `not accepted: ${(out.skipped[0]?.reason || 'unknown').replace(/_/g, ' ')}` };
     }
     case 'publish': {

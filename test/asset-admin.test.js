@@ -52,3 +52,34 @@ test('Drive uploads: new products from Drive appear as waiting, replacements sho
   assert.match(by.B.reason, /waiting for accept/); assert.equal(r.counts.catalogue, 8);
   assert.deepEqual(r.uploads.map(u => u.name), ['b.png', 'random.png'], 'newest first; synced files are not listed'); assert.equal(r.uploads[1].reason, 'name_is_not_a_product_id');
 });
+
+test('live replacements and independently reviewable gallery slots are exposed without changing product counts', () => {
+  const { opts } = world(), L = path.join(opts.stateDir, 'ledger.json'), led = JSON.parse(fs.readFileSync(L, 'utf8'));
+  const out = id => [{ role: 'webp', size: 640, file: `${id.toLowerCase()}.640.webp`, sha256: 'a1'.repeat(32) }];
+  led.drive = { dr1: { name: 'a.jpg', status: 'CHECKSUM_MISMATCH', reason: 'replacement_waiting_for_accept', itemId: 'A', got: 'ab'.repeat(32) },
+    dr2: { name: 'a__3.jpg', status: 'CHECKSUM_MISMATCH', reason: 'replacement_waiting_for_accept', itemId: 'A.g3', got: 'bc'.repeat(32) },
+    dr3: { name: 'd__2.jpg', status: 'CHECKSUM_MISMATCH', reason: 'replacement_waiting_for_accept', itemId: 'D.g2', got: 'cc'.repeat(32) } };
+  led.items.A = { status: 'PENDING_APPROVAL', outputs: out('A') };
+  led.items['A.g2'] = { status: 'PENDING_APPROVAL', outputs: out('A.g2'), flags: ['drive_upload_confirm_source_rights'] };
+  led.items['A.g4'] = { status: 'PENDING_REPROCESS', outputs: out('A.g4') };
+  led.items['D.g2'] = { status: 'PENDING_APPROVAL', outputs: out('D.g2') };
+  w(L, led);
+  w(path.join(opts.stateDir, 'drive-items.json'), { items: { 'A.g2': { alt: 'Alpha side', publish: true }, 'A.g3': { alt: 'Alpha rear', publish: true }, 'A.g4': { alt: 'Alpha detail', publish: true }, 'D.g2': { publish: true } } });
+  w(path.join(opts.stateDir, 'extras.json'), { items: { 'A.g2': { publish: true } } });
+  const r = assetOverview(opts), a = r.items.find(x => x.sku === 'A'), g = Object.fromEntries(r.gallery_items.map(x => [x.sku, x]));
+  assert.equal(r.counts.catalogue, 7); assert.equal(r.counts.live, 1);
+  assert.equal(a.state, 'live'); assert.equal(a.review_state, 'accept'); assert.equal(a.accept_fp, 'ab'.repeat(8)); assert.equal(a.approve_fp, null); assert.equal(a.replacement_id, 'dr1');
+  assert.equal(g['A.g2'].review_state, 'approve'); assert.ok(g['A.g2'].approve_fp); assert.equal(g['A.g2'].gallery_slot, 2); assert.equal(g['A.g2'].parent_sku, 'A');
+  assert.equal(g['A.g3'].accept_fp, 'bc'.repeat(8)); assert.equal(g['A.g4'].review_state, 'processing');
+  assert.equal(g['D.g2'].approve_fp, null); assert.equal(g['D.g2'].accept_fp, null); assert.equal(g['D.g2'].state, 'held');
+  assert.equal(a.extra_candidates, 3); assert.equal(r.review_counts.accept, 2); assert.equal(r.review_counts.approve, 1);
+});
+test('a processed replacement on a live product is shown for approval, then as approved awaiting publication', () => {
+  const { opts } = world(), L = path.join(opts.stateDir, 'ledger.json'), led = JSON.parse(fs.readFileSync(L, 'utf8'));
+  const sha256 = 'ef'.repeat(32); led.items.A = { status: 'PENDING_APPROVAL', outputs: [{ role: 'webp', size: 320, file: 'a.320.webp', sha256 }] }; w(L, led);
+  const get = () => assetOverview(opts).items.find(x => x.sku === 'A');
+  assert.equal(get().review_state, 'approve'); assert.ok(get().approve_fp);
+  led.items.A.status = 'APPROVED'; w(L, led);
+  w(path.join(opts.stateDir, 'approvals.json'), { items: { A: { 'a.320.efefefef.webp': { by: 'Nithin', sha256 } } } });
+  assert.equal(get().review_state, 'approved_not_live'); assert.equal(get().state, 'live');
+});

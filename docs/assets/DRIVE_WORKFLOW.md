@@ -35,10 +35,10 @@ How long it takes: the VM checks Drive every 15 minutes. Typical wait before a p
 
 | Reason shown | Meaning | Fix |
 |---|---|---|
-| name is not a product id | The file name matches no product | Rename in Drive to the exact product id |
+| name is not a product id | The worker catalogue does not recognize the file name | Check the current product ID. If the name already matches, rebuild the worker from the current repository and run a full sync; only rename a genuinely incorrect name. |
 | extra needs a main photo first | You uploaded `__2` before the product has a main photo | Upload the main photo first (the extra is picked up automatically next time) |
 | held back product | The product's photo is held back (duplicate bytes across models) | Ask the administrator |
-| replacement waiting for accept | The product already has a verified photo and this is a different file | Administrator runs `accept` (section 3) |
+| replacement waiting for accept | The product already has a verified photo and this is a different file | Admin Photos > Needs attention > View replacement in Drive > Accept replacement (or administrator runs `accept`, section 3). It then needs processing and a separate approval. |
 | content type mismatch / unsafe name | The file is not really that image type, or the name has odd characters | Re-export the image and use a simple name |
 | duplicate name | Two files in Drive share a name | Rename or remove one |
 
@@ -114,6 +114,8 @@ $C report && $C approve --by "Your Name" --sku SRTS-AP-CIS-CW9162 && $C publish
 Taking a photo off the website: `$C reject --sku <SKU>` then `$C publish`. Undo a whole release: `$C rollback` (previous release; also copied to the bucket).
 
 ## 4. If something looks wrong
+
+If a correctly named product is still reported as unknown, the worker image may be older than the catalogue in GitHub. On the VM, update the checkout and rebuild both the website (using its normal update procedure) and the separate assets-worker image. With the `$C` command from section 2, run `$C sync --full`, then `$C process` and `$C report`. This rechecks the existing Drive files and prepares reviews without accepting, approving or publishing them, provided `ASSET_AUTO_PUBLISH=false` as recommended. The worker now also detects catalogue changes during scheduled syncs, even when Drive itself has not changed.
 
 | Symptom | Check | Fix |
 |---|---|---|

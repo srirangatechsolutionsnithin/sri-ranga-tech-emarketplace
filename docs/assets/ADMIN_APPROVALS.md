@@ -1,6 +1,6 @@
 # Approving product photos from the admin portal
 
-Admin portal > Catalogue > **Photos**. Staff who may edit products (**super admin, product manager**) get buttons; everyone else who can open the screen (sales manager, auditor) only sees the status. The command-line `approve` / `publish` commands keep working exactly as before.
+Admin portal > Catalogue > **Photos**. Staff who may edit products (**super admin, product manager**) get buttons; everyone else who can open the screen (sales manager, auditor) only sees the status. The command-line `approve` / `publish` commands keep working exactly as before. The default **Needs attention** view includes replacements even if the previous photo is live, and gallery photos are individual review rows labelled `SKU__2` through `SKU__6` (worker IDs `SKU.g2` through `SKU.g6`). Product totals still count products, not gallery rows.
 
 ## What the buttons do
 
@@ -8,7 +8,7 @@ Admin portal > Catalogue > **Photos**. Staff who may edit products (**super admi
 |---|---|---|
 | **Approve** | row of a photo waiting for approval (original and processed previews are shown; click one to open it full size) | approve that product's processed photos, recorded with your account and the exact files |
 | **Reject** | same row, or an approved-but-not-published photo | withdraw every approval of the product (the website shows the category illustration) |
-| **Accept replacement** | row of a product whose Drive upload is a replacement waiting in quarantine | the same as `accept --sku` (the old original is kept; the new photo is then processed and still needs **Approve**) |
+| **Accept replacement** | row of a product whose Drive upload is a replacement waiting in quarantine | open **View replacement in Drive** to check the upload, then accept the exact waiting file (the old original is kept; the new photo is then processed and still needs **Approve**) |
 | **Approve all shown** | above the table | approve every photo currently listed that is waiting (max 400 per press). If some carry flags (for example "confirm source rights", low resolution) a confirmation asks you to confirm you reviewed them; only then are they included. Held-back photos are never approved |
 | **Approve unflagged only** | above the table (shown when some are flagged) | the same, skipping every flagged photo |
 | **Publish approved photos** | above the table | build and switch to a new release (the Cloud Storage copy follows automatically, as with `publish`) |
@@ -60,6 +60,7 @@ admin portal  --POST /admin/assets/requests-->  api writes ONE small file:  requ
 
 | Symptom | Cause and fix |
 |---|---|
+| Correct product ID shown as unknown | Pull the current repository, rebuild the worker with `sudo bash deploy/assets-schedule.sh install --drive`, and run a full sync as described in DRIVE_WORKFLOW.md. Do not rename a valid SKU or bypass the approval step. The updated screen warns if the worker catalogue differs from the website. |
 | No buttons | your role cannot edit products, or the api has no `ASSET_REQUESTS_DIR` (re-run step 1) |
 | "Approving from the portal is not switched on" | the `requests` folder is missing or not mounted; run step 1 |
 | "The server cannot write to the requests folder" | the folder is not owned by uid 1000: `sudo chown 1000:1000 <ASSET_HOST_DIR>/requests` |

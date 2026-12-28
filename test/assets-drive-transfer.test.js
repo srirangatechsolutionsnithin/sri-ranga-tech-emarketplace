@@ -202,3 +202,42 @@ test('Drive sync: actual distinct Linux mounts, including quarantine and replace
   }
   await verifySync(world);
 });
+
+test('unchanged Drive files rejected by an older catalogue are rechecked when the product catalogue is updated', async t => {
+  const { cfg, drive } = fixture(t);
+  const ids = ['SRTS-SF-SOP-ENDPOINT', 'SRTS-SF-SOP-FW-STANDARD'];
+  const files = ids.map((id, i) => ({ id: 'sop' + i, name: id.toLowerCase() + '.png', mimeType: 'image/png', size: String(red.length), md5Checksum: crypto.createHash('md5').update(red).digest('hex'), bytes: red }));
+  let listings = 0;
+  drive.listFiles = async function* () { listings++; yield* files; };
+  drive.startPageToken = async () => 'token';
+  drive.changesSince = async () => ({ changed: false, newToken: 'token' });
+  await syncDrive(cfg, drive);
+  assert.equal(loadLedger(cfg).drive.sop0.reason, 'name_is_not_a_product_id');
+  await syncDrive(cfg, drive); assert.equal(listings, 1);
+  const p = JSON.parse(fs.readFileSync(cfg.productsFile, 'utf8')); p.P.push(...ids.map(id => ({ id, n: id }))); fs.writeFileSync(cfg.productsFile, JSON.stringify(p));
+  await syncDrive(cfg, drive); assert.equal(listings, 2, 'a new catalogue must cause full reconciliation without a Drive change');
+  assert.equal(loadLedger(cfg).drive.sop0.status, 'RECORDED'); assert.equal(loadLedger(cfg).drive.sop1.status, 'RECORDED');
+  assert.deepEqual(loadApprovals(cfg).items, {});
+});
+test('a renamed upload with unchanged bytes is remapped and a removed pending replacement can no longer be accepted', async t => {
+  const { cfg, drive } = fixture(t);
+  const f = { id: 'r', name: 'SKU-REPLACE.png', mimeType: 'image/png', bytes: blue, size: String(blue.length), md5Checksum: crypto.createHash('md5').update(blue).digest('hex') };
+  let files = [f]; drive.listFiles = async function* () { yield* files; };
+  await syncDrive(cfg, drive, { full: true }); assert.equal(loadLedger(cfg).drive.r.status, 'CHECKSUM_MISMATCH');
+  f.name = 'SKU-EXISTING__2.png'; await syncDrive(cfg, drive, { full: true }); assert.equal(loadLedger(cfg).drive.r.itemId, 'SKU-EXISTING.g2');
+  f.name = 'SKU-REPLACE.png'; await syncDrive(cfg, drive, { full: true }); assert.equal(loadLedger(cfg).drive.r.status, 'CHECKSUM_MISMATCH');
+  files = []; await syncDrive(cfg, drive, { full: true }); assert.equal(loadLedger(cfg).drive.r.status, 'SOURCE_REMOVED');
+  assert.deepEqual(acceptReplacements(cfg, { sku: 'SKU-REPLACE', by: 'Reviewer' }).accepted, []);
+});
+test('accepting one gallery replacement preserves all other approvals and requires a new review', async t => {
+  const { cfg, drive } = fixture(t);
+  const f = (id, bytes, name = 'SKU-EXISTING__2.png') => ({ id, name, mimeType: 'image/png', bytes, size: String(bytes.length), md5Checksum: crypto.createHash('md5').update(bytes).digest('hex') });
+  let files = [f('g', green)]; drive.listFiles = async function* () { yield* files; };
+  await syncDrive(cfg, drive, { full: true });
+  assert.equal(loadCatalogue(cfg).items['SKU-EXISTING.g2'].sha256, sha256(green));
+  files = [f('g', blue)]; await syncDrive(cfg, drive, { full: true });
+  const pending = loadLedger(cfg).drive.g; assert.equal(pending.status, 'CHECKSUM_MISMATCH');
+  assert.deepEqual(acceptReplacements(cfg, { sku: 'SKU-EXISTING.g2', by: 'Reviewer', fp: pending.got.slice(0,16) }).accepted, ['SKU-EXISTING.g2']);
+  assert.equal(loadCatalogue(cfg).items['SKU-EXISTING.g2'].sha256, sha256(blue)); assert.ok(loadCatalogue(cfg).items['SKU-EXISTING.g2'].flags.includes('drive_upload_confirm_source_rights'));
+  assert.deepEqual(loadApprovals(cfg).items, {});
+});

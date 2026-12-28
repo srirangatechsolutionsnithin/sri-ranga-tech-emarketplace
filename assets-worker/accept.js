@@ -8,14 +8,14 @@ import { imageSize, loadCatalogue } from './catalogue.js';
 import { atomicWrite, ensureDir, exists, log, readJson, safeJoin } from './fsutil.js';
 import { acquireLock, loadLedger, recordJob, saveLedger } from './state.js';
 
-export function acceptReplacements(cfg, { sku, all = false, by = '' } = {}) {
+export function acceptReplacements(cfg, { sku, all = false, by = '', fp = null } = {}) {
   if (!/^[\w .@-]{2,64}$/.test(by)) throw new Error('accepting needs --by "<your name>" (recorded with the change)');
   if (!sku && !all) throw new Error('say which product: --sku <SKU or SKU.g2> (or --all --confirm)');
   const release = acquireLock(cfg, 'sync', 600e3);
   try {
     const ledger = loadLedger(cfg), cat = loadCatalogue(cfg), ov = readJson(cfg.overridesFile, { v: 1, items: {} }), at = new Date().toISOString(), out = { accepted: [], skipped: [] };
     for (const [driveId, e] of Object.entries(ledger.drive)) {
-      if (e.status !== 'CHECKSUM_MISMATCH' || e.reason !== 'replacement_waiting_for_accept' || (!all && e.itemId !== sku)) continue;
+      if (e.status !== 'CHECKSUM_MISMATCH' || e.reason !== 'replacement_waiting_for_accept' || (!all && e.itemId !== sku) || (fp && String(e.got || '').slice(0, 16) !== fp)) continue;
       const skip = reason => out.skipped.push({ id: e.itemId, file: e.name, reason }), cur = cat.items[e.itemId];
       if (!cur || cur.publish === false) { skip('product_not_in_catalogue_or_held_back'); continue; }
       let q; try { q = safeJoin(cfg.quarantineDir, e.quarantined || ''); } catch { skip('bad_quarantine_path'); continue; }
@@ -33,6 +33,7 @@ export function acceptReplacements(cfg, { sku, all = false, by = '' } = {}) {
       ledger.drive[driveId] = { ...e, status: 'ACCEPTED', accepted_by: by, accepted_at: at };
       if (ledger.items[e.itemId]) { ledger.items[e.itemId].approved = false; ledger.items[e.itemId].status = 'PENDING_REPROCESS'; }
       out.accepted.push(e.itemId);
+      if (!all) break; // a person accepts one exact replacement, never every upload for the same photo
     }
     if (out.accepted.length) { atomicWrite(cfg.overridesFile, JSON.stringify({ v: 1, items: Object.fromEntries(Object.entries(ov.items).sort(([a], [b]) => a.localeCompare(b))) }, null, 1) + '\n'); recordJob(cfg, ledger, { type: 'accept', by, accepted: out.accepted.length }); }
     else saveLedger(cfg, ledger);

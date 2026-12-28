@@ -1,7 +1,7 @@
 // Google Drive -> originals/. Incremental by Drive md5 + file id; nothing is deleted when a source file disappears; nothing unverified reaches originals/.
 import fs from 'node:fs';
 import path from 'node:path';
-import { NAME, magic } from '../scripts/product-images.js';
+import { NAME, magic, sha } from '../scripts/product-images.js';
 import { atomicWrite, ensureDir, exists, freeBytes, log, moveVerifiedFile, readJson, safeJoin } from './fsutil.js';
 import { acquireLock, loadLedger, recordJob } from './state.js';
 import { imageSize, isExtra, loadCatalogue, mapDriveName } from './catalogue.js';
@@ -15,13 +15,17 @@ export async function syncDrive(cfg, drive, { dryRun = false, full = false } = {
   const cat = loadCatalogue(cfg), driveItems = readJson(cfg.driveItemsFile, { v: 1, items: {} }), products = (readJson(cfg.productsFile, { P: [] }).P || []);
   const ledger = loadLedger(cfg), seenIds = new Set(), seenNames = new Map();
   const c = { discovered: 0, downloaded: 0, skipped: 0, unmapped: 0, quarantined: 0, failed: 0, missing: 0, duplicates: 0, bytes: 0 };
+  // Drive can be unchanged even though a newer worker has a different product catalogue.
+  // Reconcile once whenever the committed catalogue changes instead of waiting for the daily full scan.
+  const catalogueFingerprint = sha(Buffer.concat([fs.readFileSync(cfg.productsFile), fs.readFileSync(cfg.catalogueFile)]));
+  const catalogueChanged = catalogueFingerprint !== ledger.catalogueFingerprint;
   try {
     ensureDir(cfg.originalsDir); ensureDir(cfg.stagingDir);
     // Incremental: when the Drive changes feed reports nothing since the last clean full sync (and a full reconcile is not due), skip the listing.
     // The new token is taken BEFORE listing so a change made while we list is seen next time; any error here just means "do the full listing".
     let nextToken = null;
     if (typeof drive.startPageToken === 'function') {
-      const due = full || !ledger.changeToken || !ledger.lastFullSync || Date.now() - ledger.lastFullSync > cfg.sync.fullReconcileHours * 3600e3;
+      const due = full || catalogueChanged || !ledger.changeToken || !ledger.lastFullSync || Date.now() - ledger.lastFullSync > cfg.sync.fullReconcileHours * 3600e3;
       try {
         if (!due) {
           const ch = await drive.changesSince(ledger.changeToken);
@@ -42,10 +46,12 @@ export async function syncDrive(cfg, drive, { dryRun = false, full = false } = {
       if (seenNames.has(name)) { c.duplicates++; log('warn', 'duplicate file name in Drive; only the first is considered', { name, id: f.id, first: seenNames.get(name) }); ledger.drive[f.id] = { name, status: 'DUPLICATE_NAME' }; continue; }
       seenNames.set(name, f.id); files.push({ ...f, local: name });
     }
+    // A main photo must exist before its numbered gallery uploads are mapped.
+    files.sort((a, b) => Number(/__[2-6]\.[^.]+$/.test(a.local)) - Number(/__[2-6]\.[^.]+$/.test(b.local)));
     let recorded = false;
     for (const f of files) {
       const prev = ledger.drive[f.id], dest = safeJoin(cfg.originalsDir, f.local), who = f.lastModifyingUser?.emailAddress || null;
-      const unchanged = prev && prev.md5 === f.md5Checksum && DONE.has(prev.status) && (prev.status === 'CHECKSUM_MISMATCH' || prev.status === 'SAME_AS_CURRENT' || exists(dest));
+      const unchanged = prev && prev.name === f.local && prev.md5 === f.md5Checksum && DONE.has(prev.status) && (prev.status === 'CHECKSUM_MISMATCH' || prev.status === 'SAME_AS_CURRENT' || exists(dest));
       if (unchanged) { c.skipped++; continue; }                                                          // same bytes as last time: no download
       const mp = mapDriveName(cfg, cat, f.local);
       if (mp.kind === 'unmapped') { c.unmapped++; ledger.drive[f.id] = { name: f.local, md5: f.md5Checksum, modified: f.modifiedTime, by: who, status: 'UNMAPPED', reason: mp.reason }; continue; }   // never published
@@ -82,8 +88,11 @@ export async function syncDrive(cfg, drive, { dryRun = false, full = false } = {
     }
     if (recorded && !dryRun) atomicWrite(cfg.driveItemsFile, JSON.stringify({ v: 1, items: Object.fromEntries(Object.entries(driveItems.items).sort(([a], [b]) => a.localeCompare(b))) }, null, 1) + '\n');
     for (const [id, e] of Object.entries(ledger.drive)) if (!seenIds.has(id) && ['SYNCED', 'RECORDED', 'ACCEPTED'].includes(e.status)) { e.status = 'SOURCE_MISSING'; c.missing++; }   // marked, never deleted
+    // A removed/relocated unmapped or quarantined upload is historical, not a live review candidate.
+    // Keep the ledger and quarantine bytes for audit, but do not offer an obsolete replacement.
+    for (const [id, e] of Object.entries(ledger.drive)) if (!seenIds.has(id) && ['UNMAPPED', 'CHECKSUM_MISMATCH', 'QUARANTINED', 'FAILED', 'DUPLICATE_NAME'].includes(e.status)) { e.previous_status = e.status; e.status = 'SOURCE_REMOVED'; }
     if (!dryRun) {
-      if (c.failed === 0 && nextToken) { ledger.changeToken = nextToken; ledger.lastFullSync = Date.now(); }   // only a clean full pass moves the checkpoint
+      if (c.failed === 0) { ledger.catalogueFingerprint = catalogueFingerprint; if (nextToken) { ledger.changeToken = nextToken; ledger.lastFullSync = Date.now(); } }   // only a clean full pass moves the checkpoint
       recordJob(cfg, ledger, { type: 'sync', mode: 'full', ms: Date.now() - started, ...c });
     }
     return c;
