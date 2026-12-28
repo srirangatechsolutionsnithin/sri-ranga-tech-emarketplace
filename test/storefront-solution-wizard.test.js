@@ -383,7 +383,7 @@ test('OEM faceplate, uplink aggregation and VLAN wizard save reviewed records an
   click('#sp-eng-tab-vlans');submit('#sp-net-suggest-form');assert.equal($('#sp-net-suggest-apply').disabled,false);click('#sp-net-suggest-apply');assert.match($('#sp-net-vlan').textContent,/Staff/);
   click('#sp-eng-tab-bindings');set('#sp-net-profile',from);set('#sp-net-port','F1');set('#sp-net-bind-mode','trunk');for(const e of a.doc.querySelectorAll('#sp-net-bind-form [name=vlan]'))e.checked=true;submit('#sp-net-bind-form');assert.match($('#sp-eng-panel-bindings').textContent,/trunk · VLAN 10, 20, 30, 40/);
   click('#sp-eng-undo');assert.equal($('#sp-net-bind-remove'),null);click('#sp-eng-redo');assert.ok($('#sp-net-bind-remove'));
-  click('#sp-to-export');click('#sp-json');const {plan,drawings}=a.downloads[0],n=drawings.visual.building.systems.networkPlan;assert.equal(n.rates.length,2);assert.equal(n.groups.length,1);assert.equal(n.vlans.length,4);assert.equal(n.bindings.length,1);
+  click('#sp-to-export');click('#sp-json');const {plan,drawings}=a.downloads[0],n=drawings.visual.building.systems.networkPlan;assert.equal(n.rates.length,2);assert.equal(n.groups.length,1);assert.equal(n.vlans.length,4);assert.equal(n.bindings.length,1);const designReview=[...w.SriRangaPlannerUX.designReview(plan,drawings)];assert.ok(designReview.find(g=>g.id==='network').findings.some(r=>r.level==='attention'&&r.action.id==='aggregation'&&r.title==='LAG 1'));
   assert.doesNotThrow(()=>w.SriRangaPlanner.importProject({version:1,mode:plan.mode,requirements:plan.r,diagrams:drawings}));assert.deepEqual(JSON.parse(JSON.stringify(plan.bom)),JSON.parse(JSON.stringify(w.SriRangaPlanner.calculate(plan.mode,plan.r).bom)));
  }finally{a.dom.window.close();}
 });
@@ -403,7 +403,7 @@ test('optical, spanning-tree, gateway and routed transit tasks persist through h
   click('#sp-eng-tab-routing');for(const [vid,device] of [[10,from],[20,to]]){set('#sp-route-vlan',String(vid));set('#sp-route-attach',device+'/F1');click('#sp-route-gateway-form [name=confirmed]');submit('#sp-route-gateway-form');}
   click('#sp-eng-tab-routepolicy');fill('#sp-route-transit-form',{vid:99,ipA:'10.20.1.2',ipB:'10.20.1.3'});click('#sp-route-transit-form [name=confirmed]');submit('#sp-route-transit-form');fill('#sp-route-policy-form',{from:10,to:20,service:'HTTPS (TCP 443)',action:'allow'});click('#sp-route-policy-form [name=reviewed]');submit('#sp-route-policy-form');assert.match($('#sp-eng-panel-routepolicy').textContent,/Direct transit · static route candidate/);
   click('#sp-eng-undo');assert.doesNotMatch($('#sp-eng-panel-routepolicy').textContent,/Direct transit · static route candidate/);click('#sp-eng-redo');assert.match($('#sp-eng-panel-routepolicy').textContent,/Direct transit · static route candidate/);
-  click('#sp-to-export');click('#sp-json');const {plan,drawings}=a.downloads[0],n=drawings.visual.building.systems.networkPlan;assert.equal(n.optics.length,1);assert.equal(n.spanning.length,1);assert.equal(n.routing.gateways.length,2);assert.equal(n.routing.transits.length,1);assert.equal(n.routing.policies.length,1);assert.doesNotThrow(()=>w.SriRangaPlanner.importProject({version:1,mode:plan.mode,requirements:plan.r,diagrams:drawings}));assert.deepEqual(JSON.parse(JSON.stringify(plan.bom)),JSON.parse(JSON.stringify(w.SriRangaPlanner.calculate(plan.mode,plan.r).bom)));
+  click('#sp-to-export');click('#sp-json');const {plan,drawings}=a.downloads[0],n=drawings.visual.building.systems.networkPlan;assert.equal(n.optics.length,1);assert.equal(n.spanning.length,1);assert.equal(n.routing.gateways.length,2);assert.equal(n.routing.transits.length,1);assert.equal(n.routing.policies.length,1);const designReview=[...w.SriRangaPlannerUX.designReview(plan,drawings)];assert.equal(designReview.length,7);assert.ok(!designReview.flatMap(g=>g.findings).some(r=>r.title.endsWith(' unavailable')),JSON.stringify(designReview));assert.ok(designReview.find(g=>g.id==='network').findings.some(r=>r.action.id==='optical'));assert.ok(designReview.find(g=>g.id==='network').findings.some(r=>r.action.id==='spanning'));assert.doesNotThrow(()=>w.SriRangaPlanner.importProject({version:1,mode:plan.mode,requirements:plan.r,diagrams:drawings}));assert.deepEqual(JSON.parse(JSON.stringify(plan.bom)),JSON.parse(JSON.stringify(w.SriRangaPlanner.calculate(plan.mode,plan.r).bom)));
  }finally{a.dom.window.close();}
 });
 
@@ -968,5 +968,55 @@ test('device alignment guides snap deliberate drags, support bypass and preserve
   let n=visual.drawings.visual.nodes[0],g={item:n,origin:{...n},point:{x:200,y:200}},v=UX.devicePosition(visual,g,{x:394,y:284},1);assert.equal(v.x,390);assert.equal(v.y,280);assert.equal(g.guides.length,2);
   const outside=UX.devicePosition(visual,g,{x:394,y:410},1);assert.equal(outside.x,394);assert.equal(g.guides.length,0);
   assert.deepEqual(save().physical,JSON.parse(JSON.stringify(d.physical)));
+ }finally{a.dom.window.close();}
+});
+
+test('consolidated design review uses applied model results and remains read-only in all solution modes',()=>{
+ const a=workspace('growing'),{w}=a;
+ try{
+  const M=w.SriRangaPlanner,UX=w.SriRangaPlannerUX,review=(p,d)=>Array.from(UX.designReview(p,d)),
+   check=(p,d)=>{const before=JSON.stringify(d),r=review(p,d);assert.equal(JSON.stringify(d),before);assert.deepEqual(Array.from(r,g=>g.id),['layout','wireless','cable','building','installation','power','network']);assert.ok(!r.flatMap(g=>g.findings).some(f=>f.title.endsWith(' unavailable')),JSON.stringify(r));return r;};
+  for(const mode of Object.keys(M.modes)){const p=M.calculate(mode,M.defaults(mode));check(p,M.diagrams(p));}
+  const p=M.calculate('growing',M.defaults('growing')),d=M.diagrams(p),v=d.visual,f=M.floorGeometry(p);
+  const at=(x,y)=>({x:f.x+x*f.scale,y:f.y+y*f.scale});
+  v.nodes=[{id:'a',type:'Access point',label:'AP A',...at(2,2)},{id:'b',type:'Switch',label:'Switch B',...at(8,2)},{id:'c',type:'Switch',label:'Outside switch',x:80,y:45}];
+  v.links=[{from:'a',to:'b',style:'Cable',label:'Inside'},{from:'b',to:'c',style:'Cable',label:'Outside'}];v.shapes=[];
+  v.engineering=M.engineeringSettings({routing:true,heatmap:true,interference:true,copperLimit:1});
+  const result=M.engineeringAnalysis(p,v),groups=check(p,d),metric=(group,label)=>groups.find(g=>g.id===group).metrics.find(m=>m.label===label)?.value;
+  assert.equal(metric('wireless','Sampled RSSI target'),result.rf.coverage.toFixed(1)+'% at '+v.engineering.target+' dBm');
+  assert.equal(metric('wireless','Assumed SINR target'),result.rf.sinrCoverage.toFixed(1)+'%');
+  const routes=result.routes.filter(r=>r.path);assert.equal(routes.length,1);
+  assert.equal(metric('cable','Estimated paths'),'1 / 2');assert.equal(metric('cable','Cable with allowance'),routes[0].allowance.toFixed(1)+' m');
+  assert.equal(groups.find(g=>g.id==='cable').findings.filter(x=>x.level==='attention').length,2);
+  v.nodes[0].type='Switch';assert.ok(check(p,d).find(g=>g.id==='wireless').findings.some(x=>x.title==='Coverage not estimated'&&x.level==='attention'));
+  // A captured floor remains a separate, applied snapshot and optional systems reviews use entered limits.
+  v.nodes=[{id:'r',type:'Rack',label:'Rack marker',...at(2,2)},{id:'b',type:'Access point',label:'AP B',...at(8,2)}];v.links=[];
+  const rack={id:'rack1',floor:'g',node:'r',label:'Rack A',capacityU:12,depthMm:600,maxKg:50,maxW:500,reserveU:4,items:[{id:'sw',kind:'Switch',label:'Switch A',startU:12,units:2,depthMm:700,kg:10,watts:40}]};
+  const profile=(id,target,extra)=>({id,target,copper:4,fibre:0,poePorts:0,portW:0,budgetW:0,efficiency:90,demandW:0,inputPort:0,...extra});
+  v.building=M.buildingSettings({floors:[{id:'g',label:'Ground',elevation:0,drawing:M.captureStorey(v)}],risers:[],links:[],coordination:{solids:[],trays:[],racks:[rack]},systems:{profiles:[profile('ps','rack/rack1/sw',{poePorts:2,portW:10,budgetW:15}),profile('pd','node/g/b',{copper:1,demandW:20,inputPort:1})],connections:[{id:'link1',label:'AP cable',from:{profile:'ps',port:'C1'},to:{profile:'pd',port:'C1'},lengthM:10}],feeds:[],ups:[],thermal:[]}});
+  const saved=check(p,d),installation=saved.find(g=>g.id==='installation'),power=saved.find(g=>g.id==='power');
+  assert.ok(installation.findings.some(x=>x.level==='attention'&&x.title.includes('Switch A')&&x.detail.includes('capacity')));
+  assert.ok(power.findings.some(x=>x.level==='attention'&&x.detail.includes('budget')));
+  assert.equal(saved.find(g=>g.id==='building').metrics[0].value,'1 / '+p.r.floors+' declared');
+ }finally{a.dom.window.close();}
+});
+
+test('design review filters, guarded task links and export access preserve applied drawings',async()=>{
+ const a=workspace('growing'),{$,w,click,set,submit,doc}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('#sp-to-export');click('#sp-json');const before=a.downloads.at(-1).drawings;click('#sp-back-design');
+  const open=async(id='#sp-design-review')=>{click(id);await waitFor(()=>!$('#sp-dr-body').hidden);assert.match($('#sp-dr-progress').textContent,/Reviewed 7 sections/);assert.equal($('#sp-dr-category').options.length,8);};
+  const action=label=>[...doc.querySelectorAll('#sp-dr-findings button')].find(b=>b.textContent===label);
+  await open();set('#sp-dr-category','wireless');assert.match($('#sp-dr-metrics').textContent,/AP markers/);
+  click('[data-level=attention]');assert.match($('#sp-dr-list-count').textContent,/No findings/);
+  click('[data-level=input]');assert.ok(action('Wireless settings'));action('Wireless settings').click();
+  assert.equal($('#sp-design-review-dialog').open,false);assert.equal($('#sp-eng-tab-wireless').getAttribute('aria-selected'),'true');assert.equal(doc.activeElement.id,'sp-mobile-eng-task');
+  set('#sp-engineering-form [name=target]','-65');await open();assert.equal($('#sp-dr-pending').hidden,false);
+  set('#sp-dr-category','building');w.confirm=()=>false;assert.ok(action('Saved storeys'));action('Saved storeys').click();
+  assert.equal($('#sp-design-review-dialog').open,true);assert.equal($('#sp-engineering-form [name=target]').value,'-65');
+  click('#sp-dr-close');w.confirm=()=>true;set('#sp-engineering-form [name=target]',String(before.visual.engineering?.target??-67));
+  click('#sp-to-export');click('#sp-json');assert.deepEqual(a.downloads.at(-1).drawings,before);
+  await open('#sp-export-design-review');set('#sp-dr-category','cable');assert.ok(action('Cable settings'));action('Cable settings').click();
+  assert.equal($('#sp-design-review-dialog').open,false);assert.deepEqual(a.visible(),['2']);assert.equal($('#sp-eng-tab-routing').getAttribute('aria-selected'),'true');
  }finally{a.dom.window.close();}
 });

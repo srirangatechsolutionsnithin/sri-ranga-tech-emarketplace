@@ -778,7 +778,190 @@
       buildMenu.close(true);s.roomFeedback='';callbacks.clear();
     },{signal});
   }
+  // Consolidate the existing applied engineering reviews, not a new solver.
+  // Each section is independently guarded and yielded so the dialog can paint
+  // between expensive optional checks. Counts refer to review records, not
+  // unique defects, compliance, or a certification of the design.
+  const reviewLevels={attention:'Action needed',verify:'Verify',input:'Not configured'};
+  function* designReview(plan,drawings){
+    const d=drawings.visual,b=d.building,sys=b?.systems,np=sys?.networkPlan,c=b?.coordination,hasStoreys=!!b?.floors?.length;
+    const task=(category,id,label)=>({category,id,label}),floor=task('floor','rooms','Room dimensions'),board={view:'visual',label:'Open floor editor'},wireless=task('engineering','wireless','Wireless settings'),routesTask=task('engineering','routing','Cable settings'),results=task('engineering','results','Floor results'),storeys=task('building','storeys','Saved storeys'),buildingLinks=task('building','links','Inter-floor links'),buildingRf=task('building','rf','Building RF'),clashes=task('building','clashes','Clash review');
+    const advanced=(cat,id,label)=>hasStoreys?task(cat,id,label):storeys;
+    const section=(id,title,summary)=>({id,title,summary,metrics:[],findings:[]});
+    const add=(g,level,title,detail,action)=>g.findings.push({section:g.id,level,title:String(title),detail:String(detail),action});
+    const metric=(g,label,value)=>g.metrics.push({label,value:String(value)});
+    const check=(g,label,action,fn)=>{try{return fn();}catch(e){add(g,'verify',label+' unavailable',e?.message||'Review could not be calculated from the applied data.',action);return null;}};
+    const issues=(g,rows,action,level='verify')=>{for(const row of rows||[])if(row.issues?.length)add(g,typeof level==='function'?level(row):level,row.label||row.id||'Review record',row.issues.join(' '),action);};
+    const omitted=(g,total,rows,action)=>{if(total>rows.length)add(g,'verify','Additional findings not listed',total-rows.length+' more findings are recorded by the existing review; open the task for the available detailed results.',action);};
+    const pct=v=>Number.isFinite(v)?v.toFixed(1)+'%':'Not estimated',metres=v=>Number.isFinite(v)?v.toFixed(1)+' m':'Not estimated';
+    const lengthSummary=(g,paths)=>{for(const style of ['Cable','Fibre']){const rr=paths.filter(r=>r.path&&r.style===style);if(rr.length)metric(g,style+' with allowance',metres(rr.reduce((n,r)=>n+r.allowance,0)));}};
+    const routeFindings=(g,paths,action)=>{const done=paths.filter(r=>r.path);metric(g,'Estimated paths',done.length+' / '+paths.length);lengthSummary(g,paths);
+      for(const r of paths){const label=r.from+' → '+r.to;if(!r.path)add(g,'attention',label,r.status+'; no path or length is counted in totals.',action);else if(r.review)add(g,'attention',label,metres(r.allowance)+' with allowance; exceeds the entered copper review threshold. Review media and actual route.',action);}};
+    let single=null,singleError=null;
+    const singleFloor=()=>{if(singleError)throw singleError;if(single!==null)return single;try{single=M.engineeringAnalysis(plan,d)||false;return single;}catch(e){singleError=e;throw e;}};
+    let buildingPaths=null,buildingError=null;
+    const savedPaths=()=>{if(buildingError)throw buildingError;if(buildingPaths!==null)return buildingPaths;try{buildingPaths=b.links.length?M.buildingRoutes(plan,b):{routes:[],warnings:[]};return buildingPaths;}catch(e){buildingError=e;throw e;}};
+    {
+      const g=section('layout','Layout & assumptions','Current representative floor; measurements and proposed geometry are not surveyed.');
+      metric(g,'Placed floor devices',d.nodes.length);metric(g,'Working floor',d.scaled?plan.r.width+' × '+(plan.r.area/plan.r.width).toFixed(2)+' m':'Unscaled concept');
+      if(!d.scaled)add(g,'input','Floor scale not enabled','Set the measured envelope before relying on metre dimensions, RF estimates or cable lengths.',floor);
+      if(!d.nodes.length)add(g,'input','No devices on working floor','If the blank floor is intentional, build it at your own pace; no device placement has been reviewed.',board);
+      if(d.scaled)check(g,'Floor geometry',board,()=>{
+        const f=M.floorGeometry(plan),inside=n=>n.x>=f.x-1e-6&&n.x<=f.x+f.w+1e-6&&n.y>=f.y-1e-6&&n.y<=f.y+f.h+1e-6&&M.outlineContains(d.outline,metrePoint(f,n)),outside=d.nodes.filter(n=>!inside(n));
+        if(outside.length)add(g,'verify','Devices outside the floor outline',outside.length+' device(s): '+outside.slice(0,8).map(n=>n.label).join(', ')+(outside.length>8?' and more.':'.')+' Confirm intentional exterior mounting or reposition.',board);
+        if(d.outline){const rooms=(d.shapes||[]).filter(isRoom),bad=rooms.filter(sh=>{const [l,t,r,b]=roomBounds(sh),pts=[[l,t],[r,t],[r,b],[l,b]].map(([x,y])=>metrePoint(f,{x,y}));return !pts.every((p,i)=>segmentWithin(d.outline,p,pts[(i+1)%4]));});if(bad.length)add(g,'verify','Spaces extend outside the floor outline',bad.length+' space(s): '+bad.slice(0,8).map(r=>r.label||r.type).join(', ')+'. Check measured room boundaries.',floor);}
+        const proposed=(d.shapes||[]).filter(sh=>sh.type==='Wall'&&sh.proposed).length;if(proposed)add(g,'verify','Proposed walls need site confirmation',proposed+' proposed wall(s); confirm dimensions and material. Door/window marks do not authorize cable penetrations.',board);
+      });
+      yield g;
+    }
+    {
+      const g=section('wireless','Wireless planning','Current floor RF estimate uses the entered signal, noise, wall and channel assumptions. It is not a measured survey.');
+      const ap=d.nodes.filter(n=>n.type==='Access point').length,v=M.engineeringSettings(d.engineering);metric(g,'AP markers',ap);
+      if(!d.scaled)add(g,'input','Measured floor required','Enable measured scale before RF analysis.',floor);
+      else if(!v.heatmap){if(ap||plan.mode==='wireless')add(g,'input','Wireless prediction not run','Enable the optional coverage estimate and review its assumptions.',wireless);else metric(g,'Coverage','No AP markers / not run');}
+      else check(g,'Wireless prediction',wireless,()=>{
+        const a=singleFloor(),rf=a?.rf;if(a?.warning){add(g,'verify','Prediction unavailable',a.warning,wireless);return;}
+        if(!rf||rf.coverage===null){add(g,'attention','Coverage not estimated','No eligible AP or sample area is available in the applied floor. Place APs inside the intended coverage area and review the outline.',board);return;}
+        metric(g,'Sampled RSSI target',pct(rf.coverage)+' at '+v.target+' dBm');metric(g,'Assumed SNR target',pct(rf.snrCoverage));metric(g,'Second AP signal',pct(rf.redundancy));if(rf.sinrCoverage!==null)metric(g,'Assumed SINR target',pct(rf.sinrCoverage));else metric(g,'Interference','Not enabled');
+        if(rf.aps<rf.totalAPs)add(g,'verify','AP placement outside sampled floor',rf.aps+' of '+rf.totalAPs+' AP markers are eligible. Confirm intended interior and exterior placement.',board);
+        if(rf.coverage<99.999||rf.snrCoverage<99.999||rf.sinrCoverage!==null&&rf.sinrCoverage<99.999)add(g,'verify','Sampled areas below entered targets','RSSI '+pct(rf.coverage)+'; SNR '+pct(rf.snrCoverage)+(rf.sinrCoverage!==null?'; SINR '+pct(rf.sinrCoverage):'')+'. Review intended service areas and targets; not every area necessarily needs coverage.',results);
+        if(!a.wallCount)add(g,'verify','Open-floor RF assumption','No wall segments are included in the calculation; enter or review walls and loss assumptions.',wireless);
+      });
+      yield g;
+    }
+    {
+      const g=section('cable','Cable routing','Working floor paths only; lengths include entered allowances and exclude unresolved paths. No installation approval.');
+      const wired=d.links.filter(l=>!['Wireless','VPN'].includes(l.style)).length,v=M.engineeringSettings(d.engineering);metric(g,'Modeled wired links',wired);
+      if(!d.scaled)add(g,'input','Measured floor required','Enable measured scale before estimating cable paths.',floor);
+      else if(!v.routing){if(wired)add(g,'input','Cable estimates not run','Enable the optional routing calculation and review clearance and length assumptions.',routesTask);else metric(g,'Path estimate','No modeled wired links');}
+      else check(g,'Cable route calculation',routesTask,()=>{
+        const a=singleFloor();if(!a)return;if(a.warning)add(g,'verify','Calculation limited',a.warning,routesTask);
+        routeFindings(g,a.routes,results);
+        if(!a.wallCount)add(g,'verify','Open-floor routing assumption','No walls are included. Check intended partitions, obstacles and approved passages.',routesTask);
+        if(a.passageCount!==a.matchedPassages)add(g,'attention','Unaligned approved passages',a.matchedPassages+' of '+a.passageCount+' aligned; unmatched marks do not open walls.',board);
+      });
+      yield g;
+    }
+    {
+      const g=section('building','Saved building & RF','Saved storeys only. Editing the working board does not update a storey until you use Update from board.');
+      metric(g,'Saved storeys',(b?.floors?.length||0)+' / '+plan.r.floors+' declared');
+      if(!hasStoreys)add(g,'input','Building review not configured','Optional for a representative floor; capture intended storeys for building-wide RF, cable or rack review.',storeys);
+      else{
+        if(b.floors.length<plan.r.floors)add(g,'verify','Not all declared storeys captured','Only '+b.floors.length+' saved storey(s) are included; capture the intended remaining floors before drawing building-wide conclusions.',storeys);
+        if(b.links.length)check(g,'Inter-floor routing',buildingLinks,()=>{const a=savedPaths();routeFindings(g,a.routes,buildingLinks);for(const w of a.warnings||[])add(g,'verify','Building routing assumption / limit',w,buildingLinks);});
+        else metric(g,'Inter-floor connections','None modeled');
+        check(g,'Collision screening',clashes,()=>{const a=M.buildingClashes(plan,b,savedPaths().routes);metric(g,'Modeled clash findings',a.total);for(const r of a.findings)add(g,'attention',r.label,r.kind+' · '+r.object+' · '+(b.floors.find(f=>f.id===r.floor)?.label||r.floor),clashes);omitted(g,a.total,a.findings,clashes);});
+        if(b.rfReview)check(g,'Building RF prediction',buildingRf,()=>{const a=M.buildingRf(plan,b,b.rfReview.floor,b.rfReview.band,b.rfReview.method);metric(g,'Saved-floor RSSI target',pct(a.coverage));metric(g,'Saved-floor SINR target',pct(a.sinrCoverage));if(a.coverage===null)add(g,'attention','Building RF not estimated','No eligible APs or floor samples for the saved frequency band.',buildingRf);else if(a.coverage<99.999||a.sinrCoverage<99.999)add(g,'verify','Saved-floor samples below target','RSSI '+pct(a.coverage)+'; SINR '+pct(a.sinrCoverage)+' for the selected storey and band. Review coverage assumptions.',buildingRf);});
+        else metric(g,'Building RF','Not configured');
+      }
+      yield g;
+    }
+    {
+      const g=section('installation','Containment & installation','Existing saved-model trays, fittings, separation, rack elevations and entered cable limits.');
+      const coord=advanced('coordination','review','Coordination review'),trays=advanced('coordination','trays','Cable trays'),racks=advanced('coordination','racks','Rack elevations'),fittings=advanced('coordination','fittings','Tray fittings'),separation=advanced('coordination','segregation','Cable segregation'),pulling=advanced('coordination','pulling','Installation feasibility');
+      metric(g,'Tray sections',c?.trays?.length||0);metric(g,'Racks',c?.racks?.length||0);
+      if(!hasStoreys||!c&&!b.links.length)add(g,'input','Installation model not configured','Optional: add the measured storeys, containment and rack records relevant to this design.',hasStoreys?trays:storeys);
+      else{
+        if(c?.trays?.length||c?.solids?.length||b.links.length)check(g,'Containment screening',coord,()=>{const a=M.coordinationAnalysis(plan,b,savedPaths().routes);metric(g,'Coordination findings',a.total);for(const r of a.findings)add(g,r.hard?'attention':'verify',r.label,r.kind+' · '+r.object+(r.clearanceMm!==undefined?' · '+r.clearanceMm.toFixed(1)+' mm / '+r.requiredMm+' mm entered':' '),coord);omitted(g,a.total,a.findings,coord);for(const t of a.trays)if(t.over)add(g,'attention',t.label,t.fill.toFixed(1)+'% data fill exceeds '+t.limit+'% entered limit or no eligible data compartment.',trays);for(const r of a.bends)if(!r.unresolved&&!r.feasible)add(g,'attention',r.label,'Entered cable bend radius cannot fit one or more modeled segments.',coord);});
+        if(c?.fittings?.length||c?.requireFittings)check(g,'Tray fitting review',fittings,()=>{const a=M.fittingReview(plan,b,savedPaths().routes);issues(g,a.rows,fittings,'attention');issues(g,a.routes,fittings);});
+        if(c?.segregationMm!==undefined||c?.trays?.some(t=>t.use))check(g,'Separation screening',separation,()=>{const a=M.segregationReview(plan,b,savedPaths().routes);for(const r of a.rows)add(g,r.gapMm!==undefined?'attention':'verify',r.label,r.kind+' · '+r.detail,separation);omitted(g,a.total,a.rows,separation);});
+        if(b.links.some(l=>l.pull))check(g,'Cable pulling screening',pulling,()=>{for(const r of M.pullingReview(plan,b,savedPaths().routes)){if(!r.forward){add(g,'verify',r.label,r.status,pulling);continue;}if(!r.forward.within||!r.reverse.within)add(g,'attention',r.label,'One or both modeled pull directions exceed an entered tension or sidewall limit.',pulling);}});
+        for(const rack of c?.racks||[])check(g,rack.label,racks,()=>{const r=M.rackReview(rack);if(r.issues.length)add(g,'attention',rack.label,r.issues.join(' '),racks);for(const i of r.items)if(i.issues.length)add(g,i.endU>rack.capacityU||i.depthMm>rack.depthMm||i.issues.includes('Overlaps another equipment position.')?'attention':'verify',rack.label+' · '+i.label,i.issues.join(' '),racks);});
+      }
+      yield g;
+    }
+    {
+      const g=section('power','Power & path resilience','Existing equipment port, PoE, PDU/UPS, thermal and physical outage reviews; not electrical approval or uptime assurance.');
+      const profile=advanced('systems','profiles','Port profiles'),poe=advanced('systems','poe','PoE review'),feeds=advanced('systems','feeds','Power distribution'),ups=advanced('systems','ups','UPS runtime'),thermal=advanced('systems','thermal','Thermal review'),redundancy=advanced('systems','redundancy','Redundant power'),paths=advanced('systems','resilience','Network redundancy');
+      metric(g,'Port profiles',sys?.profiles?.length||0);metric(g,'Port connections',sys?.connections?.length||0);
+      if(!sys||!sys.profiles.length&&!sys.feeds.length&&!sys.ups.length&&!sys.thermal.length)add(g,'input','Equipment review not configured','Optional: enter relevant installed or proposed equipment profiles and rated limits.',profile);
+      else check(g,'Equipment and power review',profile,()=>{const a=M.rackSystemsReview(b);
+        issues(g,a.sources,poe,o=>o.requestedW>o.budgetW?'attention':'verify');issues(g,a.demands,poe,o=>!o.source?'attention':'verify');
+        issues(g,a.feeds,feeds,o=>o.plannedW>o.maxW||o.va>o.maxVA||o.currentA>o.maxA?'attention':'verify');
+        issues(g,a.ups,ups,o=>o.loadW>o.ratedW||o.loadVA>o.ratedVA||o.runtimeMin!==null&&o.runtimeMin<o.targetMin?'attention':'verify');
+        issues(g,a.racks,thermal,o=>o.cfg&&(o.plannedHeatW>o.cfg.coolingW||o.outletC>o.cfg.maxOutletC)?'attention':'verify');
+        issues(g,a.power.records,redundancy);if(a.unassigned.length)add(g,'verify','Rack equipment without modeled feed',a.unassigned.length+' item(s): '+a.unassigned.slice(0,8).map(o=>o.label).join(', ')+'. Verify power assignments.',feeds);
+        if(a.missingUps.length)add(g,'verify','UPS rating missing',a.missingUps.join(', '),ups);
+        for(const scenario of a.power.scenarios){if(scenario.lostLabels.length||scenario.feeds.some(f=>f.over)||scenario.ups.some(u=>u.over||u.short))add(g,'attention',scenario.label+' outage','Modeled lost loads: '+(scenario.lostLabels.join(', ')||'none')+'; surviving feeds or UPS may exceed entered limits. Review outage scenario.',redundancy);}
+      });
+      if(sys?.pathReviews?.length)for(const q of sys.pathReviews)check(g,q.label,paths,()=>{const a=M.networkPathReview(b,q);if(!a.baseline)add(g,'attention',q.label,'No modeled physical service path.',paths);else if(a.critical.length)add(g,'attention',q.label,a.critical.length+' of '+a.cases.length+' modeled outage cases lose the path. Review independent forwarding paths.',paths);});
+      else metric(g,'Service path tests','Not configured');
+      yield g;
+    }
+    {
+      const g=section('network','Network architecture','Entered circuit capacity, VLAN/IP plans, optics, spanning-tree and routing intentions; no live configuration or security assurance.');
+      const uplinks=advanced('systems','uplinks','Uplink capacity'),lag=advanced('systems','aggregation','Link aggregation'),vlan=advanced('systems','vlans','VLAN & IP planning'),bindings=advanced('systems','bindings','VLAN port assignments'),optics=advanced('systems','optical','Optical links'),stp=advanced('systems','spanning','Spanning tree'),gateway=advanced('systems','routing','Inter-VLAN gateways'),policy=advanced('systems','routepolicy','Routed transit & policy');
+      if(!np)add(g,'input','Detailed network review not configured','Optional: review entered port profiles, uplink rates, VLAN addressing and policy intentions.',hasStoreys?advanced('systems','profiles','Port profiles'):storeys);
+      else check(g,'Network architecture review',uplinks,()=>{const N=root.SriRangaNetworkPlanner,A=root.SriRangaAdvancedNetwork,targets=M.systemTargets(b),a=N.review(np,sys.profiles,sys.connections,targets);
+        metric(g,'Modeled circuits',a.circuits.length);metric(g,'VLAN records',a.vlans.length);metric(g,'Aggregation groups',a.groups.length);
+        issues(g,a.circuits,uplinks,o=>!o.inGroup&&o.rate&&o.rate.demandMbps>o.rate.mbps?'attention':'verify');for(const r of a.circuits)if(r.vlanWarning)add(g,'verify',r.label,r.vlanIssue,bindings);
+        issues(g,a.groups,lag,o=>o.demandMbps>o.normal||o.demandMbps>o.failover||!o.failover?'attention':'verify');issues(g,a.vlans,vlan,o=>o.hosts>o.available?'attention':'verify');
+        const x=A.context(np,sys.profiles,sys.connections,targets);
+        for(const o of np.optics||[])check(g,'Optical link',optics,()=>issues(g,[A.opticalReview(o,x)],optics));
+        for(const q of np.spanning||[])check(g,q.label,stp,()=>issues(g,[{...A.stpReview(q,x),label:q.label}],stp));
+        if(np.routing)check(g,'Gateway and policy review',gateway,()=>{const a=A.routingReview(np.routing,x,np.spanning||[]);issues(g,a.gateways,gateway,o=>o.total&&o.reachable<o.total?'attention':'verify');issues(g,a.transits,policy);issues(g,a.policies,policy,o=>o.state.startsWith('Unresolved')?'attention':'verify');});
+      });
+      yield g;
+    }
+  }
+  function setupDesignReview(host,s){
+    one(host,'#sp-design-review-dialog')?.remove();
+    const dialog=make('dialog','sp-workflow-dialog sp-design-review-dialog');dialog.id='sp-design-review-dialog';dialog.setAttribute('aria-labelledby','sp-design-review-title');
+    dialog.innerHTML='<header class="sp-workflow-head"><div><h3 id="sp-design-review-title">Design review</h3><p class="note">Review applied settings and saved storeys. Findings are planning checks, not a professional survey or approval.</p></div><button type="button" class="btn o s" id="sp-dr-close" aria-label="Close design review">×</button></header><p class="sp-review-pending note" id="sp-dr-pending" hidden>Unapplied engineering edits are not included. Apply or discard them in their original task.</p><p class="sp-workflow-message" id="sp-dr-progress" role="status"></p><section id="sp-dr-body" hidden><div class="sp-dr-levels" role="group" aria-label="Filter findings"></div><div class="sp-dr-filter"><label><span>Review section</span><select id="sp-dr-category"><option value="">All sections</option></select></label><p class="note" id="sp-dr-scope"></p></div><div id="sp-dr-metrics" class="sp-dr-metrics"></div><p class="note" id="sp-dr-list-count" role="status"></p><div id="sp-dr-findings" class="sp-dr-findings"></div><div class="sp-dr-page"><button type="button" class="btn o s" id="sp-dr-prev">Previous</button><span id="sp-dr-page" class="note"></span><button type="button" class="btn o s" id="sp-dr-next">Next</button></div></section><div class="sp-workflow-actions"><button type="button" class="btn o" id="sp-dr-done">Return to plan</button></div>';
+    host.append(dialog);const $=key=>one(dialog,'#sp-dr-'+key),levels=one(dialog,'.sp-dr-levels'),limit=8;
+    let token=0,groups=[],filter='all',page=0,trigger=null;
+    for(const [key,label] of [['all','All findings'],...Object.entries(reviewLevels)]){
+      const b=make('button','btn o s sp-dr-level');b.type='button';b.dataset.level=key;b.append(make('strong','','0'),make('span','',label));levels.append(b);b.addEventListener('click',()=>{filter=key;page=0;render();});
+    }
+    function openAction(action){
+      // Navigate through the existing guarded controls. A declined draft
+      // confirmation leaves the review open; no settings are applied here.
+      if(s.step!==2){one(host,'#sp-back-design').click();if(s.step!==2)return;}
+      if(s.key!=='visual'){one(host,'[data-sp-view=visual]').click();if(s.key!=='visual')return;}
+      if(action.view){
+        if(!s.editorOpen)one(host,'#sp-editor-toggle').click();
+        one(host,'#sp-diagram-workspace').click();if(one(host,'#sp-diagram-workspace').getAttribute('aria-pressed')!=='true')return;
+        dismiss(false);one(host,'#sp-diagram').scrollIntoView?.({block:'nearest',behavior:'instant'});one(host,'#sp-diagram').focus({preventScroll:true});return;
+      }
+      one(host,'#sp-engineering-workspace').click();
+      const target=one(host,'#sp-advanced-workspace [data-sp-side="'+action.category+'"]');
+      if(!target||target.disabled){$('progress').textContent='This task is not available. Review its prerequisites first.';return;}
+      target.click();if(target.getAttribute('aria-pressed')!=='true')return;
+      const tab=one(host,'#sp-eng-tab-'+action.id);if(!tab){$('progress').textContent='This task is not available for the applied model.';return;}
+      tab.click();if(tab.getAttribute('aria-selected')!=='true')return;
+      dismiss(false);const work=one(host,'#sp-advanced-workspace');work.scrollIntoView?.({block:'start',behavior:'instant'});(work.dataset.spNavMode==='compact'?one(work,'#sp-mobile-eng-task'):tab).focus({preventScroll:true});
+    }
+    function render(){
+      const cat=$('category').value,group=groups.find(g=>g.id===cat),allFind=groups.flatMap(g=>g.findings),scope=group?group.findings:allFind;
+      const counts={all:scope.length,attention:0,verify:0,input:0};for(const r of scope)counts[r.level]++;
+      for(const b of all(levels,'button')){const k=b.dataset.level;one(b,'strong').textContent=String(counts[k]);b.setAttribute('aria-pressed',String(k===filter));b.setAttribute('aria-label',one(b,'span').textContent+', '+counts[k]);}
+      $('scope').textContent=group?group.summary:'Choose a section for its metrics. Multiple findings can refer to the same underlying issue; optional reviews are not mandatory for export.';
+      $('metrics').replaceChildren();if(group)for(const m of group.metrics){const card=make('div','sp-dr-metric');card.append(make('span','',m.label),make('strong','',m.value));$('metrics').append(card);}
+      const rank={attention:0,verify:1,input:2},rows=scope.filter(r=>filter==='all'||r.level===filter).sort((a,b)=>rank[a.level]-rank[b.level]);page=Math.max(0,Math.min(page,Math.ceil(rows.length/limit)-1));
+      $('findings').replaceChildren();$('list-count').textContent=rows.length?'Showing '+(page*limit+1)+'–'+Math.min(rows.length,(page+1)*limit)+' of '+rows.length+' findings.':'No findings in this selection. This does not certify the design.';
+      for(const r of rows.slice(page*limit,(page+1)*limit)){const row=make('article','sp-dr-finding'),info=make('div','sp-dr-info'),tag=make('span','sp-dr-tag sp-dr-'+r.level,reviewLevels[r.level]),section=groups.find(g=>g.id===r.section);
+        info.append(make('div','sp-dr-finding-top'),make('strong','',r.title),make('p','note',r.detail));info.firstChild.append(tag,make('span','sp-dr-section',section.title));row.append(info);
+        if(r.action){const b=make('button','btn o s',r.action.label);b.type='button';b.addEventListener('click',()=>openAction(r.action));row.append(b);} $('findings').append(row);
+      }
+      $('prev').disabled=page===0;$('next').disabled=(page+1)*limit>=rows.length;$('page').textContent='Page '+(page+1)+' of '+Math.max(1,Math.ceil(rows.length/limit));
+    }
+    function dismiss(focus=true){token++;closeDialog(dialog);if(focus&&trigger?.isConnected)trigger.focus({preventScroll:true});}
+    $('close').addEventListener('click',()=>dismiss());$('done').addEventListener('click',()=>dismiss());dialog.addEventListener('cancel',ev=>{ev.preventDefault();dismiss();});
+    $('category').addEventListener('change',()=>{filter='all';page=0;render();});$('prev').addEventListener('click',()=>{page--;render();});$('next').addEventListener('click',()=>{page++;render();});
+    function launch(ev){
+      if(s.dirty||!s.plan||!s.drawings)return;trigger=ev.currentTarget;groups=[];filter='all';page=0;$('category').replaceChildren();const opt=make('option','','All sections');opt.value='';$('category').append(opt);$('body').hidden=true;$('progress').textContent='Reviewing applied design…';
+      $('pending').hidden=!all(host,'#sp-advanced-workspace form[data-sp-baseline]').some(f=>JSON.stringify([...new FormData(f)].map(([k,v])=>[k,typeof v==='string'?v:v.name]))!==f.dataset.spBaseline);
+      openDialog(dialog);$('close').focus({preventScroll:true});const key=++token,plan=s.plan,drawings=s.drawings,iterator=designReview(plan,drawings);
+      const run=()=>{if(key!==token||!dialog.open||!dialog.isConnected||s.plan!==plan||s.drawings!==drawings)return;try{const next=iterator.next();if(next.done){$('progress').textContent='Reviewed '+groups.length+' sections of the applied design.';$('body').hidden=false;render();return;}const g=next.value;groups.push(g);const o=make('option','',g.title);o.value=g.id;$('category').append(o);$('progress').textContent='Reviewed '+groups.length+' of 7 sections…';root.setTimeout(run,0);}catch(e){$('progress').textContent='Review interrupted: '+(e.message||'Could not finish calculation.')+'. Completed sections are shown.';$('body').hidden=false;render();}};
+      root.setTimeout(run,0);
+    }
+    for(const [id,panel] of [['sp-design-review','#sp-design'],['sp-export-design-review','#sp-docs']]){
+      const header=one(host,panel+' .sp-form-head'),actions=make('div','sp-dr-header-actions'),b=make('button','btn o','Review design');b.type='button';b.id=id;
+      const existing=one(header,'#sp-editor-toggle');if(existing){existing.before(actions);actions.append(b,existing);}else{actions.append(b);header.append(actions);}b.addEventListener('click',launch);
+    }
+  }
   function setupDesign(host,s,callbacks){
+    setupDesignReview(host,s);
     const toolbar=one(host,'.sp-toolbar'),extra=details('More tools','sp-ux-more-tools'),items=make('div','sp-ux-more-items');
     extra.append(items);const secondary=['Rectangle','Furniture','Dimension','Passage','Obstacle','Line','Text'];
     for(const name of secondary){const btn=one(toolbar,'[data-sp-tool="'+name+'"]');btn.append(make('span','sp-ux-tool-caption',name==='Dimension'?'Measure':name));items.append(btn);}
@@ -1463,5 +1646,5 @@
       }catch(e){say(e.message);}
     });
   }
-  root.SriRangaPlannerUX=Object.freeze({hint,toolGlyph,devicePosition,deviceGuides,snapFloor,openingStart,openingDrag,hostedSpec,adjustHosted,snapOverlay,groupBegin,groupFinish,groupOverlay,recoveryWork,projectHeader,unsaved,beginBatch,pickBatch,batchOverlay,syncBatch,requirements,reveal,requirementError,taskTabs,clearTaskUI,setupDesign,syncDesign,constructionPoint,prepareRoom,roomFeedback,clearSuggested,enhanceAdvanced,fitCamera,switchView,fitPending,suggestedPosition,hitShape,roomAt,floorHover,nodePosition,metricInspector,gestureHint,baseline,hasDraft});
+  root.SriRangaPlannerUX=Object.freeze({hint,toolGlyph,designReview,devicePosition,deviceGuides,snapFloor,openingStart,openingDrag,hostedSpec,adjustHosted,snapOverlay,groupBegin,groupFinish,groupOverlay,recoveryWork,projectHeader,unsaved,beginBatch,pickBatch,batchOverlay,syncBatch,requirements,reveal,requirementError,taskTabs,clearTaskUI,setupDesign,syncDesign,constructionPoint,prepareRoom,roomFeedback,clearSuggested,enhanceAdvanced,fitCamera,switchView,fitPending,suggestedPosition,hitShape,roomAt,floorHover,nodePosition,metricInspector,gestureHint,baseline,hasDraft});
 })(globalThis);
