@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fingerprint, requestStatus } from './assetRequests.js';
+import { SERVICE_PHOTO_SCHEMA, isServicePhoto, photoIdFromName } from '../scripts/product-images.js';
 
 const read = (f, fb) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return fb; } };
 const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -20,9 +21,9 @@ const waitingForApproval = (l, a, sku, c) => {
 };
 
 export function assetOverview({ kind = 'product', stateDir = process.env.ASSET_STATE_DIR, publishedDir = process.env.ASSET_PUBLISHED_DIR, catalogueFile = path.join(ROOT, 'db', 'product-images.json'),
-  productsFile = path.join(ROOT, 'db', 'catalogue.json'), bundledManifest = path.join(ROOT, 'assets', 'store', 'product-images', 'manifest.json') } = {}) {
+  productsFile = path.join(ROOT, 'db', 'catalogue.json'), bundledManifest = path.join(ROOT, 'assets', 'store', 'product-images', 'manifest.json'), requestsDir = process.env.ASSET_REQUESTS_DIR } = {}) {
   const services = new Map((read(productsFile, { S: [] }).S || []).map(i => [i.id, i]));
-  const service = kind === 'service', inSection = id => service ? services.has(String(id).split('.g')[0]) : !/^SV-/i.test(id || '');
+  const service = kind === 'service', inSection = id => service ? services.has(String(id).split('.g')[0]) : !isServicePhoto(id);
   const cat = Object.fromEntries(Object.entries(read(catalogueFile, { items: {} }).items || {}).filter(([id]) => inSection(id)));
   // Include every known service, even before its first upload; placeholders are never publishable.
   if (service) for (const [id, item] of services) cat[id] ||= { alt: item.n, no_upload: true };
@@ -40,7 +41,7 @@ export function assetOverview({ kind = 'product', stateDir = process.env.ASSET_S
   const waitingById = new Map();
   for (const [driveId, d] of Object.entries(led?.drive || {})) if (waitingReplacement(d) && !waitingById.has(d.itemId)) waitingById.set(d.itemId, { ...d, driveId });
   const galleryCounts = {};
-  for (const id of Object.keys(extras)) { const m = GALLERY.exec(id); if (m && cat[m[1]]) galleryCounts[m[1]] = (galleryCounts[m[1]] || 0) + 1; }
+  for (const id of Object.keys(extras)) { const m = GALLERY.exec(id); if (m && cat[m[1]] && !cat[m[1]].no_upload) galleryCounts[m[1]] = (galleryCounts[m[1]] || 0) + 1; }
   const row = (sku, c, parent = null, slot = null) => {
     const l = led?.items?.[sku], a = ap?.items?.[sku], live = manifest.i?.[sku];
     const first = a ? Object.values(a)[0] : null;
@@ -82,16 +83,21 @@ export function assetOverview({ kind = 'product', stateDir = process.env.ASSET_S
   for (const [sku, c] of Object.entries(cat)) {
     const i = row(sku, c); counts.catalogue++; counts[i.state]++; if (i.flags.length && i.state !== 'live') counts.flagged++; items.push(i);
   }
-  for (const [id, c] of Object.entries(extras)) { const m = GALLERY.exec(id); if (m && cat[m[1]]) galleryItems.push(row(id, c, m[1], Number(m[2]))); }
+  for (const [id, c] of Object.entries(extras)) { const m = GALLERY.exec(id); if (m && cat[m[1]] && !cat[m[1]].no_upload) galleryItems.push(row(id, c, m[1], Number(m[2]))); }
   const order = { problem: 0, pending: 1, approved_not_live: 2, rejected: 3, no_photo: 4, held: 5, live: 6 };
   items.sort((x, y) => (order[x.state] - order[y.state]) || (y.flags.length - x.flags.length) || x.sku.localeCompare(y.sku));
   galleryItems.sort((x, y) => x.sku.localeCompare(y.sku));
   const jobs = (led?.jobs || []).slice(-6).reverse().map(j => ({ type: j.type, mode: j.mode || null, finished: j.finished, failed: j.failed ?? 0, downloaded: j.downloaded ?? null, published: j.published ?? null }));
-  const uploads = Object.entries(led?.drive || {}).map(([id, d]) => ({ ...d, id })).filter(d => service ? /^SV-/i.test(d.itemId || d.name || '') : !/^SV-/i.test(d.itemId || d.name || '')).filter(d => ['UNMAPPED', 'CHECKSUM_MISMATCH', 'QUARANTINED', 'FAILED', 'DUPLICATE_NAME', 'SOURCE_MISSING'].includes(d.status))
-    .map(d => ({ id: /^[A-Za-z0-9_-]{1,128}$/.test(d.id) ? d.id : null, name: d.name, status: d.status, reason: d.reason || null, by: d.by || null, modified: d.modified || null, item: d.itemId || null })).sort((x, y) => String(y.modified).localeCompare(String(x.modified))).slice(0, 100);
+  const uploads = Object.entries(led?.drive || {}).map(([driveId, d]) => ({ ...d, driveId })).filter(d => service === (isServicePhoto(d.itemId) || isServicePhoto(d.name))).filter(d => ['UNMAPPED', 'CHECKSUM_MISMATCH', 'QUARANTINED', 'FAILED', 'DUPLICATE_NAME', 'SOURCE_MISSING'].includes(d.status))
+    .map(d => {
+      const id = photoIdFromName(d.name)?.id;
+      const needs_resync = service && services.has(id) && d.status === 'UNMAPPED' && ['name_is_not_a_product_id', 'name_is_not_a_service_id'].includes(d.reason);
+      return { id: /^[A-Za-z0-9_-]{1,128}$/.test(d.driveId) ? d.driveId : null, name: d.name, status: d.status, reason: d.reason || null, by: d.by || null, modified: d.modified || null, item: d.itemId || null, needs_resync };
+    }).sort((x, y) => String(y.modified).localeCompare(String(x.modified))).slice(0, 100);
   let catalogue_match = null;
   if (led?.catalogueFingerprint) { try { const fp = crypto.createHash('sha256').update(fs.readFileSync(productsFile)).update(fs.readFileSync(catalogueFile)).digest('hex'); catalogue_match = fp === led.catalogueFingerprint; } catch { /* cannot compare */ } }
-  const queue = requestStatus();
-  return { kind, queue, uploads, catalogue_match, gallery_items: galleryItems, review_counts: reviewCounts, extra_photos_live: extraLive, worker_state: !!led, published_manifest: !!pubManifest, release: manifest.release || null, counts, items, jobs,
+  const queue = requestStatus({ kind, requestsDir });
+  const service_sync_current = led ? led.servicePhotoSchema === SERVICE_PHOTO_SCHEMA : null;
+  return { kind, queue, uploads, catalogue_match, service_sync_current, service_sync_schema: led?.servicePhotoSchema || null, expected_service_sync_schema: SERVICE_PHOTO_SCHEMA, gallery_items: galleryItems, review_counts: reviewCounts, extra_photos_live: extraLive, worker_state: !!led, published_manifest: !!pubManifest, release: manifest.release || null, counts, items, jobs,
     hint: stateDir ? (led ? null : 'The worker has not run yet (no ledger found).') : 'Worker state is not mounted into the website container; showing the live release only.' };
 }

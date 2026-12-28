@@ -116,7 +116,7 @@ export async function applyRequests(cfg, { max = 50 } = {}) {
         if (e.code === 'LOCKED') { out.deferred++; continue; }                   // another job is running: leave the request for the next pass
         res = { ok: false, message: String(e.message || e).slice(0, 200) };
       }
-      atomicWrite(path.join(doneDir, name), JSON.stringify({ request: req ? { type: req.type, by: req.by, sku: req.sku || null, count: req.items?.length || null, at: req.at || null } : null, ok: res.ok, message: res.message, handled_at: new Date().toISOString() }) + '\n');
+      atomicWrite(path.join(doneDir, name), JSON.stringify({ request: req ? { type: req.type, by: req.by, sku: req.sku || null, count: req.items?.length || null, skus: req.items ? req.items.map(i => i.sku) : null, at: req.at || null } : null, ok: res.ok, message: res.message, handled_at: new Date().toISOString() }) + '\n');
       try { fs.unlinkSync(file); } catch { /* already gone */ }
       res.ok ? out.applied++ : out.refused++;
       log(res.ok ? 'info' : 'warn', 'photo request handled', { type: req?.type, sku: req?.sku, by: req?.by, ok: res.ok, message: res.message });

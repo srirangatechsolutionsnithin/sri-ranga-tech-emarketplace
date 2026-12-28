@@ -166,3 +166,19 @@ test('the worker checks in (heartbeat) and watch mode applies a request that arr
   const r = await watchRequests(cfg, 2, 0.5); assert.ok(r.passes >= 2); assert.equal(r.applied, 1);
   const st = requestStatus({ requestsDir: cfg.requestsDir }); assert.ok(Date.parse(st.now) - Date.parse(st.worker_at) < 5000);
 });
+
+test('pending and completed photo requests are scoped to products or services; publication remains shared', () => {
+  const { cfg } = world(), d = cfg.requestsDir, fp = 'a'.repeat(16);
+  put(cfg, {type:'approve',sku:'SKU-A',fp}); put(cfg,{type:'approve',sku:'SV-SOP-FW-SETUP.g2',fp});
+  put(cfg,{type:'approve_reviewed',items:[{sku:'SKU-A',fp},{sku:'SV-SOP-FW-SETUP',fp}]});
+  put(cfg,{type:'publish'});
+  const doneDir = path.join(d,'done'); fs.mkdirSync(doneDir,{recursive:true});
+  const history = [{type:'approve',sku:'SKU-A'},{type:'approve',sku:'SV-SOP-FW-SETUP.g2'},{type:'approve_reviewed',skus:['SKU-A','SV-SOP-FW-SETUP']},{type:'publish'}];
+  history.forEach((request,i)=>fs.writeFileSync(path.join(doneDir,'20261228T01000'+i+'Z-aaaaaaaa.json'),JSON.stringify({request,ok:true,message:'done'})));
+  const a = requestStatus({requestsDir:d,kind:'product'}), b = requestStatus({requestsDir:d,kind:'service'});
+  for (const [q, sku, variant] of [[a,'SKU-A','SKU-A'],[b,'SV-SOP-FW-SETUP','SV-SOP-FW-SETUP.g2']]) {
+    assert.equal(q.pending.length,3); assert.equal(q.recent.length,3);
+    assert.equal(q.pending.find(x=>x.type==='approve').sku,variant); assert.deepEqual(q.pending.find(x=>x.type==='approve_reviewed').skus,[sku]);
+    assert.equal(q.recent.find(x=>x.type==='approve').sku,variant); assert.deepEqual(q.recent.find(x=>x.type==='approve_reviewed').skus,[sku]);
+  }
+});

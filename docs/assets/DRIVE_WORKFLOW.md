@@ -140,6 +140,16 @@ Open **Admin → Catalogue → Photos → Service images**, review the original/
 
 After upgrading the worker, use its normal doctor, sync (full if needed), process, review and publish workflow. Verify a service variant in the live manifest and the services storefront before considering it complete.
 
+### Existing service uploads reported as “name is not a product id”
+
+This can be an **old worker/ledger**, even when the website and catalogue have already been updated. A file such as `SV-SOP-FW-SETUP.png` and its `SV-SOP-FW-SETUP__2.png` variant are valid current service IDs; do not rename or re-upload them. The website and the separate worker have different Docker images, and the standard Linux web update does not rebuild the worker.
+
+- Rebuild the assets-worker using the **same** repository, environment file, project and Compose overlays that the installed sync timer uses. Check `sudo systemctl cat sri-ranga-assets-sync.service` for the configured command. Stop the sync/request timers temporarily and let any running jobs finish before running a manual scan.
+- `$C doctor --online` must now show the current catalogue's product and service counts and **service photo schema 2**. `$C status` reports the running worker schema, last successful service sync schema, service-specific upload counts and valid-unmapped count.
+- Run `$C sync --dry-run --full` (which now plans primaries and variants together), `$C sync --full`, `$C process --retry-failed`, and `$C report`. Restart the previously enabled timers. The next scheduled sync also retries valid legacy rejects even if the Drive changes feed reports no changes.
+- In **Catalogue → Photos → Service images**, review and explicitly approve the pending files before publishing. The admin now identifies valid legacy rejection rows as waiting for reconciliation instead of asking you to rename valid IDs. The Product photos tab excludes service diagnostics and request history. Old bulk request records that did not store item IDs cannot be attributed to either tab and remain on disk for audit.
+- Never delete the ledger, originals, approvals, quarantine or published releases to repair this problem. Do not change Drive credentials, folder permissions or the CDN configuration merely to fix a valid-ID rejection.
+
 ### Duplicate names, replacement review and processor crashes
 
 - Identical Drive copies (matching SHA-256 and size, or matching MD5 and size if SHA-256 is unavailable) are ignored. The recognised source is preferred. Neither copy is deleted. Distinct or unverifiable files with the same normalised filename are held; open the Drive links, retain the correct image and move the erroneous copy outside the synced folder or rename a genuine different view using the exact catalogue ID and an unused `__2`–`__6` slot. Run `$C sync --full`. Do not number duplicate bytes just to clear the warning.

@@ -3,7 +3,7 @@
 // approved exactly like a main photo (explicit approval of that exact id + file + SHA-256); only the published manifest supplies gallery views to storefront cards and product pages.
 import fs from 'node:fs';
 import path from 'node:path';
-import { NAME, magic, sha } from '../scripts/product-images.js';
+import { NAME, magic, sha, isServicePhoto, photoIdFromName } from '../scripts/product-images.js';
 import { atomicWrite, log, readJson } from './fsutil.js';
 
 export const GALLERY = /^(.+)\.g([2-6])$/;
@@ -42,7 +42,7 @@ export function loadCatalogue(cfg) {
 export const productIds = cfg => new Set((readJson(cfg.productsFile, { P: [] }).P || []).map(p => String(p.id).toUpperCase()));
 export const serviceIds = cfg => new Set((readJson(cfg.productsFile, { S: [] }).S || []).map(p => String(p.id).toUpperCase()));
 export const photoIds = cfg => new Set([...productIds(cfg), ...serviceIds(cfg)]);
-export const isServicePhoto = id => /^SV-/i.test(id); // committed service IDs use this disjoint namespace
+export { isServicePhoto }; // committed service IDs use this disjoint namespace
 
 // Decides what a Drive file name means. Accepted names: the catalogue's own file names (brand__model.png), or the product id
 // (SRTS-AP-CIS-CW9162.jpg), or product id + __2..__6 for extra photos. Returns { kind, id, file } or { kind:'unmapped', reason }.
@@ -50,13 +50,13 @@ export const isServicePhoto = id => /^SV-/i.test(id); // committed service IDs u
 export function mapDriveName(cfg, cat, name) {
   const byFile = Object.entries(cat.items).find(([, i]) => i.file === name);
   if (byFile) return { kind: isExtra(byFile[0]) ? 'extra' : 'existing', id: byFile[0], file: name };
-  const m = /^(.+?)(?:__([2-6]))?\.(avif|webp|png|jpg)$/.exec(name); if (!m) return { kind: 'unmapped', reason: 'unrecognised_name' };
-  const sku = m[1].toUpperCase(); if (!photoIds(cfg).has(sku)) return { kind: 'unmapped', reason: 'name_is_not_a_product_id' };
+  const m = photoIdFromName(name); if (!m) return { kind: 'unmapped', reason: 'unrecognised_name' };
+  const sku = m.id; if (!photoIds(cfg).has(sku)) return { kind: 'unmapped', reason: isServicePhoto(sku) ? 'name_is_not_a_service_id' : 'name_is_not_a_product_id' };
   const main = cat.items[sku];
-  if (m[2]) {
+  if (m.slot) {
     if (!main) return { kind: 'unmapped', reason: 'extra_needs_a_main_photo_first' };
     if (main.publish === false) return { kind: 'unmapped', reason: 'held_back_product' };
-    const id = `${sku}.g${m[2]}`; return { kind: 'extra', id, file: name, exists: !!cat.items[id] };
+    const id = `${sku}.g${m.slot}`; return { kind: 'extra', id, file: name, exists: !!cat.items[id] };
   }
   if (!main) return { kind: 'new', id: sku, file: name };
   if (main.publish === false) return { kind: 'unmapped', reason: 'held_back_product' };

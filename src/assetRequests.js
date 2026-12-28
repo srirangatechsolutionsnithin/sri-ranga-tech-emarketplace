@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { isServicePhoto } from '../scripts/product-images.js';
 
 export const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/, FP = /^[0-9a-f]{16}$/, NAME = /^\d{8}T\d{6}Z-[0-9a-f]{8}\.json$/;
 export const MAX_PENDING = 200, MAX_ITEMS = 400;
@@ -42,12 +43,31 @@ export function queueRequest(body, by, { requestsDir = process.env.ASSET_REQUEST
 }
 
 // What the screen shows next to the buttons: requests still waiting for the worker, and the last results.
-export function requestStatus({ requestsDir = process.env.ASSET_REQUESTS_DIR } = {}) {
+export function requestStatus({ requestsDir = process.env.ASSET_REQUESTS_DIR, kind } = {}) {
   if (!requestsDir) return { enabled: false, pending: [], recent: [], worker_at: null };
   const names = list(requestsDir); if (!names) return { enabled: false, pending: [], recent: [], worker_at: null };
-  const pending = names.slice(-100).map(n => { const o = read(path.join(requestsDir, n), {}); return { id: n.replace(/\.json$/, ''), type: o.type || null, sku: o.sku || null, skus: o.items ? o.items.map(i => i.sku).slice(0, 400) : null, count: o.items?.length || null, by: o.by || null, at: o.at || null }; });
+  const section = o => {
+    if (!kind || o.type === 'publish') return o;
+    const matches = id => kind === 'service' ? isServicePhoto(id) : !isServicePhoto(id);
+    if (o.sku) return matches(o.sku) ? o : null;
+    const original = Array.isArray(o.items) ? o.items : Array.isArray(o.skus) ? o.skus.map(sku => ({ sku })) : null;
+    if (!original) return null; // older bulk history without IDs cannot be safely attributed
+    const items = original.filter(i => i?.sku && matches(i.sku));
+    return items.length ? { ...o, items, mixed: items.length !== original.length } : null;
+  };
+  // Filter by section before applying display limits. A publish is shared; a
+  // historical mixed bulk request shows only the relevant item count in each tab.
+  const pending = names.map(n => {
+    const o = section(read(path.join(requestsDir, n), {})); if (!o) return null;
+    return { id: n.replace(/\.json$/, ''), type: o.type || null, sku: o.sku || null, skus: o.items ? o.items.map(i => i.sku).slice(0, 400) : null, count: o.items?.length || null, by: o.by || null, at: o.at || null };
+  }).filter(Boolean).slice(-100);
   const done = list(path.join(requestsDir, 'done')) || [];
-  const recent = done.slice(-15).reverse().map(n => { const o = read(path.join(requestsDir, 'done', n), {}); return { id: n.replace(/\.json$/, ''), type: o.request?.type || null, sku: o.request?.sku || null, by: o.request?.by || null, ok: !!o.ok, message: String(o.message || '').slice(0, 200), at: o.handled_at || null }; });
+  const recent = [];
+  for (const n of done.slice(-200).reverse()) {
+    const o = read(path.join(requestsDir, 'done', n), {}), r = section(o.request || {}); if (!r) continue;
+    recent.push({ id: n.replace(/\.json$/, ''), type: r.type || null, sku: r.sku || null, skus: r.items ? r.items.map(i => i.sku) : null, count: r.items?.length || r.count || null, by: r.by || null, ok: !!o.ok, message: (r.mixed ? 'Shared bulk request result: ' : '') + String(o.message || '').slice(0, 200), at: o.handled_at || null });
+    if (recent.length === 15) break;
+  }
   const hb = read(path.join(requestsDir, 'done', 'heartbeat.json'), null);
   return { enabled: true, pending, recent, worker_at: typeof hb?.at === 'string' ? hb.at : null, now: new Date().toISOString() };
 }

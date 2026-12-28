@@ -5,14 +5,14 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const code = fs.readFileSync(new URL('../admin/assets.js', import.meta.url), 'utf8');
 const row = (sku, props) => ({ sku, name: sku, state: 'live', flags: [], ...props });
-function screen(can_write = true) {
-  const r = { can_write, queue: { enabled: true, pending: [], recent: [], worker_at: null }, counts: { catalogue: 2, live: 2, pending: 0, approved_not_live: 0, problem: 0, rejected: 0, flagged: 0, held: 0, no_photo: 0 }, review_counts: { accept: 1, approve: 1, processing: 0, approved_not_live: 0 }, jobs: [], extra_photos_live: 0,
+function screen(can_write = true, adapt = r => r) {
+  const r = { kind: 'product', can_write, queue: { enabled: true, pending: [], recent: [], worker_at: null }, counts: { catalogue: 2, live: 2, pending: 0, approved_not_live: 0, problem: 0, rejected: 0, flagged: 0, held: 0, no_photo: 0 }, review_counts: { accept: 1, approve: 1, processing: 0, approved_not_live: 0 }, jobs: [], extra_photos_live: 0,
     items: [row('SKU-A', { review_state: 'accept', accept_fp: 'a'.repeat(16), replacement_id: 'drive-id' }), row('SKU-B', {})],
     gallery_items: [row('SKU-A.g2', { state: 'pending', review_state: 'approve', approve_fp: 'b'.repeat(16), flags: ['drive_upload_confirm_source_rights'], parent_sku: 'SKU-A', gallery_slot: 2 })],
     uploads: [{ name: 'SKU-A.jpg', status: 'CHECKSUM_MISMATCH', item: 'SKU-A', reason: 'replacement_waiting_for_accept' }] };
   const views = {}, elements = new Map(), elem = id => { if (!elements.has(id)) elements.set(id,{ innerHTML: '', querySelectorAll: () => [], addEventListener(type, cb) { this[type] = cb; } }); return elements.get(id); };
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  vm.runInNewContext(code, { VIEWS: views, go() {}, TABS: {}, ROLE_TABS: {}, $: elem, api: async () => r, esc, when: String, toast() {}, clearTimeout, setTimeout, confirm: () => false });
+  vm.runInNewContext(code, { VIEWS: views, go() {}, TABS: {}, ROLE_TABS: {}, $: elem, api: async (_method, path) => adapt(r, path), esc, when: String, toast() {}, clearTimeout, setTimeout, confirm: () => false });
   return { views, elem };
 }
 test('default Needs attention view shows live replacement and gallery approval, before the diagnostics', async () => {
@@ -29,4 +29,21 @@ test('default Needs attention view shows live replacement and gallery approval, 
 test('read-only users see gallery review status but never receive accept or approve buttons', async () => {
   const { views, elem } = screen(false); await views.assets(); const html = elem('#view').innerHTML;
   assert.match(html, /SKU-A__2/); assert.match(html, /Accept replacement first/); assert.doesNotMatch(html, /data-as="(?:accept|approve)"/);
+});
+
+test('product tab hides service diagnostic and approval rows even if the response is mixed; service tab explains legacy rejects', async () => {
+  const sv = row('SV-SOP-FW-SETUP', { state:'pending', review_state:'approve', approve_fp:'a'.repeat(16) });
+  const upload = { id:'service-drive-file', name:'sv-sop-fw-setup__2.png', status:'UNMAPPED', reason:'name_is_not_a_product_id', needs_resync:true };
+  const { views, elem } = screen(true, (r, path) => ({ ...r, kind: path.includes('kind=service') ? 'service' : 'product', items:[...r.items,sv], uploads:[...r.uploads,upload], queue:{...r.queue,recent:[{type:'approve',sku:'SV-SOP-FW-SETUP',ok:true,message:'service approved'}, {type:'approve',sku:'SKU-A',ok:true,message:'product approved'}]}, service_sync_current:false }));
+  await views.assets(); assert.doesNotMatch(elem('#view').innerHTML, /SV-SOP-FW-SETUP|sv-sop-fw-setup/);
+  elem('#as-services').click(); await views.assets();
+  const html = elem('#view').innerHTML;
+  assert.match(html,/Service image approvals/); assert.match(html,/Valid service ID — waiting for full worker resync/);
+  assert.match(html,/Service sync is awaiting reconciliation/); assert.match(html,/Waiting for resync/); assert.match(html,/file\/d\/service-drive-file\/view/); assert.match(html,/class="glass as-review-card"/); assert.match(html,/service approved/); assert.doesNotMatch(html,/data-sku="SKU-A"|SKU-A.jpg|product approved/);
+});
+test('mismatched old API response cannot expose approval actions in the service tab', async () => {
+  const { views, elem } = screen();
+  await views.assets(); elem('#as-services').click(); await views.assets();
+  assert.match(elem('#view').innerHTML,/older or mismatched image approval version/);
+  assert.doesNotMatch(elem('#view').innerHTML,/data-as="approve"|data-as="accept"/);
 });

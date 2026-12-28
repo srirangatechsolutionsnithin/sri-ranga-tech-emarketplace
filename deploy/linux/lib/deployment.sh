@@ -156,7 +156,14 @@ deploy_flow() {
   install_nginx_conf
   if [[ "$DRY_RUN" == 1 ]]; then ok "Dry run complete; nothing was changed"; return 0; fi
   sleep 8
-  if health_report; then ok "Deployment healthy"; else
+  if health_report; then
+    ok "Deployment healthy"
+    # The optional Drive pipeline uses a DIFFERENT image and systemd timers.
+    # Do not silently change its configuration or start a second concurrent worker.
+    if [[ -f /etc/systemd/system/sri-ranga-assets-sync.service ]]; then
+      warn "The assets-worker image is separate from the website. Rebuild it using the installed timer's Compose command and run a full sync after catalogue/worker changes (docs/assets/DRIVE_WORKFLOW.md)."
+    fi
+  else
     warn "Health check failed after deployment."
     if image_exists "$APP_IMAGE:previous"; then warn "A previous image exists. Roll back with: sudo bash $SRS_LINUX_DIR/rollback.sh"; fi
     return 1
