@@ -79,7 +79,7 @@ export function previewFile(id, which, { stagingDir = process.env.ASSET_STAGING_
   if (!e || !['PENDING_APPROVAL', 'APPROVED'].includes(e.status)) return null;
   let name;
   if (which === 'before') name = `${id.toLowerCase()}.before.webp`;
-  else { const w = (e.outputs || []).filter(o => o.role === 'webp').sort((a, b) => a.size - b.size), o = w.find(x => x.size >= 640) || w[w.length - 1]; name = o?.file; }
+  else { const w = (e.outputs || []).filter(o => o.role === 'webp').sort((a, b) => a.size - b.size), o = w[w.length - 1]; name = o?.file; }
   if (!name || !/^[A-Za-z0-9._-]{1,120}\.webp$/.test(name)) return null;
   const dir = path.join(path.resolve(stagingDir), id), file = path.join(dir, name);
   if (path.dirname(file) !== dir) return null;

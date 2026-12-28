@@ -314,21 +314,37 @@ test('unchanged legacy service rejections are retried, all 31 service IDs and va
   const bytes = fs.readFileSync(path.join(src, 'acme__one.png')), md5Checksum = crypto.createHash('md5').update(bytes).digest('hex');
   const files = services.flatMap(({ id }) => [id + '__2.png', id + '.png']).map((name, i) => ({ id: String(i), name, mimeType: 'image/png', size: bytes.length, md5Checksum }));
   const unknown = { ...files[0], id: 'unknown', name: 'SV-NOT-IN-CATALOGUE.png' };
+  const identicalServiceCopy = { ...files[1], id: 'zz-identical-copy', name: files[1].name.toUpperCase() };
   const l = loadLedger(cfg);
   l.catalogueFingerprint = sha(Buffer.concat([fs.readFileSync(cfg.productsFile), fs.readFileSync(cfg.catalogueFile)]));
-  l.servicePhotoSchema = 2; l.changeToken = 'unchanged'; l.lastFullSync = Date.now();
+  l.servicePhotoSchema = 2; l.duplicateSchema = 1; l.changeToken = 'unchanged'; l.lastFullSync = Date.now();
   l.drive = Object.fromEntries(files.map(f => [f.id, { name: f.name.toLowerCase(), status: 'UNMAPPED', reason: 'name_is_not_a_product_id', md5: md5Checksum }]));
   fs.mkdirSync(cfg.stateDir, { recursive: true }); const ledgerFile = path.join(cfg.stateDir,'ledger.json'); fs.writeFileSync(ledgerFile, JSON.stringify(l));
   const before = fs.readFileSync(ledgerFile, 'utf8'); let listings = 0, downloads = 0;
   const drive = { async startPageToken() { return 'token'; }, async changesSince() { return { changed: false, newToken: 'token' }; },
-    async *listFiles() { listings++; yield* files; yield unknown; }, async download(_file, dest) { downloads++; fs.writeFileSync(dest, bytes); return { bytes: bytes.length, sha256: sha(bytes) }; } };
+    async *listFiles() { listings++; yield identicalServiceCopy; yield* files; yield unknown; }, async download(_file, dest) { downloads++; fs.writeFileSync(dest, bytes); return { bytes: bytes.length, sha256: sha(bytes) }; } };
   const plan = await syncDrive(cfg, drive, { dryRun: true });
-  assert.equal(plan.downloaded, 62); assert.equal(plan.unmapped, 1); assert.equal(downloads, 0); assert.equal(fs.readFileSync(ledgerFile,'utf8'), before);
+  assert.equal(plan.downloaded, 62); assert.equal(plan.unmapped, 1); assert.equal(plan.duplicates, 1); assert.equal(downloads, 0); assert.equal(fs.readFileSync(ledgerFile,'utf8'), before);
   const result = await syncDrive(cfg, drive);
   assert.equal(listings, 2, 'the unchanged changes feed cannot hide recognized legacy rejects'); assert.equal(result.downloaded, 62); assert.equal(result.unmapped, 1);
   const cat = loadCatalogue(cfg), led = loadLedger(cfg);
   for (const { id } of services) { assert.ok(cat.items[id]); assert.equal(cat.items[id+'.g2'].parent,id); }
-  assert.equal(led.drive.unknown.reason, 'name_is_not_a_service_id'); assert.equal(led.servicePhotoSchema, 2);
+  assert.equal(led.drive.unknown.reason, 'name_is_not_a_service_id'); assert.equal(led.servicePhotoSchema, 2); assert.equal(led.duplicateSchema, 1);
+  assert.equal(led.drive['zz-identical-copy'].status, 'DUPLICATE_IDENTICAL');
   assert.ok(files.every(f => led.drive[f.id].status === 'RECORDED'));
   const next = await syncDrive(cfg, drive); assert.equal(next.unchanged, true); assert.equal(downloads, 62);
+});
+
+test('49-megapixel product source is processed into review-sized variants without modifying or approving the original', { skip: !hasPil }, async t => {
+  const { cfg, src, cat, t: root } = world({ ASSET_BG_PROVIDER: 'none' });
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const file = path.join(src,'acme__one.png');
+  execFileSync('python3',['-c','from PIL import Image,ImageDraw; import sys; im=Image.new("RGB",(7000,7000),"white"); ImageDraw.Draw(im).rectangle((1000,2500,6000,4500),fill="#364050"); im.save(sys.argv[1])',file]);
+  const hash=sha(fs.readFileSync(file));
+  Object.assign(cat.items['SKU-ONE'],{w:7000,h:7000,sha256:hash});
+  fs.writeFileSync(cfg.catalogueFile,JSON.stringify(cat));
+  const p=await processAll(cfg,{sku:'SKU-ONE'}); assert.equal(p.processed,1); assert.equal(p.failed,0);
+  const e=loadLedger(cfg).items['SKU-ONE']; assert.equal(e.status,'PENDING_APPROVAL'); assert.ok(e.flags.includes('large_source_working_copy_scaled'));
+  assert.ok(e.outputs.some(o=>o.role==='webp'&&o.size===1280));
+  assert.equal(sha(fs.readFileSync(file)),hash); assert.deepEqual(loadApprovals(cfg).items,{});
 });

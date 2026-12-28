@@ -11,6 +11,7 @@ import { autoMirror } from './mirror.js';
 import { acquireLock, isApproved, loadApprovals, loadLedger, recordJob, saveApprovals, saveLedger } from './state.js';
 
 const run = promisify(execFile);
+const PROCESSOR_REVISION = 2;
 const here = import.meta.dirname;
 const catalogue = loadCatalogue;
 export const derivName = (sku, o) => `${sku.toLowerCase()}.${o.size}.${o.sha256.slice(0, 8)}.webp`;
@@ -36,7 +37,7 @@ async function convert(cfg, file, outDir, stem) {
     const { stdout } = await run(cfg.python, a, { timeout: cfg.limits.timeoutMs, maxBuffer: 1 << 20, env: { PATH: process.env.PATH, HOME: process.env.HOME || '/tmp', OMP_NUM_THREADS: '2' } });
     return JSON.parse(stdout.trim().split('\n').pop());
   } catch (e) {
-    try { return JSON.parse(String(e.stdout || '').trim().split('\n').pop()); } catch { return { ok: false, error: e.killed ? 'timeout' : 'processor_crashed', message: String(e.message).slice(0, 200) }; }
+    try { return JSON.parse(String(e.stdout || '').trim().split('\n').pop()); } catch { return { ok: false, error: e.killed && e.signal === 'SIGTERM' ? 'processor_timeout' : e.signal === 'SIGKILL' ? 'processor_killed' : e.code === 'ENOENT' ? 'processor_unavailable' : 'processor_crashed', message: String(e.stderr || e.message).slice(-300), signal: e.signal || null }; }
   }
 }
 
@@ -57,7 +58,7 @@ export async function processAll(cfg, { source = cfg.originalsDir, sku, dryRun =
       if (!it.publish) { c.skipped_held++; continue; }                         // a held-back photo is never processed or published
       const fp = processFingerprint(options(id)), prev = ledger.items[id];
       if (prev && prev.src_sha === it.sha256 && prev.fp === fp && ['PROCESSED', 'PENDING_APPROVAL', 'APPROVED'].includes(prev.status)) { c.unchanged++; continue; }
-      if (prev && prev.status === 'FAILED' && !retryFailed && prev.src_sha === it.sha256 && prev.fp === fp && !sku) { c.failed++; continue; }   // permanent failures are not retried every run
+      if (prev && prev.status === 'FAILED' && !retryFailed && prev.src_sha === it.sha256 && prev.fp === fp && !sku && !(prev.reason === 'processor_crashed' && prev.processor_revision !== PROCESSOR_REVISION)) { c.failed++; continue; }   // retry old generic crashes once after this worker upgrade
       todo.push([id, it]);
     }
     await pool(todo, cfg.process.concurrency, async ([id, it]) => {
@@ -73,7 +74,7 @@ export async function processAll(cfg, { source = cfg.originalsDir, sku, dryRun =
       if (dryRun) { c.processed++; return; }
       const out = path.join(cfg.stagingDir, id); fs.rmSync(out, { recursive: true, force: true }); ensureDir(out);
       const r = await convert({ ...cfg, process }, chk.file, out, id.toLowerCase());
-      if (!r.ok) { c.failed++; log('warn', 'processing failed', { sku: id, error: r.error }); ledger.items[id] = { ...(ledger.items[id] || {}), ...base, status: 'FAILED', reason: r.error, approved: false }; return; }
+      if (!r.ok) { c.failed++; log('warn', 'processing failed', { sku: id, error: r.error, signal: r.signal || null, detail: r.message || null }); ledger.items[id] = { ...(ledger.items[id] || {}), ...base, processor_revision: PROCESSOR_REVISION, status: 'FAILED', reason: r.error, approved: false }; return; }
       const outputs = [];
       for (const [role, f, size] of [['master', r.master.file, r.master.w], ...r.variants.map(v => ['webp', v.file, v.size])]) {
         const p = path.join(out, f), b = fs.readFileSync(p), hash = sha(b);

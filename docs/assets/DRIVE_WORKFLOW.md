@@ -40,7 +40,7 @@ How long it takes: the VM checks Drive every 15 minutes. Typical wait before a p
 | held back product | The product's photo is held back (duplicate bytes across models) | Ask the administrator |
 | replacement waiting for accept | The product already has a verified photo and this is a different file | Admin Photos > Needs attention > View replacement in Drive > Accept replacement (or administrator runs `accept`, section 3). It then needs processing and a separate approval. |
 | content type mismatch / unsafe name | The file is not really that image type, or the name has odd characters | Re-export the image and use a simple name |
-| duplicate name | Two files in Drive share a name | Rename or remove one |
+| duplicate name | Two different or unverifiable files share a normalized name (identical verified copies are ignored) | Check both in Drive. Keep the correct file and move the incorrect copy outside the synced folder or rename a genuine additional view to an unused numbered slot; then run a full sync. |
 
 ## 2. One-time setup (administrator)
 
@@ -149,3 +149,9 @@ This can be an **old worker/ledger**, even when the website and catalogue have a
 - Run `$C sync --dry-run --full` (which now plans primaries and variants together), `$C sync --full`, `$C process --retry-failed`, and `$C report`. Restart the previously enabled timers. The next scheduled sync also retries valid legacy rejects even if the Drive changes feed reports no changes.
 - In **Catalogue → Photos → Service images**, review and explicitly approve the pending files before publishing. The admin now identifies valid legacy rejection rows as waiting for reconciliation instead of asking you to rename valid IDs. The Product photos tab excludes service diagnostics and request history. Old bulk request records that did not store item IDs cannot be attributed to either tab and remain on disk for audit.
 - Never delete the ledger, originals, approvals, quarantine or published releases to repair this problem. Do not change Drive credentials, folder permissions or the CDN configuration merely to fix a valid-ID rejection.
+
+### Duplicate names, replacement review and processor crashes
+
+- Identical Drive copies (matching SHA-256 and size, or matching MD5 and size if SHA-256 is unavailable) are ignored. The recognised source is preferred. Neither copy is deleted. Distinct or unverifiable files with the same normalised filename are held; open the Drive links, retain the correct image and move the erroneous copy outside the synced folder or rename a genuine different view using the exact catalogue ID and an unused `__2`–`__6` slot. Run `$C sync --full`. Do not number duplicate bytes just to clear the warning.
+- **Accept replacement first** is intentional: the current published image remains live. Review the replacement via the Drive link, accept, wait for processing, compare the original and processed previews, approve, then explicitly publish. Approval and publishing are separate.
+- For old **processor crashed** failures, the updated worker limits the in-memory working image (not the original file) and retries prior generic crashes once. After updating the checkout and rebuilding the worker, run `$C sync --full`, then `$C process --retry-failed` and `$C report` with `ASSET_AUTO_PUBLISH=false`. For a targeted retry use `$C process --retry-failed --sku SRTS-AP-NET-WAX620.g2` (repeat with .g3 through .g6 as applicable). Read the worker logs if a retry fails: killed, timeout and unavailable are distinguished. No verified original is altered.

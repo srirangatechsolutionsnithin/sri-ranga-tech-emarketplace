@@ -18,6 +18,7 @@ function screen(can_write = true, adapt = r => r) {
 test('default Needs attention view shows live replacement and gallery approval, before the diagnostics', async () => {
   const { views, elem } = screen(); await views.assets(); const html = elem('#view').innerHTML;
   assert.match(html, /data-as="accept" data-sku="SKU-A"/); assert.match(html, /data-as="approve" data-sku="SKU-A.g2"/);
+  assert.match(html, /class="glass as-review-card"/); assert.match(html, /data-as-photo=/); assert.match(html, /data-as-review="SKU-A"/);
   assert.match(html, /SKU-A__2/); assert.match(html, /preview\/SKU-A.g2\/after/);
   assert.match(html, /drive.google.com\/file\/d\/drive-id\/view/);
   assert.ok(html.indexOf('data-as="accept"') < html.indexOf('Drive uploads that need attention'));
@@ -32,13 +33,13 @@ test('read-only users see gallery review status but never receive accept or appr
 
 test('product tab hides service diagnostic and approval rows even if the response is mixed; service tab explains legacy rejects', async () => {
   const sv = row('SV-SOP-FW-SETUP', { state:'pending', review_state:'approve', approve_fp:'a'.repeat(16) });
-  const upload = { name:'sv-sop-fw-setup__2.png', status:'UNMAPPED', reason:'name_is_not_a_product_id', needs_resync:true };
+  const upload = { id:'service-drive-file', name:'sv-sop-fw-setup__2.png', status:'UNMAPPED', reason:'name_is_not_a_product_id', needs_resync:true };
   const { views, elem } = screen(true, (r, path) => ({ ...r, kind: path.includes('kind=service') ? 'service' : 'product', items:[...r.items,sv], uploads:[...r.uploads,upload], queue:{...r.queue,recent:[{type:'approve',sku:'SV-SOP-FW-SETUP',ok:true,message:'service approved'}, {type:'approve',sku:'SKU-A',ok:true,message:'product approved'}]}, service_sync_current:false }));
   await views.assets(); assert.doesNotMatch(elem('#view').innerHTML, /SV-SOP-FW-SETUP|sv-sop-fw-setup/);
   elem('#as-services').click(); await views.assets();
   const html = elem('#view').innerHTML;
   assert.match(html,/Service image approvals/); assert.match(html,/Valid service ID — waiting for full worker resync/);
-  assert.match(html,/Service sync is awaiting reconciliation/); assert.match(html,/service approved/); assert.doesNotMatch(html,/data-sku="SKU-A"|SKU-A.jpg|product approved/);
+  assert.match(html,/Service sync is awaiting reconciliation/); assert.match(html,/Waiting for resync/); assert.match(html,/file\/d\/service-drive-file\/view/); assert.match(html,/class="glass as-review-card"/); assert.match(html,/service approved/); assert.doesNotMatch(html,/data-sku="SKU-A"|SKU-A.jpg|product approved/);
 });
 test('mismatched old API response cannot expose approval actions in the service tab', async () => {
   const { views, elem } = screen();
