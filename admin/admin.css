@@ -1633,23 +1633,25 @@ dialog.dv{max-width:min(54rem,calc(100% - 2rem))}
 .as-review-card p,.as-upload-card p{margin:0;overflow-wrap:anywhere}
 .as-review-notes{display:flex;flex:1 0 100%;flex-wrap:wrap;gap:.3rem .65rem;min-width:0}
 .as-live-note{font-size:.85rem}
-.as-review-media{display:flex;flex-direction:column;gap:.65rem;min-width:0}
-.as-photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,6rem),1fr));align-items:stretch;flex:1;gap:.5rem;min-width:0}
+.as-review-media{display:flex;flex-direction:column;align-self:start;width:100%;gap:.65rem;min-width:0}
+.as-photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,6rem),1fr));align-items:start;align-content:start;flex:none;gap:.5rem;min-width:0}
 .as-photo-tile{display:flex;flex-direction:column;min-width:0;align-items:stretch;gap:.35rem;border:1px solid var(--line-strong);border-radius:var(--r-md);background:var(--glass-inner);color:var(--ink);padding:.35rem;cursor:zoom-in;font:inherit;text-align:center}
-.as-photo-frame{position:relative;display:grid;place-items:center;flex:1 0 auto;width:100%;aspect-ratio:4/3;max-block-size:16rem;background:white;border-radius:var(--r-sm);overflow:hidden}
+.as-photo-frame{position:relative;display:grid;place-items:center;flex:none;width:100%;block-size:var(--as-preview-height,14rem);min-block-size:0;background:white;border-radius:var(--r-sm);overflow:hidden}
 .as-photo-frame img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain}
-.as-photo-caption{margin-top:auto;font-size:.8rem;line-height:1.35;font-weight:600}
+.as-photo-caption{margin:0;min-block-size:1.35em;font-size:.8rem;line-height:1.35;font-weight:600;text-align:center}
 .as-photo-tile:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.as-no-image{display:grid;place-items:center;min-block-size:3.25rem;align-self:stretch;text-align:center;color:var(--ink-2);padding:.75rem;border:1px dashed var(--line-strong);border-radius:var(--r-sm)}
+/* Not an interactive preview: same frame and caption, no flex growth, fake image or empty click target. */
+.as-photo-placeholder{cursor:default}
+.as-photo-frame.as-no-image{background:var(--glass-inner);border:1px dashed var(--line-strong);color:var(--ink-2)}
+.as-no-image svg{width:2.5rem;height:2.5rem;opacity:.7}
 .as-drive-link{justify-content:center;white-space:normal;text-align:center;width:100%}
 .as-review-meta{display:grid;gap:.65rem;margin:0;padding-top:.75rem;border-top:1px solid var(--line)}
 .as-review-meta>div{display:grid;gap:.25rem}
 .as-review-meta dt{font-size:.73rem;color:var(--ink-2);font-weight:700;text-transform:uppercase;letter-spacing:.035em}
 .as-review-meta dd{margin:0;color:var(--ink);overflow-wrap:anywhere}
 /* An action group is not the site footer. Never inherit the page footer's painted background or spacing. */
-/* Stretch row peers; where subgrid is supported, align the header, preview and
-   lower content bands too. A problem-only row stays compact, while a missing
-   preview next to a real image uses the same media band, not an outside gap. */
+/* Stretch row peers; align header, media and detail bands without changing the
+   actual preview height. The same frame is used in problem-only and mixed rows. */
 .as-review-list{container-type:inline-size}
 .as-review-bottom{display:flex;flex:1;flex-direction:column;gap:var(--as-gap,1rem);min-width:0}
 .as-review-bottom:empty{display:none}
@@ -1661,9 +1663,16 @@ dialog.dv{max-width:min(54rem,calc(100% - 2rem))}
     .as-review-card>.as-review-bottom{grid-row:3}
   }
 }
-.as-review-bottom>.as-review-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));align-items:stretch;gap:.55rem;margin:0;padding:0;border:0;background:transparent;box-shadow:none;margin-top:auto}
-.as-review-actions>.btn{margin:0;justify-content:center;min-height:2.75rem;text-align:center;white-space:normal;line-height:1.25}
-.as-upload-card .btn{align-self:stretch;justify-content:center;margin-top:auto;min-height:2.75rem}
+.as-review-bottom>.as-review-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:.55rem;margin:0;padding:0;border:0;background:transparent;box-shadow:none;margin-top:auto}
+#as-screen .as-review-actions>.btn{margin:0;justify-content:center;min-height:2.75rem;text-align:center;white-space:normal;line-height:1.25}
+.as-review-actions>.as-drive-link,.as-review-actions>.as-chip,.as-review-actions>.btn:only-child,.as-review-actions>.as-drive-link+.btn:last-child{grid-column:1/-1}
+.as-review-actions>.as-chip{justify-self:start}
+/* Grow only the body, never the action area. The generic admin p + .btn margin
+   no longer applies to these controls, so their bottom inset is always card padding. */
+.as-upload-card>header h4{flex:1 1 12rem;min-width:0}
+.as-upload-card>.as-upload-body{display:flex;flex:1 0 auto;flex-direction:column;gap:.5rem;min-width:0}
+.as-upload-card>.as-upload-actions{display:grid;flex:0 0 auto;min-width:0;margin:0}
+#as-screen .as-upload-actions>.btn{display:flex;width:100%;margin:0;justify-content:center;min-height:2.75rem;white-space:normal;text-align:center}
 .as-upload-meta{font-size:.8rem}
 .as-review-list{scroll-margin-top:calc(var(--hdr-h,7.5rem) + 1rem)}
 dialog.as-photo-modal{position:fixed;inset:0;margin:auto;width:min(94vw,66rem);max-width:94vw;max-height:92dvh;padding:clamp(.75rem,2vw,1.25rem);border:1px solid var(--line-strong);border-radius:var(--r-dialog);background:var(--glass-solid);color:var(--ink);overflow:auto}
@@ -1678,7 +1687,7 @@ dialog.as-photo-modal::backdrop{background:rgba(0,0,0,.78)}
 @media(max-width:38rem){.as-review-list,.as-upload-list{grid-template-columns:minmax(0,1fr)}.as-review-bottom>.as-review-actions{grid-template-columns:minmax(0,1fr)}.as-review-title{flex-basis:100%}.as-review-card,.as-upload-card{gap:var(--as-gap,.75rem)}}
 
 /* Photos workflows: only the selected panel exists; compact navigation and bounded results. */
-#as-screen{--as-gap:clamp(.7rem,1.25vw,1rem);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--as-gap);min-width:0}
+#as-screen{--as-gap:clamp(.7rem,1.25vw,1rem);--as-preview-height:clamp(9.5rem,23vw,16rem);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--as-gap);min-width:0}
 #as-screen>*{margin:0;min-width:0}
 #as-screen>.as-sections{margin:0;flex-direction:row;align-items:stretch;gap:.3rem;width:fit-content;max-width:100%;overflow-x:auto}
 .as-sections>.btn{margin:0;min-height:2.75rem;white-space:nowrap;justify-content:center}
