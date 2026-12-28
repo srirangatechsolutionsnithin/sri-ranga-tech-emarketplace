@@ -248,7 +248,7 @@ mk('new1.jpg', 'JPEG', (10, 80, 160)); mk('three_new.png', 'PNG', (200, 40, 40))
   const r1 = await syncDrive(cfg, drive, { full: true }), led = () => JSON.parse(fs.readFileSync(path.join(cfg.stateDir, 'ledger.json'), 'utf8')).drive;
   assert.equal(led()['1'].status, 'SYNCED'); assert.ok(fs.existsSync(path.join(cfg.originalsDir, 'acme__one.png')), 'name is matched case-insensitively');
   assert.equal(led()['3'].status, 'RECORDED'); assert.equal(led()['3'].itemId, 'SRTS-NEW-1'); assert.ok(fs.existsSync(path.join(cfg.originalsDir, 'srts-new-1.jpg')), '.JPEG is stored as .jpg');
-  assert.equal(led()['2'].status, 'UNMAPPED'); assert.equal(led()['2'].reason, 'extra_needs_a_main_photo_first');
+  assert.equal(led()['2'].status, 'RECORDED', 'main photos are mapped before extras even if Drive lists extras first');
   assert.equal(led()['5'].status, 'RECORDED'); assert.equal(led()['5'].itemId, 'SKU-ONE.g2');
   assert.equal(led()['8'].status, 'SAME_AS_CURRENT', 'the same picture under the product id is not a change');
   assert.equal(led()['6'].reason, 'name_is_not_a_product_id'); assert.equal(led()['7'].reason, 'held_back_product');
@@ -256,7 +256,7 @@ mk('new1.jpg', 'JPEG', (10, 80, 160)); mk('three_new.png', 'PNG', (200, 40, 40))
   assert.ok(fs.readdirSync(cfg.quarantineDir).some(n => n.startsWith('4.')));
   let c = loadCatalogue(cfg).items; assert.ok(c['SRTS-NEW-1'] && c['SKU-ONE.g2']); assert.equal(c['SRTS-NEW-1'].alt, 'Product SRTS-NEW-1'); assert.deepEqual(c['SRTS-NEW-1'].flags, ['drive_upload_confirm_source_rights']); assert.equal(c['SRTS-NEW-1'].w, 400);
   assert.equal(c['SKU-THREE'].file, 'acme__three.png', 'the verified catalogue entry is untouched');
-  await syncDrive(cfg, drive, { full: true }); assert.equal(led()['2'].status, 'RECORDED', 'an extra listed before its main photo is picked up on the next pass'); assert.ok(loadCatalogue(cfg).items['SRTS-NEW-1.g2']);
+  await syncDrive(cfg, drive, { full: true }); assert.equal(led()['2'].status, 'RECORDED', 'a recorded extra stays recorded on the next pass'); assert.ok(loadCatalogue(cfg).items['SRTS-NEW-1.g2']);
   assert.throws(() => acceptReplacements(cfg, { sku: 'SKU-THREE', by: '' }), /--by/); assert.throws(() => acceptReplacements(cfg, { by: 'Tester' }), /which product/);
   assert.deepEqual(acceptReplacements(cfg, { sku: 'SKU-ONE', by: 'Tester' }).accepted, [], 'nothing waiting for that product');
   const ac = acceptReplacements(cfg, { sku: 'SKU-THREE', by: 'Tester' }); assert.deepEqual(ac.accepted, ['SKU-THREE']);
@@ -265,7 +265,7 @@ mk('new1.jpg', 'JPEG', (10, 80, 160)); mk('three_new.png', 'PNG', (200, 40, 40))
   assert.equal(led()['4'].status, 'ACCEPTED'); const r3 = await syncDrive(cfg, drive, { full: true }); assert.equal(r3.downloaded, 0, 'accepted and unchanged files are not downloaded again');
   const pr = await processAll(cfg, { source: cfg.originalsDir }); assert.equal(pr.failed, 0); assert.ok(pr.processed >= 4, 'new, replaced and extra photos are processed');
   const lg = JSON.parse(fs.readFileSync(path.join(cfg.stateDir, 'ledger.json'), 'utf8')).items;
-  assert.ok(['SRTS-NEW-1', 'SKU-ONE.g2', 'SRTS-NEW-1.g2'].every(k => lg[k].flags.includes('drive_upload_confirm_source_rights')), 'Drive uploads carry the confirm-source-rights flag into review');
+  assert.ok(['SRTS-NEW-1', 'SKU-ONE.g2', 'SRTS-NEW-1.g2', 'SKU-THREE'].every(k => lg[k].flags.includes('drive_upload_confirm_source_rights')), 'Drive uploads carry the confirm-source-rights flag into review');
   approve(cfg, { allReviewed: true, by: 'Tester' }); const apd = () => JSON.parse(fs.readFileSync(cfg.approvalsFile, 'utf8')).items;
   assert.ok(!apd()['SRTS-NEW-1'] && !apd()['SKU-ONE.g2'] && !apd()['SRTS-NEW-1.g2'], 'bulk approval never takes Drive uploads or extras');
   assert.equal(approve(cfg, { sku: 'SRTS-NEW-1', by: 'Tester' }), 1, 'a flagged photo can still be approved deliberately, one at a time');
