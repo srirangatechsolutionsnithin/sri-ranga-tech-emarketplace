@@ -10,7 +10,7 @@ import { moveVerifiedFile, sha256 } from '../assets-worker/fsutil.js';
 import { syncDrive } from '../assets-worker/sync.js';
 import { loadLedger, loadApprovals } from '../assets-worker/state.js';
 import { loadCatalogue } from '../assets-worker/catalogue.js';
-import { acceptReplacements } from '../assets-worker/accept.js';
+import { acceptReplacements, rejectReplacement } from '../assets-worker/accept.js';
 
 function temp(t, root = os.tmpdir()) {
   const dir = fs.mkdtempSync(path.join(root, 'assets-drive-transfer-'));
@@ -268,4 +268,33 @@ test('Drive sync ignores verified identical duplicates and holds conflicting nam
   await syncDrive(cfg, drive, {full:true});
   assert.equal(loadLedger(cfg).drive['aaa-copy'].status, 'SOURCE_REMOVED');
   assert.equal(loadLedger(cfg).drive.existing.status, 'SYNCED');
+});
+
+test('Drive sync never re-queues rejected bytes, even under a new file ID; changed bytes become a fresh candidate', async t => {
+  const { cfg, drive, manifest }=fixture(t);
+  const files=[]; for await(const f of drive.listFiles())files.push(f);
+  const original=files.find(f=>f.id==='replacement'), sku='SKU-REPLACE', fp=sha256(blue).slice(0,16);
+  await syncDrive(cfg,drive,{full:true});
+  const before=loadLedger(cfg).drive.replacement, quarantine=path.join(cfg.quarantineDir,before.quarantined), orig=path.join(cfg.originalsDir,'sku-replace.png');
+  assert.equal(rejectReplacement(cfg,{sku,by:'Reviewer A',fp}).ok,true);
+  assert.deepEqual(fs.readFileSync(quarantine),blue);
+  const download=drive.download; let replacementDownloads=0;
+  drive.download=async(f,dest)=>{if(f.name==='sku-replace.png')replacementDownloads++;return download(f,dest);};
+  await syncDrive(cfg,drive,{full:true}); assert.equal(replacementDownloads,0);
+  assert.equal(loadLedger(cfg).drive.replacement.status,'REPLACEMENT_REJECTED');
+  // A reuploaded copy with a different Drive ID is checked by verified content.
+  const other={...original,id:'replacement-copy'};
+  drive.listFiles=async function*(){yield* files.filter(f=>f.id!=='replacement');yield other;};
+  await syncDrive(cfg,drive,{full:true});
+  assert.equal(loadLedger(cfg).drive['replacement-copy'].status,'REPLACEMENT_REJECTED');
+  assert.deepEqual(fs.readFileSync(orig),green); assert.deepEqual(fs.readFileSync(quarantine),blue);
+  const history=loadLedger(cfg).rejectedReplacements[sku+':'+sha256(blue)]; assert.equal(history.by,'Reviewer A');
+  const changed={...other,bytes:red,size:String(red.length),md5Checksum:crypto.createHash('md5').update(red).digest('hex')};
+  drive.listFiles=async function*(){yield* files.filter(f=>f.id!=='replacement');yield changed;};
+  await syncDrive(cfg,drive,{full:true});
+  assert.equal(loadLedger(cfg).drive['replacement-copy'].status,'CHECKSUM_MISMATCH');
+  assert.equal(loadLedger(cfg).drive['replacement-copy'].got,sha256(red));
+  assert.equal(rejectReplacement(cfg,{sku,by:'Reviewer A',fp}).ok,false,'stale fingerprint cannot reject corrected upload');
+  assert.deepEqual(fs.readFileSync(orig),green); assert.equal(fs.readFileSync(manifest,'utf8'),'existing release stays intact');
+  assert.deepEqual(loadApprovals(cfg).items,{});
 });

@@ -1,4 +1,4 @@
-// Queue for the admin "Photos" buttons (approve / reject / accept / publish). The website never changes approvals or published files itself: it writes one
+// Queue for the admin "Photos" buttons (approve / reject / accept / reject replacement / publish). The website never changes approvals or published files itself: it writes one
 // small JSON file into the requests folder, and the assets worker (the only writer of approvals and releases) re-checks it against the exact photo the person
 // saw and then applies it (assets-worker/requests.js; docs/assets/ADMIN_APPROVALS.md). Without ASSET_REQUESTS_DIR nothing can be queued.
 import fs from 'node:fs';
@@ -24,15 +24,15 @@ export function queueRequest(body, by, { requestsDir = process.env.ASSET_REQUEST
   const names = list(requestsDir); if (!names) return { error: 'not_configured', status: 503 };
   if (names.length >= MAX_PENDING) return { error: 'queue_full', status: 429 };
   const r = { v: 1, type: body.type, by, at: now.toISOString() };
-  if (['approve', 'reject', 'accept'].includes(body.type)) { if (!ID.test(body.sku || '')) return { error: 'invalid_sku', status: 400 }; r.sku = body.sku; }
-  if (['approve', 'accept'].includes(body.type)) { if (!FP.test(body.fp || '')) return { error: 'invalid_fingerprint', status: 400 }; r.fp = body.fp; }
+  if (['approve', 'reject', 'accept', 'reject_replacement'].includes(body.type)) { if (!ID.test(body.sku || '')) return { error: 'invalid_sku', status: 400 }; r.sku = body.sku; }
+  if (['approve', 'accept', 'reject_replacement'].includes(body.type)) { if (!FP.test(body.fp || '')) return { error: 'invalid_fingerprint', status: 400 }; r.fp = body.fp; }
   if (body.type === 'approve_reviewed') {
     const items = body.items;
     if (!Array.isArray(items) || !items.length || items.length > MAX_ITEMS || new Set(items.map(i => i?.sku)).size !== items.length || items.some(i => !ID.test(i?.sku || '') || !FP.test(i?.fp || ''))) return { error: 'invalid_items', status: 400 };
     r.items = items.map(i => ({ sku: i.sku, fp: i.fp }));
     if (body.flagged_ok === true) r.flagged_ok = true;   // only the "I reviewed the flagged photos too" confirmation sets this
   }
-  if (!['approve', 'approve_reviewed', 'reject', 'accept', 'publish'].includes(r.type)) return { error: 'invalid_type', status: 400 };
+  if (!['approve', 'approve_reviewed', 'reject', 'accept', 'reject_replacement', 'publish'].includes(r.type)) return { error: 'invalid_type', status: 400 };
   // one waiting request per product and kind, one waiting publish, one waiting identical bulk list: a double click is not an error, it simply is already queued
   const key = x => x.type === 'publish' ? 'publish' : x.sku ? `${x.type}:${x.sku}` : `${x.type}:${(x.items || []).map(i => i.sku).sort().join(',')}:${x.flagged_ok ? 1 : 0}`;
   for (const n of names) { const o = read(path.join(requestsDir, n), null); if (o && o.type === r.type && key(o) === key(r)) return { ok: true, duplicate: true, id: n.replace(/\.json$/, '') }; }

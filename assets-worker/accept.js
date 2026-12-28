@@ -8,6 +8,34 @@ import { imageSize, loadCatalogue } from './catalogue.js';
 import { atomicWrite, ensureDir, exists, log, readJson, safeJoin } from './fsutil.js';
 import { acquireLock, loadLedger, recordJob, saveLedger } from './state.js';
 
+export const waitingReplacement = e => e.status === 'CHECKSUM_MISMATCH' && e.reason === 'replacement_waiting_for_accept';
+export const replacementRejectionKey = (sku, digest) => `${sku}:${digest}`;
+
+// Refuse the exact pending candidate without touching the catalogue, original, approval or release.
+export function rejectReplacement(cfg, { sku, by = '', fp } = {}) {
+  if (typeof by !== 'string' || !/^[\w .@-]{2,64}$/.test(by) || typeof sku !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(sku) || typeof fp !== 'string' || !/^[0-9a-f]{16}$/.test(fp)) throw new Error('rejecting a replacement needs a valid SKU, fingerprint and reviewer');
+  const release = acquireLock(cfg, 'sync', 600e3);
+  try {
+    const ledger = loadLedger(cfg);
+    const waiting = Object.entries(ledger.drive).find(([, e]) => e.itemId === sku && waitingReplacement(e));
+    if (!waiting) return { ok: false, message: 'no replacement photo is waiting for this product or service' };
+    const [driveId, e] = waiting;
+    if (!/^[0-9a-f]{64}$/.test(e.got || '') || e.got.slice(0, 16) !== fp) return { ok: false, message: 'the uploaded file changed after it was shown; reload the page' };
+    const current = loadCatalogue(cfg).items[sku];
+    if (!current || current.publish === false) return { ok: false, message: 'this photo is unknown or held back' };
+    const at = new Date().toISOString(), key = replacementRejectionKey(sku, e.got);
+    ledger.rejectedReplacements ||= {};
+    ledger.rejectedReplacements[key] = { sku, sha256: e.got, by, at, driveId, name: e.name, quarantined: e.quarantined || null };
+    // Equal verified content for this same slot is one rejected candidate, even if uploaded twice.
+    for (const d of Object.values(ledger.drive)) if (waitingReplacement(d) && d.itemId === sku && d.got === e.got) {
+      Object.assign(d, { status: 'REPLACEMENT_REJECTED', reason: 'replacement_rejected_by_reviewer', rejected_by: by, rejected_at: at });
+    }
+    recordJob(cfg, ledger, { type: 'reject_replacement', by, sku, rejected: 1 });
+    log('info', 'replacement photo rejected; current photo unchanged', { sku, by });
+    return { ok: true, message: `rejected the replacement for ${sku}; current photo and approval unchanged` };
+  } finally { release(); }
+}
+
 export function acceptReplacements(cfg, { sku, all = false, by = '', fp = null } = {}) {
   if (!/^[\w .@-]{2,64}$/.test(by)) throw new Error('accepting needs --by "<your name>" (recorded with the change)');
   if (!sku && !all) throw new Error('say which product: --sku <SKU or SKU.g2> (or --all --confirm)');
@@ -17,6 +45,7 @@ export function acceptReplacements(cfg, { sku, all = false, by = '', fp = null }
     for (const [driveId, e] of Object.entries(ledger.drive)) {
       if (e.status !== 'CHECKSUM_MISMATCH' || e.reason !== 'replacement_waiting_for_accept' || (!all && e.itemId !== sku) || (fp && String(e.got || '').slice(0, 16) !== fp)) continue;
       const skip = reason => out.skipped.push({ id: e.itemId, file: e.name, reason }), cur = cat.items[e.itemId];
+      if (ledger.rejectedReplacements?.[replacementRejectionKey(e.itemId, e.got)]) { skip('replacement_previously_rejected'); continue; }
       if (!cur || cur.publish === false) { skip('product_not_in_catalogue_or_held_back'); continue; }
       let q; try { q = safeJoin(cfg.quarantineDir, e.quarantined || ''); } catch { skip('bad_quarantine_path'); continue; }
       if (!exists(q)) { skip('quarantined_file_missing'); continue; }

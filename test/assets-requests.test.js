@@ -10,6 +10,7 @@ import { applyRequests, fingerprint as wfp, parseRequest, watchRequests } from '
 import { acquireLock, loadApprovals, loadLedger } from '../assets-worker/state.js';
 import { approverName, fingerprint as afp, previewFile, queueRequest, requestStatus } from '../src/assetRequests.js';
 import { assetOverview } from '../src/assetAdmin.js';
+import { mountAssetRoutes } from '../src/routes/assets.js';
 
 let tick = 0;
 const hex = () => crypto.randomBytes(32).toString('hex');
@@ -181,4 +182,57 @@ test('pending and completed photo requests are scoped to products or services; p
     assert.equal(q.pending.find(x=>x.type==='approve').sku,variant); assert.deepEqual(q.pending.find(x=>x.type==='approve_reviewed').skus,[sku]);
     assert.equal(q.recent.find(x=>x.type==='approve').sku,variant); assert.deepEqual(q.recent.find(x=>x.type==='approve_reviewed').skus,[sku]);
   }
+});
+
+test('reject replacement is fingerprint-bound, audited and distinct from revoking an existing approval', async t => {
+  const { cfg, led, t: root } = world();
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const sku='SKU-A', fp='ab'.repeat(8), got='ab'.repeat(32), L=path.join(cfg.stateDir,'ledger.json');
+  assert.equal(put(cfg,{type:'reject_replacement',sku}).error,'invalid_fingerprint');
+  assert.equal(parseRequest(JSON.stringify({v:1,type:'reject_replacement',by:'Reviewer A',sku})).error,'missing fingerprint');
+  put(cfg,{type:'approve',sku,fp:afp(led.items[sku])}); await applyRequests(cfg);
+  const l=loadLedger(cfg), manifest=path.join(cfg.publishedDir,'manifest.json');
+  fs.writeFileSync(manifest,JSON.stringify({ base:'/assets/store/product-images/', i:{[sku]:['x.png',400,300,'1234abcd']} }));
+  const manifestBytes=fs.readFileSync(manifest), approvalBytes=fs.readFileSync(cfg.approvalsFile), item=structuredClone(l.items[sku]);
+  fs.mkdirSync(cfg.originalsDir,{recursive:true}); fs.mkdirSync(cfg.quarantineDir,{recursive:true});
+  const original=path.join(cfg.originalsDir,'x.png'), quarantine=path.join(cfg.quarantineDir,'candidate.png');
+  fs.writeFileSync(original,'original bytes'); fs.writeFileSync(quarantine,'candidate bytes');
+  l.drive.d1={ name:'x.png', status:'CHECKSUM_MISMATCH', reason:'replacement_waiting_for_accept', itemId:sku, got, quarantined:'candidate.png' };
+  l.drive.d2={...l.drive.d1, name:'x.jpg'};
+  l.drive.other={...l.drive.d1, itemId:'SKU-B'};
+  fs.writeFileSync(L,JSON.stringify(l));
+  put(cfg,{type:'reject_replacement',sku,fp:'cd'.repeat(8)}); assert.equal((await applyRequests(cfg)).refused,1);
+  assert.equal(loadLedger(cfg).drive.d1.status,'CHECKSUM_MISMATCH');
+  put(cfg,{type:'reject',sku}); assert.equal((await applyRequests(cfg)).refused,1,'ordinary rejection cannot accidentally revoke a live photo while replacement is pending');
+  put(cfg,{type:'reject_replacement',sku,fp},'Reviewer A');
+  assert.equal(put(cfg,{type:'reject_replacement',sku,fp},'Reviewer A').duplicate,true);
+  const rel=acquireLock(cfg,'sync'); try { assert.equal((await applyRequests(cfg)).deferred,1); } finally {rel();}
+  assert.equal((await applyRequests(cfg)).applied,1);
+  const after=loadLedger(cfg);
+  assert.equal(after.drive.d1.status,'REPLACEMENT_REJECTED'); assert.equal(after.drive.d2.status,'REPLACEMENT_REJECTED');
+  assert.equal(after.drive.other.status,'CHECKSUM_MISMATCH');
+  assert.equal(after.rejectedReplacements[sku+':'+got].by,'Reviewer A');
+  assert.deepEqual(after.items[sku],item);
+  assert.deepEqual(fs.readFileSync(cfg.approvalsFile),approvalBytes); assert.deepEqual(fs.readFileSync(manifest),manifestBytes);
+  assert.equal(fs.readFileSync(original,'utf8'),'original bytes'); assert.equal(fs.readFileSync(quarantine,'utf8'),'candidate bytes');
+  assert.equal(fs.existsSync(cfg.overridesFile),false);
+  const overview=assetOverview({stateDir:cfg.stateDir,publishedDir:cfg.publishedDir,catalogueFile:cfg.catalogueFile,requestsDir:cfg.requestsDir});
+  assert.equal(overview.items.find(i=>i.sku===sku).state,'live'); assert.equal(overview.items.find(i=>i.sku===sku).accept_fp,null);
+  assert.ok(!overview.uploads.some(u=>u.item===sku)); assert.equal(overview.queue.recent[0].type,'reject_replacement'); assert.match(overview.queue.recent[0].message,/current photo and approval unchanged/);
+  put(cfg,{type:'accept',sku,fp}); assert.equal((await applyRequests(cfg)).refused,1);
+  assert.deepEqual(fs.readFileSync(cfg.approvalsFile),approvalBytes);
+});
+
+test('admin assets routes retain section selection and product-write protection for replacement rejection', async () => {
+  const get = new Map(), post = new Map(), enums = [];
+  const chain = {max(){return this;},optional(){return this;},strict(){return this;}};
+  const z = {object:()=>chain,string:()=>chain,boolean:()=>chain,array:()=>chain,enum(values){enums.push(values);return chain;}};
+  mountAssetRoutes({get:(p,...h)=>get.set(p,h),post:(p,...h)=>post.set(p,h)}, {
+    need:permission=>permission, ah:fn=>fn, z, V:'/v1', rateLimit:()=>()=>{}, can:()=>true, fail:()=>{},parse:()=>{},audit:()=>{}
+  });
+  assert.ok(enums[0].includes('reject_replacement')); assert.ok(enums[0].includes('reject'));
+  assert.equal(post.get('/v1/admin/assets/requests')[0],'product:write');
+  const [permission, handler]=get.get('/v1/admin/assets'); assert.equal(permission,'product:read');
+  let result; await handler({query:{kind:'service'},user:{role:'test'}},{setHeader(){},json(v){result=v;}});
+  assert.equal(result.kind,'service'); assert.ok(result.items.every(i=>i.sku.startsWith('SV-')));
 });

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { NAME, magic, sha, SERVICE_PHOTO_SCHEMA, photoIdFromName } from '../scripts/product-images.js';
 import { atomicWrite, ensureDir, exists, freeBytes, log, moveVerifiedFile, readJson, safeJoin } from './fsutil.js';
 import { acquireLock, loadLedger, recordJob } from './state.js';
+import { replacementRejectionKey } from './accept.js';
 import { imageSize, isExtra, isServicePhoto, loadCatalogue, mapDriveName } from './catalogue.js';
 
 // Drive names are matched case-insensitively and .jpeg means .jpg, so "SRTS-AP-CIS-CW9162.JPEG" works; the local copy always has the normalised name.
@@ -76,6 +77,12 @@ export async function syncDrive(cfg, drive, { dryRun = false, full = false } = {
     for (const f of files) {
       const prev = ledger.drive[f.id], dest = safeJoin(cfg.originalsDir, f.local), who = f.lastModifyingUser?.emailAddress || null;
       const mp = mapDriveName(cfg, cat, f.local);
+      // A rejected candidate remains rejected on later full or incremental scans.
+      // Trust only an exact previously checked digest, not a filename or Drive ID alone.
+      const sameRejectedBytes = prev && (/^[0-9a-f]{64}$/.test(f.sha256Checksum || '') ? f.sha256Checksum === prev.got :
+        /^[0-9a-f]{32}$/.test(f.md5Checksum || '') && f.md5Checksum === prev.md5);
+      if (mp.kind !== 'unmapped' && prev?.status === 'REPLACEMENT_REJECTED' && prev.itemId === mp.id && prev.name === f.local && sameRejectedBytes &&
+          ledger.rejectedReplacements?.[replacementRejectionKey(mp.id, prev.got)]) { c.skipped++; continue; }
       const unchanged = mp.kind !== 'unmapped' && prev && prev.itemId === mp.id && prev.name === f.local && prev.md5 === f.md5Checksum && DONE.has(prev.status) && (prev.status === 'CHECKSUM_MISMATCH' || prev.status === 'SAME_AS_CURRENT' || exists(dest));
       if (unchanged) { c.skipped++; continue; }                                                          // same bytes as last time: no download
       if (mp.kind === 'unmapped') { c.unmapped++; ledger.drive[f.id] = { name: f.local, md5: f.md5Checksum, modified: f.modifiedTime, by: who, status: 'UNMAPPED', reason: mp.reason }; continue; }   // never published
@@ -100,6 +107,15 @@ export async function syncDrive(cfg, drive, { dryRun = false, full = false } = {
           else { fs.rmSync(tmp, { force: true }); c.skipped++; ledger.drive[f.id] = { name: f.local, md5: f.md5Checksum, by: who, status: 'SAME_AS_CURRENT', itemId: mp.id, reason: 'same_bytes_as_current_photo' }; }
           continue;
         }
+        const rejected = ledger.rejectedReplacements?.[replacementRejectionKey(mp.id, r.sha256)];
+        if (rejected) {
+          // The original quarantine/audit record is retained. Only remove this temporary duplicate download.
+          fs.rmSync(tmp, { force: true }); c.skipped++;
+          ledger.drive[f.id] = { name: f.local, md5: f.md5Checksum, modified: f.modifiedTime, by: who, itemId: mp.id, got: r.sha256,
+            status: 'REPLACEMENT_REJECTED', reason: 'replacement_rejected_by_reviewer', rejected_by: rejected.by, rejected_at: rejected.at,
+            ...(prev?.got === r.sha256 && prev.quarantined ? { quarantined: prev.quarantined } : {}) };
+          continue;
+        }
         if (cur) {                                                                                        // a photo exists with other bytes (or another name): never silently accepted
           quarantine('CHECKSUM_MISMATCH', 'replacement_waiting_for_accept', { itemId: mp.id }); log('warn', 'replacement photo kept in quarantine until a person accepts it', { name: f.local, item: mp.id }); continue;
         }
@@ -119,7 +135,7 @@ export async function syncDrive(cfg, drive, { dryRun = false, full = false } = {
     for (const [id, e] of Object.entries(ledger.drive)) if (!seenIds.has(id) && ['SYNCED', 'RECORDED', 'ACCEPTED'].includes(e.status)) { e.status = 'SOURCE_MISSING'; c.missing++; }   // marked, never deleted
     // A removed/relocated unmapped or quarantined upload is historical, not a live review candidate.
     // Keep the ledger and quarantine bytes for audit, but do not offer an obsolete replacement.
-    for (const [id, e] of Object.entries(ledger.drive)) if (!seenIds.has(id) && ['UNMAPPED', 'CHECKSUM_MISMATCH', 'QUARANTINED', 'FAILED', 'DUPLICATE_NAME', 'DUPLICATE_IDENTICAL'].includes(e.status)) { e.previous_status = e.status; e.status = 'SOURCE_REMOVED'; }
+    for (const [id, e] of Object.entries(ledger.drive)) if (!seenIds.has(id) && ['UNMAPPED', 'CHECKSUM_MISMATCH', 'QUARANTINED', 'FAILED', 'DUPLICATE_NAME', 'DUPLICATE_IDENTICAL', 'REPLACEMENT_REJECTED'].includes(e.status)) { e.previous_status = e.status; e.status = 'SOURCE_REMOVED'; }
     if (!dryRun) {
       if (c.failed === 0) { ledger.catalogueFingerprint = catalogueFingerprint; ledger.servicePhotoSchema = SERVICE_PHOTO_SCHEMA; ledger.duplicateSchema = 1; if (nextToken) { ledger.changeToken = nextToken; ledger.lastFullSync = Date.now(); } }   // only a clean full pass moves the checkpoint
       recordJob(cfg, ledger, { type: 'sync', mode: 'full', ms: Date.now() - started, ...c });
