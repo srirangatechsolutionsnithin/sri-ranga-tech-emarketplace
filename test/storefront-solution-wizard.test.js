@@ -1066,3 +1066,27 @@ test('object finder opens an empty floor, excludes stale last-tap candidates and
   assert.match(UX.objectDetails({...state,key:'logical'},d.logical.nodes[0]).position,/Diagram:/);
  }finally{a.dom.window.close();}
 });
+
+test('floor resize preserves the grip offset, ignores tap jitter and rolls cancelled gestures back',()=>{
+ const a=workspace('growing'),{$,w,click,submit}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-editor-toggle');click('.sp-ux-build summary');click('#sp-start-blank');
+  const M=w.SriRangaPlanner,UX=w.SriRangaPlannerUX,plan=M.calculate('growing',M.defaults('growing')),f=M.floorGeometry(plan);
+  const saved=()=>{click('#sp-to-export');click('#sp-json');const d=a.downloads.at(-1).drawings;click('#sp-back-design');return d;};
+  const state={key:'visual',drawings:saved(),plan,selected:null};click('#sp-fit');UX.fitCamera(state,$('#sp-diagram'));
+  const at=(x,y)=>({x:f.x+x*f.scale,y:f.y+y*f.scale}),screen=p=>[500+(p.x-state.camera.cx)*state.camera.zoom,300+(p.y-state.camera.cy)*state.camera.zoom];
+  const point=(type,p)=>{const [clientX,clientY]=screen(p),ev=new w.MouseEvent(type,{clientX,clientY,bubbles:true,cancelable:true,button:0});Object.defineProperties(ev,{pointerId:{value:1},pointerType:{value:'touch'}});$('#sp-canvas').dispatchEvent(ev);};
+  const drag=(p,q)=>{point('pointerdown',p);point('pointermove',q);point('pointerup',q);};
+  click('[data-sp-tool=Wall]');const p=at(2,4),q=at(10,4),tiny=1/state.camera.zoom;
+  drag(p,{x:p.x+tiny,y:p.y+tiny});assert.match($('#sp-status').textContent,/Drag to draw/);assert.equal(saved().visual.shapes.length,0);
+  drag(p,q);const before=saved(),wall=before.visual.shapes[0];assert.equal(wall.type,'Wall');
+  click('#sp-snap');const grip={x:wall.x2+5/state.camera.zoom,y:wall.y2+3/state.camera.zoom};
+  drag(grip,{x:grip.x+tiny,y:grip.y+tiny});assert.deepEqual(saved(),before,'tiny pointer movement does not resize an endpoint');
+  point('pointerdown',grip);point('pointermove',{x:grip.x+f.scale,y:grip.y+f.scale});point('pointercancel',grip);assert.deepEqual(saved(),before);
+  drag(grip,{x:grip.x+f.scale*2,y:grip.y+f.scale});const after=saved(),moved=after.visual.shapes[0];
+  assert.ok(Math.abs(moved.x2-wall.x2-f.scale*2)<1e-7);assert.ok(Math.abs(moved.y2-wall.y2-f.scale)<1e-7);
+  assert.equal(moved.x1,wall.x1);assert.equal(moved.y1,wall.y1);
+  assert.deepEqual(after.logical,before.logical);assert.deepEqual(after.physical,before.physical);
+  click('#sp-undo');assert.deepEqual(saved(),before);click('#sp-redo');assert.deepEqual(saved(),after);
+ }finally{a.dom.window.close();}
+});
