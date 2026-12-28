@@ -51,3 +51,19 @@ test('failed extra falls back to origin, then to primary; single and orphan view
     assert.deepEqual(errors,[]);
   }finally{dom.window.close();}
 });
+
+test('approved product and service images open a full image viewer independently of quote actions', async()=>{
+  const {dom,w,box,errors}=await setup();try{
+    if(!w.HTMLDialogElement.prototype.showModal)w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+    if(!w.HTMLDialogElement.prototype.close)w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
+    box.querySelector('img').click();
+    const dialog=w.document.querySelector('.sr-photo-viewer'); assert.ok(dialog.open);
+    assert.match(dialog.querySelector('img').src,/front-640\.webp/);
+    dialog.querySelector('[data-viewer-step="1"]').click(); assert.match(dialog.querySelector('img').src,/rear\.webp/);
+    dialog.querySelector('[data-viewer-close]').click(); assert.equal(dialog.open,false);
+    assert.equal(JSON.parse(w.localStorage.getItem('sr_cart')||'{}')[sku],undefined);
+    const holder=w.document.createElement('div');holder.innerHTML=w.SRTSCardGallery.markup('<div class="pc-img"><img class="pc-photo"></div>',{id:'SV-TEST',n:'Service'}, {'SV-TEST':row('service.webp')},{},base,local,String);
+    w.document.body.append(holder); assert.equal(holder.querySelectorAll('[data-gallery-step]').length,0);holder.querySelector('img').click();
+    assert.equal(dialog.open,true); assert.match(dialog.querySelector('img').src,/service\.webp/); assert.deepEqual(errors,[]);
+  }finally{dom.window.close();}
+});
