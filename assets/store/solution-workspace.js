@@ -44,7 +44,7 @@
   }
   function advance(n){const s=current;if(!s.plan||s.dirty)return;s.unlocked=Math.max(s.unlocked,n);setStep(n);}
   function renderRoute(){
-    const mode=modeFromHash();if(!mode){current=null;drag=null;++loadToken;++iconToken;resizeObserver?.disconnect();taskObserver?.disconnect();return;}
+    const mode=modeFromHash();if(current?.mode!==mode)current?.flushRecovery?.();if(!mode){current=null;drag=null;++loadToken;++iconToken;resizeObserver?.disconnect();taskObserver?.disconnect();return;}
     if(current&&current.mode===mode)return;
     current=state(mode);drag=null;clearConnection(current);++loadToken;++iconToken;resizeObserver?.disconnect();taskObserver?.disconnect();
     const s=current;
@@ -59,23 +59,22 @@
     $('#sp-back-analysis').addEventListener('click',()=>setStep(1));
     $('#sp-to-export').addEventListener('click',()=>advance(3));
     $('#sp-back-design').addEventListener('click',()=>setStep(2));
-    UX.projectHeader(host,s,{current:()=>current===s,ready:()=>!drag&&!UX.hasDraft(host,formSignature),open:openProject,status,changed:syncUnload});UX.requirements(host);bindForm();selectCategory(s.group);renderResult();if(s.plan)renderDesign();setStep(Math.min(s.step,s.unlocked),false);
+    UX.projectHeader(host,s,{current:()=>current===s,stable:()=>!drag,ready:()=>!drag&&!UX.hasDraft(host,formSignature),open:openProject,status,changed:syncUnload});UX.requirements(host);bindForm();selectCategory(s.group);renderResult();if(s.plan)renderDesign();setStep(Math.min(s.step,s.unlocked),false);
   }
-  function openProject(data,localVersion=null){
+  function openProject(data,localVersion=null,recovery=null){
     if(current&&!guardAdvanced(current))return false;
-    const mode=data.plan.mode,previous=projects.get(mode);
-    if(previous&&(previous.plan||previous.values.description)&&!confirm('Replace the existing '+M.modes[mode][0]+' working project? Save any unsaved changes first.'))return false;
-    projects.set(mode,makeState(mode,{values:{...data.plan.r},plan:data.plan,drawings:data.drawings,notes:data.notes,edited:true,step:1,unlocked:1,localVersion}));
-    current=null;location.hash='solution-'+mode;renderRoute();setStep(1,false);status('Project opened. Re-select any private blueprint image to restore its background.');return true;
+    const mode=data.plan?.mode||recovery.mode,previous=projects.get(mode);
+    if(previous&&(UX.recoveryWork(previous)||previous.plan)&&!confirm('Replace the existing '+M.modes[mode][0]+' working project? Save any unsaved changes first.'))return false;
+    const step=data.plan&&!recovery?.dirty?1:0;projects.set(mode,makeState(mode,{values:recovery?.values||{...data.plan.r},plan:data.plan,drawings:data.drawings,notes:data.notes,edited:!!data.plan,dirty:!!recovery?.dirty,step,unlocked:step,localVersion,...(recovery?{recoveryId:recovery.id,savedSignature:null}:{})}));
+    current=null;location.hash='solution-'+mode;renderRoute();setStep(step,false);status(recovery&&!data.plan?'Recovery draft opened. Continue editing your requirements.':(recovery?'Recovery draft opened.':'Project opened.')+' Re-select any private blueprint image to restore its background.');return true;
   }
   function bindForm(){
     const f=$('#sp-form'),s=current;
     const updateRequirements=()=>{
-      // A browser may dispatch a late change when replacing a focused form on import.
-      // Old/detached forms must never relock or navigate the newly imported project.
+      // Ignore events from detached forms.
       if(current!==s||!f.isConnected)return;
       let changed=false;for(const [k,v] of new FormData(f)){if(String(s.values[k]??'')!==v)changed=true;s.values[k]=v;}
-      if(changed&&s.plan){s.dirty=true;s.unlocked=0;setStep(0,false);$('#sp-status').textContent='Requirements updated. Generate the analysis again to unlock the next steps.';}
+      if(changed)s.updateProjectIndicator?.();if(changed&&s.plan){s.dirty=true;s.unlocked=0;setStep(0,false);$('#sp-status').textContent='Requirements updated. Generate the analysis again to unlock the next steps.';}
     };
     f.addEventListener('input',updateRequirements);f.addEventListener('change',updateRequirements);
     const revealInvalid=(only=false)=>{
@@ -116,13 +115,11 @@
     const p=s.plan;
     el.innerHTML='<h3>Analysis and recommendations</h3><p><strong>'+esc(p.r.project||M.modes[s.mode][0])+'</strong> · '+p.r.users+' users/site · '+p.r.sites+' site(s)</p><p class="sp-warning" id="sp-stale"'+(s.dirty?'':' hidden')+'>Inputs changed. Generate again before exporting or sharing. The displayed results reflect the last generated values.</p><div class="sp-metrics">'+p.metrics.map(m=>'<div class="sp-metric"><span>'+esc(m.label)+'</span><strong>'+esc(m.value)+'</strong><small>'+esc(m.detail)+'</small></div>').join('')+'</div><h4>Indicative equipment schedule (all sites)</h4><div class="tw sp-table"><table><thead><tr><th scope="col">Component</th><th scope="col">Qty</th><th scope="col">Selection guidance</th></tr></thead><tbody>'+p.bom.map(b=>'<tr><td>'+esc(b.name)+'</td><td>'+esc(b.qty)+' '+esc(b.unit)+'</td><td>'+esc(b.spec)+'</td></tr>').join('')+'</tbody></table></div><details class="sp-group" open><summary>Assumptions and validation risks</summary>'+list([...p.assumptions,...p.risks])+'</details><details class="sp-group"><summary>Security architecture</summary>'+list(p.security)+'</details><details class="sp-group"><summary>Implementation and acceptance checklist</summary><ol class="sp-list">'+p.actions.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol></details><p class="note">'+esc(p.disclaimer)+'</p><a class="btn o" href="#products">Explore products (no automatic SKU selection)</a>';
   }
-  // Original geometric toolbar glyphs, using the existing Sri Ranga button tokens.
   const toolGlyph=UX.toolGlyph;
-  const toolButton=(t,attr,label=t,id='')=>'<button type="button" class="btn o s sp-icon-tool" '+attr+(id?' id="'+id+'"':'')+' aria-label="'+esc(label)+'" data-tooltip="'+esc(label)+'" title="'+esc(label)+'">'+toolGlyph(t)+'</button>';
-  const toolGroups=[['Select','Pan','Connect'],['Room','Rectangle','Wall','Door','Window','Furniture'],['Dimension','Passage','Obstacle','Line','Text']];
+  const toolButton=(t,attr,label=t==='Group'?'Group select':t,id='')=>'<button type="button" class="btn o s sp-icon-tool" '+attr+(id?' id="'+id+'"':'')+' aria-label="'+esc(label)+'" data-tooltip="'+esc(label)+'" title="'+esc(label)+'">'+toolGlyph(t)+'</button>';
+  const toolGroups=[['Select','Pan','Connect','Group'],['Room','Rectangle','Wall','Door','Window','Furniture'],['Dimension','Passage','Obstacle','Line','Text']];
   const optionalNumber=(name,label,min,max,value,step='any')=>'<label><span>'+label+'</span><input name="'+name+'" type="number" min="'+min+'" max="'+max+'" step="'+step+'" value="'+(value??'')+'" placeholder="Default"></label>';
-  const tools=['Select','Pan','Connect','Room','Rectangle','Wall','Door','Window','Dimension','Passage','Obstacle','Line','Text','Furniture'];
-  const hint={Furniture:'Draw a scaled furniture footprint, then choose the symbol in Properties. Furniture is decorative, not a cable obstruction.',Obstacle:'Draw a solid rectangular no-cable zone within the floor. Routing avoids its area and clearance.',Passage:'Drag along a confirmed wall to mark a user-approved cable opening. The endpoints snap to the wall.',Room:'Draw a room within the scaled floor, then enter exact metre dimensions in Properties.',Door:'Drag along the wall to draw a door and swing.',Window:'Drag along a wall to draw a window.',Dimension:'Drag between two points to measure distance on the scaled floor.',Pan:'Drag anywhere to move the canvas. Wheel or pinch to zoom.',Select:'Drag empty space to pan or tap a room to select it. Drag an object to move; square handles resize, circular handles connect.',Connect:'Click an edge handle, then click another handle; or drag between the handles.',Rectangle:'Drag to draw a room or zone rectangle.',Wall:'Drag to draw a wall segment.',Line:'Drag to draw a line or cable route.',Text:'Click to place a text annotation; rename it in the inspector.'};
+  const tools=['Select','Pan','Connect','Group','Room','Rectangle','Wall','Door','Window','Dimension','Passage','Obstacle','Line','Text','Furniture'];
   const copy=d=>JSON.parse(JSON.stringify(d));
   function clearConnection(s){s.connectFrom=null;s.portDraft=null;s.hoverPort=null;s.batch=null;}
   const portLabels={nw:'Top left',n:'Top',ne:'Top right',e:'Right',se:'Bottom right',s:'Bottom',sw:'Bottom left',w:'Left'};
@@ -132,7 +129,7 @@
   const hist=s=>s.history[s.key]||(s.history[s.key]={undo:[],redo:[]});
   function remember(s,before){const h=hist(s);h.undo.push(before);if(h.undo.length>30)h.undo.shift();h.redo=[];s.edited=true;}
   function mutate(message,fn){const s=current,before=copy(s.drawings[s.key]);try{fn();if(s.key==='visual')M.reconcileBim(s.plan,s.drawings[s.key]);}catch(err){s.drawings[s.key]=before;paintView();status(err.message);return false;}if(JSON.stringify(before)!==JSON.stringify(s.drawings[s.key]))remember(s,before);paintView();status(message);return true;}
-  function historyMove(direction){const s=current,h=hist(s),from=h[direction],to=h[direction==='undo'?'redo':'undo'];if(!from.length)return;to.push(copy(s.drawings[s.key]));s.drawings[s.key]=from.pop();s.edited=true;s.selected=null;s.linkIndex=-1;clearConnection(s);paintView();status(direction==='undo'?'Change undone.':'Change restored.');}
+  function historyMove(direction){const s=current,h=hist(s),from=h[direction],to=h[direction==='undo'?'redo':'undo'];if(!from.length)return;to.push(copy(s.drawings[s.key]));s.drawings[s.key]=from.pop();s.edited=true;s.selected=null;s.groupIds=[];s.linkIndex=-1;clearConnection(s);paintView();status(direction==='undo'?'Change undone.':'Change restored.');}
   function freshId(d){let id;do{id='custom'+(++version);}while(d.nodes.some(x=>x.id===id)||(d.shapes||[]).some(x=>x.id===id)||(d.icons||[]).some(x=>x.id===id));return id;}
   const getSelection=(s,d)=>d.nodes.find(n=>n.id===s.selected)||(d.shapes||[]).find(n=>n.id===s.selected);
   function addComponent(type,point=null,asset=null){
@@ -191,13 +188,11 @@
     const pair=d.links.filter(l=>l.from===from&&l.to===to||l.from===to&&l.to===from);
     const duplicate=pair.find(l=>M.linkKey(l)===M.linkKey(proposed)),legacy=fromPort&&toPort&&pair.find(l=>!l.fromPort&&!l.toPort);
     if(duplicate){clearConnection(s);drawViewport(s);return status('This exact link already exists. Edit it in Links.');}
-    // Attach a generated automatic link to the chosen handles rather than
-    // silently creating a second connection between existing devices.
+    // Attach generated links to anchors instead of duplicating them.
     if(legacy){mutate('Existing connection attached to the selected anchors.',()=>{if(legacy.from===from){legacy.fromPort=fromPort;legacy.toPort=toPort;}else{legacy.fromPort=toPort;legacy.toPort=fromPort;}clearConnection(s);s.side='connections';s.linkPane='edit';s.linkIndex=d.links.indexOf(legacy);});$('#sp-edit-controls').scrollTop=0;return;}
     if(d.links.length>=200){clearConnection(s);drawViewport(s);return status('Limit: 200 connections per diagram.');}
     mutate('Connection added.',()=>{d.links.push(proposed);clearConnection(s);s.side='connections';s.linkPane='edit';s.linkIndex=d.links.length-1;});$('#sp-edit-controls').scrollTop=0;
   }
-  // The visible canvas is a camera over an unchanged 1000×600 world, not a scrolling element.
   function transform(s){
     const b=$('#sp-diagram').getBoundingClientRect(),w=b.width||1000,h=b.height||600,scale=Math.min(w/1000,h/600)*s.camera.zoom;
     return {b,w,h,scale,x:w/2-s.camera.cx*scale,y:h/2-s.camera.cy*scale};
@@ -268,7 +263,7 @@
       }ctx.restore();
     }
     for(const h of shapeHandles(s)){const p=screenPoint(h.p,t);ctx.fillStyle='#fff8e5';ctx.strokeStyle='#a56b0d';ctx.lineWidth=1.8;ctx.fillRect(p.x-4.5,p.y-4.5,9,9);ctx.strokeRect(p.x-4.5,p.y-4.5,9,9);}
-    UX.batchOverlay(ctx,s,t);
+    UX.batchOverlay(ctx,s,t);UX.groupOverlay(ctx,s,t,drag);
     if(s.key==='visual'&&s.drawings.visual.scaled)E.floorViewportScale(ctx,s.plan,t);
     $('#sp-zoom').textContent=Math.round(s.camera.zoom*100)+'%';$('#sp-zoom-in').disabled=s.camera.zoom>=8;$('#sp-zoom-out').disabled=s.camera.zoom<=.75;
   }
@@ -291,7 +286,7 @@
     };
     canvas.addEventListener('wheel',ev=>{if(!s.editorOpen)return;ev.preventDefault();const delta=ev.deltaY*(ev.deltaMode===1?16:ev.deltaMode===2?500:1);zoomAt(s,Math.exp(-delta*.0025),ev.clientX,ev.clientY);},{passive:false});
     board.addEventListener('keydown',ev=>{if(!s.editorOpen)return;
-      if(ev.key==='Escape'){ev.preventDefault();cancel();if(s.roomPreset||s.tool==='Connect'){s.roomPreset=null;s.tool='Select';}paintView();status('Connection or drawing cancelled.');return;}
+      if(ev.key==='Escape'){ev.preventDefault();cancel();if(s.roomPreset||['Connect','Group'].includes(s.tool)){s.roomPreset=null;s.tool='Select';}paintView();status('Connection or drawing cancelled.');return;}
       if(ev.code==='Space'){ev.preventDefault();space=true;canvas.dataset.gesture='pan';return;}
       if(['+','=','-','0'].includes(ev.key)){ev.preventDefault();if(ev.key==='0'){$('#sp-fit').click();}else zoomAt(s,ev.key==='-'?1/1.25:1.25);}else if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(ev.key)){ev.preventDefault();s.camera.cx+=ev.key==='ArrowLeft'?-40:ev.key==='ArrowRight'?40:0;s.camera.cy+=ev.key==='ArrowUp'?-40:ev.key==='ArrowDown'?40:0;boundedCamera(s);drawViewport(s);}
     });
@@ -308,6 +303,7 @@
       const d=s.drawings[s.key],p=coords(ev);
       if(s.tool==='Pan'||ev.button===1||space){pan(ev);return;}
       if(s.tool==='Connect'){const pick=batchTarget(ev);if(pick){drag={id:ev.pointerId,batch:pick};return;}pan(ev);return;}
+      if(s.tool==='Group'){drag={id:ev.pointerId,...UX.groupBegin(s,device(p),p)};drawViewport(s);return;}
       const handle=!s.roomPreset&&shapeHandleAt(s,ev.clientX,ev.clientY,ev.pointerType==='touch');if(handle){drag={id:ev.pointerId,resize:handle,item:handle.sh,origin:copy(handle.sh),point:p,before:copy(d)};canvas.dataset.gesture='move';return;}
       const anchor=!s.roomPreset&&hitPort(s,ev.clientX,ev.clientY,ev.pointerType==='touch',true);
       if(anchor){startLink(ev,anchor,p);return;}
@@ -338,6 +334,7 @@
         return;
       }
       if(drag.id!==ev.pointerId)return;
+      if(drag.group){drag.group.end=coords(ev);drawViewport(s);return;}
       if(drag.pan){const t=transform(s);s.camera.cx=drag.cx+(drag.x-ev.clientX)/t.scale;s.camera.cy=drag.cy+(drag.y-ev.clientY)/t.scale;boundedCamera(s);drawViewport(s);return;}
       const pt=coords(ev),dx=pt.x-drag.point.x,dy=pt.y-drag.point.y;
       const d=s.drawings[s.key],type=drag.preview?.type||drag.item?.type,f=s.key==='visual'&&d.scaled&&(drag.preview||drag.resize||drag.item?.proposed||['Room','Passage','Obstacle','Furniture'].includes(type)||drag.item?.cadLayer)?M.floorGeometry(s.plan):null;
@@ -352,6 +349,7 @@
       pointers.delete(ev.pointerId);if(pinch){if(pointers.size<2)pinch=null;return;}
       if(!drag||drag.id!==ev.pointerId)return;
       const action=drag;drag=null;canvas.dataset.gesture='';if(action.pan){if(s.tool==='Select'&&!space&&ev.button===0&&Math.hypot(ev.clientX-action.x,ev.clientY-action.y)<4){const room=UX.roomAt(s,coords(ev));if(room){s.selected=room.id;s.side='inspector';paintView();}}return;}
+      if(action.group){UX.groupFinish(s,action,coords(ev),transform(s).scale,mutate,paintView);return;}
       if(action.batch){UX.pickBatch(s,action.batch,batchTarget(ev));UX.syncBatch(host,s);drawViewport(s);return;}
       if(action.link){const target=hitPort(s,ev.clientX,ev.clientY,ev.pointerType==='touch'),draft=s.portDraft;
         if(draft&&target&&target.node!==draft.node)connectNodes(draft.node,target.node,'','Cable',draft.port,target.port);
@@ -397,7 +395,7 @@
     host.querySelectorAll('[data-sp-tool]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.spTool===s.tool));b.hidden=(['Room','Door','Window','Dimension','Passage','Obstacle','Furniture'].includes(b.dataset.spTool)&&v!=='visual')||(['Passage','Obstacle','Furniture'].includes(b.dataset.spTool)&&!s.drawings.visual.scaled);});
     host.querySelector('[data-sp-side=floor]').hidden=v!=='visual';host.querySelector('[data-sp-side=engineering]').hidden=v!=='visual';$('#sp-dxf').disabled=$('#sp-ifc').disabled=!s.drawings.visual.scaled;$('#sp-building-ifc').disabled=!s.drawings.visual.building?.floors.length;const three=$('#sp-3d');three.hidden=v!=='visual'||!s.drawings.visual.scaled||!s.drawings.visual.engineering?.route3d||!s.drawings.visual.engineering?.routing;if(!three.hidden){try{E.diagram3d($('#sp-3d-canvas'),s.drawings.visual,s.plan,{azimuth:s.azimuth});}catch(err){status('3D review unavailable: '+err.message);}}
     const buildingReview=$('#sp-building-review');if(buildingReview){const data=s.drawings.visual.building;if(s.buildingPreview!==data||s.buildingPreviewSignature!==JSON.stringify(data)||v!=='visual'){buildingReview.hidden=true;buildingReview.open=false;}}
-    host.querySelector('.sp-floor-aids').hidden=v!=='visual'||!s.drawings.visual.scaled;$('#sp-snap').setAttribute('aria-pressed',String(s.snapEnabled));$('#sp-ortho').setAttribute('aria-pressed',String(s.ortho));$('#sp-3d-angle').value=s.azimuth;$('#sp-3d-value').textContent=s.azimuth+'°';$('#sp-tool-hint').textContent=s.tool+' — '+hint[s.tool]+(s.connectFrom?' Start selected.':'');
+    host.querySelector('.sp-floor-aids').hidden=v!=='visual'||!s.drawings.visual.scaled;$('#sp-snap').setAttribute('aria-pressed',String(s.snapEnabled));$('#sp-ortho').setAttribute('aria-pressed',String(s.ortho));$('#sp-3d-angle').value=s.azimuth;$('#sp-3d-value').textContent=s.azimuth+'°';$('#sp-tool-hint').textContent=s.tool+' — '+UX.hint[s.tool]+(s.connectFrom?' Start selected.':'');
     $('#sp-undo').disabled=!hist(s).undo.length;$('#sp-redo').disabled=!hist(s).redo.length;
     s.updateProjectIndicator?.();UX.syncDesign(host,s);paintCanvas();if(s.editorOpen)renderEditor();else syncAdvanced(s);if(s.fitPending&&!$('#sp-designer').hidden){UX.fitPending(s,$('#sp-diagram'));drawViewport(s);}
   }

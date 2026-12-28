@@ -800,3 +800,86 @@ test('simultaneous local version saves allocate independent revision numbers and
   assert.doesNotMatch(unavailable.$('#sp-project-version').textContent,/Saved version/);
  }finally{for(const w of [a,b,c,unavailable])w.dom.window.close();}
 });
+
+test('opt-in recovery restores incomplete requirements, applied diagrams, and stale inputs without unlocking exports',async()=>{
+ const db=new IDBFactory(),pref='sr_planner_recovery_v1_growing',a=workspace('growing',db);let b,c;
+ const enable=w=>{w.$('#sp-draft-opt-in').click();};
+ const updated=w=>waitFor(()=>w.$('.sp-recovery-state').textContent.includes('Recovery draft updated'));
+ const reload=()=>{const w=workspace('growing',db);w.w.localStorage.setItem(pref,'yes'); // new JSDOM has separate localStorage; trigger the same setting as the previous page
+  enable(w);return w;};
+ try{
+  a.set('[name=project]','Recoverable office');a.set('[name=users]','');assert.equal(a.$('#sp-draft-opt-in').checked,false);
+  assert.equal(a.$('.sp-recovery-row').hidden,true);enable(a);await updated(a);
+  b=reload();await waitFor(()=>!b.$('#sp-recover-draft').hidden&&!b.$('#sp-recover-draft').disabled);
+  b.click('#sp-recover-draft');await waitFor(()=>b.$('#sp-status').textContent.includes('Recovery draft opened'));
+  assert.equal(b.$('[name=project]').value,'Recoverable office');assert.equal(b.$('[name=users]').value,'');assert.deepEqual(b.visible(),['0']);assert.equal(b.$('#sp-tab-1').disabled,true);
+  b.set('[name=users]','60');b.submit('#sp-form');b.click('#sp-to-design');b.click('#sp-editor-toggle');b.click('[data-sp-add=Router]');
+  b.click('#sp-to-export');b.set('#sp-notes','Recovery note');b.click('#sp-json');const expected=b.downloads.at(-1).drawings;
+  b.click('#sp-tab-0');b.set('[name=users]','61');
+  await updated(b);await new Promise(r=>setTimeout(r,700));
+  c=reload();await waitFor(()=>!c.$('#sp-recover-draft').hidden&&!c.$('#sp-recover-draft').disabled);
+  c.click('#sp-recover-draft');await waitFor(()=>c.$('#sp-status').textContent.includes('Recovery draft opened'));
+  assert.equal(c.$('[name=users]').value,'61');assert.equal(c.$('#sp-tab-1').disabled,true);assert.equal(c.$('#sp-notes').value,'Recovery note');
+  c.click('#sp-json');assert.equal(c.downloads.length,0,'stale data must not export');
+  // Resetting inputs to the previous number still requires a new analysis.
+  assert.deepEqual(c.visible(),['0']);assert.ok(expected.logical.nodes.some(n=>n.type==='Router'));
+ }finally{for(const w of [a,b,c])w?.dom.window.close();}
+});
+
+test('recovery uses atomic ownership checks and does not overwrite another tab’s draft',async()=>{
+ const db=new IDBFactory(),a=workspace('growing',db),b=workspace('growing',db),c=workspace('growing',db);
+ const updated=w=>waitFor(()=>w.$('.sp-recovery-state').textContent.includes('Recovery draft updated'));
+ try{
+  a.click('#sp-draft-opt-in');b.click('#sp-draft-opt-in');
+  await waitFor(()=>[a,b].every(w=>!w.$('#sp-draft-opt-in').disabled));
+  a.set('[name=project]','First tab');await updated(a);
+  b.set('[name=project]','Second tab');await waitFor(()=>!b.$('#sp-recover-draft').hidden&&!b.$('#sp-recover-draft').disabled);
+  assert.match(b.$('.sp-recovery-state').textContent,/before recovery resumes/);
+  c.click('#sp-draft-opt-in');await waitFor(()=>!c.$('#sp-recover-draft').hidden&&!c.$('#sp-recover-draft').disabled);
+  c.click('#sp-recover-draft');await waitFor(()=>c.$('#sp-status').textContent.includes('Recovery draft opened'));
+  assert.equal(c.$('[name=project]').value,'First tab');
+  b.w.confirm=()=>false;b.click('#sp-discard-draft');assert.equal(b.$('#sp-recover-draft').hidden,false);
+  b.w.confirm=()=>true;b.click('#sp-draft-opt-in');await waitFor(()=>!b.$('#sp-draft-opt-in').checked&&!b.$('#sp-draft-opt-in').disabled);
+  assert.equal(b.$('.sp-recovery-row').hidden,true);
+ }finally{for(const w of [a,b,c])w.dom.window.close();}
+});
+
+test('group select supports tap, marquee, bounded group drag, alignment, spacing and one-step history without changing links',()=>{
+ const a=workspace('growing'),{$,w,click,submit}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('#sp-editor-toggle');
+  const M=w.SriRangaPlanner,p=M.calculate('growing',M.defaults('growing')),original=M.diagrams(p).logical,canvas=$('#sp-canvas'),n=id=>original.nodes.find(n=>n.id===id);
+  const pointer=(type,x,y)=>{const ev=new w.MouseEvent(type,{clientX:x,clientY:y,bubbles:true,cancelable:true,button:0});Object.defineProperties(ev,{pointerId:{value:1},pointerType:{value:'mouse'}});canvas.dispatchEvent(ev);};
+  const tap=({x,y})=>{pointer('pointerdown',x,y);pointer('pointerup',x,y);};
+  const drag=(a,b)=>{pointer('pointerdown',a.x,a.y);pointer('pointermove',b.x,b.y);pointer('pointerup',b.x,b.y);};
+  click('[data-sp-tool=Group]');tap(n('wan'));tap(n('fw'));assert.match($('#sp-group-review').textContent,/Arrange \(2\)/);assert.equal($('#sp-undo').disabled,true);
+  drag(n('wan'),{x:n('wan').x+20,y:n('wan').y+10});assert.match($('#sp-status').textContent,/Moved 2 devices/);
+  click('#sp-group-review');assert.equal($('#sp-group-dialog').open,true);assert.equal(a.doc.querySelectorAll('#sp-group-devices input:checked').length,2);
+  click('[data-sp-arrange=centreY]');assert.match($('#sp-group-message').textContent,/applied/);click('#sp-group-done');
+  const exportBoard=()=>{click('#sp-to-export');click('#sp-json');const d=a.downloads.at(-1).drawings;click('#sp-back-design');return d;};
+  const aligned=exportBoard();assert.equal(aligned.logical.nodes.find(n=>n.id==='wan').y,aligned.logical.nodes.find(n=>n.id==='fw').y);
+  assert.deepEqual(aligned.logical.links,JSON.parse(JSON.stringify(original.links)));assert.doesNotThrow(()=>M.validateDiagrams(aligned));
+  click('#sp-undo');const moved=exportBoard();const dx=moved.logical.nodes.find(n=>n.id==='wan').x-n('wan').x,dy=moved.logical.nodes.find(n=>n.id==='wan').y-n('wan').y;
+  assert.equal(moved.logical.nodes.find(n=>n.id==='fw').x-n('fw').x,dx);assert.equal(moved.logical.nodes.find(n=>n.id==='fw').y-n('fw').y,dy);
+  click('#sp-undo');assert.deepEqual(exportBoard().logical,JSON.parse(JSON.stringify(original)));click('#sp-redo');click('#sp-redo');assert.deepEqual(exportBoard(),aligned);
+  click('[data-sp-tool=Group]');drag({x:1,y:1},{x:999,y:599});assert.match($('#sp-group-review').textContent,new RegExp('Arrange \\('+original.nodes.length+'\\)'));
+  click('#sp-group-review');click('[data-sp-arrange=spaceX]');click('#sp-group-done');
+  const spaced=exportBoard(),xs=spaced.logical.nodes.map(n=>n.x).sort((a,b)=>a-b);for(let i=2;i<xs.length;i++)assert.ok(Math.abs((xs[i]-xs[i-1])-(xs[1]-xs[0]))<1e-8);
+  assert.deepEqual(spaced.logical.links,aligned.logical.links);assert.doesNotThrow(()=>M.validateDiagrams(spaced));click('[data-sp-view=visual]');assert.equal($('#sp-group-review').closest('.sp-ux-group-actions').hidden,true);
+ }finally{a.dom.window.close();}
+});
+
+test('recovered edits keep named version lineage and clear only their own recovery draft when saved',async()=>{
+ const db=new IDBFactory(),a=workspace('growing',db),b=workspace('growing',db);
+ const save=async(w,num)=>{w.click('#sp-save-project');w.set('#sp-project-name','Versioned recovery');w.submit('#sp-project-save-form');await waitFor(()=>w.$('#sp-project-message').textContent.includes('version '+num+'.')&&!w.$('#sp-project-close').disabled);w.click('#sp-project-close');};
+ try{
+  a.submit('#sp-form');await save(a,1);a.click('#sp-draft-opt-in');await waitFor(()=>!a.$('#sp-draft-opt-in').disabled);
+  a.click('#sp-to-design');a.click('#sp-editor-toggle');a.click('[data-sp-add=Router]');await waitFor(()=>/draft updated/.test(a.$('.sp-recovery-state').textContent));
+  b.click('#sp-draft-opt-in');await waitFor(()=>!b.$('#sp-recover-draft').hidden&&!b.$('#sp-recover-draft').disabled);b.click('#sp-recover-draft');
+  await waitFor(()=>/Recovery draft opened/.test(b.$('#sp-status').textContent));
+  assert.match(b.$('#sp-project-version').textContent,/v1 · Unsaved edits/);await save(b,2);
+  await waitFor(()=>/draft cleared/.test(b.$('.sp-recovery-state').textContent));
+  b.click('#sp-my-projects');await waitFor(()=>b.$('#sp-version-list').options.length===2&&!b.$('#sp-project-close').disabled);
+  assert.match(b.$('#sp-version-details').textContent,/Based on v1/);
+ }finally{a.dom.window.close();b.dom.window.close();}
+});
