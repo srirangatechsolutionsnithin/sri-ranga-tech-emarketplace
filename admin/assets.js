@@ -59,6 +59,45 @@
     requests: ['Recent requests', 'Queued requests and the latest worker results for this section. Publication is shared by both sections.'],
     catalogue: ['Catalogue', 'Browse all main and gallery photos, including live images and images not yet published.']
   };
+  const NAV_LABEL = { accept: 'Replacements', approve: 'Approvals', processing: 'Processing', problems: 'Problems', drive: 'Drive uploads', requests: 'Recent requests', catalogue: 'Catalogue' };
+  const arrow = (dir, label) => `<button type="button" id="as-nav-${dir}" class="as-nav-arrow btn s o" aria-label="${label}" aria-controls="as-workflows" aria-disabled="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${dir === 'prev' ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}"/></svg></button>`;
+  // The workflow rail is local to Photos, not the shared header nav. Its arrows
+  // only scroll; touch, keyboard and the existing lazy-load tab actions still work.
+  let railObserver;
+  const bindRail = (oldScroll, focusedTab) => {
+    const rail = $('#as-workflows'), prev = $('#as-nav-prev'), next = $('#as-nav-next');
+    if (!rail || !prev || !next) return;
+    const update = () => {
+      const max = Math.max(0, rail.scrollWidth - rail.clientWidth), x = rail.scrollLeft;
+      prev.setAttribute('aria-disabled', String(x <= 1 || max <= 1));
+      next.setAttribute('aria-disabled', String(x >= max - 1 || max <= 1));
+    };
+    const reveal = b => {
+      if (!b) return;
+      const a = b.getBoundingClientRect(), r = rail.getBoundingClientRect();
+      if (a.left < r.left + 4) rail.scrollLeft += a.left - r.left - 4;
+      else if (a.right > r.right - 4) rail.scrollLeft += a.right - r.right + 4;
+    };
+    const step = dir => {
+      const left = dir * Math.max(120, Math.round(rail.clientWidth * .75));
+      if (rail.scrollBy) rail.scrollBy({ left, behavior: typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      else rail.scrollLeft += left;
+      update();
+    };
+    prev.addEventListener('click', () => { if (prev.getAttribute('aria-disabled') !== 'true') step(-1); });
+    next.addEventListener('click', () => { if (next.getAttribute('aria-disabled') !== 'true') step(1); });
+    rail.addEventListener('scroll', update, { passive: true });
+    rail.addEventListener('focusin', e => { reveal(e.target.closest('[data-as-tab]')); update(); });
+    rail.scrollLeft = oldScroll;
+    const selected = rail.querySelector('[aria-pressed="true"]');
+    if (focusedTab === view) selected?.focus({ preventScroll: true });
+    reveal(selected);
+    update();
+    if (typeof ResizeObserver !== 'undefined') {
+      railObserver = new ResizeObserver(() => { reveal(selected); update(); });
+      railObserver.observe(rail);
+    }
+  };
   const FILTERS = { all: 'Everything', attention: 'Needs attention', gallery: 'Gallery photos', live: 'On the website', no_photo: 'No photo', held: 'Held back', approved_not_live: 'Approved, not published', flagged: 'Flagged', pending: 'Waiting', rejected: 'Rejected' };
   const active = () => typeof tab === 'undefined' || tab === 'assets';
   let summary = null, sending = false;
@@ -77,6 +116,10 @@
       (view === 'processing' && i.review_state === 'processing') ||
       (view === 'problems' && (i.review_state === 'problem' || (!i.review_state && ['problem', 'rejected'].includes(i.state)))));
   const shell = (r, body, bulk = '') => {
+    const oldScroll = $('#as-workflows')?.scrollLeft || 0;
+    const focusedTab = document.activeElement?.dataset?.asTab;
+    railObserver?.disconnect();
+    railObserver = null;
     const c = r?.counts, review = r?.review_counts || {}, counts = r?.tab_counts || {};
     const opt = (v, t) => `<option value="${v}"${filter === v ? ' selected' : ''}>${t}</option>`;
     out().innerHTML = `<div id="as-screen"><h2>Image approvals</h2>
@@ -88,7 +131,7 @@
       ${section === 'service' && r?.service_sync_current === false ? '<div class="glass panel" role="status"><strong>Service sync is awaiting reconciliation.</strong><p class="muted">Update the assets worker and run a full Drive sync. Existing approved photos and originals remain intact.</p></div>' : ''}
       ${c ? `<div class="as-overview"><span><strong>${c.live}</strong> of ${c.catalogue} live</span><span><strong>${review.approved_not_live ?? c.approved_not_live}</strong> ready to publish</span><span><strong>${r.extra_photos_live}</strong> gallery photos live</span></div>
       <details class="as-details"><summary>Catalogue and worker details</summary><dl class="as-overview"><div><dt>Flagged</dt><dd>${review.flagged ?? c.flagged ?? 0}</dd></div><div><dt>Held back</dt><dd>${c.held ?? 0}</dd></div><div><dt>No photo</dt><dd>${c.no_photo ?? 0}</dd></div></dl><p class="muted">${r.release ? 'Current release ' + esc(r.release) + '. ' : ''}${r.jobs?.length ? 'Last worker job: ' + esc(r.jobs[0].type) + (r.jobs[0].mode ? ' (' + esc(String(r.jobs[0].mode).replace(/_/g, ' ')) + ')' : '') + ', ' + esc(when(r.jobs[0].finished)) + '.' : 'No worker job recorded.'}</p></details>` : ''}
-      <div class="as-workflows" role="group" aria-label="Image approval workflow">${Object.entries(WORKFLOWS).map(([v, [label]]) => `<button type="button" class="as-workflow" data-as-tab="${v}" aria-pressed="${view === v}"><span>${label}</span>${counts[v] != null ? `<span class="as-tab-count" aria-label="${v === 'requests' ? 'Queued requests' : 'Matching records'}">${counts[v]}${v === "requests" ? " queued" : ""}</span>` : ''}</button>`).join('')}</div>
+      <div class="as-workflow-nav" aria-label="Image approval navigation">${arrow('prev', 'Scroll workflows left')}<div id="as-workflows" class="as-workflows" role="group" aria-label="Image approval workflow">${Object.entries(WORKFLOWS).map(([v, [label]]) => `<button type="button" class="as-workflow" data-as-tab="${v}" aria-pressed="${view === v}" title="${esc(label)}"><span>${NAV_LABEL[v]}</span>${counts[v] != null ? `<span class="as-tab-count" aria-label="${counts[v]} ${v === 'requests' ? 'queued requests' : 'matching records'}">${counts[v]}${v === 'requests' ? ' queued' : ''}</span>` : ''}</button>`).join('')}</div>${arrow('next', 'Scroll workflows right')}</div>
       <section class="glass panel as-workflow-panel" aria-labelledby="as-workflow-heading">
         <div class="as-workflow-head"><div><h3 id="as-workflow-heading">${WORKFLOWS[view][0]}</h3><p class="muted">${WORKFLOWS[view][1]}</p></div><button class="btn s o" id="as-refresh" type="button">Refresh</button></div>
         <div class="as-tools"><form id="as-search" class="as-search"><label for="as-q">${view === 'drive' ? 'File, SKU or issue' : view === 'requests' ? 'SKU, request or reviewer' : 'SKU or name'}</label><div><input id="as-q" maxlength="80" value="${esc(find)}" type="search"><button class="btn s o" type="submit">Search</button></div></form>${view === 'catalogue' ? `<label class="as-filter">Status<select id="as-f">${Object.entries(FILTERS).map(([v,t]) => opt(v,t)).join('')}</select></label>` : ''}</div>
@@ -98,6 +141,7 @@
     $('#as-products').addEventListener('click', () => switchSection('product'));
     $('#as-services').addEventListener('click', () => switchSection('service'));
     out().querySelectorAll('[data-as-tab]').forEach(b => b.addEventListener('click', () => { if (view !== b.dataset.asTab) { view = b.dataset.asTab; find = ''; filter = 'all'; page = 1; loadPage(); } }));
+    bindRail(oldScroll, focusedTab);
     $('#as-refresh').addEventListener('click', () => loadPage());
     $('#as-search').addEventListener('submit', e => { e.preventDefault(); find = $('#as-q').value.trim(); page = 1; loadPage(); });
     $('#as-f')?.addEventListener('change', e => { filter = e.target.value; page = 1; find = $('#as-q').value.trim(); loadPage(); });
@@ -154,12 +198,10 @@
     else content = rows.length ? `<section class="as-review-list" aria-label="Image review cards">${rows.map(i => {
         const l = REVIEW[i.review_state] || LABEL[i.state] || [i.state, ''];
         const reason = [...(i.flags || []).map(problemText), problemText(i.reason)].filter(Boolean).join(' · ');
-        return `<article class="glass as-review-card" data-review-sku="${esc(i.sku)}"><header class="as-review-head"><div class="as-review-title"><h4>${esc(i.name)}</h4><p class="as-sku">${esc(displaySku(i))}${i.parent_sku ? ` <span>· Gallery photo ${i.gallery_slot}</span>` : ''}</p></div><span class="pill as-status ${l[1]}">${esc(l[0])}</span></header>
-          ${i.state === 'live' && i.review_state ? '<p class="as-live-note muted">Previous photo is live</p>' : ''}
-          ${i.extra_live || i.extra_candidates ? `<p class="as-live-note muted">Gallery: ${i.extra_live} live of ${i.extra_candidates}</p>` : ''}
+        return `<article class="glass as-review-card" data-review-sku="${esc(i.sku)}"><header class="as-review-head"><div class="as-review-title"><h4>${esc(i.name)}</h4><p class="as-sku">${esc(displaySku(i))}${i.parent_sku ? ` <span>· Gallery photo ${i.gallery_slot}</span>` : ''}</p></div><span class="pill as-status ${l[1]}">${esc(l[0])}</span>
+          ${(i.state === 'live' && i.review_state) || i.extra_live || i.extra_candidates ? `<div class="as-review-notes">${i.state === 'live' && i.review_state ? '<p class="as-live-note muted">Previous photo is live</p>' : ''}${i.extra_live || i.extra_candidates ? `<p class="as-live-note muted">Gallery: ${i.extra_live} live of ${i.extra_candidates}</p>` : ''}</div>` : ''}</header>
           <div class="as-review-media">${preview(i)}${i.replacement_id ? `<a class="btn s o as-drive-link" href="https://drive.google.com/file/d/${encodeURIComponent(i.replacement_id)}/view" target="_blank" rel="noopener noreferrer">View replacement in Drive <span aria-hidden="true">↗</span></a>` : ''}</div>
-          ${reason || i.approved_by ? `<dl class="as-review-meta">${reason ? `<div><dt>Flags / reason</dt><dd>${esc(reason)}</dd></div>` : ''}${i.approved_by ? `<div><dt>${i.state === 'live' && i.review_state ? 'Previous approval' : 'Approved by'}</dt><dd>${esc(i.approved_by)}${i.approved_at ? ' · ' + esc(when(i.approved_at)) : ''}</dd></div>` : ''}</dl>` : ''}
-          ${canAct && actions(i) ? `<div class="as-review-actions" role="group" aria-label="Image review actions">${actions(i)}</div>` : ''}</article>`;
+          <div class="as-review-bottom">${reason || i.approved_by ? `<dl class="as-review-meta">${reason ? `<div><dt>Flags / reason</dt><dd>${esc(reason)}</dd></div>` : ''}${i.approved_by ? `<div><dt>${i.state === 'live' && i.review_state ? 'Previous approval' : 'Approved by'}</dt><dd>${esc(i.approved_by)}${i.approved_at ? ' · ' + esc(when(i.approved_at)) : ''}</dd></div>` : ''}</dl>` : ''}${canAct && actions(i) ? `<div class="as-review-actions" role="group" aria-label="Image review actions">${actions(i)}</div>` : ''}</div></article>`;
       }).join('')}</section>` : '';
     const pagination = `<div class="as-pagination" aria-label="Results pagination"><span role="status" aria-live="polite">${info.total ? `${(info.number - 1) * info.size + 1}–${Math.min(info.number * info.size, info.total)} of ${info.total}` : '0 results'} · Page ${info.number} of ${info.pages}</span><div><button class="btn s o" type="button" id="as-prev"${info.number <= 1 ? ' disabled' : ''}>Previous</button><button class="btn s o" type="button" id="as-next"${info.number >= info.pages ? ' disabled' : ''}>Next</button></div></div>`;
     shell(r, pagination + (content || '<p class="muted as-empty">No matching records in this workflow.</p>') + (info.pages > 1 ? pagination.replace('id="as-prev"', 'id="as-prev-bottom"').replace('id="as-next"', 'id="as-next-bottom"') : ''), bulk);
