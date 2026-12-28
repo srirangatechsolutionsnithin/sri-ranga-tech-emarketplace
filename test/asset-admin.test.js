@@ -96,3 +96,14 @@ test('service approval list includes services with no uploads and excludes produ
   assert.equal(service.items.find(i=>i.sku==='SV-NET-001').review_state,'processing');
   assert.equal(service.gallery_items[0].sku,'SV-NET-001.g2');
 });
+
+test('legacy lowercase service uploads appear only in service diagnostics, valid old rejects request resync, orphan galleries stay hidden', () => {
+  const { opts } = world(), productsFile = path.join(path.dirname(opts.stateDir), 'services.json');
+  w(productsFile, { P: [{id:'A'}], S: [{id:'SV-SOP-FW-SETUP',n:'Firewall setup'},{id:'SV-NET-001',n:'Survey'}] });
+  const L = path.join(opts.stateDir,'ledger.json'), led = JSON.parse(fs.readFileSync(L,'utf8'));
+  led.drive = { a:{name:'sv-sop-fw-setup.png',status:'UNMAPPED',reason:'name_is_not_a_product_id'}, b:{name:'sv-sop-fw-setup__2.png',status:'UNMAPPED',reason:'name_is_not_a_product_id'}, c:{name:'SV-UNKNOWN.png',status:'UNMAPPED',reason:'name_is_not_a_service_id'}, d:{name:'random.png',status:'UNMAPPED',reason:'name_is_not_a_product_id'}, e:{name:'replacement.png',itemId:'SV-NET-001.g2',status:'FAILED'} };
+  w(L, led); w(path.join(opts.stateDir,'drive-items.json'), { items: {'SV-NET-001.g2': {alt:'orphan',publish:true}} });
+  const p = assetOverview({...opts,productsFile}), s = assetOverview({...opts,productsFile,kind:'service'});
+  assert.deepEqual(p.uploads.map(u=>u.name),['random.png']); assert.equal(s.uploads.length,4); assert.equal(s.uploads.filter(u=>u.needs_resync).length,2);
+  assert.equal(s.service_sync_current,false); assert.equal(s.expected_service_sync_schema,2); assert.equal(s.gallery_items.length,0);
+});

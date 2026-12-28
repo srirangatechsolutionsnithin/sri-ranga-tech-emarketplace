@@ -74,3 +74,5 @@ Files: `src/assetRequests.js`, `src/routes/assets.js`, `assets-worker/requests.j
 ### Service images
 
 The Photos screen has distinct **Product photos** and **Service images** sections. The service list includes every current service even before an image is uploaded. The original/processed previews, replacement acceptance, exact checksum approval and named approver audit remain the same. Bulk approval applies only to rows shown in the selected section; publish creates a single coherent release containing approved images from both sections. Service image rights and the illustrative nature must be reviewed before publication.
+
+The approval and diagnostic lists, including queued and completed per-image requests, are scoped to the selected section. Publish is deliberately shared. If a valid service upload is still rejected as “name is not a product id”, follow the worker rebuild and full reconciliation steps in DRIVE_WORKFLOW.md. The service section reports whether the last successful scan used the current service protocol; it is not sufficient for the website alone to be updated.

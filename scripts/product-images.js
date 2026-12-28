@@ -12,6 +12,13 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const SRC = path.join(ROOT, 'db', 'product-images.json');
 export const APPROVALS = path.join(ROOT, 'db', 'product-image-approvals.json');
 export const DIR = path.join(ROOT, 'assets', 'store', 'product-images');
+// Shared worker/API contract. Increment when previously rejected service uploads need reconciliation.
+export const SERVICE_PHOTO_SCHEMA = 2;
+export const isServicePhoto = id => /^SV-/i.test(String(id || '').trim());
+export const photoIdFromName = name => {
+  const m = /^(.+?)(?:__([2-6]))?\.(avif|webp|png|jpe?g)$/i.exec(String(name || ''));
+  return m ? { id: m[1].toUpperCase(), slot: m[2] ? Number(m[2]) : null } : null;
+};
 export const NAME = /^[a-z0-9][a-z0-9._-]*\.(avif|webp|png|jpg)$/;
 export const MIME = { avif: 'image/avif', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg' };
 export const sha = b => crypto.createHash('sha256').update(b).digest('hex');

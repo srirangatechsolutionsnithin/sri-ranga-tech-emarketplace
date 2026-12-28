@@ -303,3 +303,32 @@ test('service Drive primary and gallery require named approval and preserve scen
   approve(cfg,{ sku:'SV-NET-001',by:'Reviewer A' }); approve(cfg,{ sku:'SV-NET-001.g2',by:'Reviewer A' }); await publish(cfg);
   m = JSON.parse(fs.readFileSync(path.join(cfg.publishedDir,'manifest.json'))); assert.ok(m.i['SV-NET-001']); assert.ok(m.i['SV-NET-001.g2']); assert.equal(m.s['SV-NET-001'].length,2);
 });
+
+test('unchanged legacy service rejections are retried, all 31 service IDs and variants map, dry run plans both', { skip: !hasPil }, async t => {
+  const { cfg, src, t: root } = world();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const services = JSON.parse(fs.readFileSync(new URL('../db/catalogue.json', import.meta.url))).S;
+  assert.equal(services.length, 31);
+  cfg.productsFile = path.join(root, 'products.json');
+  fs.writeFileSync(cfg.productsFile, JSON.stringify({ P: [], S: services }));
+  const bytes = fs.readFileSync(path.join(src, 'acme__one.png')), md5Checksum = crypto.createHash('md5').update(bytes).digest('hex');
+  const files = services.flatMap(({ id }) => [id + '__2.png', id + '.png']).map((name, i) => ({ id: String(i), name, mimeType: 'image/png', size: bytes.length, md5Checksum }));
+  const unknown = { ...files[0], id: 'unknown', name: 'SV-NOT-IN-CATALOGUE.png' };
+  const l = loadLedger(cfg);
+  l.catalogueFingerprint = sha(Buffer.concat([fs.readFileSync(cfg.productsFile), fs.readFileSync(cfg.catalogueFile)]));
+  l.servicePhotoSchema = 2; l.changeToken = 'unchanged'; l.lastFullSync = Date.now();
+  l.drive = Object.fromEntries(files.map(f => [f.id, { name: f.name.toLowerCase(), status: 'UNMAPPED', reason: 'name_is_not_a_product_id', md5: md5Checksum }]));
+  fs.mkdirSync(cfg.stateDir, { recursive: true }); const ledgerFile = path.join(cfg.stateDir,'ledger.json'); fs.writeFileSync(ledgerFile, JSON.stringify(l));
+  const before = fs.readFileSync(ledgerFile, 'utf8'); let listings = 0, downloads = 0;
+  const drive = { async startPageToken() { return 'token'; }, async changesSince() { return { changed: false, newToken: 'token' }; },
+    async *listFiles() { listings++; yield* files; yield unknown; }, async download(_file, dest) { downloads++; fs.writeFileSync(dest, bytes); return { bytes: bytes.length, sha256: sha(bytes) }; } };
+  const plan = await syncDrive(cfg, drive, { dryRun: true });
+  assert.equal(plan.downloaded, 62); assert.equal(plan.unmapped, 1); assert.equal(downloads, 0); assert.equal(fs.readFileSync(ledgerFile,'utf8'), before);
+  const result = await syncDrive(cfg, drive);
+  assert.equal(listings, 2, 'the unchanged changes feed cannot hide recognized legacy rejects'); assert.equal(result.downloaded, 62); assert.equal(result.unmapped, 1);
+  const cat = loadCatalogue(cfg), led = loadLedger(cfg);
+  for (const { id } of services) { assert.ok(cat.items[id]); assert.equal(cat.items[id+'.g2'].parent,id); }
+  assert.equal(led.drive.unknown.reason, 'name_is_not_a_service_id'); assert.equal(led.servicePhotoSchema, 2);
+  assert.ok(files.every(f => led.drive[f.id].status === 'RECORDED'));
+  const next = await syncDrive(cfg, drive); assert.equal(next.unchanged, true); assert.equal(downloads, 62);
+});
