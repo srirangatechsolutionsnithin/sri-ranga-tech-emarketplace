@@ -1020,3 +1020,49 @@ test('design review filters, guarded task links and export access preserve appli
   assert.equal($('#sp-design-review-dialog').open,false);assert.deepEqual(a.visible(),['2']);assert.equal($('#sp-eng-tab-routing').getAttribute('aria-selected'),'true');
  }finally{a.dom.window.close();}
 });
+
+test('object finder disambiguates layered floor objects, searches dimensions and preserves geometry and drafts',async()=>{
+ const a=workspace('growing'),{$,w,doc,click,set,submit}=a;
+ try{
+  const M=w.SriRangaPlanner,UX=w.SriRangaPlannerUX,p=M.calculate('growing',M.defaults('growing')),d=M.diagrams(p),f=M.floorGeometry(p),at=(x,y)=>({x:f.x+x*f.scale,y:f.y+y*f.scale});
+  const shape=(id,type,label,x1,y1,x2,y2,extra={})=>({id,type,label,x1:at(x1,y1).x,y1:at(x1,y1).y,x2:at(x2,y2).x,y2:at(x2,y2).y,...extra});
+  d.visual.nodes=[{id:'a',type:'Access point',label:'AP A',...at(6,4),mountHeight:2.5},{id:'b',type:'Switch',label:'Switch B',...at(6,4)},...Array.from({length:9},(_,i)=>({id:'device'+i,type:'Router',label:'Router '+(i+1),...at(11+i*.7,7)}))];
+  d.visual.shapes=[shape('room','Room','Meeting room',3,2,9,6),shape('wall','Wall','Partition 1',3,4,9,4,{cadLayer:'A-WALL',wallThickness:.15}),shape('door','Door','Door 1',5.5,4,6.5,4)];
+  d.visual.links=[{from:'a',to:'b',style:'Cable',label:'AP link'}];
+  assert.doesNotThrow(()=>M.importProject({version:1,mode:p.mode,requirements:p.r,diagrams:d,notes:''}));
+  const file=$('#sp-import'),data=JSON.stringify({version:1,mode:p.mode,requirements:p.r,diagrams:d,notes:''});Object.defineProperty(file,'files',{value:[{size:data.length,text:async()=>data}]});file.dispatchEvent(new w.Event('change',{bubbles:true}));await waitFor(()=>$('#sp-tab-1').getAttribute('aria-selected')==='true');
+  click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-editor-toggle');click('#sp-fit');
+  const snapshot=()=>{click('#sp-to-export');click('#sp-json');const board=a.downloads.at(-1).drawings;click('#sp-back-design');return board;};
+  const before=snapshot(),state={key:'visual',drawings:before,plan:p,selected:null};UX.fitCamera(state,$('#sp-diagram'));click('#sp-fit');
+  const pointer=(type,pt)=>{const x=500+(pt.x-state.camera.cx)*state.camera.zoom,y=300+(pt.y-state.camera.cy)*state.camera.zoom,ev=new w.MouseEvent(type,{clientX:x,clientY:y,bubbles:true,cancelable:true,button:0});Object.defineProperties(ev,{pointerId:{value:1},pointerType:{value:'mouse'}});$('#sp-canvas').dispatchEvent(ev);};
+  const tap=at(6,4);pointer('pointerdown',tap);pointer('pointerup',tap);
+  assert.equal($('#sp-object').value,'b');assert.equal($('#sp-undo').disabled,true);
+  const zoom=$('#sp-zoom').textContent,open=()=>{click('#sp-find-object');assert.equal($('#sp-object-picker').open,true);};
+  open();assert.equal($('#sp-picker-scope').value,'near');assert.equal($('#sp-picker-focus').checked,false);assert.equal(doc.querySelectorAll('.sp-picker-result').length,5);
+  set('#sp-picker-category','spaces');assert.equal(doc.querySelectorAll('.sp-picker-result').length,1);assert.match($('#sp-picker-results').textContent,/6\.00 × 4\.00 m · 24\.00 m²/);
+  click('[data-object-id=room]');assert.equal($('#sp-object').value,'room');assert.equal($('#sp-zoom').textContent,zoom);assert.equal($('#sp-undo').disabled,true);
+  open();assert.equal($('#sp-picker-scope').value,'near');set('#sp-picker-query','A-WALL');assert.match($('#sp-picker-results').textContent,/6\.00 m length · 0\.15 m thick/);click('[data-object-id=wall]');
+  assert.equal($('#sp-object').value,'wall');set('#sp-edit-item [name=label]','Unapplied wall label');open();set('#sp-picker-query','AP A');
+  w.confirm=()=>false;click('[data-object-id=a]');assert.equal($('#sp-object-picker').open,true);assert.equal($('#sp-edit-item [name=label]').value,'Unapplied wall label');assert.match($('#sp-picker-message').textContent,/Selection unchanged/);
+  click('#sp-picker-close');open();set('#sp-picker-query','A-WALL');click('[data-object-id=wall]');assert.equal($('#sp-edit-item [name=label]').value,'Unapplied wall label');
+  open();set('#sp-picker-scope','all');set('#sp-picker-category','devices');assert.equal(doc.querySelectorAll('.sp-picker-result').length,6);assert.match($('#sp-picker-count').textContent,/of 11 objects/);click('#sp-picker-next');assert.equal(doc.querySelectorAll('.sp-picker-result').length,5);assert.equal($('#sp-picker-next').disabled,true);
+  set('#sp-picker-query','router 9');assert.equal(doc.querySelectorAll('.sp-picker-result').length,1);w.confirm=()=>true;click('[data-object-id=device8]');assert.equal($('#sp-object').value,'device8');assert.notEqual($('#sp-zoom').textContent,zoom);assert.equal($('#sp-undo').disabled,true);
+  open();assert.equal($('#sp-picker-scope').value,'all');set('#sp-picker-query','no such device');assert.match($('#sp-picker-count').textContent,/No objects match/);click('#sp-picker-done');assert.equal(doc.activeElement.id,'sp-find-object');
+  // Other tools are not interrupted by the finder, and a different view has its own object set.
+  click('[data-sp-tool=Connect]');assert.equal($('#sp-find-object').disabled,true);click('[data-sp-tool=Select]');click('[data-sp-view=logical]');open();assert.equal($('#sp-picker-scope').options[1].disabled,true);assert.match($('#sp-picker-view').textContent,/Logical/);assert.doesNotMatch($('#sp-picker-results').textContent,/m²/);click('#sp-picker-close');
+  assert.deepEqual(snapshot(),before);
+ }finally{a.dom.window.close();}
+});
+
+test('object finder opens an empty floor, excludes stale last-tap candidates and handles non-measured views',()=>{
+ const a=workspace('growing'),{$,w,click,submit}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-editor-toggle');click('.sp-ux-build summary');click('#sp-start-blank');
+  click('#sp-find-object');assert.match($('#sp-picker-count').textContent,/No objects match/);assert.equal($('#sp-picker-prev').disabled,true);assert.equal($('#sp-picker-next').disabled,true);click('#sp-picker-done');
+  const M=w.SriRangaPlanner,UX=w.SriRangaPlannerUX,p=M.calculate('growing',M.defaults('growing')),d=M.diagrams(p),f=M.floorGeometry(p),q={x:f.x+f.scale*3,y:f.y+f.scale*3};
+  d.visual.nodes=[{id:'a',type:'Switch',label:'A',...q},{id:'b',type:'Access point',label:'B',...q}];d.visual.shapes=[];
+  const state={plan:p,key:'visual',drawings:d,selected:'a'};assert.deepEqual(Array.from(UX.pickCandidates(state,q,1),i=>i.id),['b','a']);
+  assert.match(UX.objectDetails(state,d.visual.nodes[0]).position,/3\.00 m left \/ 3\.00 m top/);
+  assert.match(UX.objectDetails({...state,key:'logical'},d.logical.nodes[0]).position,/Diagram:/);
+ }finally{a.dom.window.close();}
+});
