@@ -3,11 +3,14 @@
 // api must not be able to change what is published. Everything degrades to "not available" when the worker folders are not mounted.
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fingerprint, requestStatus } from './assetRequests.js';
 
 const read = (f, fb) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return fb; } };
 const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), '..');
 const PROBLEM = new Set(['FAILED', 'QUARANTINED', 'CHECKSUM_MISMATCH', 'SOURCE_MISSING']);
+const GALLERY = /^(.+)\.g([2-6])$/;
+const waitingReplacement = d => d.status === 'CHECKSUM_MISMATCH' && d.reason === 'replacement_waiting_for_accept';
 
 // A processed photo a person can approve now: processed, not held back, and not already approved file for file (a live product can have a newer version waiting).
 const waitingForApproval = (l, a, sku, c) => {
@@ -17,39 +20,72 @@ const waitingForApproval = (l, a, sku, c) => {
 };
 
 export function assetOverview({ stateDir = process.env.ASSET_STATE_DIR, publishedDir = process.env.ASSET_PUBLISHED_DIR, catalogueFile = path.join(ROOT, 'db', 'product-images.json'),
-  bundledManifest = path.join(ROOT, 'assets', 'store', 'product-images', 'manifest.json') } = {}) {
-  const cat = read(catalogueFile, { items: {} }).items || {}, extras = (stateDir && read(path.join(stateDir, 'extras.json'), null)?.items) || {};
-  if (stateDir) for (const [id, it] of Object.entries(read(path.join(stateDir, 'drive-items.json'), { items: {} }).items || {})) if (!/\.g[2-6]$/.test(id) && !cat[id]) cat[id] = { alt: it.alt || id, publish: true, from_drive: true };   // products whose first photo came from Drive
+  productsFile = path.join(ROOT, 'db', 'catalogue.json'), bundledManifest = path.join(ROOT, 'assets', 'store', 'product-images', 'manifest.json') } = {}) {
+  const cat = read(catalogueFile, { items: {} }).items || {};
+  const driveItems = (stateDir && read(path.join(stateDir, 'drive-items.json'), null)?.items) || {};
+  const extras = { ...((stateDir && read(path.join(stateDir, 'extras.json'), null)?.items) || {}), ...Object.fromEntries(Object.entries(driveItems).filter(([id]) => GALLERY.test(id))) };
+  for (const [id, it] of Object.entries(driveItems)) if (!GALLERY.test(id) && !cat[id]) cat[id] = { ...it, alt: it.alt || id, from_drive: true };   // products whose first photo came from Drive
   const pubManifest = publishedDir ? read(path.join(publishedDir, 'manifest.json'), null) : null;
   const manifest = pubManifest || read(bundledManifest, { base: '/assets/store/product-images/', i: {} });
   const led = stateDir ? read(path.join(stateDir, 'ledger.json'), null) : null, ap = stateDir ? read(path.join(stateDir, 'approvals.json'), null) : null;
   const items = [], counts = { catalogue: 0, live: 0, pending: 0, approved_not_live: 0, problem: 0, held: 0, rejected: 0, no_photo: 0, flagged: 0 };
   const galleryLive = {}; let extraLive = 0;
   for (const id of Object.keys(manifest.i || {})) { const m = /^(.+)\.g[2-6]$/.exec(id); if (m) { galleryLive[m[1]] = (galleryLive[m[1]] || 0) + 1; extraLive++; } }
-  for (const [sku, c] of Object.entries(cat)) {
-    counts.catalogue++;
+  // Keep product totals separate from gallery rows, which are independent reviewable photos.
+  const galleryItems = [], reviewCounts = { approve: 0, accept: 0, processing: 0, approved_not_live: 0, flagged: 0 };
+  const waitingById = new Map();
+  for (const [driveId, d] of Object.entries(led?.drive || {})) if (waitingReplacement(d) && !waitingById.has(d.itemId)) waitingById.set(d.itemId, { ...d, driveId });
+  const galleryCounts = {};
+  for (const id of Object.keys(extras)) { const m = GALLERY.exec(id); if (m && cat[m[1]]) galleryCounts[m[1]] = (galleryCounts[m[1]] || 0) + 1; }
+  const row = (sku, c, parent = null, slot = null) => {
     const l = led?.items?.[sku], a = ap?.items?.[sku], live = manifest.i?.[sku];
     const first = a ? Object.values(a)[0] : null;
-    const waiting = Object.values(led?.drive || {}).find(d => d.itemId === sku && d.status === 'CHECKSUM_MISMATCH');
+    const waiting = waitingById.get(sku);
+    const held = c.publish === false || (parent && cat[parent]?.publish === false);
+    const accept_fp = !held && /^[0-9a-f]{64}$/.test(waiting?.got || '') ? waiting.got.slice(0, 16) : null;
+    // Never approve the previous photo while a different upload is awaiting acceptance.
+    const approve_fp = !held && !waiting && waitingForApproval(l, a, sku, c) ? fingerprint(l) : null;
+    const outputs = (l?.outputs || []).filter(o => o.role === 'webp');
+    const approvedCurrent = outputs.length > 0 && outputs.every(o => { const x = a?.[`${sku.toLowerCase()}.${o.size}.${o.sha256.slice(0, 8)}.webp`]; return x?.sha256 === o.sha256 && x.by; });
+    const manifestMatches = !!live && outputs.some(o => o.sha256.slice(0, 8) === live[3]);
     let state;
-    if (c.publish === false) state = 'held';
+    if (held) state = 'held';
     else if (live) state = 'live';
     else if (l?.status === 'REJECTED') state = 'rejected';
     else if (l && PROBLEM.has(l.status)) state = 'problem';
     else if (a && Object.keys(a).length) state = 'approved_not_live';
-    else if (!l && c.from_drive) state = 'pending';
-    else if (l?.status === 'PENDING_APPROVAL' || l?.status === 'APPROVED') state = 'pending';
+    else if (!l && (c.from_drive || parent)) state = 'pending';
+    else if (['PENDING_APPROVAL', 'APPROVED', 'PENDING_REPROCESS'].includes(l?.status)) state = 'pending';
     else state = 'no_photo';
-    counts[state]++; if (l?.flags?.length && state !== 'live') counts.flagged++;
-    items.push({ sku, name: c.alt || sku, state, status: l?.status || null, reason: waiting ? 'replacement photo uploaded, waiting for accept' : l?.reason || c.hold_reason || (c.from_drive && !l ? 'uploaded to Drive, waiting for processing' : null), flags: l?.flags || [], approved_by: first?.by || null, approved_at: first?.at || null,
-      approve_fp: waitingForApproval(l, a, sku, c) ? fingerprint(l) : null, accept_fp: waiting ? String(waiting.got || '').slice(0, 16) || null : null, approved_kind: first?.kind || null, extra_live: galleryLive[sku] || 0, extra_candidates: Object.keys(extras).filter(k => k.startsWith(sku + '.g')).length, thumb: live ? `${manifest.base}${live[0]}?v=${live[3]}` : null, w: live?.[1] || null, h: live?.[2] || null });
+    let review_state = null;
+    if (!held) {
+      if (waiting) review_state = 'accept';
+      else if (approve_fp) review_state = 'approve';
+      else if (l?.status === 'PENDING_REPROCESS' || (!l && !live && (c.from_drive || parent))) review_state = 'processing';
+      else if (approvedCurrent && !manifestMatches) review_state = 'approved_not_live';
+      else if (l && PROBLEM.has(l.status)) review_state = 'problem';
+    }
+    const flags = l?.flags || [];
+    if (Object.hasOwn(reviewCounts, review_state)) reviewCounts[review_state]++;
+    if ((approve_fp || accept_fp) && flags.length) reviewCounts.flagged++;
+    const replacement_id = accept_fp && /^[A-Za-z0-9_-]{1,128}$/.test(waiting.driveId) ? waiting.driveId : null;
+    return { sku, parent_sku: parent, gallery_slot: slot, name: c.alt || (parent ? `${cat[parent].alt || parent} – photo ${slot}` : sku), state, review_state, status: l?.status || null,
+      reason: waiting ? 'replacement photo uploaded, waiting for accept' : l?.reason || c.hold_reason || (review_state === 'processing' ? 'uploaded to Drive, waiting for processing' : null), flags, approved_by: first?.by || null, approved_at: first?.at || null,
+      approve_fp, accept_fp, replacement_id, replacement_name: waiting?.name || null, approved_kind: first?.kind || null, extra_live: parent ? 0 : galleryLive[sku] || 0, extra_candidates: parent ? 0 : galleryCounts[sku] || 0, thumb: live ? `${manifest.base}${live[0]}?v=${live[3]}` : null, w: live?.[1] || null, h: live?.[2] || null };
+  };
+  for (const [sku, c] of Object.entries(cat)) {
+    const i = row(sku, c); counts.catalogue++; counts[i.state]++; if (i.flags.length && i.state !== 'live') counts.flagged++; items.push(i);
   }
+  for (const [id, c] of Object.entries(extras)) { const m = GALLERY.exec(id); if (m && cat[m[1]]) galleryItems.push(row(id, c, m[1], Number(m[2]))); }
   const order = { problem: 0, pending: 1, approved_not_live: 2, rejected: 3, no_photo: 4, held: 5, live: 6 };
   items.sort((x, y) => (order[x.state] - order[y.state]) || (y.flags.length - x.flags.length) || x.sku.localeCompare(y.sku));
+  galleryItems.sort((x, y) => x.sku.localeCompare(y.sku));
   const jobs = (led?.jobs || []).slice(-6).reverse().map(j => ({ type: j.type, mode: j.mode || null, finished: j.finished, failed: j.failed ?? 0, downloaded: j.downloaded ?? null, published: j.published ?? null }));
   const uploads = Object.values(led?.drive || {}).filter(d => ['UNMAPPED', 'CHECKSUM_MISMATCH', 'QUARANTINED', 'FAILED', 'DUPLICATE_NAME', 'SOURCE_MISSING'].includes(d.status))
     .map(d => ({ name: d.name, status: d.status, reason: d.reason || null, by: d.by || null, modified: d.modified || null, item: d.itemId || null })).sort((x, y) => String(y.modified).localeCompare(String(x.modified))).slice(0, 100);
+  let catalogue_match = null;
+  if (led?.catalogueFingerprint) { try { const fp = crypto.createHash('sha256').update(fs.readFileSync(productsFile)).update(fs.readFileSync(catalogueFile)).digest('hex'); catalogue_match = fp === led.catalogueFingerprint; } catch { /* cannot compare */ } }
   const queue = requestStatus();
-  return { queue, uploads, extra_photos_live: extraLive, worker_state: !!led, published_manifest: !!pubManifest, release: manifest.release || null, counts, items, jobs,
+  return { queue, uploads, catalogue_match, gallery_items: galleryItems, review_counts: reviewCounts, extra_photos_live: extraLive, worker_state: !!led, published_manifest: !!pubManifest, release: manifest.release || null, counts, items, jobs,
     hint: stateDir ? (led ? null : 'The worker has not run yet (no ledger found).') : 'Worker state is not mounted into the website container; showing the live release only.' };
 }
