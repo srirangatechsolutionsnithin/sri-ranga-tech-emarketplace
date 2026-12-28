@@ -20,6 +20,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--in", dest="src", required=True); ap.add_argument("--out", required=True); ap.add_argument("--stem", required=True)
 ap.add_argument("--sizes", default="320,640,960,1280"); ap.add_argument("--pad", type=float, default=8); ap.add_argument("--quality", type=int, default=86)
 ap.add_argument("--provider", default="none"); ap.add_argument("--model", default="birefnet-general"); ap.add_argument("--max-pixels", type=int, default=50_000_000)
+ap.add_argument("--scene", action="store_true", help="Preserve the entire service illustration; never remove or trim its background")
 a = ap.parse_args()
 
 Image.MAX_IMAGE_PIXELS = a.max_pixels
@@ -46,7 +47,9 @@ has_alpha = bool((arr[:, :, 3] < 250).mean() > 0.001)
 bg, uniform = border_colour(arr)
 alpha = None
 
-if a.provider == "rembg":
+if a.scene:
+    pass
+elif a.provider == "rembg":
     try:
         import rembg
         sess = rembg.new_session(a.model)
@@ -70,7 +73,9 @@ elif a.provider == "edge-flood":
         alpha = np.asarray(a8).copy()
         im.putalpha(a8)
 
-if alpha is not None:
+if a.scene:
+    ratio = 1.0; ys, xs = np.array([0, H - 1]), np.array([0, W - 1])
+elif alpha is not None:
     fg = alpha > 24
     ratio = float(fg.mean())
     if ratio < 0.02: flags.append("foreground_nearly_empty")
@@ -83,7 +88,7 @@ else:
     ratio = float(diff.mean()); ys, xs = np.where(diff)
 if len(xs) == 0: fail("empty_foreground", "no product pixels found")
 box = (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1)
-if box[0] <= 0 or box[1] <= 0 or box[2] >= W or box[3] >= H: flags.append("product_touches_picture_edge")
+if not a.scene and (box[0] <= 0 or box[1] <= 0 or box[2] >= W or box[3] >= H): flags.append("product_touches_picture_edge")
 crop = im.crop(box); cw, ch = crop.size
 side = int(round(max(cw, ch) * (1 + 2 * a.pad / 100)))
 transparent = alpha is not None

@@ -5,7 +5,7 @@ import { assetOverview } from '../assetAdmin.js';
 import { approverName, previewFile, queueRequest } from '../assetRequests.js';
 
 export function mountAssetRoutes(app, { need, fail, parse, ah, z, V, pool, rateLimit, audit, can }) {
-  app.get(`${V}/admin/assets`, need('product:read'), ah(async (req, res) => { res.setHeader('Cache-Control', 'no-store'); res.json({ ...assetOverview(), can_write: can(req.user.role, 'product:write') }); }));
+  app.get(`${V}/admin/assets`, need('product:read'), ah(async (req, res) => { res.setHeader('Cache-Control', 'no-store'); res.json({ ...assetOverview({ kind: req.query.kind === 'service' ? 'service' : 'product' }), can_write: can(req.user.role, 'product:write') }); }));
 
   // Review image: only for a photo that is waiting for approval; the file name comes from the worker's ledger, never from the URL.
   app.get(`${V}/admin/assets/preview/:id/:which`, need('product:read'), (req, res) => {

@@ -19,7 +19,7 @@ export function loadCatalogue(cfg) {
   const base = readJson(cfg.catalogueFile), items = { ...base.items }, used = new Set(Object.values(base.items).map(i => i.file));
   const bad = id => log('warn', 'ignoring an invalid photo entry', { id });
   const valid = it => NAME.test(it?.file || '') && /^[0-9a-f]{64}$/.test(it.sha256 || '') && it.w > 0 && it.h > 0;
-  const products = productIds(cfg);
+  const products = photoIds(cfg);
   for (const [id, it] of Object.entries(readJson(cfg.driveItemsFile, null)?.items || {})) {                 // main photos for products that had none
     if (GALLERY.test(id)) continue;
     if (items[id] || !products.has(id) || !valid(it) || used.has(it.file)) { bad(id); continue; }
@@ -40,6 +40,9 @@ export function loadCatalogue(cfg) {
 
 // Product ids that photos may belong to: the committed product catalogue (db/catalogue.json). Unknown names are never mapped.
 export const productIds = cfg => new Set((readJson(cfg.productsFile, { P: [] }).P || []).map(p => String(p.id).toUpperCase()));
+export const serviceIds = cfg => new Set((readJson(cfg.productsFile, { S: [] }).S || []).map(p => String(p.id).toUpperCase()));
+export const photoIds = cfg => new Set([...productIds(cfg), ...serviceIds(cfg)]);
+export const isServicePhoto = id => /^SV-/i.test(id); // committed service IDs use this disjoint namespace
 
 // Decides what a Drive file name means. Accepted names: the catalogue's own file names (brand__model.png), or the product id
 // (SRTS-AP-CIS-CW9162.jpg), or product id + __2..__6 for extra photos. Returns { kind, id, file } or { kind:'unmapped', reason }.
@@ -48,7 +51,7 @@ export function mapDriveName(cfg, cat, name) {
   const byFile = Object.entries(cat.items).find(([, i]) => i.file === name);
   if (byFile) return { kind: isExtra(byFile[0]) ? 'extra' : 'existing', id: byFile[0], file: name };
   const m = /^(.+?)(?:__([2-6]))?\.(avif|webp|png|jpg)$/.exec(name); if (!m) return { kind: 'unmapped', reason: 'unrecognised_name' };
-  const sku = m[1].toUpperCase(); if (!productIds(cfg).has(sku)) return { kind: 'unmapped', reason: 'name_is_not_a_product_id' };
+  const sku = m[1].toUpperCase(); if (!photoIds(cfg).has(sku)) return { kind: 'unmapped', reason: 'name_is_not_a_product_id' };
   const main = cat.items[sku];
   if (m[2]) {
     if (!main) return { kind: 'unmapped', reason: 'extra_needs_a_main_photo_first' };

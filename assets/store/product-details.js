@@ -156,7 +156,16 @@
     }).catch(() => {}).finally(() => { liveDone = true; paint(); });
 
   }
-  window.SRProductDetails = Object.freeze({ open });
+  async function comparisonTechnical(x) {
+    let cached = null, live = null, identityChanged = false;
+    await Promise.all([staticTechnical(x).then(r => { cached = r; }).catch(() => {}), Promise.resolve().then(async () => {
+      const r = await fetch('/api/v1/catalogue/' + encodeURIComponent(x.id), { headers: { accept: 'application/json' } });
+      if (!r.ok) return;
+      const row = await r.json(); if (!matches(row, x)) identityChanged = true; else live = row;
+    }).catch(() => {})]);
+    return identityChanged ? null : cached?.technical || live?.technical || null;
+  }
+  window.SRProductDetails = Object.freeze({ open, comparisonTechnical });
 })();
 
 /* Storefront card galleries consume only approved manifest entries, never Drive candidates.
@@ -178,9 +187,9 @@
       used.add(entry[0]); entries.push(entry); ids.push(id);
     }
     if (entries.length < 2) return html;
-    sets.set(product.id, { entries, ids, sizes, base, local, name: product.n });
-    return html.replace('class="pc-img', 'role="group" aria-label="' + esc(product.n + ' product photos') + '" data-card-gallery="' + esc(product.id) + '" class="pc-img pc-gallery')
-      .replace(/<\/div>$/, button(-1, 'Previous product photo', '‹') + button(1, 'Next product photo', '›') +
+    sets.set(product.id, { entries, ids, sizes, base, local, name: product.n, service: product.id.startsWith('SV-') });
+    return html.replace('class="pc-img', 'role="group" aria-label="' + esc(product.n + (product.id.startsWith('SV-')?' service images':' product photos')) + '" data-card-gallery="' + esc(product.id) + '" class="pc-img pc-gallery')
+      .replace(/<\/div>$/, button(-1, product.id.startsWith('SV-')?'Previous service image':'Previous product photo', '‹') + button(1, product.id.startsWith('SV-')?'Next service image':'Next product photo', '›') +
         '<span class="pc-gallery-count" aria-live="polite" aria-atomic="true">1 / ' + entries.length + '</span></div>');
   } };
   function state(box) {
@@ -203,7 +212,7 @@
     s.index = index;
     img.removeAttribute('srcset'); img.removeAttribute('sizes'); delete img.dataset.fb;
     img.width = entry[1]; img.height = entry[2];
-    img.alt = s.name + ' product photo ' + (index + 1);
+    img.alt = s.name + (s.service ? ' illustrative service image ' : ' product photo ') + (index + 1);
     img.src = s.base + entry[0] + '?v=' + entry[3];
     if (Array.isArray(s.sizes[s.ids[index]]) && s.sizes[s.ids[index]].length) {
       img.srcset = s.sizes[s.ids[index]].map(r => s.base + r[1] + ' ' + r[0] + 'w').join(',');

@@ -78,4 +78,4 @@ export function loadConfig(env = process.env) {
 }
 
 // Changing any of these re-processes an image; nothing else does.
-export const processFingerprint = p => JSON.stringify({ v: 1, provider: p.provider, model: p.provider === 'rembg' ? p.model : '', sizes: p.sizes, pad: p.padPercent, q: p.quality });
+export const processFingerprint = p => JSON.stringify({ v: 1, provider: p.provider, model: p.provider === 'rembg' ? p.model : '', sizes: p.sizes, pad: p.padPercent, q: p.quality, ...(p.scene ? { scene: true } : {}) });

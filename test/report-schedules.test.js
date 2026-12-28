@@ -54,7 +54,10 @@ test('validation: frequency, recipients, empty change, bad ids, limit of 10', as
 test('changing the frequency or resuming recomputes the next run; delete removes it', async () => {
   const a = new Client(app.base); await a.loginStaff('rs-p@sri.in', 'order_manager');
   const id = (await a.req('POST', '/api/v1/admin/report-schedules', { frequency: 'weekly' })).body.id; const nxt = async () => (await pool.query('SELECT next_run_at,active,frequency FROM report_schedules WHERE id=$1', [id])).rows[0];
-  const w = (await nxt()).next_run_at; await a.req('PATCH', `/api/v1/admin/report-schedules/${id}`, { frequency: 'yearly' }); const y = await nxt(); assert.equal(y.frequency, 'yearly'); assert.ok(y.next_run_at > w);
+  // Near New Year the next yearly boundary may precede the next weekly boundary.
+  // Check the actual next yearly occurrence, allowing a boundary crossing during the request.
+  const before = nextRun('yearly'); await a.req('PATCH', `/api/v1/admin/report-schedules/${id}`, { frequency: 'yearly' }); const y = await nxt(); assert.equal(y.frequency, 'yearly');
+  const after = nextRun('yearly'); assert.ok([+before, +after].includes(+y.next_run_at));
   await a.req('PATCH', `/api/v1/admin/report-schedules/${id}`, { active: false }); assert.equal((await nxt()).active, false);
   await pool.query(`UPDATE report_schedules SET next_run_at = now() - interval '3 days' WHERE id=$1`, [id]); await a.req('PATCH', `/api/v1/admin/report-schedules/${id}`, { active: true });
   assert.ok((await nxt()).next_run_at > new Date(), 'resuming never fires for the time it was paused');

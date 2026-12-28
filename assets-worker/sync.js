@@ -4,7 +4,7 @@ import path from 'node:path';
 import { NAME, magic, sha } from '../scripts/product-images.js';
 import { atomicWrite, ensureDir, exists, freeBytes, log, moveVerifiedFile, readJson, safeJoin } from './fsutil.js';
 import { acquireLock, loadLedger, recordJob } from './state.js';
-import { imageSize, isExtra, loadCatalogue, mapDriveName } from './catalogue.js';
+import { imageSize, isExtra, isServicePhoto, loadCatalogue, mapDriveName } from './catalogue.js';
 
 // Drive names are matched case-insensitively and .jpeg means .jpg, so "SRTS-AP-CIS-CW9162.JPEG" works; the local copy always has the normalised name.
 export const localName = n => String(n || '').toLowerCase().replace(/\.jpeg$/, '.jpg');
@@ -12,13 +12,13 @@ const DONE = new Set(['SYNCED', 'RECORDED', 'CHECKSUM_MISMATCH', 'ACCEPTED', 'SA
 
 export async function syncDrive(cfg, drive, { dryRun = false, full = false } = {}) {
   const release = dryRun ? () => {} : acquireLock(cfg, 'sync'), started = Date.now();
-  const cat = loadCatalogue(cfg), driveItems = readJson(cfg.driveItemsFile, { v: 1, items: {} }), products = (readJson(cfg.productsFile, { P: [] }).P || []);
+  const cat = loadCatalogue(cfg), driveItems = readJson(cfg.driveItemsFile, { v: 1, items: {} }), items = readJson(cfg.productsFile, { P: [], S: [] }), products = [...(items.P || []), ...(items.S || [])];
   const ledger = loadLedger(cfg), seenIds = new Set(), seenNames = new Map();
   const c = { discovered: 0, downloaded: 0, skipped: 0, unmapped: 0, quarantined: 0, failed: 0, missing: 0, duplicates: 0, bytes: 0 };
   // Drive can be unchanged even though a newer worker has a different product catalogue.
   // Reconcile once whenever the committed catalogue changes instead of waiting for the daily full scan.
   const catalogueFingerprint = sha(Buffer.concat([fs.readFileSync(cfg.productsFile), fs.readFileSync(cfg.catalogueFile)]));
-  const catalogueChanged = catalogueFingerprint !== ledger.catalogueFingerprint;
+  const catalogueChanged = catalogueFingerprint !== ledger.catalogueFingerprint || ledger.servicePhotoSchema !== 1;
   try {
     ensureDir(cfg.originalsDir); ensureDir(cfg.stagingDir);
     // Incremental: when the Drive changes feed reports nothing since the last clean full sync (and a full reconcile is not due), skip the listing.
@@ -78,7 +78,7 @@ export async function syncDrive(cfg, drive, { dryRun = false, full = false } = {
         if (magic(fs.readFileSync(tmp)) !== ext || !d) { quarantine('QUARANTINED', 'content_type_mismatch_or_unreadable'); continue; }
         const prod = products.find(p => String(p.id).toUpperCase() === mp.id.split('.')[0]), nm = (prod?.n || mp.id.split('.')[0]) + (isExtra(mp.id) ? ` – photo ${mp.id.split('.g')[1]}` : '');
         moveVerifiedFile(tmp, dest); c.downloaded++; c.bytes += r.bytes;
-        const entry = { file: f.local, w: d.w, h: d.h, sha256: r.sha256, alt: nm, source_kind: 'drive_upload', flags: ['drive_upload_confirm_source_rights'], publish: true, drive: { id: f.id, modified: f.modifiedTime, by: who } };
+        const entry = { file: f.local, w: d.w, h: d.h, sha256: r.sha256, alt: nm, source_kind: 'drive_upload', flags: ['drive_upload_confirm_source_rights', ...(isServicePhoto(mp.id) ? ['illustrative_service_image_confirm_source_rights'] : [])], publish: true, drive: { id: f.id, modified: f.modifiedTime, by: who } };
         driveItems.items[mp.id] = entry; cat.items[mp.id] = { ...entry, ...(isExtra(mp.id) ? { parent: mp.id.split('.g')[0] } : {}) }; recorded = true;
         ledger.drive[f.id] = { name: f.local, md5: f.md5Checksum, modified: f.modifiedTime, by: who, sha256: r.sha256, status: 'RECORDED', itemId: mp.id };
       } catch (e) {
@@ -92,7 +92,7 @@ export async function syncDrive(cfg, drive, { dryRun = false, full = false } = {
     // Keep the ledger and quarantine bytes for audit, but do not offer an obsolete replacement.
     for (const [id, e] of Object.entries(ledger.drive)) if (!seenIds.has(id) && ['UNMAPPED', 'CHECKSUM_MISMATCH', 'QUARANTINED', 'FAILED', 'DUPLICATE_NAME'].includes(e.status)) { e.previous_status = e.status; e.status = 'SOURCE_REMOVED'; }
     if (!dryRun) {
-      if (c.failed === 0) { ledger.catalogueFingerprint = catalogueFingerprint; if (nextToken) { ledger.changeToken = nextToken; ledger.lastFullSync = Date.now(); } }   // only a clean full pass moves the checkpoint
+      if (c.failed === 0) { ledger.catalogueFingerprint = catalogueFingerprint; ledger.servicePhotoSchema = 1; if (nextToken) { ledger.changeToken = nextToken; ledger.lastFullSync = Date.now(); } }   // only a clean full pass moves the checkpoint
       recordJob(cfg, ledger, { type: 'sync', mode: 'full', ms: Date.now() - started, ...c });
     }
     return c;

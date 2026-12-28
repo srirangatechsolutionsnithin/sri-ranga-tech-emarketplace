@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import { NAME, magic, sha } from '../scripts/product-images.js';
 import { processFingerprint } from './config.js';
 import { atomicWrite, ensureDir, exists, freeBytes, log, readJson, safeJoin, sha256File } from './fsutil.js';
-import { isExtra, loadCatalogue } from './catalogue.js';
+import { isExtra, isServicePhoto, loadCatalogue } from './catalogue.js';
 import { autoMirror } from './mirror.js';
 import { acquireLock, isApproved, loadApprovals, loadLedger, recordJob, saveApprovals, saveLedger } from './state.js';
 
@@ -31,6 +31,7 @@ export function checkOriginal(cfg, it, srcDir) {
 
 async function convert(cfg, file, outDir, stem) {
   const a = [path.join(here, 'process_image.py'), '--in', file, '--out', outDir, '--stem', stem, '--sizes', cfg.process.sizes.join(','), '--pad', String(cfg.process.padPercent), '--quality', String(cfg.process.quality), '--provider', cfg.process.provider, '--model', cfg.process.model, '--max-pixels', String(cfg.limits.maxPixels)];
+  if (cfg.process.scene) a.push('--scene');
   try {
     const { stdout } = await run(cfg.python, a, { timeout: cfg.limits.timeoutMs, maxBuffer: 1 << 20, env: { PATH: process.env.PATH, HOME: process.env.HOME || '/tmp', OMP_NUM_THREADS: '2' } });
     return JSON.parse(stdout.trim().split('\n').pop());
@@ -43,7 +44,9 @@ async function pool(items, n, fn) { const out = []; let i = 0; await Promise.all
 
 export async function processAll(cfg, { source = cfg.originalsDir, sku, dryRun = false, retryFailed = false } = {}) {
   const release = dryRun ? () => {} : acquireLock(cfg, 'process');
-  const started = Date.now(), cat = catalogue(cfg), ledger = loadLedger(cfg), fp = processFingerprint(cfg.process);
+  const started = Date.now(), cat = catalogue(cfg), ledger = loadLedger(cfg);
+  // Service illustrations are full scenes, not cutout hardware. Keep their background and composition.
+  const options = id => isServicePhoto(id) ? { ...cfg.process, provider: 'none', padPercent: 0, scene: true } : cfg.process;
   const c = { considered: 0, skipped_held: 0, unchanged: 0, processed: 0, failed: 0, quarantined: 0, missing: 0, review: 0 };
   try {
     if (!dryRun && freeBytes(cfg.stagingDir.replace(/[^/]*$/, '')) < cfg.limits.minFreeBytes) throw Object.assign(new Error('not enough free disk space'), { category: 'disk_space' });
@@ -52,14 +55,15 @@ export async function processAll(cfg, { source = cfg.originalsDir, sku, dryRun =
       if (sku && id !== sku) continue;
       c.considered++;
       if (!it.publish) { c.skipped_held++; continue; }                         // a held-back photo is never processed or published
-      const prev = ledger.items[id];
+      const fp = processFingerprint(options(id)), prev = ledger.items[id];
       if (prev && prev.src_sha === it.sha256 && prev.fp === fp && ['PROCESSED', 'PENDING_APPROVAL', 'APPROVED'].includes(prev.status)) { c.unchanged++; continue; }
       if (prev && prev.status === 'FAILED' && !retryFailed && prev.src_sha === it.sha256 && prev.fp === fp && !sku) { c.failed++; continue; }   // permanent failures are not retried every run
       todo.push([id, it]);
     }
     await pool(todo, cfg.process.concurrency, async ([id, it]) => {
       const chk = checkOriginal(cfg, it, source);
-      const base = { src_sha: it.sha256, fp, provider: cfg.process.provider, at: new Date().toISOString() };
+      const process = options(id), fp = processFingerprint(process);
+      const base = { src_sha: it.sha256, fp, provider: process.provider, at: new Date().toISOString() };
       if (chk.status === 'SOURCE_MISSING') { c.missing++; if (!dryRun && ledger.items[id]) ledger.items[id].source_missing = true; return; }   // published assets stay as they are
       if (chk.status !== 'OK') {
         c.quarantined++; log('warn', 'original rejected', { sku: id, status: chk.status, reason: chk.reason });
@@ -68,7 +72,7 @@ export async function processAll(cfg, { source = cfg.originalsDir, sku, dryRun =
       }
       if (dryRun) { c.processed++; return; }
       const out = path.join(cfg.stagingDir, id); fs.rmSync(out, { recursive: true, force: true }); ensureDir(out);
-      const r = await convert(cfg, chk.file, out, id.toLowerCase());
+      const r = await convert({ ...cfg, process }, chk.file, out, id.toLowerCase());
       if (!r.ok) { c.failed++; log('warn', 'processing failed', { sku: id, error: r.error }); ledger.items[id] = { ...(ledger.items[id] || {}), ...base, status: 'FAILED', reason: r.error, approved: false }; return; }
       const outputs = [];
       for (const [role, f, size] of [['master', r.master.file, r.master.w], ...r.variants.map(v => ['webp', v.file, v.size])]) {
@@ -79,7 +83,7 @@ export async function processAll(cfg, { source = cfg.originalsDir, sku, dryRun =
       const review = flags.length > 0;
       if (review) c.review++;
       c.processed++;
-      const auto = cfg.process.autoPublish && !review;                           // flagged images always wait for a person
+      const auto = cfg.process.autoPublish && !review && !isServicePhoto(id);                           // flagged images always wait for a person
       ledger.items[id] = { ...base, status: auto ? 'APPROVED' : 'PENDING_APPROVAL', approved: auto, flags, model: r.model, transparent: r.transparent, content: r.content, fg_ratio: r.foreground_ratio, outputs, original: { file: it.file, sha256: it.sha256 } };
       if (auto) { const ap = loadApprovals(cfg); ap.items[id] = Object.fromEntries(outputs.filter(o => o.role === 'webp').map(o => [derivName(id, o), { sha256: o.sha256, kind: 'processed', by: 'policy:ASSET_AUTO_PUBLISH', at: new Date().toISOString() }])); saveApprovals(cfg, ap); }
     });
@@ -99,7 +103,7 @@ export function approve(cfg, { sku, allReviewed = false, reject = false, origina
     for (const id of Object.keys(cat.items)) { if (!sku || id !== sku) continue; if (ap.items[id]) { delete ap.items[id]; n++; } if (ledger.items[id]) { ledger.items[id].approved = false; ledger.items[id].status = 'REJECTED'; } }
   } else if (original || allOriginals) {
     for (const [id, it] of Object.entries(cat.items)) {
-      if (allOriginals ? false : id !== sku) continue;
+      if (allOriginals ? isServicePhoto(id) : id !== sku) continue;
       if (!it.publish) { log('warn', 'held-back photo cannot be approved', { sku: id }); continue; }
       const chk = checkOriginal(cfg, it, source);
       if (chk.status !== 'OK') { log('warn', 'original not approvable', { sku: id, status: chk.status }); continue; }
@@ -110,7 +114,7 @@ export function approve(cfg, { sku, allReviewed = false, reject = false, origina
       if (!['PENDING_APPROVAL', 'APPROVED'].includes(e.status) || !e.outputs?.length) continue;
       if (sku ? id !== sku : !allReviewed) continue;
       if (!cat.items[id]?.publish) continue;                                     // held back stays held back
-      if (allReviewed && !sku && e.flags?.length) continue;                      // bulk approval skips anything that was flagged
+      if (allReviewed && !sku && (e.flags?.length || isServicePhoto(id))) continue;                      // bulk approval skips anything that was flagged
       for (const o of e.outputs.filter(x => x.role === 'webp')) stamp(id, derivName(id, o), o.sha256, 'processed');
       e.approved = true; e.status = 'APPROVED'; n++;
     }
