@@ -969,3 +969,17 @@ footer .fcta .btn.o:hover{background:rgba(255,255,255,.5);color:var(--cta-ink);t
 @media(max-width:48rem){.svc-toolbar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.svc-toolbar .svc-search{grid-column:1/-1}}
 @media(max-width:34rem){.svc-toolbar{grid-template-columns:minmax(0,1fr);padding:var(--sp-3)}.svc-toolbar .svc-search{grid-column:auto}}
 @media(forced-colors:active){.svc-img{border:1px solid CanvasText}.svc-placeholder-icon{border:1px dashed CanvasText}}
+
+/* Full-size approved product / service image viewer. */
+.pc-photo[data-photo-zoom]{cursor:zoom-in}
+.pc-photo[data-photo-zoom]:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
+dialog.sr-photo-viewer{position:fixed;inset:0;margin:auto;width:min(94vw,70rem);max-width:94vw;max-height:92dvh;padding:clamp(.75rem,2vw,1.25rem);border:1px solid var(--line-strong);border-radius:var(--r-dialog);background:var(--glass-solid);color:var(--ink);overflow:auto}
+dialog.sr-photo-viewer::backdrop{background:rgba(0,0,0,.8)}
+.sr-photo-viewer>header{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:.75rem}
+.sr-photo-viewer>header h3{font-size:1rem;margin:0;overflow-wrap:anywhere}
+.sr-photo-viewer>header button{flex:none;min-height:44px}
+.sr-viewer-count{font-size:.8rem;color:var(--ink-2);white-space:nowrap}
+.sr-viewer-stage{position:relative;display:grid;place-items:center;background:#fff;border-radius:var(--r-sm);min-height:6rem;overflow:hidden}
+.sr-viewer-stage img{display:block;width:100%;max-height:73dvh;object-fit:contain}
+.sr-viewer-stage img[hidden],.sr-viewer-stage p[hidden]{display:none}
+.sr-viewer-stage p{color:#493416;padding:1rem}
