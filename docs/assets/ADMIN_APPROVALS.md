@@ -70,3 +70,7 @@ admin portal  --POST /admin/assets/requests-->  api writes ONE small file:  requ
 | "Refused: ... held back" | the catalogue holds that photo back (`hold_reason`); fix the catalogue, not the request |
 
 Files: `src/assetRequests.js`, `src/routes/assets.js`, `assets-worker/requests.js`, `admin/assets.js`, tests `test/assets-requests.test.js`.
+
+### Service images
+
+The Photos screen has distinct **Product photos** and **Service images** sections. The service list includes every current service even before an image is uploaded. The original/processed previews, replacement acceptance, exact checksum approval and named approver audit remain the same. Bulk approval applies only to rows shown in the selected section; publish creates a single coherent release containing approved images from both sections. Service image rights and the illustrative nature must be reviewed before publication.

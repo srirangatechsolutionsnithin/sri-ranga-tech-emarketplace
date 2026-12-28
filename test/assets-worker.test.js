@@ -283,3 +283,23 @@ test('website image route and product pages read the published folder first and 
   assert.equal(productImage('S', path.join(pub, 'manifest.json')).url.split('?')[0], '/assets/store/product-images/new.webp');
   mountProductImages({ get: (_p, fn) => { h = fn; } }, bun, () => undefined); assert.match(call('manifest.json').r.body, /"v":1/, 'without the variable nothing changes');
 });
+
+test('service Drive primary and gallery require named approval and preserve scenes despite product auto-approval settings', { skip: !hasPil }, async t => {
+  const { cfg, src, t: root } = world({ ASSET_AUTO_PUBLISH: 'true', ASSET_VARIANT_SIZES: '128,320' });
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  cfg.productsFile = path.join(root, 'products.json');
+  fs.writeFileSync(cfg.productsFile, JSON.stringify({ P: [], S: [{ id: 'SV-NET-001', n: 'Site survey' }] }));
+  const a = fs.readFileSync(path.join(src, 'acme__one.png')), b = fs.readFileSync(path.join(src, 'acme__three.png'));
+  const f = (id, name, bytes) => ({ id, name, mimeType: 'image/png', size: bytes.length, md5Checksum: crypto.createHash('md5').update(bytes).digest('hex'), bytes });
+  const drive = { async *listFiles() { yield f('variant', 'SV-NET-001__2.png', b); yield f('unknown', 'SV-NET-999.png', a); yield f('primary', 'SV-NET-001.png', a); },
+    async download(file, dest) { fs.writeFileSync(dest, file.bytes); return { bytes: file.bytes.length, sha256: sha(file.bytes) }; } };
+  const sync = await syncDrive(cfg, drive, { full: true }); assert.equal(sync.downloaded, 2); assert.equal(sync.unmapped, 1);
+  const cat = loadCatalogue(cfg); assert.equal(cat.items['SV-NET-001'].alt, 'Site survey'); assert.equal(cat.items['SV-NET-001.g2'].parent, 'SV-NET-001');
+  for (const id of ['SV-NET-001','SV-NET-001.g2']) {
+    await processAll(cfg, { sku: id });
+    const e = loadLedger(cfg).items[id]; assert.equal(e.provider, 'none'); assert.equal(e.status, 'PENDING_APPROVAL'); assert.equal(e.outputs.find(o=>o.role==='master').w, 400, 'whole scene, no product crop');
+  }
+  await publish(cfg); let m = JSON.parse(fs.readFileSync(path.join(cfg.publishedDir,'manifest.json'))); assert.ok(!m.i['SV-NET-001']); assert.ok(!m.i['SV-NET-001.g2']);
+  approve(cfg,{ sku:'SV-NET-001',by:'Reviewer A' }); approve(cfg,{ sku:'SV-NET-001.g2',by:'Reviewer A' }); await publish(cfg);
+  m = JSON.parse(fs.readFileSync(path.join(cfg.publishedDir,'manifest.json'))); assert.ok(m.i['SV-NET-001']); assert.ok(m.i['SV-NET-001.g2']); assert.equal(m.s['SV-NET-001'].length,2);
+});

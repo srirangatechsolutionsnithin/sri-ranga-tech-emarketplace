@@ -19,18 +19,22 @@ const waitingForApproval = (l, a, sku, c) => {
   return !w.every(o => { const x = a?.[`${sku.toLowerCase()}.${o.size}.${o.sha256.slice(0, 8)}.webp`]; return x && x.sha256 === o.sha256 && x.by; });
 };
 
-export function assetOverview({ stateDir = process.env.ASSET_STATE_DIR, publishedDir = process.env.ASSET_PUBLISHED_DIR, catalogueFile = path.join(ROOT, 'db', 'product-images.json'),
+export function assetOverview({ kind = 'product', stateDir = process.env.ASSET_STATE_DIR, publishedDir = process.env.ASSET_PUBLISHED_DIR, catalogueFile = path.join(ROOT, 'db', 'product-images.json'),
   productsFile = path.join(ROOT, 'db', 'catalogue.json'), bundledManifest = path.join(ROOT, 'assets', 'store', 'product-images', 'manifest.json') } = {}) {
-  const cat = read(catalogueFile, { items: {} }).items || {};
+  const services = new Map((read(productsFile, { S: [] }).S || []).map(i => [i.id, i]));
+  const service = kind === 'service', inSection = id => service ? services.has(String(id).split('.g')[0]) : !/^SV-/i.test(id || '');
+  const cat = Object.fromEntries(Object.entries(read(catalogueFile, { items: {} }).items || {}).filter(([id]) => inSection(id)));
+  // Include every known service, even before its first upload; placeholders are never publishable.
+  if (service) for (const [id, item] of services) cat[id] ||= { alt: item.n, no_upload: true };
   const driveItems = (stateDir && read(path.join(stateDir, 'drive-items.json'), null)?.items) || {};
   const extras = { ...((stateDir && read(path.join(stateDir, 'extras.json'), null)?.items) || {}), ...Object.fromEntries(Object.entries(driveItems).filter(([id]) => GALLERY.test(id))) };
-  for (const [id, it] of Object.entries(driveItems)) if (!GALLERY.test(id) && !cat[id]) cat[id] = { ...it, alt: it.alt || id, from_drive: true };   // products whose first photo came from Drive
+  for (const [id, it] of Object.entries(driveItems)) if (!GALLERY.test(id) && inSection(id) && (!cat[id] || cat[id].no_upload)) cat[id] = { ...it, alt: it.alt || id, from_drive: true };   // products whose first photo came from Drive
   const pubManifest = publishedDir ? read(path.join(publishedDir, 'manifest.json'), null) : null;
   const manifest = pubManifest || read(bundledManifest, { base: '/assets/store/product-images/', i: {} });
   const led = stateDir ? read(path.join(stateDir, 'ledger.json'), null) : null, ap = stateDir ? read(path.join(stateDir, 'approvals.json'), null) : null;
   const items = [], counts = { catalogue: 0, live: 0, pending: 0, approved_not_live: 0, problem: 0, held: 0, rejected: 0, no_photo: 0, flagged: 0 };
   const galleryLive = {}; let extraLive = 0;
-  for (const id of Object.keys(manifest.i || {})) { const m = /^(.+)\.g[2-6]$/.exec(id); if (m) { galleryLive[m[1]] = (galleryLive[m[1]] || 0) + 1; extraLive++; } }
+  for (const id of Object.keys(manifest.i || {}).filter(inSection)) { const m = /^(.+)\.g[2-6]$/.exec(id); if (m) { galleryLive[m[1]] = (galleryLive[m[1]] || 0) + 1; extraLive++; } }
   // Keep product totals separate from gallery rows, which are independent reviewable photos.
   const galleryItems = [], reviewCounts = { approve: 0, accept: 0, processing: 0, approved_not_live: 0, flagged: 0 };
   const waitingById = new Map();
@@ -81,11 +85,11 @@ export function assetOverview({ stateDir = process.env.ASSET_STATE_DIR, publishe
   items.sort((x, y) => (order[x.state] - order[y.state]) || (y.flags.length - x.flags.length) || x.sku.localeCompare(y.sku));
   galleryItems.sort((x, y) => x.sku.localeCompare(y.sku));
   const jobs = (led?.jobs || []).slice(-6).reverse().map(j => ({ type: j.type, mode: j.mode || null, finished: j.finished, failed: j.failed ?? 0, downloaded: j.downloaded ?? null, published: j.published ?? null }));
-  const uploads = Object.values(led?.drive || {}).filter(d => ['UNMAPPED', 'CHECKSUM_MISMATCH', 'QUARANTINED', 'FAILED', 'DUPLICATE_NAME', 'SOURCE_MISSING'].includes(d.status))
+  const uploads = Object.values(led?.drive || {}).filter(d => service ? /^SV-/i.test(d.itemId || d.name || '') : !/^SV-/i.test(d.itemId || d.name || '')).filter(d => ['UNMAPPED', 'CHECKSUM_MISMATCH', 'QUARANTINED', 'FAILED', 'DUPLICATE_NAME', 'SOURCE_MISSING'].includes(d.status))
     .map(d => ({ name: d.name, status: d.status, reason: d.reason || null, by: d.by || null, modified: d.modified || null, item: d.itemId || null })).sort((x, y) => String(y.modified).localeCompare(String(x.modified))).slice(0, 100);
   let catalogue_match = null;
   if (led?.catalogueFingerprint) { try { const fp = crypto.createHash('sha256').update(fs.readFileSync(productsFile)).update(fs.readFileSync(catalogueFile)).digest('hex'); catalogue_match = fp === led.catalogueFingerprint; } catch { /* cannot compare */ } }
   const queue = requestStatus();
-  return { queue, uploads, catalogue_match, gallery_items: galleryItems, review_counts: reviewCounts, extra_photos_live: extraLive, worker_state: !!led, published_manifest: !!pubManifest, release: manifest.release || null, counts, items, jobs,
+  return { kind, queue, uploads, catalogue_match, gallery_items: galleryItems, review_counts: reviewCounts, extra_photos_live: extraLive, worker_state: !!led, published_manifest: !!pubManifest, release: manifest.release || null, counts, items, jobs,
     hint: stateDir ? (led ? null : 'The worker has not run yet (no ledger found).') : 'Worker state is not mounted into the website container; showing the live release only.' };
 }

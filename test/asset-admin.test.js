@@ -83,3 +83,16 @@ test('a processed replacement on a live product is shown for approval, then as a
   w(path.join(opts.stateDir, 'approvals.json'), { items: { A: { 'a.320.efefefef.webp': { by: 'Nithin', sha256 } } } });
   assert.equal(get().review_state, 'approved_not_live'); assert.equal(get().state, 'live');
 });
+
+test('service approval list includes services with no uploads and excludes products and unrelated gallery entries', () => {
+  const { opts } = world();
+  const productsFile = path.join(path.dirname(opts.stateDir),'services.json');
+  w(productsFile, { P: [{id:'A'}], S: [{id:'SV-NET-001',n:'Survey'}, {id:'SV-NET-002',n:'Design'}] });
+  w(path.join(opts.stateDir,'drive-items.json'), { items: {'SV-NET-001':{alt:'Survey',publish:true},'SV-NET-001.g2':{alt:'Survey alternate',publish:true}} });
+  const product = assetOverview({...opts,productsFile});
+  const service = assetOverview({...opts,productsFile,kind:'service'});
+  assert.ok(product.items.every(i=>!i.sku.startsWith('SV-')));
+  assert.equal(service.counts.catalogue,2); assert.equal(service.items.find(i=>i.sku==='SV-NET-002').state,'no_photo');
+  assert.equal(service.items.find(i=>i.sku==='SV-NET-001').review_state,'processing');
+  assert.equal(service.gallery_items[0].sku,'SV-NET-001.g2');
+});

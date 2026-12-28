@@ -16,7 +16,7 @@
     if (!on && focusTrigger) t.focus();
   };
   const closeAll = except => items.forEach(mi => { if (mi !== except) setOpen(mi, false); });
-  const closeDrawer = () => { if (mnav) mnav.classList.remove('open'); if (btn) btn.setAttribute('aria-expanded', 'false'); };
+  const closeDrawer = () => { if (mnav) { mnav.classList.remove('open'); mnav.scrollTop = 0; } if (btn) btn.setAttribute('aria-expanded', 'false'); };
 
   items.forEach(mi => {
     const t = mi.querySelector('.mt');
@@ -35,7 +35,7 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { const o = items.find(m => m.classList.contains('open')); if (o) { const had = o.contains(document.activeElement); setOpen(o, false, had); closeAll(); } } });
 
   if (btn && mnav) {
-    btn.addEventListener('click', () => { const on = !mnav.classList.contains('open'); mnav.classList.toggle('open', on); btn.setAttribute('aria-expanded', String(on)); if (!on) closeAll(); });
+    btn.addEventListener('click', () => { const on = !mnav.classList.contains('open'); mnav.classList.toggle('open', on); btn.setAttribute('aria-expanded', String(on)); if (!on) closeAll(); mnav.scrollTop = 0; });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && mnav.classList.contains('open') && !items.some(m => m.classList.contains('open'))) { closeDrawer(); btn.focus(); } });
   }
   nav.addEventListener('click', e => { const a = e.target.closest('a'); if (a && !a.closest('.mega')) closeDrawer(); });

@@ -129,3 +129,13 @@ If a correctly named product is still reported as unknown, the worker image may 
 | Photos load slowly or fail from the CDN | `$C doctor --online` (CDN line) | the website retries from its own copy meanwhile; fix per CLOUD_STORAGE.md, or unset `ASSET_CDN_BASE` and recreate `api` |
 
 More: [README.md](README.md) (overview and reference), [DEPLOYMENT.md](DEPLOYMENT.md) (worker, approvals, providers), [CLOUD_STORAGE.md](CLOUD_STORAGE.md) (bucket + CDN).
+
+## Service images (same sync, separate approval)
+
+Inside the existing configured Drive Images folder create a child folder named **Services**. Keep the existing product folders unchanged. The existing recursive Drive sync already visits that child folder (`ASSET_DRIVE_RECURSIVE=true`, the default). Use the exact service ID listed in the catalogue, e.g. `SV-NET-001.jpg` for the primary and `SV-NET-001__2.jpg` through `__6.jpg` for alternate scenes. Upload a primary and its variants together: the worker deliberately maps primaries first. Unknown service IDs are rejected just like unknown product IDs.
+
+Use original or licensed professional illustrative scenes. Do not imply that AI-generated pictures depict actual Sri Ranga staff, customer premises or completed jobs. Service images retain their entire scene: no background removal, no hardware crop. The worker creates WebP responsive sizes without upscaling and flags all Drive uploads for rights review. Service photos require human approval even if automatic product publication is enabled.
+
+Open **Admin → Catalogue → Photos → Service images**, review the original/processed gallery images, then approve each exact image or the explicitly reviewed set. **Publish approved images (both sections)** atomically updates the shared public manifest and uses the same CDN mirror and rollback as products. The storefront displays only the live primary and approved variants via arrows, keyboard or swipe, with the category illustration if none is available. No change to Drive permissions, service pricing or quote calculations is necessary.
+
+After upgrading the worker, use its normal doctor, sync (full if needed), process, review and publish workflow. Verify a service variant in the live manifest and the services storefront before considering it complete.
