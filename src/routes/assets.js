@@ -1,11 +1,23 @@
 // Staff product photo overview (product:read) and the approval buttons (product:write). Nothing here changes approvals or published files: a button press is
 // queued as a small request file and the assets worker re-checks and applies it (src/assetRequests.js, docs/assets/ADMIN_APPROVALS.md).
 import fs from 'node:fs';
-import { assetOverview } from '../assetAdmin.js';
-import { approverName, previewFile, queueRequest } from '../assetRequests.js';
+import { assetOverview, ASSET_VIEWS, ASSET_FILTERS } from '../assetAdmin.js';
+import { approverName, previewFile, queueRequest, requestStatus, queueSummary, MAX_PENDING } from '../assetRequests.js';
 
 export function mountAssetRoutes(app, { need, fail, parse, ah, z, V, pool, rateLimit, audit, can }) {
-  app.get(`${V}/admin/assets`, need('product:read'), ah(async (req, res) => { res.setHeader('Cache-Control', 'no-store'); res.json({ ...assetOverview({ kind: req.query.kind === 'service' ? 'service' : 'product' }), can_write: can(req.user.role, 'product:write') }); }));
+  const section = req => req.query.kind === 'service' ? 'service' : 'product';
+  app.get(`${V}/admin/assets`, need('product:read'), ah(async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const { view, page, q, filter = 'all' } = req.query;
+    if (view !== undefined && (!ASSET_VIEWS.includes(view) || !ASSET_FILTERS.includes(filter))) return fail(res, 400, 'invalid_photo_view');
+    res.json({ ...assetOverview({ kind: section(req), ...(view === undefined ? {} : { view, page: typeof page === 'string' ? page : 1, q, filter }) }), can_write: can(req.user.role, 'product:write') });
+  }));
+  app.get(`${V}/admin/assets/queue`, need('product:read'), ah(async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const kind = section(req);
+    res.json({ kind, ...queueSummary(requestStatus({ kind, pendingLimit: MAX_PENDING, recentLimit: 0 })) });
+  }));
+
 
   // Review image: only for a photo that is waiting for approval; the file name comes from the worker's ledger, never from the URL.
   app.get(`${V}/admin/assets/preview/:id/:which`, need('product:read'), (req, res) => {

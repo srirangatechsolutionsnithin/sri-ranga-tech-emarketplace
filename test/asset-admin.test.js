@@ -107,3 +107,45 @@ test('legacy lowercase service uploads appear only in service diagnostics, valid
   assert.deepEqual(p.uploads.map(u=>u.name),['random.png']); assert.equal(s.uploads.length,4); assert.equal(s.uploads.filter(u=>u.needs_resync).length,2);
   assert.equal(s.service_sync_current,false); assert.equal(s.expected_service_sync_schema,2); assert.equal(s.gallery_items.length,0);
 });
+
+test('paged workflows scale beyond the old 400-photo and 100-diagnostic limits while preserving sections', () => {
+  const { t, opts } = world(), productsFile=path.join(t,'products.json'), requestsDir=path.join(t,'requests');
+  const items={}, ledger={items:{},drive:{}}, extras={items:{}}, services=[];
+  const out=[{role:'webp',size:320,file:'review.webp',sha256:'ab'.repeat(32)}];
+  for(let n=0;n<601;n++){
+    const id='SRTS-P-'+String(n).padStart(4,'0');items[id]={alt:'Product '+n};
+    ledger.items[id]={status:'PENDING_APPROVAL',outputs:out};
+    ledger.drive['d'+n]={name:id+'.jpg',status:'DUPLICATE_NAME',reason:'duplicate_name',itemId:id,modified:'2026-12-28T00:00:00Z'};
+  }
+  for(let n=0;n<31;n++){
+    const id='SV-SERVICE-'+String(n).padStart(3,'0');services.push({id,n:'Service '+n});
+    ledger.items[id]={status:'PENDING_APPROVAL',outputs:out};
+    ledger.drive['s'+n]={name:id+'.jpg',status:'UNMAPPED',reason:'name_is_not_a_service_id',itemId:id};
+  }
+  extras.items['SRTS-P-0600.g2']={alt:'Rear view'};ledger.items['SRTS-P-0600.g2']={status:'FAILED',reason:'processor_crashed'};
+  extras.items['SV-SERVICE-030.g2']={alt:'Service photo'};items['SV-SERVICE-030']={alt:'Service 30'};
+  ledger.items['SV-SERVICE-030.g2']={status:'PENDING_APPROVAL',outputs:out};
+  ledger.drive.rep={name:'SRTS-P-0001.jpg',status:'CHECKSUM_MISMATCH',reason:'replacement_waiting_for_accept',itemId:'SRTS-P-0001',got:'ff'.repeat(32)};
+  w(opts.catalogueFile,{items});w(productsFile,{S:services});w(path.join(opts.stateDir,'ledger.json'),ledger);w(path.join(opts.stateDir,'extras.json'),extras);
+  // 130 queued requests ensure queued SKU protection is not truncated at the old 100-entry limit.
+  for(let n=0;n<130;n++)w(path.join(requestsDir,`20261228T000000Z-${n.toString(16).padStart(8,'0')}.json`),{type:'approve',sku:'SRTS-P-'+String(n).padStart(4,'0')});
+  for(let n=0;n<35;n++)w(path.join(requestsDir,'done',`20261228T000001Z-${n.toString(16).padStart(8,'0')}.json`),{request:{type:'approve',sku:'SV-SERVICE-030'},ok:true,message:'approved',handled_at:'2026-12-28'});
+  const get=(view,other={})=>assetOverview({...opts,productsFile,requestsDir,view,...other});
+  const first=get('approve');
+  assert.equal(first.items.length,24);assert.equal(first.page_info.total,600);assert.equal(first.tab_counts.accept,1);assert.equal(first.tab_counts.problems,1);
+  assert.equal(first.tab_counts.catalogue,602);assert.equal(first.queue.pending_count,130);assert.ok(first.queued_skus.includes('SRTS-P-0000'));assert.equal(first.requests.length,0);assert.equal(first.uploads.length,0);
+  const seen=new Set();
+  for(let page=1;page<=first.page_info.pages;page++){const r=get('approve',{page});for(const i of r.items){assert.ok(!seen.has(i.sku));seen.add(i.sku);}}
+  assert.equal(seen.size,600);
+  assert.deepEqual(get('approve',{page:999}).page_info,{number:25,size:24,total:600,pages:25});
+  const last=get('approve',{q:'Product 600'});assert.equal(last.page_info.total,1);assert.equal(last.items[0].sku,'SRTS-P-0600');
+  assert.equal(get('catalogue',{q:'SRTS-P-0600__2',filter:'gallery'}).gallery_items[0].reason,'processor_crashed');
+  assert.equal(get('problems').gallery_items[0].sku,'SRTS-P-0600.g2');
+  const drive=get('drive',{q:'SRTS-P-0600'});assert.equal(drive.uploads.length,1);assert.equal(drive.tab_counts.drive,602);assert.equal(drive.items.length,0);
+  assert.equal(get('drive',{page:26}).uploads.length,2);
+  const sv=get('approve',{kind:'service'});assert.equal(sv.page_info.total,32);assert.ok([...sv.items,...sv.gallery_items].every(i=>i.sku.startsWith('SV-')));assert.equal(sv.queue.pending_count,0);
+  assert.equal(get('drive',{kind:'service'}).tab_counts.drive,31);assert.ok(get('drive',{kind:'service'}).uploads.every(i=>i.name.startsWith('SV-')));
+  const reqs=get('requests',{kind:'service',page:2});assert.equal(reqs.page_info.total,35);assert.equal(reqs.requests.length,11);assert.equal(reqs.items.length,0);assert.ok(reqs.requests.every(r=>r.sku==='SV-SERVICE-030'));
+  assert.equal(get('requests',{q:'SRTS-P-0000'}).requests.length,1);
+  fs.rmSync(t,{recursive:true,force:true});
+});

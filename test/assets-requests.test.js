@@ -235,4 +235,9 @@ test('admin assets routes retain section selection and product-write protection 
   const [permission, handler]=get.get('/v1/admin/assets'); assert.equal(permission,'product:read');
   let result; await handler({query:{kind:'service'},user:{role:'test'}},{setHeader(){},json(v){result=v;}});
   assert.equal(result.kind,'service'); assert.ok(result.items.every(i=>i.sku.startsWith('SV-')));
+  await handler({query:{kind:'service',view:'catalogue',page:'1',filter:'all'},user:{role:'test'}},{setHeader(){},json(v){result=v;}});
+  assert.equal(result.view,'catalogue'); assert.ok(result.items.length + result.gallery_items.length <= 24); assert.ok(result.items.every(i=>i.sku.startsWith('SV-')));
+  const [queuePermission,queueHandler]=get.get('/v1/admin/assets/queue');assert.equal(queuePermission,'product:read');
+  await queueHandler({query:{kind:'service'},user:{role:'test'}},{setHeader(){},json(v){result=v;}});
+  assert.equal(result.kind,'service'); assert.equal(typeof result.token,'string'); assert.equal(typeof result.pending_count,'number'); assert.ok(!('items' in result) && !('recent' in result));
 });

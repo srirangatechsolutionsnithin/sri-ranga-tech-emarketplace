@@ -43,7 +43,7 @@ export function queueRequest(body, by, { requestsDir = process.env.ASSET_REQUEST
 }
 
 // What the screen shows next to the buttons: requests still waiting for the worker, and the last results.
-export function requestStatus({ requestsDir = process.env.ASSET_REQUESTS_DIR, kind } = {}) {
+export function requestStatus({ requestsDir = process.env.ASSET_REQUESTS_DIR, kind, pendingLimit = 100, recentLimit = 15 } = {}) {
   if (!requestsDir) return { enabled: false, pending: [], recent: [], worker_at: null };
   const names = list(requestsDir); if (!names) return { enabled: false, pending: [], recent: [], worker_at: null };
   const section = o => {
@@ -60,16 +60,21 @@ export function requestStatus({ requestsDir = process.env.ASSET_REQUESTS_DIR, ki
   const pending = names.map(n => {
     const o = section(read(path.join(requestsDir, n), {})); if (!o) return null;
     return { id: n.replace(/\.json$/, ''), type: o.type || null, sku: o.sku || null, skus: o.items ? o.items.map(i => i.sku).slice(0, 400) : null, count: o.items?.length || null, by: o.by || null, at: o.at || null };
-  }).filter(Boolean).slice(-100);
-  const done = list(path.join(requestsDir, 'done')) || [];
+  }).filter(Boolean).slice(-Math.max(1, Math.min(MAX_PENDING, pendingLimit)));
+  const done = recentLimit > 0 ? list(path.join(requestsDir, 'done')) || [] : [];
   const recent = [];
   for (const n of done.slice(-200).reverse()) {
     const o = read(path.join(requestsDir, 'done', n), {}), r = section(o.request || {}); if (!r) continue;
     recent.push({ id: n.replace(/\.json$/, ''), type: r.type || null, sku: r.sku || null, skus: r.items ? r.items.map(i => i.sku) : null, count: r.items?.length || r.count || null, by: r.by || null, ok: !!o.ok, message: (r.mixed ? 'Shared bulk request result: ' : '') + String(o.message || '').slice(0, 200), at: o.handled_at || null });
-    if (recent.length === 15) break;
+    if (recent.length >= Math.min(200, recentLimit)) break;
   }
   const hb = read(path.join(requestsDir, 'done', 'heartbeat.json'), null);
   return { enabled: true, pending, recent, worker_at: typeof hb?.at === 'string' ? hb.at : null, now: new Date().toISOString() };
+}
+
+// Compact, section-scoped queue check; no catalogue, history or image payload.
+export function queueSummary(queue) {
+  return { enabled: queue.enabled, pending_count: queue.pending.length, token: crypto.createHash('sha256').update(queue.pending.map(x => x.id).sort().join(',')).digest('hex'), worker_at: queue.worker_at || null, now: queue.now || null };
 }
 
 // Review images: the processed variant (or the original side) of a photo that is waiting for approval. Only files the ledger names, inside the staging folder.

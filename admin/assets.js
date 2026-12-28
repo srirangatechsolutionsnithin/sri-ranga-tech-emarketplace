@@ -9,13 +9,12 @@
   for (const r of ['super_admin', 'product_manager', 'sales_manager', 'auditor']) ROLE_TABS[r] = [...new Set([...(ROLE_TABS[r] || ['overview']), 'assets'])];
   if (typeof me !== 'undefined' && me) { const nv = $('#nav'); if (nv && (ROLE_TABS[me.role] || []).includes('assets') && !nv.querySelector('[data-tab="assets"]')) nv.insertAdjacentHTML('beforeend', '<button data-tab="assets">Photos</button>'); }
   const LABEL = { live: ['On the website', 'paid'], pending: ['Waiting for approval', 'pending'], approved_not_live: ['Approved, not live', 'pending'], problem: ['Problem', 'overdue'], rejected: ['Rejected', 'overdue'], no_photo: ['No photo', ''], held: ['Held back', ''] };
-  let filter = 'attention', find = '', section = 'product', requestVersion = 0;
-  const show = it => filter === 'all' || (filter === 'attention' ? !!it.review_state || ['problem', 'pending', 'approved_not_live', 'rejected'].includes(it.state) || !!it.approve_fp || !!it.accept_fp : filter === 'gallery' ? !!it.parent_sku : filter === 'accept' ? !!it.accept_fp : filter === 'approve' ? !!it.approve_fp : it.state === filter);
+  let filter = 'all', find = '', section = 'product', view = 'accept', page = 1, requestVersion = 0;
   const REVIEW = { accept: ['Accept replacement first', 'pending'], approve: ['Waiting for approval', 'pending'], processing: ['Waiting for processing', 'pending'], approved_not_live: ['Approved, not published', 'pending'], problem: ['Problem', 'overdue'] };
   const displaySku = i => i.parent_sku ? `${i.parent_sku}__${i.gallery_slot}` : i.sku;
   const priority = i => i.accept_fp ? 0 : i.approve_fp ? 1 : i.review_state ? 2 : 3;
   const SAY = { already_queued: 'That is already waiting for the photo worker.', queue_full: 'Too many requests are waiting; try again in a few minutes.', not_configured: 'Approving from the portal is not switched on for this server yet (docs/assets/ADMIN_APPROVALS.md).', not_writable: 'The server cannot write to the requests folder (docs/assets/ADMIN_APPROVALS.md).', rate_limited: 'Slow down a little and try again.', forbidden: 'Your role cannot approve photos.' };
-  const send = async (b, ok) => { try { await api('POST', '/admin/assets/requests', b); toast(ok); await VIEWS.assets(); } catch (e) { toast(SAY[e.message] || 'Error: ' + e.message); } };
+  const send = async (b, ok) => { if (sending) return; sending = true; const version = requestVersion; try { await api('POST', '/admin/assets/requests', b); toast(ok); if (active() && version === requestVersion) await loadPage(); } catch (e) { toast(SAY[e.message] || 'Error: ' + e.message); } finally { sending = false; } };
   let Q = new Set(), poll = 0;   // products with a request waiting for the worker; refresh timer
   const chip = (k, t) => `<span class="as-chip ${k}"><i aria-hidden="true"></i>${t}</span>`;
   const ago = ms => ms < 90e3 ? `${Math.max(1, Math.round(ms / 1e3))} s ago` : ms < 5400e3 ? `${Math.round(ms / 60e3)} min ago` : `${Math.round(ms / 3600e3)} h ago`;
@@ -51,53 +50,108 @@
   const actions = i => Q.has(i.sku) ? chip('q', 'Queued') : i.accept_fp
     ? btn('accept', i, 'Accept replacement') + btn('reject_replacement', i, 'Reject replacement', ' o')
     : i.review_state === 'accept' ? '' : [i.approve_fp ? btn('approve', i, 'Approve') : '', i.approve_fp || i.state === 'approved_not_live' ? btn('reject', i, 'Reject', ' o') : ''].filter(Boolean).join(' ');
-  VIEWS.assets = async () => {
-    const version = ++requestVersion, kind = section;
-    const r = await api('GET', kind === 'service' ? '/admin/assets?kind=service' : '/admin/assets');
-    if (version !== requestVersion) return;
-    // A cached or older API must never display the other section's approval
-    // buttons. Even a malformed response cannot put service uploads in Products.
-    const inSection = id => (kind === 'service') === /^SV-/i.test(String(id || '').trim());
-    const mismatched = r.kind !== kind;
-    const uploads = (r.uploads || []).filter(u => (kind === 'service') === (/^SV-/i.test(String(u.item || '').trim()) || /^SV-/i.test(String(u.name || '').trim())));
-    if (mismatched) {
-      clearTimeout(poll);
-      $('#view').innerHTML = '<h2>Image approvals</h2><div class="subtabs"><button type="button" id="as-products" class="btn s o">Product photos</button><button type="button" id="as-services" class="btn s o">Service images</button></div><p role="alert" class="muted">The website API is running an older or mismatched image approval version. Update the website and assets worker, then reload this page. No approval actions are available until both match.</p>';
-      $('#as-products').addEventListener('click', () => { section = 'product'; VIEWS.assets(); });
-      $('#as-services').addEventListener('click', () => { section = 'service'; VIEWS.assets(); });
+  const WORKFLOWS = {
+    accept: ['Replacement requests', 'Review a new upload against the current image. Accept for processing or reject only the replacement.'],
+    approve: ['Approval requests', 'Open the original and processed previews before approving. Gallery photos are reviewed individually.'],
+    processing: ['Processing', 'Uploads waiting for the worker to prepare them for review.'],
+    problems: ['Problems', 'Failed, missing, quarantined or rejected photos. Review the reason before retrying.'],
+    drive: ['Drive uploads that need attention', 'Identical duplicate copies are ignored. Different files with the same name must be resolved in Drive.'],
+    requests: ['Recent requests', 'Queued requests and the latest worker results for this section. Publication is shared by both sections.'],
+    catalogue: ['Catalogue', 'Browse all main and gallery photos, including live images and images not yet published.']
+  };
+  const FILTERS = { all: 'Everything', attention: 'Needs attention', gallery: 'Gallery photos', live: 'On the website', no_photo: 'No photo', held: 'Held back', approved_not_live: 'Approved, not published', flagged: 'Flagged', pending: 'Waiting', rejected: 'Rejected' };
+  const active = () => typeof tab === 'undefined' || tab === 'assets';
+  let summary = null, sending = false;
+  const out = () => $('#view');
+  const scope = () => 'kind=' + encodeURIComponent(section);
+  const inSection = id => (section === 'service') === /^SV-/i.test(String(id || '').trim());
+  const scopeRequest = x => {
+    if (x.type === 'publish') return x;
+    if (x.sku) return inSection(x.sku) ? x : null;
+    const skus = (x.skus || []).filter(inSection);
+    return skus.length ? { ...x, skus, count: skus.length } : null;
+  };
+  const belongs = i => inSection(i.sku) && (!i.parent_sku || inSection(i.parent_sku)) &&
+    (view === 'catalogue' || (view === 'accept' && (i.review_state === 'accept' || i.accept_fp)) ||
+      (view === 'approve' && i.approve_fp && !i.accept_fp && i.review_state !== 'accept') ||
+      (view === 'processing' && i.review_state === 'processing') ||
+      (view === 'problems' && (i.review_state === 'problem' || (!i.review_state && ['problem', 'rejected'].includes(i.state)))));
+  const shell = (r, body, bulk = '') => {
+    const c = r?.counts, review = r?.review_counts || {}, counts = r?.tab_counts || {};
+    const opt = (v, t) => `<option value="${v}"${filter === v ? ' selected' : ''}>${t}</option>`;
+    out().innerHTML = `<div id="as-screen"><h2>Image approvals</h2>
+      <div class="subtabs as-sections" role="group" aria-label="Image approval section"><button type="button" id="as-products" class="btn s ${section === 'product' ? '' : 'o'}" aria-pressed="${section === 'product'}">Product photos</button><button type="button" id="as-services" class="btn s ${section === 'service' ? '' : 'o'}" aria-pressed="${section === 'service'}">Service images</button></div>
+      <h3>${section === 'service' ? 'Service image approvals' : 'Product photo approvals'}</h3>
+      <p class="muted">A named reviewer approves each exact photo; publication makes approved photos live. ${section === 'service' ? 'Service images are illustrative, not evidence of completed work.' : 'Products without an approved photo use a category illustration.'}</p>
+      ${r?.hint ? `<p class="muted"><strong>Note:</strong> ${esc(r.hint)}</p>` : ''}
+      ${r?.catalogue_match === false ? '<p class="muted" role="status"><strong>Worker catalogue is out of date.</strong> Update the worker and run a full Drive sync before renaming valid photos.</p>' : ''}
+      ${section === 'service' && r?.service_sync_current === false ? '<div class="glass panel" role="status"><strong>Service sync is awaiting reconciliation.</strong><p class="muted">Update the assets worker and run a full Drive sync. Existing approved photos and originals remain intact.</p></div>' : ''}
+      ${c ? `<div class="as-overview"><span><strong>${c.live}</strong> of ${c.catalogue} live</span><span><strong>${review.approved_not_live ?? c.approved_not_live}</strong> ready to publish</span><span><strong>${r.extra_photos_live}</strong> gallery photos live</span></div>
+      <details class="as-details"><summary>Catalogue and worker details</summary><dl class="as-overview"><div><dt>Flagged</dt><dd>${review.flagged ?? c.flagged ?? 0}</dd></div><div><dt>Held back</dt><dd>${c.held ?? 0}</dd></div><div><dt>No photo</dt><dd>${c.no_photo ?? 0}</dd></div></dl><p class="muted">${r.release ? 'Current release ' + esc(r.release) + '. ' : ''}${r.jobs?.length ? 'Last worker job: ' + esc(r.jobs[0].type) + (r.jobs[0].mode ? ' (' + esc(String(r.jobs[0].mode).replace(/_/g, ' ')) + ')' : '') + ', ' + esc(when(r.jobs[0].finished)) + '.' : 'No worker job recorded.'}</p></details>` : ''}
+      <div class="as-workflows" role="group" aria-label="Image approval workflow">${Object.entries(WORKFLOWS).map(([v, [label]]) => `<button type="button" class="as-workflow" data-as-tab="${v}" aria-pressed="${view === v}"><span>${label}</span>${counts[v] != null ? `<span class="as-tab-count" aria-label="${v === 'requests' ? 'Queued requests' : 'Matching records'}">${counts[v]}${v === "requests" ? " queued" : ""}</span>` : ''}</button>`).join('')}</div>
+      <section class="glass panel as-workflow-panel" aria-labelledby="as-workflow-heading">
+        <div class="as-workflow-head"><div><h3 id="as-workflow-heading">${WORKFLOWS[view][0]}</h3><p class="muted">${WORKFLOWS[view][1]}</p></div><button class="btn s o" id="as-refresh" type="button">Refresh</button></div>
+        <div class="as-tools"><form id="as-search" class="as-search"><label for="as-q">${view === 'drive' ? 'File, SKU or issue' : view === 'requests' ? 'SKU, request or reviewer' : 'SKU or name'}</label><div><input id="as-q" maxlength="80" value="${esc(find)}" type="search"><button class="btn s o" type="submit">Search</button></div></form>${view === 'catalogue' ? `<label class="as-filter">Status<select id="as-f">${Object.entries(FILTERS).map(([v,t]) => opt(v,t)).join('')}</select></label>` : ''}</div>
+        ${r?.queue?.enabled ? `<div id="as-worker-status">${workerLine(r.queue)}</div>` : ''}
+        ${bulk}${body}
+      </section></div>`;
+    $('#as-products').addEventListener('click', () => switchSection('product'));
+    $('#as-services').addEventListener('click', () => switchSection('service'));
+    out().querySelectorAll('[data-as-tab]').forEach(b => b.addEventListener('click', () => { if (view !== b.dataset.asTab) { view = b.dataset.asTab; find = ''; filter = 'all'; page = 1; loadPage(); } }));
+    $('#as-refresh').addEventListener('click', () => loadPage());
+    $('#as-search').addEventListener('submit', e => { e.preventDefault(); find = $('#as-q').value.trim(); page = 1; loadPage(); });
+    $('#as-f')?.addEventListener('change', e => { filter = e.target.value; page = 1; find = $('#as-q').value.trim(); loadPage(); });
+  };
+  const switchSection = next => { if (section !== next) { section = next; find = ''; filter = 'all'; page = 1; summary = null; return loadPage(); } };
+  const schedulePoll = (r, version) => {
+    clearTimeout(poll);
+    if (!r.queue.enabled || !r.queue.pending_count) return;
+    poll = setTimeout(async () => {
+      if (!active() || version !== requestVersion) return;
+      if (document.hidden || document.getElementById('as-photo-modal')?.open || document.activeElement === $('#as-q') || sending) { schedulePoll(r, version); return; }
+      try {
+        const latest = await api('GET', '/admin/assets/queue?' + scope());
+        if (!active() || version !== requestVersion) return;
+        if (latest.kind === section && latest.token !== r.queue.token) {
+          // Do not replace a screen while a user is reading an enlarged image or typing.
+          if (document.getElementById('as-photo-modal')?.open || document.activeElement === $('#as-q') || sending) { schedulePoll(r, version); return; }
+          await loadPage(); return;
+        }
+        if (latest.kind === section && $('#as-worker-status')) $('#as-worker-status').innerHTML = workerLine(latest);
+      } catch { /* transient queue-check failure; manual Refresh remains available */ }
+      if (active() && version === requestVersion) schedulePoll(r, version);
+    }, 4000);
+  };
+  async function loadPage() {
+    if (!active()) return;
+    const version = ++requestVersion, kind = section, selected = view;
+    clearTimeout(poll);
+    shell(summary, '<p class="muted as-loading" role="status" aria-live="polite">Loading this workflow…</p>');
+    let r;
+    try {
+      r = await api('GET', '/admin/assets?' + scope() + '&view=' + encodeURIComponent(selected) + '&page=' + page + '&q=' + encodeURIComponent(find) + '&filter=' + encodeURIComponent(filter));
+    } catch (e) {
+      if (active() && version === requestVersion) shell(summary, `<p class="err" role="alert">Could not load this workflow: ${esc(e.message)}. Use Refresh to try again.</p>`);
       return;
     }
-    const scopeRequest = x => {
-      if (x.type === 'publish') return x;
-      if (x.sku) return inSection(x.sku) ? x : null;
-      const skus = (x.skus || []).filter(inSection);
-      return skus.length ? { ...x, skus, count: skus.length } : null;
-    };
-    const queue = r.queue ? { ...r.queue, pending: (r.queue.pending || []).map(scopeRequest).filter(Boolean), recent: (r.queue.recent || []).map(scopeRequest).filter(Boolean) } : null;
-    const c = r.counts, q = find.toLowerCase(), canAct = !!(r.can_write && queue && queue.enabled);
-    Q = new Set(); for (const x of (queue && queue.pending) || []) { if (x.sku) Q.add(x.sku); (x.skus || []).forEach(k => Q.add(k)); }
-    clearTimeout(poll); if (canAct && queue.pending.length) poll = setTimeout(() => { if ($('#as-f')) VIEWS.assets(); }, 4000);   // show the result without a manual reload
-    const matches = [...r.items, ...(r.gallery_items || [])].filter(i => inSection(i.sku) && show(i) && (!q || i.sku.toLowerCase().includes(q) || displaySku(i).toLowerCase().includes(q) || String(i.name).toLowerCase().includes(q))).sort((a, b) => priority(a) - priority(b));
-    const rows = matches.slice(0, 400), review = r.review_counts || {};
-    const todo = rows.filter(i => i.approve_fp && !Q.has(i.sku)), clean = todo.filter(i => !i.flags.length);
-    const opt = (v, t) => `<option value="${v}"${filter === v ? ' selected' : ''}>${t}</option>`;
-    $('#view').innerHTML = `<h2>Image approvals</h2>
-      <div class="subtabs" role="group" aria-label="Image approval section"><button type="button" id="as-products" class="btn s ${kind === 'product' ? '' : 'o'}" aria-pressed="${kind === 'product'}">Product photos</button><button type="button" id="as-services" class="btn s ${kind === 'service' ? '' : 'o'}" aria-pressed="${kind === 'service'}">Service images</button></div>
-      <h3>${kind === 'service' ? 'Service image approvals' : 'Product photo approvals'}</h3>
-      <p class="muted">A photo appears on the website only after a named person approves that exact file and a release is published. ${canAct ? 'Use the buttons below: the photo worker on the server re-checks each request, usually within a minute, and the result appears under Recent requests.' : 'You can view the status here; approving requires product-write access and a configured photo request queue.'} ${kind === 'service' ? 'Services without an approved image show a category illustration. Review service scenes as illustrative marketing images, not evidence of completed work.' : 'Products without an approved photo show the category illustration.'}</p>
-      ${r.hint ? `<p class="muted"><strong>Note:</strong> ${esc(r.hint)}</p>` : ''}
-      ${r.catalogue_match === false ? '<p class="muted" role="status"><strong>Worker catalogue is out of date.</strong> Update the worker from the current repository and run a full Drive sync before renaming any correctly named photos.</p>' : ''}
-      ${kind === 'service' && r.service_sync_current === false ? '<div class="glass panel" role="status"><strong>Service sync is awaiting reconciliation.</strong><p class="muted">The last successful Drive scan did not use the current service-image worker. Rebuild the separate assets-worker image and run a full Drive sync. Existing approved photos and original uploads remain intact.</p></div>' : ''}
-      <dl class="stat-strip"><div><dt>On the website</dt><dd>${c.live}<small>of ${c.catalogue} ${kind === 'service' ? 'services' : 'products'}</small></dd></div><div><dt>Waiting for approval</dt><dd>${review.approve ?? c.pending}</dd></div><div><dt>Replacements to accept</dt><dd>${review.accept || 0}</dd></div><div><dt>Waiting for processing</dt><dd>${review.processing || 0}</dd></div><div><dt>Approved, not published</dt><dd>${review.approved_not_live ?? c.approved_not_live}</dd></div><div><dt>Problems</dt><dd>${c.problem + c.rejected}</dd></div><div><dt>Flagged for review</dt><dd>${review.flagged ?? c.flagged}</dd></div><div><dt>Held back</dt><dd>${c.held}</dd></div><div><dt>No photo</dt><dd>${c.no_photo}</dd></div><div><dt>Extra photos live</dt><dd>${r.extra_photos_live}</dd></div></dl>
-      <p class="muted">${r.release ? 'Current release ' + esc(r.release) + '. ' : ''}${r.jobs.length ? 'Last worker job: ' + esc(r.jobs[0].type) + (r.jobs[0].mode ? ' (' + esc(String(r.jobs[0].mode).replace(/_/g, ' ')) + ')' : '') + ', ' + esc(when(r.jobs[0].finished)) + '.' : ''}</p>
-      <div class="glass panel"><div class="form"><label>Show<select id="as-f">${opt('attention', 'Needs attention')}${opt('accept', 'Replacements to accept')}${opt('approve', 'Waiting for approval')}${opt('gallery', 'Gallery photos')}${opt('live', 'On the website')}${opt('no_photo', 'No photo')}${opt('held', 'Held back')}${opt('all', 'Everything')}</select></label>
-        <label>SKU or name contains<input id="as-q" maxlength="80" value="${esc(find)}"></label></div></div>
-      ${canAct ? `${workerLine(queue)}<div class="glass panel mt-16"><div class="form as-bar"><button type="button" class="btn s" id="as-all"${todo.length ? '' : ' disabled'}>Approve all shown (${todo.length})</button>
-        ${todo.length !== clean.length ? `<button type="button" class="btn s o" id="as-clean"${clean.length ? '' : ' disabled'}>Approve unflagged only (${clean.length})</button>` : ''}
-        <button type="button" class="btn s o" id="as-pub">Publish approved images (both sections)</button></div>
-        <p class="muted">For replacements, first open the uploaded image in Drive. Accept it for processing or reject only the replacement to keep the previous photo. After processing, open both previews and approve. Gallery photos are reviewed individually. Photos with flags (for example "confirm source rights") are included in <b>Approve all</b> only after you confirm that you reviewed them. Approving does not change the website: publish a release afterwards (both sections); the previous one stays available for rollback.</p></div>` : ''}
-      ${queue && queue.enabled && (queue.pending.length || queue.recent.length) ? `<h3 class="mt-16">Recent requests</h3><div class="glass panel tw"><table class="as-q"><thead><tr><th scope="col">Request</th><th scope="col">${kind === 'service' ? 'Service' : 'Product'}</th><th scope="col">By</th><th scope="col">Status</th><th scope="col">Details</th></tr></thead><tbody>${queue.pending.map(x => `<tr><td>${esc(KIND[x.type] || x.type)}</td><td>${esc(x.sku || (x.count ? x.count + ' photos' : ''))}</td><td>${esc(x.by || '')}</td><td>${chip('q', 'Queued')}</td><td class="muted">Waiting for the photo worker${x.at ? ' · ' + esc(when(x.at)) : ''}</td></tr>`).join('')}${queue.recent.map(x => `<tr><td>${esc(KIND[x.type] || x.type || '')}</td><td>${esc(x.sku || (x.count ? x.count + ' photos' : ''))}</td><td>${esc(x.by || '')}</td><td>${x.ok ? chip('ok', 'Done') : chip('no', 'Refused')}</td><td class="muted">${esc(x.message)}${x.at ? ' · ' + esc(when(x.at)) : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
-      <section class="as-review-list mt-16" aria-label="Image review cards">${rows.length ? rows.map(i => {
+    if (!active() || version !== requestVersion) return;
+    if (r.kind !== kind || r.view !== selected || !r.page_info || !r.tab_counts || !r.queue) {
+      shell(null, '<p role="alert" class="muted">The website API is running an older or mismatched image approval version. Update the website API, then reload. No approval actions are available until both match.</p>');
+      return;
+    }
+    summary = r;
+    const info = r.page_info;
+    page = info.number;
+    Q = new Set((r.queued_skus || []).filter(inSection));
+    const canAct = !!(r.can_write && r.queue.enabled), rows = [...(r.items || []), ...(r.gallery_items || [])].filter(belongs).sort((a,b) => priority(a) - priority(b) || a.sku.localeCompare(b.sku)).slice(0, 24);
+    const uploads = view === 'drive' ? (r.uploads || []).filter(u => (kind === 'service') === (/^SV-/i.test(String(u.item || '').trim()) || /^SV-/i.test(String(u.name || '').trim()))).slice(0, 24) : [];
+    const requests = view === 'requests' ? (r.requests || []).map(scopeRequest).filter(Boolean).slice(0, 24) : [];
+    const todo = rows.filter(i => i.approve_fp && !i.accept_fp && i.review_state !== 'accept' && !Q.has(i.sku)), clean = todo.filter(i => !i.flags.length);
+    const bulk = canAct ? `<div class="as-bulk-actions">${todo.length ? `<button class="btn s" type="button" id="as-all">Approve this page (${todo.length})</button>${todo.length !== clean.length ? `<button class="btn s o" type="button" id="as-clean"${clean.length ? '' : ' disabled'}>Approve unflagged only (${clean.length})</button>` : ''}` : ''}<button class="btn s o" type="button" id="as-pub">Publish approved images (both sections)</button></div>` : '<p class="muted">Read-only: approval requires write access and a configured photo queue.</p>';
+    let content;
+    if (view === 'drive') content = uploads.length ? `<section class="as-upload-list" aria-label="Drive upload issues">${uploads.map(u => `<article class="glass as-upload-card"><header><h4>${esc(u.name)}</h4><span class="pill as-status ${u.needs_resync || u.status === 'CHECKSUM_MISMATCH' ? 'pending' : 'overdue'}">${esc(uploadLabel(u))}</span></header><p>${esc(uploadDetail(u))}</p>${u.item ? `<p class="as-sku">${esc(u.item)}</p>` : ''}${u.by || u.modified ? `<p class="muted as-upload-meta">${esc(u.by || '')}${u.by && u.modified ? ' · ' : ''}${u.modified ? esc(when(u.modified)) : ''}</p>` : ''}${u.reason === 'replacement_waiting_for_accept' && u.item ? `<button class="btn s o" type="button" data-as-review="${esc(u.item)}">Review replacement</button>` : u.id ? `<a class="btn s o" href="https://drive.google.com/file/d/${encodeURIComponent(u.id)}/view" target="_blank" rel="noopener noreferrer">Open in Drive</a>` : ''}</article>`).join('')}</section>` : '';
+    else if (view === 'requests') content = requests.length ? `<div class="tw"><table class="as-q"><thead><tr><th scope="col">Request</th><th scope="col">Photo</th><th scope="col">By</th><th scope="col">Status</th><th scope="col">Details</th></tr></thead><tbody>${requests.map(x => `<tr><td>${esc(KIND[x.type] || x.type || '')}</td><td>${esc(x.sku || (x.count ? x.count + ' photos' : ''))}</td><td>${esc(x.by || '')}</td><td>${x.pending ? chip('q', 'Queued') : x.ok ? chip('ok', 'Done') : chip('no', 'Refused')}</td><td class="muted">${x.pending ? 'Waiting for the photo worker' : esc(x.message || '')}${x.at ? ' · ' + esc(when(x.at)) : ''}</td></tr>`).join('')}</tbody></table></div>` : '';
+    else content = rows.length ? `<section class="as-review-list" aria-label="Image review cards">${rows.map(i => {
         const l = REVIEW[i.review_state] || LABEL[i.state] || [i.state, ''];
         const reason = [...(i.flags || []).map(problemText), problemText(i.reason)].filter(Boolean).join(' · ');
         return `<article class="glass as-review-card" data-review-sku="${esc(i.sku)}"><header class="as-review-head"><div class="as-review-title"><h4>${esc(i.name)}</h4><p class="as-sku">${esc(displaySku(i))}${i.parent_sku ? ` <span>· Gallery photo ${i.gallery_slot}</span>` : ''}</p></div><span class="pill as-status ${l[1]}">${esc(l[0])}</span></header>
@@ -106,11 +160,14 @@
           <div class="as-review-media">${preview(i)}${i.replacement_id ? `<a class="btn s o as-drive-link" href="https://drive.google.com/file/d/${encodeURIComponent(i.replacement_id)}/view" target="_blank" rel="noopener noreferrer">View replacement in Drive <span aria-hidden="true">↗</span></a>` : ''}</div>
           ${reason || i.approved_by ? `<dl class="as-review-meta">${reason ? `<div><dt>Flags / reason</dt><dd>${esc(reason)}</dd></div>` : ''}${i.approved_by ? `<div><dt>${i.state === 'live' && i.review_state ? 'Previous approval' : 'Approved by'}</dt><dd>${esc(i.approved_by)}${i.approved_at ? ' · ' + esc(when(i.approved_at)) : ''}</dd></div>` : ''}</dl>` : ''}
           ${canAct && actions(i) ? `<div class="as-review-actions" role="group" aria-label="Image review actions">${actions(i)}</div>` : ''}</article>`;
-      }).join('') : `<p class="muted">${kind === 'service' && uploads.some(u => u.needs_resync) ? 'Service uploads are waiting for the updated worker to reconcile them. They will appear here after synchronization and processing.' : 'Nothing to show for this filter.'}</p>`}</section>
-      ${matches.length > rows.length ? `<p class="muted">Showing ${rows.length} of ${matches.length} photos. Search by SKU or use a narrower filter to review the rest.</p>` : ''}
-      ${uploads.length ? `<h3 class="mt-16">Drive uploads that need attention</h3><p class="muted">Identical duplicate copies are ignored; different files sharing a name must be resolved in Drive. A replacement is not an error: review it, then accept or reject the replacement.</p><section class="as-upload-list" aria-label="Drive upload issues">${uploads.map(u => `<article class="glass as-upload-card"><header><h4>${esc(u.name)}</h4><span class="pill as-status ${u.needs_resync || u.status === 'CHECKSUM_MISMATCH' ? 'pending' : 'overdue'}">${esc(uploadLabel(u))}</span></header><p>${esc(uploadDetail(u))}</p>${u.item ? `<p class="as-sku">${esc(u.item)}</p>` : ''}${u.by || u.modified ? `<p class="muted as-upload-meta">${esc(u.by || '')}${u.by && u.modified ? ' · ' : ''}${u.modified ? esc(when(u.modified)) : ''}</p>` : ''}${u.reason === 'replacement_waiting_for_accept' && u.item ? `<button class="btn s o" type="button" data-as-review="${esc(u.item)}">Review replacement</button>` : u.id ? `<a class="btn s o" href="https://drive.google.com/file/d/${encodeURIComponent(u.id)}/view" target="_blank" rel="noopener noreferrer">Open in Drive</a>` : ''}</article>`).join('')}</section>` : ''}`;
+      }).join('')}</section>` : '';
+    const pagination = `<div class="as-pagination" aria-label="Results pagination"><span role="status" aria-live="polite">${info.total ? `${(info.number - 1) * info.size + 1}–${Math.min(info.number * info.size, info.total)} of ${info.total}` : '0 results'} · Page ${info.number} of ${info.pages}</span><div><button class="btn s o" type="button" id="as-prev"${info.number <= 1 ? ' disabled' : ''}>Previous</button><button class="btn s o" type="button" id="as-next"${info.number >= info.pages ? ' disabled' : ''}>Next</button></div></div>`;
+    shell(r, pagination + (content || '<p class="muted as-empty">No matching records in this workflow.</p>') + (info.pages > 1 ? pagination.replace('id="as-prev"', 'id="as-prev-bottom"').replace('id="as-next"', 'id="as-next-bottom"') : ''), bulk);
+    for (const [id, delta] of [['#as-prev', -1], ['#as-next', 1], ['#as-prev-bottom', -1], ['#as-next-bottom', 1]]) {
+      $(id)?.addEventListener('click', () => { const next = info.number + delta; if (next >= 1 && next <= info.pages) { page = next; loadPage(); } });
+    }
     $('#view').querySelectorAll('[data-as-photo]').forEach(b => b.addEventListener('click', () => photoModal(b)));
-    $('#view').querySelectorAll('[data-as-review]').forEach(b => b.addEventListener('click', async () => { filter = 'all'; find = b.dataset.asReview; await VIEWS.assets(); document.querySelector('.as-review-list')?.scrollIntoView({ block: 'start' }); }));
+    $('#view').querySelectorAll('[data-as-review]').forEach(b => b.addEventListener('click', async () => { view = 'accept'; filter = 'all'; find = b.dataset.asReview; page = 1; await loadPage(); }));
     if (canAct) {
       $('#view').querySelectorAll('button[data-as]').forEach(b => b.addEventListener('click', () => {
         const k = b.dataset.as, sku = b.dataset.sku;
@@ -120,19 +177,16 @@
         send(k === 'reject' ? { type: 'reject', sku } : { type: k, sku, fp: b.dataset.fp }, k === 'approve' ? `Approval of ${sku} sent to the photo worker.` : k === 'accept' ? `Replacement for ${sku} sent to the photo worker.` : k === 'reject_replacement' ? `Replacement rejection for ${sku} sent to the photo worker. The current photo stays unchanged.` : `Rejection of ${sku} sent to the photo worker.`);
       }));
       const bulk = (list, flagged) => {
-        const items = list.slice(0, 400).map(i => ({ sku: i.sku, fp: i.approve_fp })), nf = list.filter(i => i.flags.length).length;
+        const items = list.map(i => ({ sku: i.sku, fp: i.approve_fp })), nf = list.filter(i => i.flags.length).length;
         if (!items.length) return;
         const msg = nf ? `Approve ${items.length} photos shown on this page?\n\n${nf} of them carry flags (for example "confirm source rights" or low resolution). Press OK only if you have reviewed them and the company may use these photos.` : `Approve ${items.length} photos shown on this page? Review them first (open the previews).`;
         if (confirm(msg)) send({ type: 'approve_reviewed', items, ...(flagged && nf ? { flagged_ok: true } : {}) }, `Approval of ${items.length} photos sent to the photo worker.`);
       };
       const all = $('#as-all'); if (all) all.addEventListener('click', () => bulk(todo, true));
       const cl = $('#as-clean'); if (cl) cl.addEventListener('click', () => bulk(clean, false));
-      $('#as-pub').addEventListener('click', () => { if (confirm('Publish a new release with every approved photo? Customers see the change within a minute.')) send({ type: 'publish' }, 'Publish request sent to the photo worker.'); });
+      $('#as-pub')?.addEventListener('click', () => { if (confirm('Publish a new release with every approved photo? Customers see the change within a minute.')) send({ type: 'publish' }, 'Publish request sent to the photo worker.'); });
     }
-    const switchSection = next => { if (section === next) return; section = next; filter = 'attention'; find = ''; clearTimeout(poll); VIEWS.assets(); };
-    $('#as-products').addEventListener('click', () => switchSection('product'));
-    $('#as-services').addEventListener('click', () => switchSection('service'));
-    $('#as-f').addEventListener('change', e => { filter = e.target.value; VIEWS.assets(); });
-    $('#as-q').addEventListener('change', e => { find = e.target.value.trim(); VIEWS.assets(); });
-  };
+    schedulePoll(r, version);
+  }
+  VIEWS.assets = () => loadPage();
 })();
