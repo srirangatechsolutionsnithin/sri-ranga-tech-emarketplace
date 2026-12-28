@@ -1015,3 +1015,10 @@
   #v-solutions .sp-compare-record,#v-solutions .sp-compare-record:has(.sp-compare-tag){grid-template-columns:minmax(0,1fr);gap:.15rem}
 }
 @media(max-width:360px){#v-solutions .sp-compare-selects{grid-template-columns:minmax(0,1fr)}}
+
+/* Compact contextual connection review. The existing selection strip retains
+   its fixed height and the phone actions remain 44px icon targets. */
+#v-solutions #sp-selected-links[hidden]{display:none!important}
+#v-solutions .sp-link-filter{display:flex;align-items:center;justify-content:space-between;gap:.65rem;flex-wrap:wrap;padding:.5rem .65rem;margin-bottom:.65rem;background:var(--glass-inner);border:1px solid var(--line);border-radius:var(--r-sm)}
+#v-solutions .sp-link-filter .note{flex:1 1 8rem;margin:0;min-width:0;overflow-wrap:anywhere}
+#v-solutions .sp-link-filter .btn{flex:none;min-height:44px}

@@ -181,7 +181,7 @@
     bindCanvas(s);paintView();if(globalThis.MutationObserver){taskObserver=new MutationObserver(()=>paginateEngineering());taskObserver.observe($('#sp-advanced-workspace'),{childList:true,subtree:true});paginateEngineering();}if(globalThis.ResizeObserver){resizeObserver=new ResizeObserver(()=>{if(current===s&&s.step===2)drawViewport(s);});resizeObserver.observe($('#sp-diagram'));}
   }
   function connectNodes(from,to,label='',style='Cable',fromPort='',toPort=''){
-    const s=current,d=s.drawings[s.key];
+    const s=current,d=s.drawings[s.key];s.linkFilter=null;
     if(!from||!to||from===to||!d.nodes.some(n=>n.id===from)||!d.nodes.some(n=>n.id===to))return status('Choose two different components.');
     if([fromPort,toPort].some(port=>port&&!M.portIds.includes(port)))return status('Choose a valid connection anchor.');
     const proposed={from,to,label,style,...(fromPort?{fromPort}:{}),...(toPort?{toPort}:{})};
@@ -253,7 +253,7 @@
       }ctx.restore();
     }
     for(const h of shapeHandles(s)){const p=screenPoint(h.p,t);ctx.fillStyle='#fff8e5';ctx.strokeStyle='#a56b0d';ctx.lineWidth=1.8;ctx.fillRect(p.x-4.5,p.y-4.5,9,9);ctx.strokeRect(p.x-4.5,p.y-4.5,9,9);}
-    UX.batchOverlay(ctx,s,t);UX.groupOverlay(ctx,s,t,drag);UX.snapOverlay(ctx,s,t,drag);
+    UX.batchOverlay(ctx,s,t);UX.groupOverlay(ctx,s,t,drag);UX.snapOverlay(ctx,s,t,drag);UX.deviceGuides(ctx,s,t,drag);
     if(s.key==='visual'&&s.drawings.visual.scaled)E.floorViewportScale(ctx,s.plan,t);
     $('#sp-zoom').textContent=Math.round(s.camera.zoom*100)+'%';$('#sp-zoom-in').disabled=s.camera.zoom>=8;$('#sp-zoom-out').disabled=s.camera.zoom<=.75;
   }
@@ -302,7 +302,7 @@
         if(s.portDraft){clearConnection(s);drawViewport(s);}
         const shape=!node&&inside(p)&&UX.hitShape(d.shapes||[],p,transform(s).scale),item=node||shape;
         if(!item){pan(ev);return;}
-        const before=copy(d);s.selected=item.id;s.side='inspector';paintView();
+        const before=copy(d);s.selected=item.id;s.linkFilter=null;s.side='inspector';paintView();
         drag={id:ev.pointerId,item,shape:!!shape,origin:copy(item),point:p,before};canvas.dataset.gesture='move';
       }else{
         if(!inside(p)||!UX.constructionPoint(s,p))return s.roomPreset&&status('Choose a point inside the floor outline.');
@@ -333,13 +333,13 @@
       else if(UX.adjustHosted(s,drag,pt,dx,dy)){}
       else if(drag.resize){const h=drag.resize,o=drag.origin,v=drag.item,other={x:o[h.x==='x1'?'x2':'x1'],y:o[h.y==='y1'?'y2':'y1']},q=snapFloor(s,pt,{origin:other,type,exclude:v.id}),minimum=Math.max(.01,M.floorGeometry(s.plan).scale*.05);if(rectShape(v)&&(Math.abs(q.x-other.x)<minimum||Math.abs(q.y-other.y)<minimum)||!rectShape(v)&&Math.hypot(q.x-other.x,q.y-other.y)<minimum)return;v[h.x]=q.x;v[h.y]=q.y;}
       else if(drag.shape){const o=drag.origin,v=drag.item,ax=Math.max(minX-Math.min(o.x1,o.x2),Math.min(maxX-Math.max(o.x1,o.x2),dx)),ay=Math.max(minY-Math.min(o.y1,o.y2),Math.min(maxY-Math.max(o.y1,o.y2),dy));Object.assign(v,{x1:o.x1+ax,x2:o.x2+ax,y1:o.y1+ay,y2:o.y2+ay});}
-      else {drag.item.x=clamp(drag.origin.x+dx,85,915);drag.item.y=clamp(drag.origin.y+dy,45,555);}
+      else Object.assign(drag.item,UX.devicePosition(s,drag,pt,transform(s).scale,ev.altKey));
       paintCanvas();
     });
     canvas.addEventListener('pointerup',ev=>{
       pointers.delete(ev.pointerId);if(pinch){if(pointers.size<2)pinch=null;return;}
       if(!drag||drag.id!==ev.pointerId)return;
-      const action=drag;drag=null;canvas.dataset.gesture='';if(action.pan){if(s.tool==='Select'&&!space&&ev.button===0&&Math.hypot(ev.clientX-action.x,ev.clientY-action.y)<4){const room=UX.roomAt(s,coords(ev));if(room){s.selected=room.id;s.side='inspector';paintView();}}return;}
+      const action=drag;drag=null;canvas.dataset.gesture='';if(action.pan){if(s.tool==='Select'&&!space&&ev.button===0&&Math.hypot(ev.clientX-action.x,ev.clientY-action.y)<4){const room=UX.roomAt(s,coords(ev));if(room||s.selected){s.selected=room?.id||null;s.linkFilter=null;if(room)s.side='inspector';paintView();}}return;}
       if(action.group){UX.groupFinish(s,action,coords(ev),transform(s).scale,mutate,paintView);return;}
       if(action.batch){UX.pickBatch(s,action.batch,batchTarget(ev));UX.syncBatch(host,s);drawViewport(s);return;}
       if(action.link){const target=hitPort(s,ev.clientX,ev.clientY,ev.pointerType==='touch'),draft=s.portDraft;
@@ -387,7 +387,7 @@
     host.querySelectorAll('[data-sp-tool]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.spTool===s.tool));b.hidden=(['Room','Door','Window','Dimension','Passage','Obstacle','Furniture'].includes(b.dataset.spTool)&&v!=='visual')||(['Passage','Obstacle','Furniture'].includes(b.dataset.spTool)&&!s.drawings.visual.scaled);});
     host.querySelector('[data-sp-side=floor]').hidden=v!=='visual';host.querySelector('[data-sp-side=engineering]').hidden=v!=='visual';$('#sp-dxf').disabled=$('#sp-ifc').disabled=!s.drawings.visual.scaled;$('#sp-building-ifc').disabled=!s.drawings.visual.building?.floors.length;const three=$('#sp-3d');three.hidden=v!=='visual'||!s.drawings.visual.scaled||!s.drawings.visual.engineering?.route3d||!s.drawings.visual.engineering?.routing;if(!three.hidden){try{E.diagram3d($('#sp-3d-canvas'),s.drawings.visual,s.plan,{azimuth:s.azimuth});}catch(err){status('3D review unavailable: '+err.message);}}
     const buildingReview=$('#sp-building-review');if(buildingReview){const data=s.drawings.visual.building;if(s.buildingPreview!==data||s.buildingPreviewSignature!==JSON.stringify(data)||v!=='visual'){buildingReview.hidden=true;buildingReview.open=false;}}
-    host.querySelector('.sp-floor-aids').hidden=v!=='visual'||!s.drawings.visual.scaled;$('#sp-snap').setAttribute('aria-pressed',String(s.snapEnabled));$('#sp-ortho').setAttribute('aria-pressed',String(s.ortho));$('#sp-3d-angle').value=s.azimuth;$('#sp-3d-value').textContent=s.azimuth+'°';$('#sp-tool-hint').textContent=s.tool+' — '+UX.hint[s.tool]+(s.connectFrom?' Start selected.':'');
+    host.querySelector('.sp-floor-aids').hidden=false;$('#sp-ortho').hidden=v!=='visual'||!s.drawings.visual.scaled;$('#sp-snap').setAttribute('aria-pressed',String(s.snapEnabled));$('#sp-ortho').setAttribute('aria-pressed',String(s.ortho));$('#sp-3d-angle').value=s.azimuth;$('#sp-3d-value').textContent=s.azimuth+'°';$('#sp-tool-hint').textContent=s.tool+' — '+UX.hint[s.tool]+(s.connectFrom?' Start selected.':'');
     $('#sp-undo').disabled=!hist(s).undo.length;$('#sp-redo').disabled=!hist(s).redo.length;
     s.updateProjectIndicator?.();UX.syncDesign(host,s);paintCanvas();if(s.editorOpen)renderEditor();else syncAdvanced(s);if(s.fitPending&&!$('#sp-designer').hidden){UX.fitPending(s,$('#sp-diagram'));drawViewport(s);}
   }
@@ -931,11 +931,13 @@
       return;
     }
     const pane=s.linkPane||(d.links.length?'edit':'add');
-    const edgeIndex=Number.isInteger(s.linkIndex)&&s.linkIndex<d.links.length?s.linkIndex:-1,edge=d.links[edgeIndex],nodeName=id=>d.nodes.find(n=>n.id===id)?.label||'Component';
-    el.innerHTML='<h4>Connections</h4><div class="sp-library-switch" role="group" aria-label="Connection panel"><button type="button" class="btn o s" data-sp-link-pane="edit" aria-pressed="'+(pane==='edit')+'">Edit links ('+d.links.length+')</button><button type="button" class="btn o s" data-sp-link-pane="add" aria-pressed="'+(pane==='add')+'">Add link</button></div><form id="sp-add-link" class="fg"'+(pane==='add'?'':' hidden')+'><label class="col-all"><span>From</span><select name="from" required>'+nodeOptions(s.connectFrom||'')+'</select></label><label class="col-all"><span>To</span><select name="to" required>'+nodeOptions()+'</select></label><label><span>From anchor</span><select name="fromPort">'+portOptions(s.portDraft?.port)+'</select></label><label><span>To anchor</span><select name="toPort">'+portOptions()+'</select></label><label class="col-all"><span>Connection type</span><select name="style">'+types(M.linkStyles,'Cable')+'</select></label><label class="col-all"><span>Label (optional)</span><input name="label" maxlength="40" placeholder="e.g. 10 Gb fibre"></label><button type="submit" class="btn s col-all">Add connection</button></form><section id="sp-existing-links"'+(pane==='edit'?'':' hidden')+'><label><span>Select connection</span><select id="sp-link-list">'+option('','Choose connection',edgeIndex<0?'':String(edgeIndex))+d.links.map((l,i)=>option(String(i),nodeName(l.from)+' ↔ '+nodeName(l.to)+(l.label?' · '+l.label:''),String(edgeIndex))).join('')+'</select></label>'+
+    const filter=s.linkFilter===s.selected&&d.nodes.find(n=>n.id===s.selected),visible=l=>!filter||l.from===filter.id||l.to===filter.id;
+    const edgeIndex=Number.isInteger(s.linkIndex)&&s.linkIndex<d.links.length&&d.links[s.linkIndex]&&visible(d.links[s.linkIndex])?s.linkIndex:-1,edge=d.links[edgeIndex],nodeName=id=>d.nodes.find(n=>n.id===id)?.label||'Component';
+    el.innerHTML='<h4>Connections</h4><div class="sp-library-switch" role="group" aria-label="Connection panel"><button type="button" class="btn o s" data-sp-link-pane="edit" aria-pressed="'+(pane==='edit')+'">Edit links ('+d.links.length+')</button><button type="button" class="btn o s" data-sp-link-pane="add" aria-pressed="'+(pane==='add')+'">Add link</button></div><form id="sp-add-link" class="fg"'+(pane==='add'?'':' hidden')+'><label class="col-all"><span>From</span><select name="from" required>'+nodeOptions(s.connectFrom||'')+'</select></label><label class="col-all"><span>To</span><select name="to" required>'+nodeOptions()+'</select></label><label><span>From anchor</span><select name="fromPort">'+portOptions(s.portDraft?.port)+'</select></label><label><span>To anchor</span><select name="toPort">'+portOptions()+'</select></label><label class="col-all"><span>Connection type</span><select name="style">'+types(M.linkStyles,'Cable')+'</select></label><label class="col-all"><span>Label (optional)</span><input name="label" maxlength="40" placeholder="e.g. 10 Gb fibre"></label><button type="submit" class="btn s col-all">Add connection</button></form><section id="sp-existing-links"'+(pane==='edit'?'':' hidden')+'>'+(filter?'<div class="sp-link-filter"><p class="note">Showing '+d.links.filter(visible).length+' links for '+esc(filter.label)+'.</p>'+button('sp-show-all-links','Show all')+'</div>':'')+'<label><span>Select connection</span><select id="sp-link-list">'+option('','Choose connection',edgeIndex<0?'':String(edgeIndex))+d.links.map((l,i)=>visible(l)?option(String(i),nodeName(l.from)+' ↔ '+nodeName(l.to)+(l.label?' · '+l.label:''),String(edgeIndex)):'').join('')+'</select></label>'+
       (edge?'<form id="sp-edit-link" class="fg"><label><span>From anchor</span><select name="fromPort">'+portOptions(edge.fromPort)+'</select></label><label><span>To anchor</span><select name="toPort">'+portOptions(edge.toPort)+'</select></label><label class="col-all"><span>Connection type</span><select name="style">'+types(M.linkStyles,edge.style||'Cable')+'</select></label><label class="col-all"><span>Connection label</span><input name="label" maxlength="40" value="'+esc(edge.label)+'"></label><div class="sp-inspector-actions col-all"><button class="btn s" type="submit">Apply changes</button>'+button('sp-delete-link','Remove link')+'</div></form>':'<p class="note">Choose a link to edit or remove it. Use Add link or the canvas handles to create a new connection.</p>')+'</section>';
     el.querySelectorAll('[data-sp-link-pane]').forEach(b=>b.addEventListener('click',()=>{s.linkPane=b.dataset.spLinkPane;renderEditor();$('#sp-edit-controls').scrollTop=0;}));
     $('#sp-add-link').addEventListener('submit',ev=>{ev.preventDefault();const data=Object.fromEntries(new FormData(ev.target));connectNodes(data.from,data.to,data.label,data.style,data.fromPort,data.toPort);});
+    $('#sp-show-all-links')?.addEventListener('click',()=>{s.linkFilter=null;renderEditor();$('#sp-link-list').focus();});
     $('#sp-link-list').addEventListener('change',ev=>{s.linkIndex=ev.target.value===''?-1:+ev.target.value;renderEditor();$('#sp-link-list').focus();});
     if(edge){
       $('#sp-edit-link').addEventListener('submit',ev=>{ev.preventDefault();const data=Object.fromEntries(new FormData(ev.target));const proposed={...edge,fromPort:data.fromPort,toPort:data.toPort};if(d.links.some(l=>l!==edge&&M.linkKey(l)===M.linkKey(proposed)))return status('This exact connection already exists.');mutate('Connection updated.',()=>{edge.label=data.label;edge.style=data.style;for(const k of ['fromPort','toPort'])if(data[k])edge[k]=data[k];else delete edge[k];});$('#sp-link-list').focus();});

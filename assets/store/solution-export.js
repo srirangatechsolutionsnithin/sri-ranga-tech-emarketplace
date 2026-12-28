@@ -69,7 +69,7 @@
   // Explicit endpoints remain attached when either node moves. Route out of the
   // selected edges before joining; choose an inexpensive orthogonal detour
   // around the endpoint boxes rather than cutting straight through them.
-  function edgeRoute(key,a,b,edge){
+  function baseEdgeRoute(key,a,b,edge){
     const ab=nodeBounds(key,a),bb=nodeBounds(key,b),dy=b.y-a.y,dx=b.x-a.x,horizontal=Math.abs(dy)<60&&Math.abs(dx)>0;
     if(!edge.fromPort&&!edge.toPort){
       const start=horizontal?{x:a.x+Math.sign(dx)*ab.w/2,y:a.y}:{x:a.x,y:a.y+Math.sign(dy||1)*ab.h/2},end=horizontal?{x:b.x-Math.sign(dx)*bb.w/2,y:b.y}:{x:b.x,y:b.y-Math.sign(dy||1)*bb.h/2};
@@ -88,10 +88,66 @@
     const best=candidates.reduce((x,y)=>cost(y)<cost(x)?y:x);
     return [start,...best,end];
   }
+  // Schematic display routing, not a physical cable path or capacity model.
+  // Preserve the original route if clear. When another symbol obstructs it,
+  // try deterministic orthogonal corridors, preserving both endpoint anchors.
+  const routeBox=(key,n,pad=6)=>{const {w,h}=nodeBounds(key,n);return {x1:n.x-w/2-pad,x2:n.x+w/2+pad,y1:n.y-h/2-pad,y2:n.y+h/2+pad};};
+  function segmentHits(a,b,r){
+    // Reject by bounds first (and handle orthogonal segments without
+    // allocations). The padded rectangle's boundary is a usable corridor.
+    const l=r.x1+1e-7,h=r.x2-1e-7,t=r.y1+1e-7,z=r.y2-1e-7;
+    if(Math.max(a.x,b.x)<=l||Math.min(a.x,b.x)>=h||Math.max(a.y,b.y)<=t||Math.min(a.y,b.y)>=z)return false;
+    const dx=b.x-a.x,dy=b.y-a.y;
+    if(Math.abs(dx)<1e-8||Math.abs(dy)<1e-8)return true;
+    const x1=(l-a.x)/dx,x2=(h-a.x)/dx,y1=(t-a.y)/dy,y2=(z-a.y)/dy;
+    return Math.max(0,Math.min(x1,x2),Math.min(y1,y2))<Math.min(1,Math.max(x1,x2),Math.max(y1,y2));
+  }
+  function clearRoute(path,boxes){
+    for(let i=1;i<path.length;i++)for(const r of boxes)if(segmentHits(path[i-1],path[i],r))return false;
+    return true;
+  }
+  const routeLength=path=>path.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p.x-path[i].x,p.y-path[i].y),0);
+  function edgeRoute(key,a,b,edge,nodes){
+    const base=baseEdgeRoute(key,a,b,edge);
+    if(key==='visual'||!nodes||nodes.length<3)return base;
+    const other=nodes.filter(n=>n!==a&&n!==b&&(!a.id||n.id!==a.id)&&(!b.id||n.id!==b.id)).map(n=>routeBox(key,n));
+    // Some unit callers supply anonymous objects. Identity remains sufficient.
+    if(clearRoute(base,other))return base;
+    const start=base[0],end=base.at(-1),limit=(n,max)=>Math.max(2,Math.min(max-2,n));
+    const stub=(p,n)=>({x:limit(p.x+Math.sign(p.x-n.x)*14,1000),y:limit(p.y+Math.sign(p.y-n.y)*14,600)}),u=stub(start,a),v=stub(end,b);
+    if(!clearRoute([start,u],other)||!clearRoute([v,end],other))return base;
+    const boxes=[routeBox(key,a,2),routeBox(key,b,2),...other];
+    // At most 164 candidate lanes per axis at the schema's 80-node cap;
+    // only perform this work for a path obstructed by a different symbol.
+    const lanes=(axis,max)=>{
+      const min=axis+'1',high=axis+'2',mid=(u[axis]+v[axis])/2;
+      return [...new Set([mid,2,max-2,...boxes.flatMap(r=>[limit(r[min],max),limit(r[high],max)])])].sort((x,y)=>Math.abs(x-mid)-Math.abs(y-mid)||x-y);
+    };
+    let best=null,bestCost=Infinity;
+    const tryPath=middle=>{
+      const cost=routeLength(middle)+middle.length*3;
+      if(cost>=bestCost||!clearRoute(middle,boxes))return;best=middle;bestCost=cost;
+    };
+    tryPath([u,{x:v.x,y:u.y},v]);tryPath([u,{x:u.x,y:v.y},v]);
+    for(const x of lanes('x',1000))tryPath([u,{x,y:u.y},{x,y:v.y},v]);
+    for(const y of lanes('y',600))tryPath([u,{x:u.x,y},{x:v.x,y},v]);
+    // No valid simple corridor: retain the existing schematic, rather than
+    // inventing a physical route or silently removing the connection.
+    if(!best)return base;
+    const path=[start,...best,end];return path.filter((p,i)=>!i||Math.abs(p.x-path[i-1].x)>1e-7||Math.abs(p.y-path[i-1].y)>1e-7);
+  }
   function routeMidpoint(route){
     const lengths=route.slice(1).map((p,i)=>Math.hypot(p.x-route[i].x,p.y-route[i].y)),total=lengths.reduce((a,b)=>a+b,0);let at=total/2;
     for(let i=0;i<lengths.length;i++){if(lengths[i]&&at<=lengths[i]){const a=route[i],b=route[i+1],t=at/lengths[i];return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};}at-=lengths[i];}
     return route[0];
+  }
+  function routeLabel(route,width,occupied){
+    const mid=routeMidpoint(route),box=p=>({x1:p.x-width/2-4,x2:p.x+width/2+4,y1:p.y-10,y2:p.y+7});
+    const clear=p=>{const r=box(p);return r.x1>=2&&r.x2<=998&&r.y1>=2&&r.y2<=598&&!occupied.some(q=>r.x1<q.x2&&r.x2>q.x1&&r.y1<q.y2&&r.y2>q.y1);};
+    const points=[mid];
+    const segments=route.slice(1).map((b,i)=>({a:route[i],b,len:Math.hypot(b.x-route[i].x,b.y-route[i].y)})).sort((a,b)=>b.len-a.len);
+    for(const {a,b,len} of segments)if(len>12)for(const t of [.5,.32,.68])points.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
+    const p=points.find(clear)||mid;occupied.push(box(p));return p;
   }
   // Architectural presentation only; coordinates, anchors and engineering
   // inputs are untouched. Render what the customer has actually modelled.
@@ -328,22 +384,22 @@
     if(key==='visual'&&options.wallCandidates?.length){ctx.lineWidth=3;ctx.setLineDash([7,4]);for(const [i,c] of options.wallCandidates.entries()){ctx.strokeStyle=c.checked?'#27815d':'#a54d0b';ctx.beginPath();if(c.type==='Room')ctx.rect(c.x1,c.y1,c.x2-c.x1,c.y2-c.y1);else{ctx.moveTo(c.x1,c.y1);ctx.lineTo(c.x2,c.y2);}ctx.stroke();const x=(c.x1+c.x2)/2,y=(c.y1+c.y2)/2;ctx.font='bold 12px Arial';ctx.fillStyle='#fffdf8';ctx.fillRect(x-11,y-17,22,16);ctx.fillStyle='#703b15';ctx.textAlign='center';ctx.fillText(String(i+1),x,y-5);ctx.textAlign='left';}ctx.setLineDash([]);}
     if(key==='visual'&&options.cadPreview?.length){ctx.save();ctx.strokeStyle='#bd6719';ctx.fillStyle='#9c510d';ctx.lineWidth=2.5;ctx.setLineDash([5,3]);ctx.font='11px Arial';for(const sh of options.cadPreview){if(sh.type==='Text'){ctx.fillText(sh.label,sh.x1,sh.y1,200);continue;}ctx.beginPath();if(['Room','Obstacle'].includes(sh.type))ctx.rect(sh.x1,sh.y1,sh.x2-sh.x1,sh.y2-sh.y1);else{ctx.moveTo(sh.x1,sh.y1);ctx.lineTo(sh.x2,sh.y2);}ctx.stroke();}ctx.restore();}
     const labels=styled?floorLabelLayout(ctx,drawing,marks,plan,selected):null;
-    const nodes=new Map(drawing.nodes.map(n=>[n.id,n]));
+    const nodes=new Map(drawing.nodes.map(n=>[n.id,n])),focus=options.glass&&nodes.has(selected),labelBoxes=key==='visual'?null:drawing.nodes.map(n=>routeBox(key,n,3));
     for(const [index,edge] of drawing.links.entries()){
       const a=nodes.get(edge.from),b=nodes.get(edge.to);if(!a||!b)continue;
       const routed=engineering?.routes.find(r=>r.index===index);
       if(routed&&!routed.path)continue; // unresolved links remain in the schedule, not misleading straight runs
-      const route=routed?.path||edgeRoute(key,a,b,edge);
+      const route=routed?.path||edgeRoute(key,a,b,edge,drawing.nodes),incident=focus&&(edge.from===selected||edge.to===selected);
       ctx.strokeStyle=edge.style==='Fibre'?'#386D91':edge.style==='VPN'?'#81528C':edge.style==='Wireless'?'#64814F':'#9D8756';
-      ctx.save();if(styled){
-        ctx.globalAlpha=emphasis==='floor'&&selected!==a.id&&selected!==b.id ? .36 : 1;
+      ctx.save();ctx.globalAlpha=focus&&!incident ? .33 : 1;if(styled){
+        if(emphasis==='floor'&&!incident)ctx.globalAlpha=Math.min(ctx.globalAlpha,.36);
         ctx.strokeStyle=edge.style==='Fibre'?'#397b9b':edge.style==='VPN'?'#81528c':edge.style==='Wireless'?'#53754e':'#ac7826';
         ctx.lineJoin='round';ctx.lineCap='round';
         if(routed||edge.style){const color=ctx.strokeStyle;ctx.strokeStyle='rgba(255,253,242,.90)';ctx.lineWidth=routed?4.2:3.2;ctx.beginPath();ctx.moveTo(route[0].x,route[0].y);for(const pt of route.slice(1))ctx.lineTo(pt.x,pt.y);ctx.stroke();ctx.strokeStyle=color;}
       }
-      ctx.lineWidth=routed?2.5:styled?1.7:key==='visual'?1.4:2;ctx.setLineDash(!routed&&(edge.style==='Wireless'||edge.style==='VPN'||key==='visual'&&!edge.style)?[6,4]:[]);
+      ctx.lineWidth=(routed?2.5:styled?1.7:key==='visual'?1.4:2)+(incident?1.2:0);ctx.setLineDash(!routed&&(edge.style==='Wireless'||edge.style==='VPN'||key==='visual'&&!edge.style)?[6,4]:[]);
       ctx.beginPath();ctx.moveTo(route[0].x,route[0].y);for(const pt of route.slice(1))ctx.lineTo(pt.x,pt.y);ctx.stroke();ctx.setLineDash([]);
-      if(edge.label){const {x,y}=routeMidpoint(route);ctx.font='12px Arial';const t=edge.label.slice(0,40),w=Math.min(180,ctx.measureText(t).width);ctx.fillStyle=options.transparent?editorBackground:'#fffdf8';ctx.fillRect(x-w/2-4,y-10,w+8,17);ctx.fillStyle=C.ink;ctx.textAlign='center';ctx.fillText(t,x,y+3,180);ctx.textAlign='left';}ctx.restore();
+      if(edge.label){ctx.font='12px Arial';const t=edge.label.slice(0,40),w=Math.min(180,ctx.measureText(t).width),{x,y}=labelBoxes?routeLabel(route,w,labelBoxes):routeMidpoint(route);ctx.fillStyle=options.transparent?editorBackground:'#fffdf8';ctx.fillRect(x-w/2-4,y-10,w+8,17);ctx.fillStyle=C.ink;ctx.textAlign='center';ctx.fillText(t,x,y+3,180);ctx.textAlign='left';}ctx.restore();
     }
     if(styled)for(const label of labels.rooms)drawFloorRoomLabel(ctx,label);
     for(const n of drawing.nodes){

@@ -937,3 +937,36 @@ test('wall joins snap to segment interiors and preserve orthogonal axes; hosted 
   click('#sp-snap');click('[data-sp-tool=Window]');drag(point(2,6),point(3,6));d=exportBoard();assert.ok(d.visual.shapes.some(sh=>sh.type==='Window'&&!sh.bim));
  }finally{a.dom.window.close();}
 });
+
+test('device alignment guides snap deliberate drags, support bypass and preserve history and attached links',async()=>{
+ const a=workspace('growing'),{$,w,click,set,submit}=a;
+ try{
+  const M=w.SriRangaPlanner,p=M.calculate('growing',M.defaults('growing')),d=M.diagrams(p);
+  d.logical.nodes=[{id:'a',type:'Router',label:'Router A',x:200,y:140},{id:'b',type:'Switch',label:'Switch B',x:500,y:260},{id:'c',type:'Firewall',label:'Firewall C',x:790,y:460}];
+  d.logical.links=[{from:'a',to:'b',style:'Cable',label:'A-B'},{from:'b',to:'c',style:'VPN',label:'B-C'}];
+  const data=JSON.stringify({version:1,mode:p.mode,requirements:p.r,diagrams:d,notes:''}),file=$('#sp-import');Object.defineProperty(file,'files',{value:[{size:data.length,text:async()=>data}]});file.dispatchEvent(new w.Event('change',{bubbles:true}));await new Promise(r=>setTimeout(r,0));
+  click('#sp-to-design');click('#sp-editor-toggle');click('#sp-fit');
+  assert.equal($('.sp-floor-aids').hidden,false);assert.equal($('#sp-ortho').hidden,true);assert.equal($('#sp-snap').getAttribute('aria-pressed'),'true');
+  const pointer=(type,x,y,altKey=false)=>{const ev=new w.MouseEvent(type,{clientX:x,clientY:y,bubbles:true,cancelable:true,button:0,altKey});Object.defineProperties(ev,{pointerId:{value:1},pointerType:{value:'mouse'}});$('#sp-canvas').dispatchEvent(ev);};
+  const press=(x,y)=>{pointer('pointerdown',x,y);pointer('pointerup',x,y);};
+  const drag=(x,y,X,Y,alt=false)=>{pointer('pointerdown',x,y);pointer('pointermove',X,Y,alt);pointer('pointerup',X,Y,alt);};
+  const save=()=>{click('#sp-to-export');click('#sp-json');const v=a.downloads.at(-1).drawings;click('#sp-back-design');return v;};
+  pointer('pointerdown',200,140);pointer('pointermove',506,115);assert.match($('#sp-ux-gesture').textContent,/Centre aligned/);pointer('pointerup',506,115);
+  const snapped=save();assert.equal(snapped.logical.nodes[0].x,500);assert.equal(snapped.logical.nodes[0].y,115);assert.deepEqual(snapped.logical.links,JSON.parse(JSON.stringify(d.logical.links)));
+  click('#sp-undo');assert.equal(save().logical.nodes[0].x,200);click('#sp-redo');assert.deepEqual(save(),snapped);
+  drag(500,115,506,95,true);assert.equal(save().logical.nodes[0].x,506);
+  click('#sp-snap');drag(506,95,503,130);assert.equal(save().logical.nodes[0].x,503);
+  pointer('pointerdown',503,130);pointer('pointermove',504,131);pointer('pointerup',504,131);assert.equal(save().logical.nodes[0].x,503);
+  // Filtering the inspector changes only its visible choices; editing uses original indices.
+  press(503,130);assert.equal($('#sp-selected-links').hidden,false);assert.match($('#sp-selected-links').getAttribute('aria-label'),/1 link attached/);click('#sp-selected-links');assert.match($('.sp-link-filter').textContent,/Router A/);
+  assert.deepEqual([...$('#sp-link-list').options].map(o=>o.value),['','0']);set('#sp-link-list','0');set('#sp-edit-link [name=label]','Reviewed A-B');submit('#sp-edit-link');
+  click('#sp-show-all-links');assert.deepEqual([...$('#sp-link-list').options].map(o=>o.value),['','0','1']);assert.deepEqual(save().logical.links.map(l=>l.label),['Reviewed A-B','B-C']);
+  press(30,40);assert.equal($('#sp-ux-selected').hidden,false);assert.equal($('#sp-selected-links').hidden,true);assert.match($('.sp-ux-selected-label').textContent,/Select a device/);click('[data-sp-view=physical]');assert.equal($('.sp-floor-aids').hidden,false);click('[data-sp-view=visual]');assert.equal($('#sp-ortho').hidden,false);
+  // Measured floor snapping uses the room centre only inside a room and never
+  // moves a device on a click or newly overlaps another symbol.
+  const UX=w.SriRangaPlannerUX,visual={key:'visual',drawings:{visual:{scaled:true,nodes:[{id:'a',type:'Access point',x:200,y:200}],shapes:[{id:'r',type:'Room',x1:280,y1:160,x2:500,y2:400}]}},snapEnabled:true};
+  let n=visual.drawings.visual.nodes[0],g={item:n,origin:{...n},point:{x:200,y:200}},v=UX.devicePosition(visual,g,{x:394,y:284},1);assert.equal(v.x,390);assert.equal(v.y,280);assert.equal(g.guides.length,2);
+  const outside=UX.devicePosition(visual,g,{x:394,y:410},1);assert.equal(outside.x,394);assert.equal(g.guides.length,0);
+  assert.deepEqual(save().physical,JSON.parse(JSON.stringify(d.physical)));
+ }finally{a.dom.window.close();}
+});

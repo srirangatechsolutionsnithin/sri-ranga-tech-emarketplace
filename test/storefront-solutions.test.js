@@ -872,3 +872,24 @@ test('measured irregular outlines validate, survive project/storey round trips a
  assert.ok(E.report(p,d,'').rows.some(([title,rows])=>title==='Measured outline'&&rows.some(row=>row[1].includes('256.00 m²'))));
  assert.match(E.dxf(p,floor),/DRAFT_FLOOR/);
 });
+
+test('schematic routing detours around other device symbols without moving anchors or floor cable geometry',()=>{
+ const c=vm.createContext({TextEncoder,atob});for(const name of ['solution-engine.js','solution-network.js','solution-advanced-network.js','solution-export.js'])vm.runInContext(read('assets/store/'+name),c);
+ const E=c.SriRangaPlanExport,a={id:'a',type:'Router',x:150,y:250},b={id:'b',type:'Switch',x:850,y:250},block={id:'c',type:'Firewall',x:500,y:250},second={id:'d',type:'Server',x:500,y:345},edge={from:'a',to:'b',style:'Cable',fromPort:'e',toPort:'w'};
+ const before=JSON.stringify([a,b,block,second,edge]),inside=(p,q,n)=>{const {w,h}=E.nodeBounds('logical',n),x1=n.x-w/2,y1=n.y-h/2,x2=n.x+w/2,y2=n.y+h/2;return p.x===q.x?p.x>x1&&p.x<x2&&Math.min(p.y,q.y)<y2&&Math.max(p.y,q.y)>y1:p.y===q.y?p.y>y1&&p.y<y2&&Math.min(p.x,q.x)<x2&&Math.max(p.x,q.x)>x1:false;};
+ for(const key of ['logical','physical']){
+  const plain=E.edgeRoute(key,a,b,edge),clean=E.edgeRoute(key,a,b,edge,[a,b,block,second]);
+  assert.ok(plain.slice(1).some((p,i)=>inside(plain[i],p,block)));
+  assert.deepEqual(clean[0],E.nodePort(key,a,'e'));assert.deepEqual(clean.at(-1),E.nodePort(key,b,'w'));
+  assert.ok(clean.slice(1).every((p,i)=>!inside(clean[i],p,block)&&!inside(clean[i],p,second)));
+  assert.ok(clean.every(p=>p.x>=0&&p.x<=1000&&p.y>=0&&p.y<=600));
+  assert.deepEqual(E.edgeRoute(key,a,b,edge,[a,b,block,second]),clean);
+  assert.deepEqual(E.edgeRoute(key,a,b,edge,[a,b,{...block,y:500}]),plain);
+  const auto={from:'a',to:'b',style:'Fibre'},autoBefore=E.edgeRoute(key,a,b,auto),autoAfter=E.edgeRoute(key,a,b,auto,[a,b,block]);assert.deepEqual(autoAfter[0],autoBefore[0]);assert.deepEqual(autoAfter.at(-1),autoBefore.at(-1));assert.ok(autoAfter.slice(1).every((p,i)=>!inside(autoAfter[i],p,block)));
+ }
+ assert.deepEqual(E.edgeRoute('visual',a,b,edge,[a,b,block]),E.edgeRoute('visual',a,b,edge));
+ assert.equal(JSON.stringify([a,b,block,second,edge]),before);
+ // Fully overlapping endpoints cannot produce a truthful clearance corridor:
+ // retain the old path rather than omit or mutate the connection.
+ assert.deepEqual(E.edgeRoute('logical',a,b,edge,[a,b,{...block,x:225,y:250}]),E.edgeRoute('logical',a,b,edge));
+});

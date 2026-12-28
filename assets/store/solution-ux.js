@@ -285,6 +285,58 @@
     });
     form.addEventListener('invalid',ev=>reveal(ev.target),true);form.addEventListener('submit',ev=>{const invalid=fields.find(v=>!v.checkValidity());if(invalid){ev.preventDefault();ev.stopImmediatePropagation();invalid.reportValidity();invalid.focus();}},true);
   }
+  // Snap only a deliberate single-component drag. Align visible centres or
+  // matching symbol edges; this is presentation, not physical clearance.
+  // The tolerance is expressed in screen pixels, bounded in world units.
+  function devicePosition(s,drag,p,scale,bypass=false){
+    const item=drag.item,raw={x:clamp(drag.origin.x+p.x-drag.point.x,85,915),y:clamp(drag.origin.y+p.y-drag.point.y,45,555)};
+    drag.guides=[];
+    if(!drag.moved&&Math.hypot(p.x-drag.point.x,p.y-drag.point.y)*scale<4)return {x:drag.origin.x,y:drag.origin.y};
+    drag.moved=true;if(!s.snapEnabled||bypass)return raw;
+    const box=E.nodeBounds(s.key,item),tol=Math.min(18,8/Math.max(.01,scale)),d=s.drawings[s.key],result={...raw};
+    for(const axis of ['x','y']){
+      const other=axis==='x'?'y':'x',half=(axis==='x'?box.w:box.h)/2,otherHalf=(axis==='x'?box.h:box.w)/2,lo=axis==='x'?85:45,hi=axis==='x'?915:555;
+      let best=null;
+      const consider=(target,offset,from,to,label,priority)=>{
+        const value=target-offset,distance=Math.abs(value-raw[axis]);
+        if(value<lo||value>hi||distance>tol)return;
+        if(!best||distance<best.distance-1e-6||Math.abs(distance-best.distance)<1e-6&&priority<best.priority)best={axis,value,target,from,to,label,distance,priority};
+      };
+      for(const n of d.nodes){
+        if(n.id===item.id)continue;
+        const b=E.nodeBounds(s.key,n),h=(axis==='x'?b.w:b.h)/2,oh=(axis==='x'?b.h:b.w)/2,from=Math.min(raw[other]-otherHalf,n[other]-oh),to=Math.max(raw[other]+otherHalf,n[other]+oh);
+        // Ignore an alignment that would snap directly over another device.
+        if(Math.abs(raw[other]-n[other])<otherHalf+oh)continue;
+        consider(n[axis],0,from,to,'Centre aligned',0);
+        for(const sign of [-1,1])consider(n[axis]+sign*h,sign*half,from,to,sign<0?'Leading edges aligned':'Trailing edges aligned',1);
+      }
+      // Room centre axes are meaningful to AP, camera and other placements,
+      // but never force the icon to a room boundary or wall.
+      if(s.key==='visual'&&d.scaled){
+        for(const sh of d.shapes||[]){
+          if(!isRoom(sh))continue;const [l,t,r,b]=roomBounds(sh);
+          if(raw.x<l||raw.x>r||raw.y<t||raw.y>b)continue;
+          const mid=axis==='x'?(l+r)/2:(t+b)/2;
+          consider(mid,0,axis==='x'?t:l,axis==='x'?b:r,'Room centre aligned',2);
+        }
+      }
+      if(best){result[axis]=best.value;drag.guides.push(best);}
+    }
+    // A two-axis snap can otherwise bring a previously clear symbol into an
+    // overlap. Only reject the automatic correction, not deliberate placement.
+    const intersects=(pos,n)=>{const b=E.nodeBounds(s.key,n);return Math.abs(pos.x-n.x)<(box.w+b.w)/2-1e-6&&Math.abs(pos.y-n.y)<(box.h+b.h)/2-1e-6;};
+    if(d.nodes.some(n=>n.id!==item.id&&intersects(result,n)&&!intersects(raw,n))){drag.guides=[];return raw;}
+    return result;
+  }
+  function deviceGuides(ctx,s,t,drag){
+    const guides=drag?.guides;if(!guides?.length||!s.editorOpen)return;
+    ctx.save();ctx.strokeStyle='#a56b0d';ctx.lineWidth=1.5;ctx.setLineDash([5,4]);
+    for(const g of guides){
+      const x=g.axis==='x',fixed=(x?t.x:t.y)+g.target*t.scale,offset=x?t.y:t.x,from=clamp(offset+g.from*t.scale-8,0,x?t.h:t.w),to=clamp(offset+g.to*t.scale+8,0,x?t.h:t.w);
+      ctx.beginPath();ctx.moveTo(x?fixed:from,x?from:fixed);ctx.lineTo(x?fixed:to,x?to:fixed);ctx.stroke();
+    }
+    ctx.restore();
+  }
   // All points remain in the existing 1000×600 world. Wall joins snap to
   // endpoints first, then interiors; orthogonal drawing seeks a real
   // intersection rather than pulling a wall away from its intended axis.
@@ -369,7 +421,9 @@
   }
   function gestureHint(host,s,drag){
     const label=one(host,'#sp-ux-gesture');if(!label)return;
-    const sh=drag?.preview||(drag?.resize||drag?.shape?drag.item:null),d=s.drawings[s.key];label.hidden=!sh||s.key!=='visual'||!d.scaled||!Number.isFinite(sh.x1);
+    const sh=drag?.preview||(drag?.resize||drag?.shape?drag.item:null),d=s.drawings[s.key];
+    if(drag?.moved&&drag.item&&'x' in drag.item){const n=drag.item,f=s.key==='visual'&&d.scaled?M.floorGeometry(s.plan):null;label.hidden=false;label.textContent=(f?((n.x-f.x)/f.scale).toFixed(2)+' m left · '+((n.y-f.y)/f.scale).toFixed(2)+' m top':n.label||n.type)+(drag.guides?.length?' · '+[...new Set(drag.guides.map(g=>g.label))].join(' / '):'');return;}
+    label.hidden=!sh||s.key!=='visual'||!d.scaled||!Number.isFinite(sh.x1);
     if(label.hidden)return;const f=M.floorGeometry(s.plan),x=Math.abs(sh.x2-sh.x1)/f.scale,y=Math.abs(sh.y2-sh.y1)/f.scale;
     label.textContent=(drag?.opening||sh.bim?.host?'Hosted ':'')+(s.roomPreset?.room[1]||sh.type)+' · '+(['Room','Rectangle','Obstacle','Furniture'].includes(sh.type)?x.toFixed(2)+' × '+y.toFixed(2)+' m · '+(x*y).toFixed(2)+' m²':Math.hypot(x,y).toFixed(2)+' m');
   }
@@ -748,12 +802,12 @@
     const rf=make('div','sp-ux-rf-key');rf.id='sp-floor-rf-key';rf.hidden=true;one(host,'#sp-grid-note').after(legend,rf);
     select.addEventListener('change',()=>{const [category,task]=select.value.split('/');select.value='';if(!category)return;one(host,'#sp-engineering-workspace').click();openTask(host,category,task);});
     const selected=make('div','sp-ux-selected');selected.id='sp-ux-selected';selected.hidden=true;
-    const label=make('p','sp-ux-selected-label');label.setAttribute('role','status');label.setAttribute('aria-live','polite');const buttons=make('div','sp-ux-selection-actions'),focus=make('button','btn o s','Focus'),props=make('button','btn o s','Properties');
-    focus.type=props.type='button';focus.setAttribute('aria-label','Focus selected object on floor');props.setAttribute('aria-label','Open selected object properties');
-    for(const [button,glyph,label] of [[focus,'M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5M10 12h4M12 10v4','Focus'],[props,'M4 6h16M4 12h16M4 18h16M8 3v6M16 9v6M11 15v6','Properties']]){
+    const label=make('p','sp-ux-selected-label');label.setAttribute('role','status');label.setAttribute('aria-live','polite');const buttons=make('div','sp-ux-selection-actions'),focus=make('button','btn o s','Focus'),props=make('button','btn o s','Properties'),links=make('button','btn o s','Links');
+    focus.type=props.type=links.type='button';focus.setAttribute('aria-label','Focus selected object on diagram');props.setAttribute('aria-label','Open selected object properties');links.id='sp-selected-links';links.setAttribute('aria-label','Review links attached to selected device');
+    for(const [button,glyph,label] of [[focus,'M8 3H3v5M16 3h5v5M21 16v5h-5M8 21H3v-5M10 12h4M12 10v4','Focus'],[props,'M4 6h16M4 12h16M4 18h16M8 3v6M16 9v6M11 15v6','Properties'],[links,'M9 15l6-6M8.5 17l-2 2a4 4 0 01-5.5-5.5l4-4a4 4 0 015.5 0M15.5 7l2-2a4 4 0 015.5 5.5l-4 4a4 4 0 01-5.5 0','Links']]){
       const symbol=svg.cloneNode(false),stroke=path.cloneNode(false);stroke.setAttribute('d',glyph);symbol.append(stroke);button.replaceChildren(symbol,make('span','sp-ux-selection-caption',label));button.title=button.getAttribute('aria-label');
     }
-    buttons.append(focus,props);selected.append(label,buttons);
+    buttons.append(focus,props,links);selected.append(label,buttons);links.addEventListener('click',()=>{const n=selection(s);if(!n||!('x' in n))return;s.linkFilter=n.id;s.linkIndex=-1;s.linkPane='edit';one(host,'[data-sp-side=connections]').click();one(host,'#sp-editor').scrollIntoView?.({block:'nearest',behavior:'instant'});one(host,'#sp-link-list')?.focus({preventScroll:true});});
     const placement=make('div','sp-ux-selection-actions sp-ux-placement-actions'),clearRoom=make('button','btn o s','Clear suggestions'),cancelRoom=make('button','btn o s','Cancel');clearRoom.type=cancelRoom.type='button';clearRoom.id='sp-placement-clear';cancelRoom.id='sp-placement-cancel';clearRoom.title='Clear only suggested geometry, with confirmation';cancelRoom.title='Cancel room placement';
     for(const [button,glyph,name] of [[clearRoom,'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7','Clear suggestions'],[cancelRoom,'M6 6l12 12M18 6L6 18','Cancel']]){const symbol=svg.cloneNode(false),stroke=path.cloneNode(false);stroke.setAttribute('d',glyph);symbol.append(stroke);button.replaceChildren(symbol,make('span','sp-ux-selection-caption',name));button.setAttribute('aria-label',button.title);}placement.append(clearRoom,cancelRoom);placement.hidden=true;selected.append(placement);context.after(selected);
     clearRoom.addEventListener('click',()=>one(host,'#sp-clear-suggested').click());cancelRoom.addEventListener('click',()=>one(toolbar,'[data-sp-tool=Select]').click());
@@ -792,12 +846,13 @@
       if(d.scaled&&d.outline){const f=M.floorGeometry(s.plan),outside=d.nodes.filter(n=>!M.outlineContains(d.outline,metrePoint(f,n))).length,roomOutside=rooms.filter(sh=>{const p=[[sh.x1,sh.y1],[sh.x2,sh.y1],[sh.x2,sh.y2],[sh.x1,sh.y2]].map(([x,y])=>metrePoint(f,{x,y}));return !p.every((v,i)=>segmentWithin(d.outline,v,p[(i+1)%4]));}).length;outline=M.floorOutline(d.outline,s.plan).area.toFixed(2)+' m² outline · '+(outside||roomOutside?outside+' devices / '+roomOutside+' rooms outside — review · ':'');}
       one(context,'.sp-ux-floor-info').textContent=d.scaled?outline+r.width+' × '+(r.area/r.width).toFixed(2)+' m'+(d.outline?' envelope':'')+' · '+rooms.length+' spaces · '+(blankBoard(d)?'blank floor':(d.shapes||[]).some(generated)?'proposed layout':'custom layout'):'Unscaled concept · set metre scale before measuring';
     }
-    const selected=one(host,'#sp-ux-selected'),item=selection(s),fit=one(host,'#sp-fit');selected.hidden=context.hidden;const selectionActions=one(selected,'.sp-ux-selection-actions'),placement=one(selected,'.sp-ux-placement-actions');selectionActions.hidden=!!s.roomPreset;selectionActions.classList.toggle('sp-ux-no-selection',!item);for(const btn of all(selectionActions,'button'))btn.disabled=!item;placement.hidden=!s.roomPreset;one(placement,'#sp-placement-clear').disabled=one(build,'#sp-clear-suggested').disabled;
+    const selected=one(host,'#sp-ux-selected'),item=selection(s),fit=one(host,'#sp-fit');selected.hidden=!s.editorOpen;const selectionActions=one(selected,'.sp-ux-selection-actions'),placement=one(selected,'.sp-ux-placement-actions');selectionActions.hidden=!!s.roomPreset;selectionActions.classList.toggle('sp-ux-no-selection',!item);for(const btn of all(selectionActions,'button'))btn.disabled=!item;const focusButton=one(selectionActions,'button'),focusLabel='Focus selected object on '+(s.key==='visual'?'floor':'diagram');focusButton.setAttribute('aria-label',focusLabel);focusButton.title=focusLabel;const links=one(selected,'#sp-selected-links'),isDevice=item&&'x' in item;links.hidden=!isDevice;const count=isDevice?s.drawings[s.key].links.filter(l=>l.from===item.id||l.to===item.id).length:0;one(links,'.sp-ux-selection-caption').textContent='Links ('+count+')';links.setAttribute('aria-label','Review '+count+' '+(count===1?'link':'links')+' attached to selected device');links.title=links.getAttribute('aria-label');placement.hidden=!s.roomPreset;one(placement,'#sp-placement-clear').disabled=one(build,'#sp-clear-suggested').disabled;
+    const snap=one(host,'#sp-snap'),snapLabel=scaled?'Snap to floor grid, walls and device alignment':'Snap to device alignment';snap.title=snap.dataset.tooltip=snapLabel;snap.setAttribute('aria-label',snapLabel);
     const fitLabel=s.key==='visual'&&s.drawings.visual.scaled?'Fit floor plan':'Fit diagram';fit.title=fitLabel;fit.dataset.tooltip=fitLabel;fit.setAttribute('aria-label',fitLabel);
     if(!selected.hidden&&s.roomPreset){const [,name,w,h]=s.roomPreset.room,caption=one(selected,'.sp-ux-selected-label');caption.textContent=s.roomFeedback||'Place '+name+' · '+w+' × '+h+' m';caption.title=caption.textContent;}
-    else if(!selected.hidden&&item){const f=s.drawings.visual.scaled?M.floorGeometry(s.plan):null;let size='';if(f){if('x' in item)size=' · '+((item.x-f.x)/f.scale).toFixed(2)+' m left / '+((item.y-f.y)/f.scale).toFixed(2)+' m top';else if(Number.isFinite(item.x1)){const x=Math.abs(item.x2-item.x1)/f.scale,y=Math.abs(item.y2-item.y1)/f.scale;size=' · '+(['Room','Rectangle','Obstacle','Furniture'].includes(item.type)?x.toFixed(2)+' × '+y.toFixed(2)+' m':Math.hypot(x,y).toFixed(2)+' m');}}
+    else if(!selected.hidden&&item){const f=s.key==='visual'&&s.drawings.visual.scaled?M.floorGeometry(s.plan):null;let size='';if(f){if('x' in item)size=' · '+((item.x-f.x)/f.scale).toFixed(2)+' m left / '+((item.y-f.y)/f.scale).toFixed(2)+' m top';else if(Number.isFinite(item.x1)){const x=Math.abs(item.x2-item.x1)/f.scale,y=Math.abs(item.y2-item.y1)/f.scale;size=' · '+(['Room','Rectangle','Obstacle','Furniture'].includes(item.type)?x.toFixed(2)+' × '+y.toFixed(2)+' m':Math.hypot(x,y).toFixed(2)+' m');}}
       const text=(item.label&&item.label!==item.type?item.label+' · '+item.type:item.type)+size;const caption=one(selected,'.sp-ux-selected-label');caption.textContent=text;caption.title=text;
-    }else{const caption=one(selected,'.sp-ux-selected-label');caption.textContent=blankBoard(s.drawings.visual)?'Blank floor · choose Build floor to start.':'Select a device or drawing for its details.';caption.title='';}
+    }else{const caption=one(selected,'.sp-ux-selected-label');caption.textContent=s.key==='visual'&&blankBoard(s.drawings.visual)?'Blank floor · choose Build floor to start.':'Select a device or drawing for its details.';caption.title='';}
     syncBatch(host,s);syncGroup(host,s);
   }
   function dirtyForms(host,signature){return all(host,'#sp-advanced-workspace form[data-sp-baseline]').filter(f=>signature(f)!==f.dataset.spBaseline);}
@@ -839,7 +894,7 @@
       const d=details('Edit saved review settings','sp-ux-details sp-ux-saved-edit');form.before(result,d);d.append(form,removeButton);
     }
   }
-  const hint={Group:'Select and arrange devices as a group.',Furniture:'Draw a scaled furniture footprint, then choose the symbol in Properties. Furniture is decorative, not a cable obstruction.',Obstacle:'Draw a solid rectangular no-cable zone within the floor. Routing avoids its area and clearance.',Passage:'Drag along a confirmed wall to mark a user-approved cable opening. The endpoints snap to the wall.',Room:'Draw a room within the scaled floor, then enter exact metre dimensions in Properties.',Door:'With Snap enabled, drag from a wall to attach a measured door. Away from a wall, draw a schematic symbol.',Window:'With Snap enabled, drag from a wall to attach a measured window. Away from a wall, draw a schematic symbol.',Dimension:'Drag between two points to measure distance on the scaled floor.',Pan:'Drag anywhere to move the canvas. Wheel or pinch to zoom.',Select:'Drag empty space to pan or tap a room to select it. Drag an object to move; square handles resize, circular handles connect.',Connect:'Click an edge handle, then click another handle; or drag between the handles.',Rectangle:'Drag to draw a room or zone rectangle.',Wall:'Drag to draw a wall segment.',Line:'Drag to draw a line or cable route.',Text:'Click to place a text annotation; rename it in the inspector.'};
+  const hint={Group:'Select and arrange devices as a group.',Furniture:'Draw a scaled furniture footprint, then choose the symbol in Properties. Furniture is decorative, not a cable obstruction.',Obstacle:'Draw a solid rectangular no-cable zone within the floor. Routing avoids its area and clearance.',Passage:'Drag along a confirmed wall to mark a user-approved cable opening. The endpoints snap to the wall.',Room:'Draw a room within the scaled floor, then enter exact metre dimensions in Properties.',Door:'With Snap enabled, drag from a wall to attach a measured door. Away from a wall, draw a schematic symbol.',Window:'With Snap enabled, drag from a wall to attach a measured window. Away from a wall, draw a schematic symbol.',Dimension:'Drag between two points to measure distance on the scaled floor.',Pan:'Drag anywhere to move the canvas. Wheel or pinch to zoom.',Select:'Drag empty space to pan; tap to select or clear. Move devices with Snap alignment (Alt bypass); square handles resize, circular handles connect.',Connect:'Click an edge handle, then click another handle; or drag between the handles.',Rectangle:'Drag to draw a room or zone rectangle.',Wall:'Drag to draw a wall segment.',Line:'Drag to draw a line or cable route.',Text:'Click to place a text annotation; rename it in the inspector.'};
   const toolPaths={Select:'M5 3l13 10-6 1-3 6z',Group:'M3 3h6v6H3zM15 15h6v6h-6zM12 3h3m3 0h3v4m0 3v2M3 12v3m0 3v3h4m3 0h2',Pan:'M8 12V6a2 2 0 014 0v4-6a2 2 0 014 0v6-3a2 2 0 014 0v7a7 7 0 01-7 7h-1a6 6 0 01-5-3l-3-5a2 2 0 013-2l1 1',Connect:'M5 7h5m4 10h5M10 7v4a2 2 0 002 2h2v4M3 5h4v4H3zm14 10h4v4h-4z',Room:'M4 4h16v16H4zM4 12h7v8m0-8h3',Rectangle:'M4 5h16v14H4z',Wall:'M3 6h18v12H3zM3 12h18M9 6v6m6 0v6',Door:'M4 20V4h12v16M4 20l12-7v-9',Window:'M3 6h18v12H3zM3 10h18M3 14h18m9-8v12',Dimension:'M4 5v14m16-14v14M4 12h16m-12-3-4 3 4 3m8-6 4 3-4 3',Passage:'M3 6h5v12H3zm13 0h5v12h-5zM10 12h4',Obstacle:'M4 4h16v16H4zM4 9l5-5M4 15 15 4m-9 16L20 6m-8 14 8-8m-2 8 2-2',Line:'M4 19 20 5',Text:'M4 5h16m-8 0v14m-4 0h8',Furniture:'M4 5h16v9H4zM8 14v6m8-6v6M9 8h6v3H9z',Undo:'M9 5 4 10l5 5M4 10h10a6 6 0 0 1 6 6v2',Redo:'M15 5l5 5-5 5m5-5H10a6 6 0 0 0-6 6v2',Reset:'M4 12a8 8 0 1 0 2-6M4 4v6h6',Snap:'M4 3v9a8 8 0 0 0 16 0V3h-5v9a3 3 0 0 1-6 0V3z',Ortho:'M4 4v16h16M8 16v-5h5',Fit:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5'};
   const toolGlyph=t=>'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+toolPaths[t]+'"/></svg>';
   // Explicit local snapshots. Two object stores are committed together, so a
@@ -1090,7 +1145,7 @@
     const ctx=canvas.getContext('2d');ctx.save();ctx.lineWidth=3;
     const show=(r,fn)=>{const v=r[side];if(!v)return;ctx.strokeStyle=changeColor[r.status];ctx.setLineDash(r.status==='modified'?[8,4]:r.status==='removed'?[3,5]:[]);fn(v);};
     const nodes=new Map(drawing.nodes.map(n=>[n.id,n]));
-    for(const r of change.links)show(r,l=>{const a=nodes.get(l.from),b=nodes.get(l.to);if(!a||!b)return;const route=E.edgeRoute(key,a,b,l);ctx.beginPath();ctx.moveTo(route[0].x,route[0].y);for(const p of route.slice(1))ctx.lineTo(p.x,p.y);ctx.stroke();});
+    for(const r of change.links)show(r,l=>{const a=nodes.get(l.from),b=nodes.get(l.to);if(!a||!b)return;const route=E.edgeRoute(key,a,b,l,drawing.nodes);ctx.beginPath();ctx.moveTo(route[0].x,route[0].y);for(const p of route.slice(1))ctx.lineTo(p.x,p.y);ctx.stroke();});
     for(const r of change.shapes)show(r,v=>{const x=Math.min(v.x1,v.x2),y=Math.min(v.y1,v.y2),w=Math.abs(v.x2-v.x1),h=Math.abs(v.y2-v.y1);if(['Room','Rectangle','Furniture','Obstacle'].includes(v.type))ctx.strokeRect(x-2,y-2,w+4,h+4);else{ctx.beginPath();ctx.moveTo(v.x1,v.y1);ctx.lineTo(v.x2,v.y2);ctx.stroke();ctx.strokeRect(x-3,y-3,Math.max(6,w+6),Math.max(6,h+6));}});
     for(const r of change.nodes)show(r,n=>{const b=E.nodeBounds(key,n);ctx.strokeRect(n.x-b.w/2-4,n.y-b.h/2-4,b.w+8,b.h+8);});
     ctx.restore();
@@ -1408,5 +1463,5 @@
       }catch(e){say(e.message);}
     });
   }
-  root.SriRangaPlannerUX=Object.freeze({hint,toolGlyph,snapFloor,openingStart,openingDrag,hostedSpec,adjustHosted,snapOverlay,groupBegin,groupFinish,groupOverlay,recoveryWork,projectHeader,unsaved,beginBatch,pickBatch,batchOverlay,syncBatch,requirements,reveal,requirementError,taskTabs,clearTaskUI,setupDesign,syncDesign,constructionPoint,prepareRoom,roomFeedback,clearSuggested,enhanceAdvanced,fitCamera,switchView,fitPending,suggestedPosition,hitShape,roomAt,floorHover,nodePosition,metricInspector,gestureHint,baseline,hasDraft});
+  root.SriRangaPlannerUX=Object.freeze({hint,toolGlyph,devicePosition,deviceGuides,snapFloor,openingStart,openingDrag,hostedSpec,adjustHosted,snapOverlay,groupBegin,groupFinish,groupOverlay,recoveryWork,projectHeader,unsaved,beginBatch,pickBatch,batchOverlay,syncBatch,requirements,reveal,requirementError,taskTabs,clearTaskUI,setupDesign,syncDesign,constructionPoint,prepareRoom,roomFeedback,clearSuggested,enhanceAdvanced,fitCamera,switchView,fitPending,suggestedPosition,hitShape,roomAt,floorHover,nodePosition,metricInspector,gestureHint,baseline,hasDraft});
 })(globalThis);
