@@ -883,3 +883,57 @@ test('recovered edits keep named version lineage and clear only their own recove
   assert.match(b.$('#sp-version-details').textContent,/Based on v1/);
  }finally{a.dom.window.close();b.dom.window.close();}
 });
+
+test('saved-version comparison is read-only, reversible, and compares architecture, requirements and notes',async()=>{
+ const a=workspace('growing'),{$,w,click,set,submit}=a;
+ const save=async n=>{click('#sp-save-project');set('#sp-project-name','Comparison office');set('#sp-project-note','Revision '+n);submit('#sp-project-save-form');await waitFor(()=>$('#sp-project-message').textContent.includes('version '+n+'.')&&!$('#sp-project-close').disabled);click('#sp-project-close');};
+ const manager=async n=>{click('#sp-my-projects');await waitFor(()=>$('#sp-version-list').options.length===n&&!$('#sp-project-close').disabled);};
+ try{
+  submit('#sp-form');await save(1);await manager(1);assert.equal($('#sp-version-compare').disabled,true);click('#sp-project-close');
+  click('#sp-to-design');click('#sp-editor-toggle');click('[data-sp-add=Router]');set('#sp-edit-item [name=label]','Branch router');submit('#sp-edit-item');click('#sp-to-export');set('#sp-notes','New router and revised design');click('#sp-json');const expected=a.downloads.at(-1).drawings;await save(2);
+  await manager(2);set('#sp-version-list',$('#sp-version-list').options[0].value);click('#sp-version-compare');await waitFor(()=>!$('#sp-compare-result').hidden);assert.match($('#sp-compare-status').textContent,/Compared v1 with v2/);
+  assert.equal($('#sp-project-dialog').open,false);assert.equal($('#sp-compare-dialog').open,true);assert.match($('#sp-compare-count').textContent,/1 added · 0 removed/);assert.match($('#sp-compare-records').textContent,/Branch router/);
+  assert.match($('#sp-compare-requirements').textContent,/New router and revised design/);assert.equal($('#sp-compare-canvas-before').width,1000);
+  set('#sp-compare-view','visual');assert.match($('#sp-compare-count').textContent,/0 added · 0 removed · 0 modified/);
+  const first=$('#sp-compare-before').value,second=$('#sp-compare-after').value;set('#sp-compare-before',second);assert.equal($('#sp-compare-run').disabled,true);set('#sp-compare-after',first);click('#sp-compare-run');await waitFor(()=>!$('#sp-compare-result').hidden);set('#sp-compare-view','logical');assert.match($('#sp-compare-count').textContent,/0 added · 1 removed/);
+  click('#sp-compare-back');await waitFor(()=>$('#sp-project-dialog').open&&!$('#sp-project-close').disabled);click('#sp-project-close');click('#sp-json');assert.deepEqual(a.downloads.at(-1).drawings,expected);assert.match($('#sp-project-version').textContent,/v2 · Saved version/);
+  // A regenerated plan has requirement and equipment differences, and the prior versions remain immutable.
+  click('#sp-tab-0');set('[name=users]','120');set('[name=wired]','90');set('[name=devices]','240');submit('#sp-form');await save(3);await manager(3);set('#sp-version-list',$('#sp-version-list').options[0].value);click('#sp-version-compare');await waitFor(()=>!$('#sp-compare-result').hidden);
+  assert.match($('#sp-compare-requirements').textContent,/Users per site/);assert.ok($('#sp-compare-bom').querySelector('.sp-compare-record'));assert.match($('#sp-compare-status').textContent,/Compared v2 with v3/);
+  click('#sp-compare-close');await waitFor(()=>$('#sp-project-dialog').open&&!$('#sp-project-close').disabled);assert.equal($('#sp-version-list').options.length,3);
+ }finally{a.dom.window.close();}
+});
+
+test('wall joins snap to segment interiors and preserve orthogonal axes; hosted openings draw, move and resize with validation',()=>{
+ const a=workspace('growing'),{$,w,click,submit}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-editor-toggle');click('.sp-ux-build summary');click('#sp-start-blank');
+  const M=w.SriRangaPlanner,UX=w.SriRangaPlannerUX,plan=M.calculate('growing',M.defaults('growing')),f=M.floorGeometry(plan);
+  const exportBoard=()=>{click('#sp-to-export');click('#sp-json');const d=a.downloads.at(-1).drawings;click('#sp-back-design');return d;};
+  const state={key:'visual',drawings:exportBoard(),plan,selected:null};click('#sp-fit');UX.fitCamera(state,$('#sp-diagram'));
+  const point=(x,y)=>({x:f.x+x*f.scale,y:f.y+y*f.scale}),screen=p=>[500+(p.x-state.camera.cx)*state.camera.zoom,300+(p.y-state.camera.cy)*state.camera.zoom];
+  const pointer=(type,p)=>{const [clientX,clientY]=screen(p),ev=new w.MouseEvent(type,{clientX,clientY,bubbles:true,cancelable:true,button:0});Object.defineProperties(ev,{pointerId:{value:1},pointerType:{value:'mouse'}});$('#sp-canvas').dispatchEvent(ev);};
+  const drag=(from,to)=>{pointer('pointerdown',from);pointer('pointermove',to);pointer('pointerup',to);};const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,a+' != '+b);
+  click('[data-sp-tool=Wall]');drag(point(2,4),point(12,4));
+  click('#sp-ortho');click('[data-sp-tool=Wall]');drag(point(8,8),point(8.08,4.12));
+  let d=exportBoard(),walls=d.visual.shapes.filter(sh=>sh.type==='Wall');assert.equal(walls.length,2);
+  near(walls[1].x1,walls[1].x2);near(walls[1].y2,walls[0].y1);near(walls[1].x2,point(8,4).x);
+  click('[data-sp-tool=Door]');drag(point(3,4.08),point(4.05,4.16));assert.match($('#sp-status').textContent,/Wall-hosted opening placed/);
+  click('[data-sp-tool=Window]');drag(point(5.4,4.06),point(6.5,4.17));assert.match($('#sp-status').textContent,/Wall-hosted opening placed/);
+  d=exportBoard();let door=d.visual.shapes.find(sh=>sh.type==='Door'),win=d.visual.shapes.find(sh=>sh.type==='Window');assert.equal(door.bim.host,walls[0].id);assert.equal(win.bim.host,walls[0].id);
+  near(door.bim.offset,1);near(door.bim.width,1.05);near(win.bim.width,1.1);near(door.y1,walls[0].y1);near(win.y2,walls[0].y1);
+  const before=d;
+  click('[data-sp-tool=Door]');drag(point(3.2,4.02),point(4.2,4.04));assert.match($('#sp-status').textContent,/overlap/);assert.deepEqual(exportBoard(),before);
+  click('[data-sp-tool=Select]');drag(point(3.525,4),point(3.925,4));d=exportBoard();door=d.visual.shapes.find(sh=>sh.type==='Door');near(door.bim.offset,1.4);near(door.bim.width,1.05);
+  const moved=d;drag({x:door.x2,y:door.y2},point(4.7,4.03));d=exportBoard();door=d.visual.shapes.find(sh=>sh.type==='Door');near(door.bim.width,1.3);near(door.bim.offset,1.4);
+  assert.doesNotThrow(()=>M.importProject({version:1,mode:plan.mode,requirements:plan.r,diagrams:d,notes:''}));assert.deepEqual(d.physical,before.physical);assert.deepEqual(d.logical,before.logical);
+  click('#sp-undo');assert.deepEqual(exportBoard(),moved);click('#sp-undo');assert.deepEqual(exportBoard(),before);
+  // Properties provides the exact existing BIM controls, without accepting misleading free coordinates.
+  click('[data-sp-tool=Select]');pointer('pointerdown',point(3.525,4));pointer('pointerup',point(3.525,4));
+  assert.ok($('#sp-hosted-dimensions'));assert.equal($('#sp-edit-item [name=mx1]').readOnly,true);
+  click('#sp-hosted-dimensions');assert.equal($('#sp-bim-opening').value,door.id);assert.equal($('#sp-eng-tab-openings').getAttribute('aria-selected'),'true');
+  click('#sp-diagram-workspace');
+  // Snap off retains existing free, schematic door/window drawing.
+  click('#sp-snap');click('[data-sp-tool=Window]');drag(point(2,6),point(3,6));d=exportBoard();assert.ok(d.visual.shapes.some(sh=>sh.type==='Window'&&!sh.bim));
+ }finally{a.dom.window.close();}
+});

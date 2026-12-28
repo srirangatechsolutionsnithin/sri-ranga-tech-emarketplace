@@ -264,7 +264,14 @@
     return {x,y};
   }
   function metricInspector(host,s){
-    const item=selection(s),form=one(host,'#sp-edit-item');if(!form||!item||!('x' in item)||s.key!=='visual'||!s.drawings.visual.scaled)return;
+    const item=selection(s),form=one(host,'#sp-edit-item');if(!form||!item||s.key!=='visual'||!s.drawings.visual.scaled)return;
+    if(item.bim?.host){
+      const info=make('div','sp-ux-details col-all'),edit=make('button','btn o s','Edit hosted opening dimensions');
+      info.append(make('p','note','Wall-hosted · '+item.bim.width.toFixed(2)+' m wide · '+item.bim.offset.toFixed(2)+' m from wall start. Drag along the wall or edit exact dimensions and height.'),edit);edit.type='button';edit.id='sp-hosted-dimensions';
+      for(const field of all(form,'[name=mx1],[name=my1],[name=mx2],[name=my2],[name=x1],[name=y1],[name=x2],[name=y2]'))field.readOnly=true;
+      form.prepend(info);edit.addEventListener('click',()=>{s.bimOpening=item.id;s.bimHost=item.bim.host;one(host,'#sp-engineering-workspace').click();openTask(host,'bim','openings');});return;
+    }
+    if(!('x' in item))return;
     const f=M.floorGeometry(s.plan),raws=['x','y'].map(k=>one(form,'[name="'+k+'"]'));if(raws.some(x=>!x))return;
     const d=details('Diagram coordinates','sp-ux-details sp-ux-raw-coords'),grid=make('div','fg'),row=make('div','sp-ux-metric-grid col-all'),note=make('p','note col-all','Positions are measured from the supplied floor’s left and top edges. Negative or out-of-floor positions represent exterior equipment.');
     raws[0].closest('label').before(row,note,d);d.append(grid);
@@ -278,11 +285,93 @@
     });
     form.addEventListener('invalid',ev=>reveal(ev.target),true);form.addEventListener('submit',ev=>{const invalid=fields.find(v=>!v.checkValidity());if(invalid){ev.preventDefault();ev.stopImmediatePropagation();invalid.reportValidity();invalid.focus();}},true);
   }
+  // All points remain in the existing 1000×600 world. Wall joins snap to
+  // endpoints first, then interiors; orthogonal drawing seeks a real
+  // intersection rather than pulling a wall away from its intended axis.
+  const wallProjection=(wall,p)=>{
+    const dx=wall.x2-wall.x1,dy=wall.y2-wall.y1,l=Math.hypot(dx,dy);
+    const t=l?clamp(((p.x-wall.x1)*dx+(p.y-wall.y1)*dy)/(l*l),0,1):0;
+    const q={x:wall.x1+dx*t,y:wall.y1+dy*t};
+    return {...q,t,length:l,distance:Math.hypot(p.x-q.x,p.y-q.y)};
+  };
+  function snapFloor(s,p,{origin,type,exclude}={},scale=1){
+    s.snapGuide=null;if(s.key!=='visual'||!s.drawings.visual.scaled)return p;
+    const f=M.floorGeometry(s.plan),bound=q=>({x:clamp(q.x,f.x,f.x+f.w),y:clamp(q.y,f.y,f.y+f.h)});
+    let q=bound(p);const axis=s.ortho&&origin&&type==='Wall'?(Math.abs(q.x-origin.x)>=Math.abs(q.y-origin.y)?'x':'y'):null,other=axis==='x'?'y':'x';
+    if(axis)q[other]=origin[other];
+    if(!s.snapEnabled)return q;
+    const threshold=type==='Wall'?Math.min(10/scale,f.scale*.55):9/scale,shapes=(s.drawings.visual.shapes||[]).filter(sh=>sh.id!==exclude&&['Wall','Room','Rectangle'].includes(sh.type));
+    const endpoints=shapes.flatMap(sh=>sh.type==='Wall'?[{x:sh.x1,y:sh.y1},{x:sh.x2,y:sh.y2}]:[{x:sh.x1,y:sh.y1},{x:sh.x2,y:sh.y1},{x:sh.x2,y:sh.y2},{x:sh.x1,y:sh.y2}]);
+    const nearest=items=>items.map(v=>({p:v,d:Math.hypot(v.x-q.x,v.y-q.y)})).filter(v=>v.d<=threshold).sort((a,b)=>a.d-b.d)[0]?.p;
+    let found=nearest(axis?endpoints.filter(v=>Math.abs(v[other]-origin[other])<1e-6):endpoints),label='Endpoint';
+    if(!found&&type==='Wall'){
+      const candidates=[];
+      for(const w of shapes.filter(sh=>sh.type==='Wall')){
+        if(!axis)candidates.push(wallProjection(w,q));
+        else{const a=w[other+'1'],b=w[other+'2'];if(Math.abs(a-b)<1e-8){if(Math.abs(a-origin[other])<1e-6)candidates.push(wallProjection(w,q));}
+          else{const t=(origin[other]-a)/(b-a);if(t>=0&&t<=1)candidates.push({[axis]:w[axis+'1']+(w[axis+'2']-w[axis+'1'])*t,[other]:origin[other]});}}
+      }
+      found=nearest(candidates);label='Wall join';
+    }
+    if(found){q=bound(found);s.snapGuide={point:q,label};}
+    else{q=bound({x:f.x+Math.round((q.x-f.x)/f.scale*10)/10*f.scale,y:f.y+Math.round((q.y-f.y)/f.scale*10)/10*f.scale});if(axis)q[other]=origin[other];}
+    return q;
+  }
+  const openingWall=(s,id)=>id&&(s.drawings.visual.shapes||[]).find(sh=>sh.type==='Wall'&&sh.id===id);
+  const openingPoint=(s,w,metres)=>{
+    const f=M.floorGeometry(s.plan),l=Math.hypot(w.x2-w.x1,w.y2-w.y1)/f.scale,t=l?clamp(metres/l,0,1):0;
+    return {x:w.x1+(w.x2-w.x1)*t,y:w.y1+(w.y2-w.y1)*t};
+  };
+  function openingAlong(s,w,p){
+    const f=M.floorGeometry(s.plan),v=wallProjection(w,p),l=v.length/f.scale,a=v.t*l;
+    return s.snapEnabled?clamp(Math.round(a*20)/20,0,l):a;
+  }
+  function openingStart(s,p,scale){
+    if(s.key!=='visual'||!s.drawings.visual.scaled||!s.snapEnabled||!['Door','Window'].includes(s.tool))return null;
+    const f=M.floorGeometry(s.plan),near=(s.drawings.visual.shapes||[]).filter(sh=>sh.type==='Wall').map(w=>({w,...wallProjection(w,p)})).filter(v=>v.length>=.05*f.scale&&v.distance<=Math.min(14/scale,.65*f.scale)).sort((a,b)=>a.distance-b.distance)[0];
+    if(!near)return null;s.snapGuide=null;const start=openingAlong(s,near.w,p);return {host:near.w.id,start,end:start,point:openingPoint(s,near.w,start)};
+  }
+  function openingDrag(s,g,p){
+    const w=openingWall(s,g.host);if(!w)return p;g.end=openingAlong(s,w,p);return openingPoint(s,w,g.end);
+  }
+  function hostedSpec(s,sh,g){
+    if(!g)return;
+    const w=openingWall(s,g.host);if(!w)throw Error('The selected wall is no longer available.');
+    const offset=Math.min(g.start,g.end),width=Math.abs(g.end-g.start);
+    if(width<.05-1e-8)throw Error('Drag along the wall to create an opening at least 0.05 m wide.');
+    const first=openingPoint(s,w,offset),last=openingPoint(s,w,offset+width);
+    Object.assign(sh,{x1:first.x,y1:first.y,x2:last.x,y2:last.y,proposed:true,label:sh.type,bim:{host:w.id,offset,width:Math.max(.05,width),height:sh.type==='Door'?2.1:1.2,sill:sh.type==='Door'?0:.9}});
+    if(sh.type==='Door')sh.doorSwing=-1;
+    // Existing hosted-opening validation handles fit, height, offsets, and overlaps.
+    M.hostedOpenings(s.plan,{...s.drawings.visual,shapes:[...(s.drawings.visual.shapes||[]),sh]});
+  }
+  function adjustHosted(s,g,p,dx,dy){
+    const item=g.item,old=g.origin?.bim;if(s.key!=='visual'||!old?.host||(!g.resize&&!g.shape))return false;
+    const w=openingWall(s,old.host);if(!w)return false;
+    const f=M.floorGeometry(s.plan),limit=Math.hypot(w.x2-w.x1,w.y2-w.y1)/f.scale;
+    let offset=old.offset,width=old.width;
+    if(g.resize){
+      const at=openingAlong(s,w,p),end=offset+width;
+      if(g.resize.x==='x1'){offset=clamp(at,0,end-.05);width=end-offset;}
+      else width=clamp(at,offset+.05,limit)-offset;
+    }else offset=clamp(openingAlong(s,w,{x:g.origin.x1+dx,y:g.origin.y1+dy}),0,Math.max(0,limit-width));
+    const a=openingPoint(s,w,offset),b=openingPoint(s,w,offset+width);Object.assign(item,{x1:a.x,y1:a.y,x2:b.x,y2:b.y,bim:{...old,offset,width:Math.max(.05,width)}});
+    return true;
+  }
+  function snapOverlay(ctx,s,t,drag){
+    if(!drag||s.key!=='visual'||!s.editorOpen)return;
+    const wall=openingWall(s,drag.opening?.host||drag.item?.bim?.host);
+    const xy=p=>({x:t.x+p.x*t.scale,y:t.y+p.y*t.scale});
+    ctx.save();
+    if(wall){const a=xy({x:wall.x1,y:wall.y1}),b=xy({x:wall.x2,y:wall.y2});ctx.strokeStyle='#b77c16';ctx.lineWidth=3;ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
+    else if(s.snapGuide&&(drag.preview||drag.resize)){const p=xy(s.snapGuide.point);ctx.strokeStyle='#a56b0d';ctx.lineWidth=2;ctx.setLineDash([]);ctx.beginPath();ctx.arc(p.x,p.y,6,0,Math.PI*2);ctx.stroke();ctx.font='600 11px Arial';ctx.fillStyle='#fff8e5';const w=ctx.measureText(s.snapGuide.label).width+12,x=clamp(p.x+9,0,Math.max(0,t.w-w)),y=clamp(p.y-22,0,t.h-18);ctx.fillRect(x,y,w,18);ctx.fillStyle='#674405';ctx.fillText(s.snapGuide.label,x+6,y+12);}
+    ctx.restore();
+  }
   function gestureHint(host,s,drag){
     const label=one(host,'#sp-ux-gesture');if(!label)return;
     const sh=drag?.preview||(drag?.resize||drag?.shape?drag.item:null),d=s.drawings[s.key];label.hidden=!sh||s.key!=='visual'||!d.scaled||!Number.isFinite(sh.x1);
     if(label.hidden)return;const f=M.floorGeometry(s.plan),x=Math.abs(sh.x2-sh.x1)/f.scale,y=Math.abs(sh.y2-sh.y1)/f.scale;
-    label.textContent=(s.roomPreset?.room[1]||sh.type)+' · '+(['Room','Rectangle','Obstacle','Furniture'].includes(sh.type)?x.toFixed(2)+' × '+y.toFixed(2)+' m · '+(x*y).toFixed(2)+' m²':Math.hypot(x,y).toFixed(2)+' m');
+    label.textContent=(drag?.opening||sh.bim?.host?'Hosted ':'')+(s.roomPreset?.room[1]||sh.type)+' · '+(['Room','Rectangle','Obstacle','Furniture'].includes(sh.type)?x.toFixed(2)+' × '+y.toFixed(2)+' m · '+(x*y).toFixed(2)+' m²':Math.hypot(x,y).toFixed(2)+' m');
   }
   // Construction is an editor-only choice; the existing room schema and history remain authoritative.
   const roomPresets=[
@@ -750,7 +839,7 @@
       const d=details('Edit saved review settings','sp-ux-details sp-ux-saved-edit');form.before(result,d);d.append(form,removeButton);
     }
   }
-  const hint={Group:'Select and arrange devices as a group.',Furniture:'Draw a scaled furniture footprint, then choose the symbol in Properties. Furniture is decorative, not a cable obstruction.',Obstacle:'Draw a solid rectangular no-cable zone within the floor. Routing avoids its area and clearance.',Passage:'Drag along a confirmed wall to mark a user-approved cable opening. The endpoints snap to the wall.',Room:'Draw a room within the scaled floor, then enter exact metre dimensions in Properties.',Door:'Drag along the wall to draw a door and swing.',Window:'Drag along a wall to draw a window.',Dimension:'Drag between two points to measure distance on the scaled floor.',Pan:'Drag anywhere to move the canvas. Wheel or pinch to zoom.',Select:'Drag empty space to pan or tap a room to select it. Drag an object to move; square handles resize, circular handles connect.',Connect:'Click an edge handle, then click another handle; or drag between the handles.',Rectangle:'Drag to draw a room or zone rectangle.',Wall:'Drag to draw a wall segment.',Line:'Drag to draw a line or cable route.',Text:'Click to place a text annotation; rename it in the inspector.'};
+  const hint={Group:'Select and arrange devices as a group.',Furniture:'Draw a scaled furniture footprint, then choose the symbol in Properties. Furniture is decorative, not a cable obstruction.',Obstacle:'Draw a solid rectangular no-cable zone within the floor. Routing avoids its area and clearance.',Passage:'Drag along a confirmed wall to mark a user-approved cable opening. The endpoints snap to the wall.',Room:'Draw a room within the scaled floor, then enter exact metre dimensions in Properties.',Door:'With Snap enabled, drag from a wall to attach a measured door. Away from a wall, draw a schematic symbol.',Window:'With Snap enabled, drag from a wall to attach a measured window. Away from a wall, draw a schematic symbol.',Dimension:'Drag between two points to measure distance on the scaled floor.',Pan:'Drag anywhere to move the canvas. Wheel or pinch to zoom.',Select:'Drag empty space to pan or tap a room to select it. Drag an object to move; square handles resize, circular handles connect.',Connect:'Click an edge handle, then click another handle; or drag between the handles.',Rectangle:'Drag to draw a room or zone rectangle.',Wall:'Drag to draw a wall segment.',Line:'Drag to draw a line or cable route.',Text:'Click to place a text annotation; rename it in the inspector.'};
   const toolPaths={Select:'M5 3l13 10-6 1-3 6z',Group:'M3 3h6v6H3zM15 15h6v6h-6zM12 3h3m3 0h3v4m0 3v2M3 12v3m0 3v3h4m3 0h2',Pan:'M8 12V6a2 2 0 014 0v4-6a2 2 0 014 0v6-3a2 2 0 014 0v7a7 7 0 01-7 7h-1a6 6 0 01-5-3l-3-5a2 2 0 013-2l1 1',Connect:'M5 7h5m4 10h5M10 7v4a2 2 0 002 2h2v4M3 5h4v4H3zm14 10h4v4h-4z',Room:'M4 4h16v16H4zM4 12h7v8m0-8h3',Rectangle:'M4 5h16v14H4z',Wall:'M3 6h18v12H3zM3 12h18M9 6v6m6 0v6',Door:'M4 20V4h12v16M4 20l12-7v-9',Window:'M3 6h18v12H3zM3 10h18M3 14h18m9-8v12',Dimension:'M4 5v14m16-14v14M4 12h16m-12-3-4 3 4 3m8-6 4 3-4 3',Passage:'M3 6h5v12H3zm13 0h5v12h-5zM10 12h4',Obstacle:'M4 4h16v16H4zM4 9l5-5M4 15 15 4m-9 16L20 6m-8 14 8-8m-2 8 2-2',Line:'M4 19 20 5',Text:'M4 5h16m-8 0v14m-4 0h8',Furniture:'M4 5h16v9H4zM8 14v6m8-6v6M9 8h6v3H9z',Undo:'M9 5 4 10l5 5M4 10h10a6 6 0 0 1 6 6v2',Redo:'M15 5l5 5-5 5m5-5H10a6 6 0 0 0-6 6v2',Reset:'M4 12a8 8 0 1 0 2-6M4 4v6h6',Snap:'M4 3v9a8 8 0 0 0 16 0V3h-5v9a3 3 0 0 1-6 0V3z',Ortho:'M4 4v16h16M8 16v-5h5',Fit:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5'};
   const toolGlyph=t=>'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+toolPaths[t]+'"/></svg>';
   // Explicit local snapshots. Two object stores are committed together, so a
@@ -957,13 +1046,125 @@
   const openDialog=d=>{if(d.showModal)d.showModal();else d.setAttribute('open','');};
   const closeDialog=d=>{if(d.close&&d.open)d.close();else d.removeAttribute('open');};
   const projectError=e=>e?.name==='QuotaExceededError'?'Browser storage is full. Download JSON and delete unneeded saved versions.':e?.message||'Local storage is unavailable. Download JSON to keep a copy.';
+  // Read both immutable revisions from the same transaction. The comparison
+  // never opens a version into the working plan or writes to project storage.
+  function readComparison(projectId,first,second){
+    if(!first||!second||first===second)return Promise.reject(Error('Choose two different saved versions.'));
+    return projectTransaction('readonly',({projects,revisions,read,done})=>read(projects.get(projectId),p=>{
+      const a=p?.versions.find(v=>v.id===first),b=p?.versions.find(v=>v.id===second);
+      if(!a||!b)throw Error('A selected version no longer exists. Return to My projects to refresh.');
+      const result={name:p.name,versions:[a,b],data:[]};
+      for(const [i,v] of [a,b].entries())read(revisions.get(v.id),r=>{
+        if(!r||r.projectId!==projectId)throw Error('A selected revision is missing.');
+        const d=M.importProject(JSON.parse(r.json));if(d.plan.mode!==p.mode)throw Error('Saved revision belongs to another solution.');
+        result.data[i]=d;if(result.data[0]&&result.data[1])done(result);
+      });
+    }));
+  }
+  const canonical=v=>v===undefined?'undefined':v&&typeof v==='object'?(Array.isArray(v)?'['+v.map(canonical).join(',')+']':'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}'):JSON.stringify(v);
+  const equal=(a,b)=>canonical(a)===canonical(b);
+  function compareRecords(before,after,key,normal=v=>v){
+    const a=new Map(before.map(v=>[key(v),v])),b=new Map(after.map(v=>[key(v),v])),out=[];
+    for(const [id,v] of a){const w=b.get(id);if(!w)out.push({id,status:'removed',before:v});else if(!equal(normal(v),normal(w)))out.push({id,status:'modified',before:v,after:w});}
+    for(const [id,v] of b)if(!a.has(id))out.push({id,status:'added',after:v});
+    return out;
+  }
+  const compareLink=l=>({label:l.label,style:l.style||'Automatic'}); // linkKey includes both endpoint anchors
+  const compareLabel=(v,fallback)=>v?.label||v?.name||fallback;
+  function versionChanges(a,b){
+    const fields=[['project','Project name'],['description','Business needs'],['rooms','Room names'],...M.fields.map(([k,label])=>[k,label])];
+    const requirements=fields.filter(([k])=>!equal(a.plan.r[k],b.plan.r[k])).map(([k,label])=>({label,before:a.plan.r[k],after:b.plan.r[k]}));
+    const scope={};for(const key of Object.keys(M.diagramNames)){
+      const x=a.drawings[key],y=b.drawings[key],nodes=compareRecords(x.nodes,y.nodes,n=>n.id),shapes=compareRecords(x.shapes||[],y.shapes||[],s=>s.id),links=compareRecords(x.links,y.links,M.linkKey,compareLink);
+      const icons=compareRecords(x.icons||[],y.icons||[],n=>n.id);
+      const properties=[['scaled','Measured scale'],['outline','Floor outline'],['parametric','Linked geometry'],['engineering','Engineering settings'],['building','Stored building, floors and systems']].filter(([k])=>!equal(x[k],y[k])).map(([key,label])=>({key,label}));
+      scope[key]={nodes,shapes,links,icons,properties};
+    }
+    const bom=compareRecords(a.plan.bom,b.plan.bom,x=>x.name+'|'+x.unit);
+    return {requirements,bom,notes:a.notes!==b.notes,scope};
+  }
+  const changeText={added:'Added',removed:'Removed',modified:'Modified'};
+  const changeColor={added:'#23764b',removed:'#a04439',modified:'#a56b0d'};
+  const changeCount=c=>{const t={added:0,removed:0,modified:0};for(const list of [c.nodes,c.shapes,c.links,c.icons])for(const v of list)t[v.status]++;return t;};
+  function changeOverlay(canvas,key,drawing,change,side){
+    const ctx=canvas.getContext('2d');ctx.save();ctx.lineWidth=3;
+    const show=(r,fn)=>{const v=r[side];if(!v)return;ctx.strokeStyle=changeColor[r.status];ctx.setLineDash(r.status==='modified'?[8,4]:r.status==='removed'?[3,5]:[]);fn(v);};
+    const nodes=new Map(drawing.nodes.map(n=>[n.id,n]));
+    for(const r of change.links)show(r,l=>{const a=nodes.get(l.from),b=nodes.get(l.to);if(!a||!b)return;const route=E.edgeRoute(key,a,b,l);ctx.beginPath();ctx.moveTo(route[0].x,route[0].y);for(const p of route.slice(1))ctx.lineTo(p.x,p.y);ctx.stroke();});
+    for(const r of change.shapes)show(r,v=>{const x=Math.min(v.x1,v.x2),y=Math.min(v.y1,v.y2),w=Math.abs(v.x2-v.x1),h=Math.abs(v.y2-v.y1);if(['Room','Rectangle','Furniture','Obstacle'].includes(v.type))ctx.strokeRect(x-2,y-2,w+4,h+4);else{ctx.beginPath();ctx.moveTo(v.x1,v.y1);ctx.lineTo(v.x2,v.y2);ctx.stroke();ctx.strokeRect(x-3,y-3,Math.max(6,w+6),Math.max(6,h+6));}});
+    for(const r of change.nodes)show(r,n=>{const b=E.nodeBounds(key,n);ctx.strokeRect(n.x-b.w/2-4,n.y-b.h/2-4,b.w+8,b.h+8);});
+    ctx.restore();
+  }
+  const fieldTitles={label:'Name',type:'Type',x:'X',y:'Y',x1:'Start X',y1:'Start Y',x2:'End X',y2:'End Y',style:'Connection type',iconId:'Icon',pixels:'Artwork',name:'Name',bim:'Hosted/BIM parameters',proposed:'Review status',doorSwing:'Door swing',roomUse:'Room use',rfEirp:'Transmit power',rfFrequency:'Frequency',rfBandwidth:'Channel width',rfActivity:'Activity',mountHeight:'Mount height',wallLossDb:'Wall loss',wallThickness:'Wall thickness',height:'Height',cadLayer:'CAD layer',furnitureKind:'Furniture type'};
+  function recordChanges(r,kind,a,b){
+    const old=r.before,newer=r.after,v=newer||old;
+    if(kind==='links'){
+      const d=newer?b:a,n=id=>d.nodes.find(x=>x.id===id)?.label||id;
+      return {name:n(v.from)+' ↔ '+n(v.to)+(v.fromPort||v.toPort?' · '+(v.fromPort||'auto')+' / '+(v.toPort||'auto'):''),detail:r.status==='modified'?[...(old.style!==newer.style?['Connection type: '+(old.style||'Automatic')+' → '+(newer.style||'Automatic')]:[]),...(old.label!==newer.label?['Label: '+(old.label||'—')+' → '+(newer.label||'—')]:[])].join('; '):(v.style||'Automatic')+(v.label?' · '+v.label:'')};
+    }
+    const name=compareLabel(v,v.type||'Custom icon');
+    const changed=old&&newer?Object.keys({...old,...newer}).filter(k=>!equal(old[k],newer[k])).map(k=>fieldTitles[k]||k):[];
+    let detail=changed.join(', ');
+    if(kind==='nodes'&&old&&newer&&(old.x!==newer.x||old.y!==newer.y))detail+=' · position ('+old.x.toFixed(1)+', '+old.y.toFixed(1)+') → ('+newer.x.toFixed(1)+', '+newer.y.toFixed(1)+')';
+    return {name,detail:detail||v.type||'Custom icon'};
+  }
+  function setupComparison(host,back,current){
+    const dialog=make('dialog','sp-workflow-dialog sp-compare-dialog');dialog.id='sp-compare-dialog';dialog.setAttribute('aria-labelledby','sp-compare-title');
+    dialog.innerHTML='<header class="sp-workflow-head"><div><h3 id="sp-compare-title">Compare saved versions</h3><p class="note" id="sp-compare-name"></p></div><button type="button" class="btn o s" id="sp-compare-close" aria-label="Close version comparison">×</button></header><div class="sp-compare-selects"><label><span>Baseline</span><select id="sp-compare-before"></select></label><label><span>Comparison</span><select id="sp-compare-after"></select></label><button type="button" class="btn" id="sp-compare-run">Compare</button></div><p id="sp-compare-status" role="status" class="sp-workflow-message"></p><section id="sp-compare-result" hidden><div class="sp-compare-view"><label><span>Architecture view</span><select id="sp-compare-view"><option value="logical">Logical network</option><option value="physical">Physical infrastructure</option><option value="visual">Floor layout</option></select></label><p id="sp-compare-count" class="note"></p></div><div class="sp-compare-legend" aria-label="Change outlines"><span class="sp-compare-added">Added</span><span class="sp-compare-removed">Removed</span><span class="sp-compare-modified">Modified</span></div><div class="sp-compare-boards"><figure><figcaption id="sp-compare-caption-before"></figcaption><canvas id="sp-compare-canvas-before" role="img" aria-label="Baseline diagram with removed and modified markers"></canvas></figure><figure><figcaption id="sp-compare-caption-after"></figcaption><canvas id="sp-compare-canvas-after" role="img" aria-label="Comparison diagram with added and modified markers"></canvas></figure></div><p class="note">Read-only saved snapshots, matched by object ID and connection anchors. The floor diagram compares display geometry; predicted RF and cable routes are omitted. Room and device measurements may differ if the floor scale changed.</p><details class="sp-compare-detail" open><summary>Changes in this view</summary><div id="sp-compare-records"></div></details><details class="sp-compare-detail"><summary id="sp-compare-requirements-title">Requirements & notes</summary><div id="sp-compare-requirements"></div></details><details class="sp-compare-detail"><summary id="sp-compare-bom-title">Indicative equipment schedule</summary><div id="sp-compare-bom"></div></details></section><div class="sp-workflow-actions"><button type="button" class="btn o" id="sp-compare-back">Back to My projects</button></div>';
+    host.append(dialog);const $=id=>one(dialog,'#sp-compare-'+id);let project=null,token=0,result=null,changes=null;
+    const text=v=>v===undefined||v===''?'—':String(v);
+    const item=(label,description,status)=>{const row=make('div','sp-compare-record');if(status)row.append(make('span','sp-compare-tag sp-compare-'+status,changeText[status]));row.append(make('strong','',label),make('span','sp-compare-change',description));return row;};
+    function draw(){
+      if(!result||!changes)return;const key=$('view').value,c=changes.scope[key],t=changeCount(c),[a,b]=result.data;
+      $('count').textContent=t.added+' added · '+t.removed+' removed · '+t.modified+' modified'+(c.properties.length?' · '+c.properties.length+' model/settings changes':'');
+      for(const [i,side] of ['before','after'].entries()){
+        const d=result.data[i],v=result.versions[i],canvas=$('canvas-'+side);
+        $('caption-'+side).textContent=(i?'Comparison':'Baseline')+' · v'+v.number+(v.note?' — '+v.note:'');
+        E.diagram(canvas,key,d.drawings[key],d.plan,null,null,{skipEngineering:true});changeOverlay(canvas,key,d.drawings[key],c,side);
+      }
+      const records=$('records');records.replaceChildren();
+      for(const kind of ['nodes','shapes','links','icons'])if(c[kind].length){
+        records.append(make('h4','',({nodes:'Devices',shapes:'Drawings',links:'Connections',icons:'Custom icon library'})[kind]));
+        for(const r of c[kind]){const line=recordChanges(r,kind,a.drawings[key],b.drawings[key]);records.append(item(line.name,line.detail,r.status));}
+      }
+      if(c.properties.length){records.append(make('h4','','Model and settings'));for(const v of c.properties)records.append(item(v.label,'Changed; review the corresponding saved engineering or building task.'));}
+      if(!records.children.length)records.append(make('p','note','No changes in this view.'));
+    }
+    function metadata(){
+      const [a,b]=result.data,requirements=$('requirements'),bom=$('bom');requirements.replaceChildren();bom.replaceChildren();
+      $('requirements-title').textContent='Requirements & notes ('+(changes.requirements.length+Number(changes.notes))+')';
+      $('bom-title').textContent='Indicative equipment schedule ('+changes.bom.length+')';
+      for(const r of changes.requirements)requirements.append(item(r.label,text(r.before)+' → '+text(r.after)));
+      if(changes.notes)requirements.append(item('Plan notes',text(a.notes)+' → '+text(b.notes)));
+      if(!requirements.children.length)requirements.append(make('p','note','No requirement or note changes.'));
+      const line=x=>x?x.qty+' '+x.unit+' · '+x.spec:'—';
+      for(const r of changes.bom)bom.append(item((r.after||r.before).name,line(r.before)+' → '+line(r.after),r.status));
+      if(!bom.children.length)bom.append(make('p','note','No equipment schedule changes.'));
+    }
+    function update(){token++;result=changes=null;$('result').hidden=true;$('run').disabled=$('before').value===$('after').value;$('status').textContent=$('run').disabled?'Choose different versions.':'';}
+    async function load(){
+      update();if($('run').disabled)return;const n=++token;const a=$('before').value,b=$('after').value;$('run').disabled=true;$('status').textContent='Loading saved snapshots…';
+      try{const r=await readComparison(project.id,a,b);if(n!==token||!current()||!dialog.open)return;result=r;changes=versionChanges(...r.data);metadata();draw();$('result').hidden=false;$('status').textContent='Compared v'+r.versions[0].number+' with v'+r.versions[1].number+'. Your working plan is unchanged.';}
+      catch(e){if(n===token&&current()){$('result').hidden=true;$('status').textContent='Comparison unavailable: '+projectError(e);}}
+      finally{if(n===token&&current())$('run').disabled=$('before').value===$('after').value;}
+    }
+    function close(){token++;result=changes=null;$('result').hidden=true;$('records').replaceChildren();closeDialog(dialog);if(current())back();}
+    $('close').addEventListener('click',close);$('back').addEventListener('click',close);dialog.addEventListener('cancel',ev=>{ev.preventDefault();close();});
+    $('before').addEventListener('change',update);$('after').addEventListener('change',update);$('run').addEventListener('click',load);$('view').addEventListener('change',()=>{try{draw();}catch(e){$('status').textContent='Diagram unavailable: '+e.message;}});
+    return (p,version)=>{
+      if(!p||p.versions.length<2)return;project=p;$('name').textContent=p.name;const versions=p.versions.slice().reverse(),option=v=>{const o=make('option','','v'+v.number+(v.note?' — '+v.note:''));o.value=v.id;return o;};
+      for(const side of ['before','after'])$(side).replaceChildren(...versions.map(option));
+      $('after').value=version.id;$('before').value=(versions.find(v=>v.number<version.number)||versions.find(v=>v.id!==version.id)).id;
+      $('view').value='logical';openDialog(dialog);dialog.scrollTop=0;$('close').focus({preventScroll:true});load();
+    };
+  }
   function projectHeader(host,s,callbacks){
     const top=one(host,'.sp-topbar'),file=one(top,'.sp-import-button'),privacy=one(top,'.sp-privacy');
     file.firstChild.textContent='Import JSON';one(privacy,'p').textContent='Save project stores applied plan data and custom icon pixels on this browser only. Private blueprint images are excluded. Do not save confidential plans on shared devices; download JSON for a portable backup.';
     const controls=make('div','sp-project-actions'),save=make('button','btn s','Save project'),library=make('button','btn o s','My projects'),indicator=make('span','sp-project-indicator');
     save.type=library.type='button';save.id='sp-save-project';library.id='sp-my-projects';indicator.id='sp-project-version';indicator.setAttribute('role','status');controls.append(save,library,file,indicator);top.append(controls,privacy);const scheduleRecovery=setupRecovery(host,s,callbacks,controls,privacy);
     const dialog=make('dialog','sp-workflow-dialog');dialog.id='sp-project-dialog';dialog.setAttribute('aria-labelledby','sp-project-dialog-title');
-    dialog.innerHTML='<header class="sp-workflow-head"><h3 id="sp-project-dialog-title">Save project</h3><button type="button" class="btn o s" id="sp-project-close" aria-label="Close project manager">×</button></header><p class="note">Stored on this browser only. Download JSON for a backup or another device. Reference images and unapplied edits are not included.</p><form id="sp-project-save-form" class="sp-workflow-fields"><label><span>Project name</span><input id="sp-project-name" required maxlength="120"></label><label><span>Version note (optional)</span><input id="sp-project-note" maxlength="160" placeholder="e.g. Updated switch placement"></label><p id="sp-project-parent" class="note"></p><div class="sp-workflow-actions"><button type="submit" class="btn" id="sp-save-version">Save version</button><button type="button" class="btn o" id="sp-save-as-new">Save as new project</button></div></form><section id="sp-project-library" class="sp-workflow-fields" hidden><label><span>Saved project</span><select id="sp-project-list"></select></label><label><span>Version</span><select id="sp-version-list"></select></label><p id="sp-version-details" class="note"></p><div class="sp-workflow-actions"><button type="button" class="btn" id="sp-version-open">Open selected version</button><button type="button" class="btn o" id="sp-version-delete">Delete version</button><button type="button" class="btn o" id="sp-project-delete">Delete project</button></div></section><p id="sp-project-message" class="sp-workflow-message" role="status" aria-live="polite"></p>';
+    dialog.innerHTML='<header class="sp-workflow-head"><h3 id="sp-project-dialog-title">Save project</h3><button type="button" class="btn o s" id="sp-project-close" aria-label="Close project manager">×</button></header><p class="note">Stored on this browser only. Download JSON for a backup or another device. Reference images and unapplied edits are not included.</p><form id="sp-project-save-form" class="sp-workflow-fields"><label><span>Project name</span><input id="sp-project-name" required maxlength="120"></label><label><span>Version note (optional)</span><input id="sp-project-note" maxlength="160" placeholder="e.g. Updated switch placement"></label><p id="sp-project-parent" class="note"></p><div class="sp-workflow-actions"><button type="submit" class="btn" id="sp-save-version">Save version</button><button type="button" class="btn o" id="sp-save-as-new">Save as new project</button></div></form><section id="sp-project-library" class="sp-workflow-fields" hidden><label><span>Saved project</span><select id="sp-project-list"></select></label><label><span>Version</span><select id="sp-version-list"></select></label><p id="sp-version-details" class="note"></p><div class="sp-workflow-actions"><button type="button" class="btn" id="sp-version-open">Open selected version</button><button type="button" class="btn o" id="sp-version-compare">Compare versions</button><button type="button" class="btn o" id="sp-version-delete">Delete version</button><button type="button" class="btn o" id="sp-project-delete">Delete project</button></div></section><p id="sp-project-message" class="sp-workflow-message" role="status" aria-live="polite"></p>';
     host.append(dialog);const $=id=>one(dialog,'#sp-'+id),form=$('project-save-form'),list=$('project-library'),message=$('project-message');let items=[],busy=false,opener=null;
     const valid=()=>dialog.isConnected&&callbacks.current(),say=t=>{message.textContent=t;};
     if(s.localVersion&&s.savedSignature===undefined)s.savedSignature=projectSignature(s);
@@ -993,11 +1194,13 @@
     const currentProject=()=>items.find(p=>p.id===$('project-list').value);
     const currentVersion=()=>currentProject()?.versions.find(v=>v.id===$('version-list').value);
     const option=(value,label)=>{const o=make('option','',label);o.value=value;return o;};
+    const compare=setupComparison(host,()=>choose('library'),valid);
+    $('version-compare').addEventListener('click',()=>{const p=currentProject(),v=currentVersion();if(!busy&&v&&p.versions.length>1){closeDialog(dialog);compare(p,v);}});
     function renderVersions(rebuild=true){
       const p=currentProject(),select=$('version-list'),prior=select.value;
       if(rebuild){select.replaceChildren(...(p?.versions||[]).slice().reverse().map(v=>option(v.id,'v'+v.number+(v.note?' — '+v.note:''))));if(p?.versions.some(v=>v.id===prior))select.value=prior;}
       const v=currentVersion();$('version-details').textContent=v?new Date(v.saved).toLocaleString()+' · '+(v.parent?'Based on v'+v.parent:'Initial version')+' · '+Math.ceil(v.bytes/1024)+' KB':items.length?'Choose a version.':'No local projects saved yet.';
-      for(const id of ['version-open','version-delete','project-delete'])$(id).disabled=busy||!v;
+      for(const id of ['version-open','version-delete','project-delete'])$(id).disabled=busy||!v;$('version-compare').disabled=busy||!v||p.versions.length<2;
     }
     async function refreshList(){
       const previous=$('project-list').value;items=await listProjects();if(!valid())return;
@@ -1205,5 +1408,5 @@
       }catch(e){say(e.message);}
     });
   }
-  root.SriRangaPlannerUX=Object.freeze({hint,toolGlyph,groupBegin,groupFinish,groupOverlay,recoveryWork,projectHeader,unsaved,beginBatch,pickBatch,batchOverlay,syncBatch,requirements,reveal,requirementError,taskTabs,clearTaskUI,setupDesign,syncDesign,constructionPoint,prepareRoom,roomFeedback,clearSuggested,enhanceAdvanced,fitCamera,switchView,fitPending,suggestedPosition,hitShape,roomAt,floorHover,nodePosition,metricInspector,gestureHint,baseline,hasDraft});
+  root.SriRangaPlannerUX=Object.freeze({hint,toolGlyph,snapFloor,openingStart,openingDrag,hostedSpec,adjustHosted,snapOverlay,groupBegin,groupFinish,groupOverlay,recoveryWork,projectHeader,unsaved,beginBatch,pickBatch,batchOverlay,syncBatch,requirements,reveal,requirementError,taskTabs,clearTaskUI,setupDesign,syncDesign,constructionPoint,prepareRoom,roomFeedback,clearSuggested,enhanceAdvanced,fitCamera,switchView,fitPending,suggestedPosition,hitShape,roomAt,floorHover,nodePosition,metricInspector,gestureHint,baseline,hasDraft});
 })(globalThis);

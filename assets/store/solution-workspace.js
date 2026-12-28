@@ -138,7 +138,7 @@
     const id=freshId(d);mutate((asset?.name||type)+' added.',()=>{d.nodes.push({id,type,label:asset?.name||type,...{x:clamp(pos.x,85,915),y:clamp(pos.y,45,555)},...(asset?{iconId:asset.id}:{})});s.selected=id;if(!point)s.side='inspector';s.tool='Select';});
   }
   function newMark(type,x,y,x2,y2){
-    const s=current,d=s.drawings[s.key],f=['Room','Passage','Obstacle','Furniture'].includes(type)&&s.key==='visual'&&d.scaled?M.floorGeometry(s.plan):null;
+    const s=current,d=s.drawings[s.key],f=s.key==='visual'&&d.scaled&&type!=='Text'?M.floorGeometry(s.plan):null;
     const limit=(v,axis)=>f?Math.max(f[axis],Math.min(f[axis]+f[axis==='x'?'w':'h'],v)):clamp(v,axis==='x'?10:35,axis==='x'?990:580);
     return {id:freshId(d),type,label:type==='Furniture'?'':type==='Obstacle'?'No-cable zone':type==='Rectangle'?'New zone':type==='Room'?(s.roomPreset?.room[1]||'New room'):type==='Text'?'New annotation':'',x1:limit(x,'x'),y1:limit(y,'y'),x2:limit(x2,'x'),y2:limit(y2,'y'),...(type==='Furniture'?{furnitureKind:'desk'}:{})};
   }
@@ -224,17 +224,7 @@
   function shapeHandleAt(s,clientX,clientY,touch){
     const t=transform(s),limit=touch?14:10;return shapeHandles(s).map(h=>({...h,dist:Math.hypot(clientX-t.b.left-(t.x+h.p.x*t.scale),clientY-t.b.top-(t.y+h.p.y*t.scale))})).filter(h=>h.dist<=limit).sort((a,b)=>a.dist-b.dist)[0];
   }
-  function snapFloor(s,p,{origin,type,exclude}={}){
-    if(s.key!=='visual'||!s.drawings.visual.scaled)return p;
-    const f=M.floorGeometry(s.plan),clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));let q={x:clamp(p.x,f.x,f.x+f.w),y:clamp(p.y,f.y,f.y+f.h)};
-    if(s.snapEnabled){
-      const threshold=9/transform(s).scale,ends=(s.drawings.visual.shapes||[]).filter(sh=>['Wall','Room','Rectangle'].includes(sh.type)&&sh.id!==exclude).flatMap(sh=>rectShape(sh)?[{x:sh.x1,y:sh.y1},{x:sh.x2,y:sh.y1},{x:sh.x2,y:sh.y2},{x:sh.x1,y:sh.y2}]:[{x:sh.x1,y:sh.y1},{x:sh.x2,y:sh.y2}]);
-      const near=ends.map(p=>({p,d:Math.hypot(p.x-q.x,p.y-q.y)})).filter(v=>v.d<=threshold).sort((a,b)=>a.d-b.d)[0];
-      q=near?near.p:{x:clamp(f.x+Math.round((q.x-f.x)/f.scale*10)/10*f.scale,f.x,f.x+f.w),y:clamp(f.y+Math.round((q.y-f.y)/f.scale*10)/10*f.scale,f.y,f.y+f.h)};
-    }
-    if(s.ortho&&origin&&type==='Wall')q=Math.abs(q.x-origin.x)>=Math.abs(q.y-origin.y)?{x:q.x,y:origin.y}:{x:origin.x,y:q.y};
-    return q;
-  }
+  const snapFloor=(s,p,opts)=>UX.snapFloor(s,p,opts,transform(s).scale);
   function drawViewport(s){
     const canvas=$('#sp-canvas');if(!canvas||!scene)return;
     const t=transform(s),ratio=Math.min(2,globalThis.devicePixelRatio||1),w=Math.max(1,Math.round(t.w*ratio)),h=Math.max(1,Math.round(t.h*ratio));
@@ -263,7 +253,7 @@
       }ctx.restore();
     }
     for(const h of shapeHandles(s)){const p=screenPoint(h.p,t);ctx.fillStyle='#fff8e5';ctx.strokeStyle='#a56b0d';ctx.lineWidth=1.8;ctx.fillRect(p.x-4.5,p.y-4.5,9,9);ctx.strokeRect(p.x-4.5,p.y-4.5,9,9);}
-    UX.batchOverlay(ctx,s,t);UX.groupOverlay(ctx,s,t,drag);
+    UX.batchOverlay(ctx,s,t);UX.groupOverlay(ctx,s,t,drag);UX.snapOverlay(ctx,s,t,drag);
     if(s.key==='visual'&&s.drawings.visual.scaled)E.floorViewportScale(ctx,s.plan,t);
     $('#sp-zoom').textContent=Math.round(s.camera.zoom*100)+'%';$('#sp-zoom-in').disabled=s.camera.zoom>=8;$('#sp-zoom-out').disabled=s.camera.zoom<=.75;
   }
@@ -318,7 +308,7 @@
         if(!inside(p)||!UX.constructionPoint(s,p))return s.roomPreset&&status('Choose a point inside the floor outline.');
         if(!s.roomPreset&&(d.shapes||[]).length>=drawingLimit(s))return status('Drawing limit: '+drawingLimit(s)+' per view.');
         if(['Room','Dimension','Passage','Obstacle','Furniture'].includes(s.tool)&&(!d.scaled||s.key!=='visual'))return status('Enable the scaled floor layout in the Floor panel first.');
-        const start=s.key==='visual'&&d.scaled&&s.tool!=='Text'?snapFloor(s,p,{type:s.tool}):p,preview=newMark(s.tool,start.x,start.y,start.x,start.y);drag={id:ev.pointerId,preview,point:start,before:copy(d)};
+        const opening=UX.openingStart(s,p,transform(s).scale),start=opening?.point||(s.key==='visual'&&d.scaled&&s.tool!=='Text'?snapFloor(s,p,{type:s.tool}):p),preview=newMark(s.tool,start.x,start.y,start.x,start.y);drag={id:ev.pointerId,preview,opening,point:start,before:copy(d)};
       }
       paintCanvas();
     });
@@ -339,7 +329,8 @@
       const pt=coords(ev),dx=pt.x-drag.point.x,dy=pt.y-drag.point.y;
       const d=s.drawings[s.key],type=drag.preview?.type||drag.item?.type,f=s.key==='visual'&&d.scaled&&(drag.preview||drag.resize||drag.item?.proposed||['Room','Passage','Obstacle','Furniture'].includes(type)||drag.item?.cadLayer)?M.floorGeometry(s.plan):null;
       const minX=f?f.x:10,maxX=f?f.x+f.w:990,minY=f?f.y:35,maxY=f?f.y+f.h:580;
-      if(drag.preview){const q=f&&type!=='Text'?snapFloor(s,pt,{origin:{x:drag.preview.x1,y:drag.preview.y1},type}):pt;drag.preview.x2=Math.max(minX,Math.min(maxX,q.x));drag.preview.y2=Math.max(minY,Math.min(maxY,q.y));}
+      if(drag.preview){const q=drag.opening?UX.openingDrag(s,drag.opening,pt):f&&type!=='Text'?snapFloor(s,pt,{origin:{x:drag.preview.x1,y:drag.preview.y1},type}):pt;drag.preview.x2=Math.max(minX,Math.min(maxX,q.x));drag.preview.y2=Math.max(minY,Math.min(maxY,q.y));}
+      else if(UX.adjustHosted(s,drag,pt,dx,dy)){}
       else if(drag.resize){const h=drag.resize,o=drag.origin,v=drag.item,other={x:o[h.x==='x1'?'x2':'x1'],y:o[h.y==='y1'?'y2':'y1']},q=snapFloor(s,pt,{origin:other,type,exclude:v.id}),minimum=Math.max(.01,M.floorGeometry(s.plan).scale*.05);if(rectShape(v)&&(Math.abs(q.x-other.x)<minimum||Math.abs(q.y-other.y)<minimum)||!rectShape(v)&&Math.hypot(q.x-other.x,q.y-other.y)<minimum)return;v[h.x]=q.x;v[h.y]=q.y;}
       else if(drag.shape){const o=drag.origin,v=drag.item,ax=Math.max(minX-Math.min(o.x1,o.x2),Math.min(maxX-Math.max(o.x1,o.x2),dx)),ay=Math.max(minY-Math.min(o.y1,o.y2),Math.min(maxY-Math.max(o.y1,o.y2),dy));Object.assign(v,{x1:o.x1+ax,x2:o.x2+ax,y1:o.y1+ay,y2:o.y2+ay});}
       else {drag.item.x=clamp(drag.origin.x+dx,85,915);drag.item.y=clamp(drag.origin.y+dy,45,555);}
@@ -366,6 +357,7 @@
         if(sh.type==='Dimension'&&Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)<1){paintCanvas();return status('Drag between two distinct points to measure distance.');}
         if(['Room','Obstacle','Furniture'].includes(sh.type)&&(Math.abs(sh.x2-sh.x1)<1||Math.abs(sh.y2-sh.y1)<1)){paintCanvas();return status('Drag a room with positive width and depth, or add one by dimensions in Floor.');}
         if(!(s.key==='visual'&&d.scaled)&&Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)<6&&!['Room','Dimension','Passage','Obstacle','Furniture'].includes(sh.type)){sh.x2=clamp(sh.x1+120,10,990);sh.y2=clamp(sh.y1+(sh.type==='Rectangle'?80:0),35,580);}
+        try{UX.hostedSpec(s,sh,action.opening);}catch(err){paintCanvas();return status(err.message);}
         marks(d).push(sh,...walls);s.roomPreset=null;s.selected=sh.id;s.side='inspector';s.tool='Select';
       }
       if(JSON.stringify(action.before)===JSON.stringify(d)){paintView();return;}
@@ -374,7 +366,7 @@
         catch(err){s.drawings[s.key]=action.before;paintView();return status(err.message);}
       }
       if(s.key==='visual'){try{M.reconcileBim(s.plan,d);}catch(err){s.drawings[s.key]=action.before;paintView();return status(err.message);}}
-      if(JSON.stringify(action.before)!==JSON.stringify(d))remember(s,action.before);paintView();if(action.preview?.type==='Room')status('Room placed. Choose Build floor to add another.');
+      if(JSON.stringify(action.before)!==JSON.stringify(d))remember(s,action.before);paintView();if(action.preview?.type==='Room')status('Room placed. Choose Build floor to add another.');else if(action.opening)status('Wall-hosted opening placed. Review exact height and sill in BIM; not an approved cable passage.');
     });
     canvas.addEventListener('pointerleave',()=>{if(!drag){s.hoverPort=null;canvas.dataset.gesture='';drawViewport(s);}});
     for(const event of ['pointercancel','lostpointercapture'])canvas.addEventListener(event,ev=>{pointers.delete(ev.pointerId);if(pointers.size<2)pinch=null;if(drag?.id!==ev.pointerId)return;cancel();paintView();});
