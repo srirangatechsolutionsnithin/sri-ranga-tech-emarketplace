@@ -55,7 +55,7 @@ export class DriveClient {
       let pageToken = '';
       do {
         const u = new URL(`${API}/files`);
-        u.search = new URLSearchParams({ q: `'${dir}' in parents and trashed=false`, fields: 'nextPageToken,files(id,name,mimeType,md5Checksum,size,modifiedTime,parents,lastModifyingUser(emailAddress))', pageSize: '1000', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true', ...(pageToken && { pageToken }) });
+        u.search = new URLSearchParams({ q: `'${dir}' in parents and trashed=false`, fields: 'nextPageToken,files(id,name,mimeType,md5Checksum,sha256Checksum,size,modifiedTime,parents,lastModifyingUser(emailAddress))', pageSize: '1000', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true', ...(pageToken && { pageToken }) });
         const j = await (await this.request(u)).json();
         for (const f of j.files || []) { if (f.mimeType === 'application/vnd.google-apps.folder') { if (recursive) queue.push(f.id); } else yield { ...f, parent: dir }; }
         pageToken = j.nextPageToken || '';
@@ -96,7 +96,7 @@ export class DriveClient {
       }
       out.end(); await once(out, 'finish');
       const r = { sha256: s.digest('hex'), md5: m.digest('hex'), bytes };
-      if (file.md5Checksum && file.md5Checksum !== r.md5) throw Object.assign(new Error('download does not match the Drive checksum (partial or corrupted transfer)'), { category: 'partial_download' });
+      if ((file.md5Checksum && file.md5Checksum !== r.md5) || (file.sha256Checksum && file.sha256Checksum !== r.sha256)) throw Object.assign(new Error('download does not match the Drive checksum (partial or corrupted transfer)'), { category: 'partial_download' });
       fs.renameSync(part, dest);
       return r;
     } catch (e) { out.destroy(); try { fs.unlinkSync(part); } catch { /* none */ } throw e; }
