@@ -25,11 +25,12 @@ import { exists, freeBytes, log, readJson } from './fsutil.js';
 import { loadLedger } from './state.js';
 import { approve, gc, processAll, publish, report, rollback, validateRelease } from './pipeline.js';
 import { syncDrive } from './sync.js';
-import { scanExtras, writeExtras } from './catalogue.js';
+import { scanExtras, writeExtras, productIds, serviceIds } from './catalogue.js';
 import { mirrorClient, mirrorRelease } from './mirror.js';
 import { acceptReplacements } from './accept.js';
 import { applyRequests, watchRequests } from './requests.js';
 import { DriveClient, makeAuth } from './drive.js';
+import { SERVICE_PHOTO_SCHEMA, isServicePhoto, photoIdFromName } from '../scripts/product-images.js';
 
 const run = promisify(execFile);
 const argv = process.argv.slice(2), cmd = argv[0];
@@ -39,6 +40,9 @@ const { cfg, errors } = loadConfig();
 async function doctor() {
   const rows = []; const add = (ok, what, hint = '') => rows.push([ok ? 'OK  ' : 'FAIL', what, ok ? '' : hint]);
   add(!errors.length, 'configuration', errors.join('; '));
+  const led = loadLedger(cfg);
+  add(serviceIds(cfg).size > 0, `catalogue: ${productIds(cfg).size} products, ${serviceIds(cfg).size} services; service photo schema ${SERVICE_PHOTO_SCHEMA}`, 'rebuild the assets-worker image from the current repository');
+  add(true, `last successful service sync schema: ${led.servicePhotoSchema || 'not recorded'}${led.servicePhotoSchema !== SERVICE_PHOTO_SCHEMA ? ' (full sync required)' : ''}`);
   for (const [k, d, w] of [['originals', cfg.originalsDir, false], ['staging', cfg.stagingDir, true], ['state', cfg.stateDir, true], ['published', cfg.publishedDir, true], ['quarantine', cfg.quarantineDir, true]]) {
     let ok = exists(d); if (ok && w) { try { fs.accessSync(d, fs.constants.W_OK); } catch { ok = false; } }
     add(ok, `${k} folder ${d}${w ? ' (writable)' : ''}`, 'create it with deploy/assets-setup.sh and mount it into the worker');
@@ -79,7 +83,10 @@ try {
     case 'status': {
       const l = loadLedger(cfg), by = {}; for (const e of Object.values(l.items)) by[e.status] = (by[e.status] || 0) + 1;
       const flagged = Object.entries(l.items).filter(([, e]) => e.flags?.length).map(([k, e]) => `${k}: ${e.flags.join(', ')}`);
-      console.log(JSON.stringify({ current_release: l.current_release || null, items: by, drive: Object.values(l.drive).reduce((a, e) => (a[e.status] = (a[e.status] || 0) + 1, a), {}), waiting_replacements: Object.values(l.drive).filter(e => e.status === 'CHECKSUM_MISMATCH' && e.reason === 'replacement_waiting_for_accept').map(e => `${e.itemId} <- ${e.name}${e.by ? ' (' + e.by + ')' : ''}`), unmapped_uploads: Object.values(l.drive).filter(e => e.status === 'UNMAPPED').slice(0, 25).map(e => `${e.name}: ${e.reason || 'unknown'}`), last_jobs: l.jobs.slice(-5), flagged }, null, 1)); break;
+      const service = new Set(serviceIds(cfg)), serviceDrive = Object.values(l.drive).filter(e => isServicePhoto(e.itemId) || isServicePhoto(e.name));
+      const serviceCounts = serviceDrive.reduce((a, e) => (a[e.status] = (a[e.status] || 0) + 1, a), {});
+      const validUnmapped = serviceDrive.filter(e => e.status === 'UNMAPPED' && service.has(photoIdFromName(e.name)?.id)).length;
+      console.log(JSON.stringify({ service_sync: { worker_schema: SERVICE_PHOTO_SCHEMA, last_successful_schema: l.servicePhotoSchema || null, catalogue_services: service.size, uploads: serviceCounts, valid_unmapped: validUnmapped }, current_release: l.current_release || null, items: by, drive: Object.values(l.drive).reduce((a, e) => (a[e.status] = (a[e.status] || 0) + 1, a), {}), waiting_replacements: Object.values(l.drive).filter(e => e.status === 'CHECKSUM_MISMATCH' && e.reason === 'replacement_waiting_for_accept').map(e => `${e.itemId} <- ${e.name}${e.by ? ' (' + e.by + ')' : ''}`), unmapped_uploads: Object.values(l.drive).filter(e => e.status === 'UNMAPPED').slice(0, 25).map(e => `${e.name}: ${e.reason || 'unknown'}`), last_jobs: l.jobs.slice(-5), flagged }, null, 1)); break;
     }
     case 'approve':
       if (flag('all-originals') && !flag('confirm')) { console.error('--all-originals approves every verified original for storefront use; review them first, then add --confirm'); process.exit(2); }
