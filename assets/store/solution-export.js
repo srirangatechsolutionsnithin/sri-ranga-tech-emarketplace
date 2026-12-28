@@ -141,13 +141,33 @@
     for(let i=0;i<lengths.length;i++){if(lengths[i]&&at<=lengths[i]){const a=route[i],b=route[i+1],t=at/lengths[i];return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};}at-=lengths[i];}
     return route[0];
   }
-  function routeLabel(route,width,occupied){
-    const mid=routeMidpoint(route),box=p=>({x1:p.x-width/2-4,x2:p.x+width/2+4,y1:p.y-10,y2:p.y+7});
-    const clear=p=>{const r=box(p);return r.x1>=2&&r.x2<=998&&r.y1>=2&&r.y2<=598&&!occupied.some(q=>r.x1<q.x2&&r.x2>q.x1&&r.y1<q.y2&&r.y2>q.y1);};
-    const points=[mid];
-    const segments=route.slice(1).map((b,i)=>({a:route[i],b,len:Math.hypot(b.x-route[i].x,b.y-route[i].y)})).sort((a,b)=>b.len-a.len);
-    for(const {a,b,len} of segments)if(len>12)for(const t of [.5,.32,.68])points.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
-    const p=points.find(clear)||mid;occupied.push(box(p));return p;
+  // One deterministic, bounded label pass for every view. A congested
+  // connection keeps its line and schedule entry instead of painting text
+  // over another device or label. Never change the underlying route.
+  const labelFree=(b,occupied,bounds)=>b.w>0&&b.h>0&&b.x>=bounds.x&&b.y>=bounds.y&&b.x+b.w<=bounds.x+bounds.w&&b.y+b.h<=bounds.y+bounds.h&&!occupied.some(r=>overlap(b,r));
+  const labelFrame={x:3,y:28,w:994,h:542};
+  const crossesLabel=(line,b)=>segmentHits(line[0],line[1],{x1:b.x-1,y1:b.y-1,x2:b.x+b.w+1,y2:b.y+b.h+1});
+  function linkLabelLayout(ctx,key,drawing,records,reserved=[],selected=null,leaders=[]){
+    ctx.save();ctx.font='12px Arial';
+    const occupied=[...reserved],labels=[];
+    // Schematic cards and legacy unscaled marker captions are not part of
+    // the architectural label pass, but still reserve their full area.
+    if(!(key==='visual'&&drawing.scaled))for(const n of drawing.nodes){
+      const {w,h}=nodeBounds(key,n);occupied.push({x:n.x-w/2-3,y:n.y-h/2-3,w:w+6,h:h+6});
+      if(key==='visual')occupied.push({x:n.x-41,y:n.y+h/2,w:82,h:26});
+    }
+    const ordered=[...records].sort((a,b)=>Number(b.edge.from===selected||b.edge.to===selected)-Number(a.edge.from===selected||a.edge.to===selected));
+    for(const r of ordered){
+      const {edge,route}=r;if(!edge.label||route.length<2)continue;
+      const segments=route.slice(1).map((b,i)=>({a:route[i],b,len:Math.hypot(b.x-route[i].x,b.y-route[i].y)})).filter(s=>s.len>12).sort((a,b)=>b.len-a.len).slice(0,8);
+      const points=[routeMidpoint(route)];for(const {a,b} of segments)for(const t of [.5,.32,.68,.18,.82])points.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
+      for(const max of [180,100,64]){
+        const text=fitText(ctx,edge.label,max),w=ctx.measureText(text).width+10,h=18;if(!text)continue;
+        const pos=points.map(p=>({x:p.x-w/2,y:p.y-h/2,w,h})).find(b=>labelFree(b,occupied,labelFrame)&&!leaders.some(line=>crossesLabel(line,b)));
+        if(pos){occupied.push(pos);labels.push({...pos,text,index:r.index});break;}
+      }
+    }
+    ctx.restore();return labels;
   }
   // Architectural presentation only; coordinates, anchors and engineering
   // inputs are untouched. Render what the customer has actually modelled.
@@ -166,15 +186,20 @@
   function outlinePath(ctx,f,points){
     ctx.beginPath();points.forEach((p,i)=>(i?ctx.lineTo(f.x+p.x*f.scale,f.y+p.y*f.scale):ctx.moveTo(f.x+p.x*f.scale,f.y+p.y*f.scale)));ctx.closePath();
   }
-  function outlineDimensions(ctx,f,points){
-    ctx.save();ctx.font='600 11px Arial';ctx.textAlign='center';
+  function outlineDimensionBoxes(ctx,f,points){
+    ctx.font='600 11px Arial';const boxes=[];
     const winding=Math.sign(points.reduce((sum,p,i)=>{const q=points[(i+1)%points.length];return sum+p.x*q.y-q.x*p.y;},0));
     for(let i=0;i<points.length;i++){
       const a=points[i],b=points[(i+1)%points.length],d=Math.hypot(a.x-b.x,a.y-b.y),label=d.toFixed(2)+' m',w=ctx.measureText(label).width+10;
       if(d*f.scale<w+14)continue;
       const x=f.x+(a.x+b.x)*f.scale/2+winding*(b.y-a.y)/d*16,y=f.y+(a.y+b.y)*f.scale/2-winding*(b.x-a.x)/d*16;
-      round(ctx,x-w/2,y-9,w,18,3,'#fcf8ec','#d7c29a',.8);ctx.fillStyle=floorInk;ctx.fillText(label,x,y+4);
-    }ctx.restore();
+      boxes.push({x:x-w/2,y:y-9,w,h:18,label});
+    }return boxes;
+  }
+  function outlineDimensions(ctx,f,points){
+    ctx.save();ctx.textAlign='center';
+    for(const b of outlineDimensionBoxes(ctx,f,points)){round(ctx,b.x,b.y,b.w,b.h,3,'#fcf8ec','#d7c29a',.8);ctx.fillStyle=floorInk;ctx.fillText(b.label,b.x+b.w/2,b.y+13);}
+    ctx.restore();
   }
   function floorPlane(ctx,f,reference,outline){
     ctx.save();ctx.fillStyle=floorPaper;
@@ -262,11 +287,64 @@
     while(t.length&&ctx.measureText(t+'…').width>width)t=t.slice(0,-1);return t?t.trimEnd()+'…':'';
   }
   const overlap=(a,b,pad=2)=>a.x<b.x+b.w+pad&&a.x+a.w+pad>b.x&&a.y<b.y+b.h+pad&&a.y+a.h+pad>b.y;
-  // Control label congestion without moving the objects or making the
-  // visual markers unusable. Full names remain in properties and schedules.
+  // Keep authored annotations and dimension markers in place. Reserve
+  // their actual text footprints before placing optional automated labels.
+  function floorAnnotationBoxes(ctx,drawing,marks,plan){
+    ctx.save();const f=M.floorGeometry(plan),boxes=[];
+    const add=(text,x,y,max,font,center=false)=>{ctx.font=font;const w=Math.min(max,ctx.measureText(String(text)).width);if(w>0)boxes.push({x:center?x-w/2:x,y:y-12,w,h:15});};
+    ctx.font='600 12px Arial';let w=ctx.measureText(+f.width.toFixed(2)+' m').width+12;boxes.push({x:f.x+(f.w-w)/2,y:f.y-26,w,h:18});
+    w=ctx.measureText(+f.depth.toFixed(2)+' m').width+12;boxes.push({x:f.x-26,y:f.y+(f.h-w)/2,w:18,h:w});
+    if(drawing.outline)boxes.push(...outlineDimensionBoxes(ctx,f,drawing.outline));
+    const scaleM=[1,2,5,10,20,50].filter(n=>n*f.scale<=135).at(-1)||.5;
+    boxes.push({x:20,y:537,w:Math.max(45,scaleM*f.scale+8),h:30});
+    for(const sh of marks){
+      if(roomMark(sh))continue;
+      const {x,y,w,h}=shapeBox(sh);
+      if(sh.type==='Obstacle'){
+        if(w>22&&h>15)add(sh.label||'Obstacle',x+4,y+13,w-8,'bold 11px Arial');
+        if(w>48&&h>31)add((w/f.scale).toFixed(2)+' × '+(h/f.scale).toFixed(2)+' m',x+4,y+26,w-8,'10px Arial');
+        continue;
+      }
+      if(sh.type==='Dimension')add((Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)/f.scale).toFixed(2)+' m',(sh.x1+sh.x2)/2,(sh.y1+sh.y2)/2-7,Infinity,'bold 12px Arial',true);
+      if(sh.type==='Rectangle'&&w>45&&h>35){const z=M.roomSize(plan,sh);add('≈ '+z.width.toFixed(2)+' × '+z.depth.toFixed(2)+' m',x+7,y+30,Math.max(12,w-14),'11px Arial');}
+      if(!sh.label)continue;
+      if(sh.type==='Furniture')add(sh.label,x+3,y-3,Math.max(20,w),'11px Arial');
+      else if(['Wall','Door','Window'].includes(sh.type))add(sh.label,sh.type==='Wall'?Math.max(8,x+4):x+4,Math.max(35,y-7),210,'11px Arial');
+      else {const rect=sh.type==='Rectangle',max=rect?Math.max(16,w-14):210;ctx.font='bold 12px Arial';add(wrap(ctx,sh.label,max)[0],rect?x+7:Math.max(10,Math.min(780,x+4)),Math.max(38,rect?y+16:Math.min(575,y-5)),max,'bold 12px Arial');}
+    }
+    ctx.restore();return boxes;
+  }
+  // Full text remains in properties and the document's Diagram schedules.
   function floorLabelLayout(ctx,drawing,marks,plan,selected){
-    const rooms=[],devices=[],occupied=drawing.nodes.map(n=>{const b=nodeBounds('visual',n);return {x:n.x-b.w/2-2,y:n.y-b.h/2-2,w:b.w+4,h:b.h+4};});
-    const free=b=>b.w>0&&b.h>0&&b.x>=3&&b.y>=28&&b.x+b.w<=997&&b.y+b.h<=570&&!occupied.some(r=>overlap(b,r));
+    ctx.save();const rooms=[],devices=[],leaders=[],markers=drawing.nodes.map(n=>{const b=nodeBounds('visual',n);return {x:n.x-b.w/2-2,y:n.y-b.h/2-2,w:b.w+4,h:b.h+4,id:n.id};}),occupied=[...markers,...floorAnnotationBoxes(ctx,drawing,marks,plan)];
+    const free=b=>labelFree(b,occupied,labelFrame)&&!leaders.some(line=>crossesLabel(line,b));
+    const placeDevice=n=>{
+      ctx.font='bold 11px Arial';const bounds=nodeBounds('visual',n),raw=n.label||n.type,all=wrap(ctx,raw,96),lines=all.slice(0,2);if(all.length>2)lines[1]=fitText(ctx,lines[1]+'…',96);
+      const compact=[fitText(ctx,raw,64)],variants=[lines,...(compact[0]&&compact.join()!==lines.join()?[compact]:[])];
+      for(const variant of variants){
+        const w=Math.max(...variant.map(t=>ctx.measureText(t).width))+10,h=variant.length*12+6,dx=bounds.w/2+5,dy=bounds.h/2+5;
+        for(const gap of [0,14,28]){
+          const x=dx+gap,y=dy+gap;
+          const candidates=[{x:n.x-w/2,y:n.y+y},{x:n.x+x,y:n.y-h/2},{x:n.x-w/2,y:n.y-y-h},{x:n.x-x-w,y:n.y-h/2},{x:n.x+x,y:n.y+y},{x:n.x-x-w,y:n.y+y},{x:n.x+x,y:n.y-y-h},{x:n.x-x-w,y:n.y-y-h}].map(p=>({...p,w,h}));
+          for(const [i,pos] of candidates.entries()){
+            if(!free(pos))continue;
+            // Leaders identify displaced labels without suggesting a cable.
+            // Reject a displaced candidate if its leader crosses a marker
+            // or established text box (excluding its own source marker).
+            let leader=null;
+            if(gap||i>=4){
+              const end={x:Math.max(pos.x,Math.min(pos.x+w,n.x)),y:Math.max(pos.y,Math.min(pos.y+h,n.y))};
+              const q=Math.max(Math.abs(end.x-n.x)/(bounds.w/2),Math.abs(end.y-n.y)/(bounds.h/2));
+              const start={x:n.x+(end.x-n.x)/q,y:n.y+(end.y-n.y)/q};
+              if(occupied.some(b=>b.id!==n.id&&segmentHits(start,end,{x1:b.x,y1:b.y,x2:b.x+b.w,y2:b.y+b.h})))continue;
+              leader=[start,end];
+            }
+            occupied.push(pos);if(leader)leaders.push(leader);devices.push({...pos,id:n.id,lines:variant,color:symbolColor(n.type),active:n.id===selected,leader});return;
+          }
+        }
+      }
+    };
+    const activeNode=drawing.nodes.find(n=>n.id===selected);if(activeNode)placeDevice(activeNode);
     const roomList=marks.filter(roomMark).sort((a,b)=>Number(b.id===selected)-Number(a.id===selected)||shapeBox(b).w*shapeBox(b).h-shapeBox(a).w*shapeBox(a).h);
     for(const sh of roomList){
       const b=shapeBox(sh),size=M.roomSize(plan,sh),available=b.w-10;if(available<19||b.h<18)continue;
@@ -279,24 +357,22 @@
         // abbreviation/ellipsis, never a broken word such as Washr/oom.
         const words=full.split(/\s+/);for(let i=1;i<words.length;i++){const a=words.slice(0,i).join(' '),b=words.slice(i).join(' ');if(ctx.measureText(a).width<=max&&ctx.measureText(b).width<=max){nameLines.splice(0,1,a,b);break;}}
       }
-      let width=Math.max(...nameLines.map(t=>ctx.measureText(t).width)),dimension='';
+      let dimension='';
       ctx.font='10.5px Arial';const dim=(sh.proposed?'≈ ':'')+(+size.width.toFixed(2))+' × '+(+size.depth.toFixed(2))+' m',area=(sh.proposed?'≈ ':'')+(+(size.width*size.depth).toFixed(1))+' m²';
       if(b.h>=nameLines.length*(font+1)+22)dimension=[dim,area].find(t=>ctx.measureText(t).width<=available-8)||'';
-      if(dimension)width=Math.max(width,ctx.measureText(dimension).width);
-      const w=width+10,h=nameLines.length*(font+1)+(dimension?13:0)+6;if(w>b.w-4||h>b.h-4)continue;
-      const xs=[b.x+5,b.x+b.w-w-5,b.x+(b.w-w)/2],ys=[b.y+5,b.y+b.h-h-5,b.y+(b.h-h)/2];
-      const candidates=(sh.roomUse==='circulation'?[ys[2],ys[0],ys[1]]:ys).flatMap(y=>xs.map(x=>({x,y,w,h})));
-      const pos=candidates.find(free);if(!pos)continue;occupied.push(pos);rooms.push({...pos,id:sh.id,lines:nameLines,font,dimension,accent:tint(sh)[1],active:sh.id===selected});
+      // If the measured dimensions cannot fit, keep the room name
+      // rather than dropping the entire label.
+      for(const d of dimension?[dimension,'']:['']){
+        ctx.font='bold '+font+'px Arial';let w=Math.max(...nameLines.map(t=>ctx.measureText(t).width))+10;
+        if(d){ctx.font='10.5px Arial';w=Math.max(w,ctx.measureText(d).width+10);}
+        const h=nameLines.length*(font+1)+(d?13:0)+6;if(w>b.w-10||h>b.h-10)continue;
+        const xs=[b.x+5,b.x+b.w-w-5,b.x+(b.w-w)/2],ys=[b.y+5,b.y+b.h-h-5,b.y+(b.h-h)/2];
+        const candidates=(sh.roomUse==='circulation'?[ys[2],ys[0],ys[1]]:ys).flatMap(y=>xs.map(x=>({x,y,w,h})));
+        const pos=candidates.find(free);if(!pos)continue;occupied.push(pos);rooms.push({...pos,id:sh.id,lines:nameLines,font,dimension:d,accent:tint(sh)[1],active:sh.id===selected});break;
+      }
     }
-    const list=[...drawing.nodes].sort((a,b)=>Number(b.id===selected)-Number(a.id===selected));
-    ctx.font='bold 11px Arial';
-    for(const n of list){
-      const bounds=nodeBounds('visual',n),raw=n.label||n.type,all=wrap(ctx,raw,96),lines=all.slice(0,2);if(all.length>2)lines[1]=fitText(ctx,lines[1]+'…',96);
-      const w=Math.max(...lines.map(t=>ctx.measureText(t).width))+10,h=lines.length*12+6,dx=bounds.w/2+5,dy=bounds.h/2+5;
-      const candidates=[{x:n.x-w/2,y:n.y+dy},{x:n.x+dx,y:n.y-h/2},{x:n.x-w/2,y:n.y-dy-h},{x:n.x-dx-w,y:n.y-h/2}].map(p=>({...p,w,h}));
-      const pos=candidates.find(free);if(!pos)continue;occupied.push(pos);devices.push({...pos,id:n.id,lines,color:symbolColor(n.type),active:n.id===selected});
-    }
-    return {rooms,devices};
+    for(const n of drawing.nodes)if(n!==activeNode)placeDevice(n);
+    ctx.restore();return {rooms,devices,occupied,leaders};
   }
   function drawFloorRoomLabel(ctx,p){
     ctx.save();round(ctx,p.x,p.y,p.w,p.h,3,'rgba(255,253,246,.95)',p.active?floorGold:'rgba(116,99,73,.23)',p.active?1.4:.65);
@@ -305,7 +381,7 @@
     if(p.dimension){ctx.font='10.5px Arial';ctx.fillStyle=p.accent;ctx.fillText(p.dimension,p.x+5,p.y+p.h-4);}ctx.restore();
   }
   function drawFloorDeviceLabel(ctx,p,emphasis){
-    ctx.save();ctx.globalAlpha=emphasis==='floor'&&!p.active?.64:1;round(ctx,p.x,p.y,p.w,p.h,4,'rgba(255,253,247,.97)',p.active?floorGold:p.color,p.active?1.5:.8);
+    ctx.save();ctx.globalAlpha=emphasis==='floor'&&!p.active?.64:1;if(p.leader){ctx.setLineDash([2,2]);segment(ctx,p.leader[0].x,p.leader[0].y,p.leader[1].x,p.leader[1].y,p.active?floorGold:p.color,.8);ctx.setLineDash([]);}round(ctx,p.x,p.y,p.w,p.h,4,'rgba(255,253,247,.97)',p.active?floorGold:p.color,p.active?1.5:.8);
     ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillStyle=p.color;p.lines.forEach((t,i)=>ctx.fillText(t,p.x+p.w/2,p.y+12+i*12));ctx.restore();
   }
   function floorRfKey(a){
@@ -384,12 +460,12 @@
     if(key==='visual'&&options.wallCandidates?.length){ctx.lineWidth=3;ctx.setLineDash([7,4]);for(const [i,c] of options.wallCandidates.entries()){ctx.strokeStyle=c.checked?'#27815d':'#a54d0b';ctx.beginPath();if(c.type==='Room')ctx.rect(c.x1,c.y1,c.x2-c.x1,c.y2-c.y1);else{ctx.moveTo(c.x1,c.y1);ctx.lineTo(c.x2,c.y2);}ctx.stroke();const x=(c.x1+c.x2)/2,y=(c.y1+c.y2)/2;ctx.font='bold 12px Arial';ctx.fillStyle='#fffdf8';ctx.fillRect(x-11,y-17,22,16);ctx.fillStyle='#703b15';ctx.textAlign='center';ctx.fillText(String(i+1),x,y-5);ctx.textAlign='left';}ctx.setLineDash([]);}
     if(key==='visual'&&options.cadPreview?.length){ctx.save();ctx.strokeStyle='#bd6719';ctx.fillStyle='#9c510d';ctx.lineWidth=2.5;ctx.setLineDash([5,3]);ctx.font='11px Arial';for(const sh of options.cadPreview){if(sh.type==='Text'){ctx.fillText(sh.label,sh.x1,sh.y1,200);continue;}ctx.beginPath();if(['Room','Obstacle'].includes(sh.type))ctx.rect(sh.x1,sh.y1,sh.x2-sh.x1,sh.y2-sh.y1);else{ctx.moveTo(sh.x1,sh.y1);ctx.lineTo(sh.x2,sh.y2);}ctx.stroke();}ctx.restore();}
     const labels=styled?floorLabelLayout(ctx,drawing,marks,plan,selected):null;
-    const nodes=new Map(drawing.nodes.map(n=>[n.id,n])),focus=options.glass&&nodes.has(selected),labelBoxes=key==='visual'?null:drawing.nodes.map(n=>routeBox(key,n,3));
+    const nodes=new Map(drawing.nodes.map(n=>[n.id,n])),focus=options.glass&&nodes.has(selected),records=[],routeMap=new Map((engineering?.routes||[]).map(r=>[r.index,r]));
     for(const [index,edge] of drawing.links.entries()){
       const a=nodes.get(edge.from),b=nodes.get(edge.to);if(!a||!b)continue;
-      const routed=engineering?.routes.find(r=>r.index===index);
+      const routed=routeMap.get(index);
       if(routed&&!routed.path)continue; // unresolved links remain in the schedule, not misleading straight runs
-      const route=routed?.path||edgeRoute(key,a,b,edge,drawing.nodes),incident=focus&&(edge.from===selected||edge.to===selected);
+      const route=routed?.path||edgeRoute(key,a,b,edge,drawing.nodes),incident=focus&&(edge.from===selected||edge.to===selected);records.push({index,edge,route,incident});
       ctx.strokeStyle=edge.style==='Fibre'?'#386D91':edge.style==='VPN'?'#81528C':edge.style==='Wireless'?'#64814F':'#9D8756';
       ctx.save();ctx.globalAlpha=focus&&!incident ? .33 : 1;if(styled){
         if(emphasis==='floor'&&!incident)ctx.globalAlpha=Math.min(ctx.globalAlpha,.36);
@@ -399,7 +475,12 @@
       }
       ctx.lineWidth=(routed?2.5:styled?1.7:key==='visual'?1.4:2)+(incident?1.2:0);ctx.setLineDash(!routed&&(edge.style==='Wireless'||edge.style==='VPN'||key==='visual'&&!edge.style)?[6,4]:[]);
       ctx.beginPath();ctx.moveTo(route[0].x,route[0].y);for(const pt of route.slice(1))ctx.lineTo(pt.x,pt.y);ctx.stroke();ctx.setLineDash([]);
-      if(edge.label){ctx.font='12px Arial';const t=edge.label.slice(0,40),w=Math.min(180,ctx.measureText(t).width),{x,y}=labelBoxes?routeLabel(route,w,labelBoxes):routeMidpoint(route);ctx.fillStyle=options.transparent?editorBackground:'#fffdf8';ctx.fillRect(x-w/2-4,y-10,w+8,17);ctx.fillStyle=C.ink;ctx.textAlign='center';ctx.fillText(t,x,y+3,180);ctx.textAlign='left';}ctx.restore();
+      ctx.restore();
+    }
+    const recordMap=new Map(records.map(r=>[r.index,r]));
+    for(const l of linkLabelLayout(ctx,key,drawing,records,labels?.occupied||[],selected,labels?.leaders||[])){
+      const {incident}=recordMap.get(l.index);ctx.save();ctx.globalAlpha=focus&&!incident ? .33 : styled&&emphasis==='floor'&&!incident ? .58 : 1;
+      round(ctx,l.x,l.y,l.w,l.h,3,'#fffdf8','#d4c2a1',.65);ctx.fillStyle=C.ink;ctx.font='12px Arial';ctx.textAlign='center';ctx.fillText(l.text,l.x+l.w/2,l.y+13);ctx.restore();
     }
     if(styled)for(const label of labels.rooms)drawFloorRoomLabel(ctx,label);
     for(const n of drawing.nodes){
@@ -445,7 +526,7 @@
       ['Assumptions',plan.assumptions.map((x,i)=>[String(i+1),x])],
       ['Validation and open risks',plan.risks.map((x,i)=>[String(i+1),x])],
       ['Deployment and acceptance plan',plan.actions.map((x,i)=>[String(i+1),x])],
-      ['Customer / engineer notes',[['Notes',notes||'No additional notes.'],...(blueprintPlacement&&drawings.visual.scaled?[['Reference image alignment','User-supplied width '+blueprintPlacement.width+' m; offsets '+blueprintPlacement.left+' m, '+blueprintPlacement.top+' m; not surveyed.']]:[]),...M.roomOverlaps(drawings.visual).map(([a,b])=>['Room overlap to review',a+' / '+b])]],
+      ['Customer / engineer notes',[['Notes',notes||'No additional notes.'],['Diagram readability','Dense views may shorten or omit display labels to keep symbols and routes clear. Use the Diagram schedules for complete object and connection names.'],...(blueprintPlacement&&drawings.visual.scaled?[['Reference image alignment','User-supplied width '+blueprintPlacement.width+' m; offsets '+blueprintPlacement.left+' m, '+blueprintPlacement.top+' m; not surveyed.']]:[]),...M.roomOverlaps(drawings.visual).map(([a,b])=>['Room overlap to review',a+' / '+b])]],
       ...(drawings.visual.outline?[['Measured outline', [['Scope','User-defined draft footprint. Sizing still uses supplied bounding envelope; review actual occupied area, exterior walls, room and device positions. Outline is not a surveyed wall or certified slab.'],['Area and perimeter',((o)=>o.area.toFixed(2)+' m² · '+o.perimeter.toFixed(2)+' m')(M.floorOutline(drawings.visual.outline,plan))],...drawings.visual.outline.map((p,i,a)=>['Edge '+(i+1),p.x.toFixed(3)+', '+p.y.toFixed(3)+' m → '+a[(i+1)%a.length].x.toFixed(3)+', '+a[(i+1)%a.length].y.toFixed(3)+' m · '+Math.hypot(p.x-a[(i+1)%a.length].x,p.y-a[(i+1)%a.length].y).toFixed(3)+' m'])]]]:[]),
       ...layoutRows(plan,drawings.visual),
       ...bimRows(plan,drawings.visual),
@@ -902,5 +983,5 @@
     else if(format==='html')download(new Blob([htmlDoc(rep,images,logo)],{type:'text/html;charset=utf-8'}),filename+'.html');
     else throw Error('Unknown document format.');
   }
-  root.SriRangaPlanExport=Object.freeze({diagram,floorLabelLayout,floorRfKey,floorViewportScale,icon,customIcon,nodeBounds,nodePort,nearestPort,edgeRoute,editorBackground,report,exportFile,pdfBytes,docx,htmlDoc,dxf,ifc,diagram3d,engineeringRows,building3d,buildingRows,buildingRfView,installationRows,fittingView,rackElevation,rackSystemsRows});
+  root.SriRangaPlanExport=Object.freeze({diagram,floorLabelLayout,linkLabelLayout,floorRfKey,floorViewportScale,icon,customIcon,nodeBounds,nodePort,nearestPort,edgeRoute,editorBackground,report,exportFile,pdfBytes,docx,htmlDoc,dxf,ifc,diagram3d,engineeringRows,building3d,buildingRows,buildingRfView,installationRows,fittingView,rackElevation,rackSystemsRows});
 })(globalThis);
