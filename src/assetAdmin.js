@@ -70,12 +70,14 @@ export function assetOverview({ kind = 'product', stateDir = process.env.ASSET_S
       else if (l && PROBLEM.has(l.status)) review_state = 'problem';
     }
     const flags = l?.flags || [];
+    const best = Array.isArray(manifest.s?.[sku]) ? [...manifest.s[sku]].filter(v => Array.isArray(v) && Number.isFinite(v[0]) && /^[\w.-]+\.(avif|webp|png|jpg)$/.test(v[1])).sort((a,b) => b[0] - a[0])[0] : null;
+    const full = live ? `${manifest.base}${best?.[1] || live[0]}?v=${live[3]}` : null;
     if (Object.hasOwn(reviewCounts, review_state)) reviewCounts[review_state]++;
     if ((approve_fp || accept_fp) && flags.length) reviewCounts.flagged++;
     const replacement_id = accept_fp && /^[A-Za-z0-9_-]{1,128}$/.test(waiting.driveId) ? waiting.driveId : null;
     return { sku, parent_sku: parent, gallery_slot: slot, name: c.alt || (parent ? `${cat[parent].alt || parent} – photo ${slot}` : sku), state, review_state, status: l?.status || null,
       reason: waiting ? 'replacement photo uploaded, waiting for accept' : l?.reason || c.hold_reason || (review_state === 'processing' ? 'uploaded to Drive, waiting for processing' : null), flags, approved_by: first?.by || null, approved_at: first?.at || null,
-      approve_fp, accept_fp, replacement_id, replacement_name: waiting?.name || null, approved_kind: first?.kind || null, extra_live: parent ? 0 : galleryLive[sku] || 0, extra_candidates: parent ? 0 : galleryCounts[sku] || 0, thumb: live ? `${manifest.base}${live[0]}?v=${live[3]}` : null, w: live?.[1] || null, h: live?.[2] || null };
+      approve_fp, accept_fp, replacement_id, replacement_name: waiting?.name || null, approved_kind: first?.kind || null, extra_live: parent ? 0 : galleryLive[sku] || 0, extra_candidates: parent ? 0 : galleryCounts[sku] || 0, thumb: live ? `${manifest.base}${live[0]}?v=${live[3]}` : null, full, w: live?.[1] || null, h: live?.[2] || null };
   };
   for (const [sku, c] of Object.entries(cat)) {
     const i = row(sku, c); counts.catalogue++; counts[i.state]++; if (i.flags.length && i.state !== 'live') counts.flagged++; items.push(i);
@@ -85,8 +87,8 @@ export function assetOverview({ kind = 'product', stateDir = process.env.ASSET_S
   items.sort((x, y) => (order[x.state] - order[y.state]) || (y.flags.length - x.flags.length) || x.sku.localeCompare(y.sku));
   galleryItems.sort((x, y) => x.sku.localeCompare(y.sku));
   const jobs = (led?.jobs || []).slice(-6).reverse().map(j => ({ type: j.type, mode: j.mode || null, finished: j.finished, failed: j.failed ?? 0, downloaded: j.downloaded ?? null, published: j.published ?? null }));
-  const uploads = Object.values(led?.drive || {}).filter(d => service ? /^SV-/i.test(d.itemId || d.name || '') : !/^SV-/i.test(d.itemId || d.name || '')).filter(d => ['UNMAPPED', 'CHECKSUM_MISMATCH', 'QUARANTINED', 'FAILED', 'DUPLICATE_NAME', 'SOURCE_MISSING'].includes(d.status))
-    .map(d => ({ name: d.name, status: d.status, reason: d.reason || null, by: d.by || null, modified: d.modified || null, item: d.itemId || null })).sort((x, y) => String(y.modified).localeCompare(String(x.modified))).slice(0, 100);
+  const uploads = Object.entries(led?.drive || {}).map(([id, d]) => ({ ...d, id })).filter(d => service ? /^SV-/i.test(d.itemId || d.name || '') : !/^SV-/i.test(d.itemId || d.name || '')).filter(d => ['UNMAPPED', 'CHECKSUM_MISMATCH', 'QUARANTINED', 'FAILED', 'DUPLICATE_NAME', 'SOURCE_MISSING'].includes(d.status))
+    .map(d => ({ id: /^[A-Za-z0-9_-]{1,128}$/.test(d.id) ? d.id : null, name: d.name, status: d.status, reason: d.reason || null, by: d.by || null, modified: d.modified || null, item: d.itemId || null })).sort((x, y) => String(y.modified).localeCompare(String(x.modified))).slice(0, 100);
   let catalogue_match = null;
   if (led?.catalogueFingerprint) { try { const fp = crypto.createHash('sha256').update(fs.readFileSync(productsFile)).update(fs.readFileSync(catalogueFile)).digest('hex'); catalogue_match = fp === led.catalogueFingerprint; } catch { /* cannot compare */ } }
   const queue = requestStatus();
