@@ -25,15 +25,15 @@ export function loadCatalogue(cfg) {
     if (items[id] || !products.has(id) || !valid(it) || used.has(it.file)) { bad(id); continue; }
     used.add(it.file); items[id] = { ...it };
   }
-  for (const [id, o] of Object.entries(readJson(cfg.overridesFile, null)?.items || {})) {                    // accepted replacements
-    const cur = items[id]; if (!cur || cur.publish === false || !valid(o) || (o.file !== cur.file && used.has(o.file))) { bad(id); continue; }
-    used.add(o.file); items[id] = { ...cur, file: o.file, w: o.w, h: o.h, sha256: o.sha256, replaced: { by: o.by, at: o.at, previous_sha256: o.previous_sha256 } };
-  }
   const extras = { ...(readJson(cfg.extrasFile, null)?.items || {}), ...Object.fromEntries(Object.entries(readJson(cfg.driveItemsFile, null)?.items || {}).filter(([id]) => GALLERY.test(id))) };
   for (const [id, it] of Object.entries(extras)) {
     const m = GALLERY.exec(id);
-    if (!m || !items[m[1]] || items[id] || !valid(it) || used.has(it.file)) { bad(id); continue; }
+    if (!m || !items[m[1]] || items[m[1]].publish === false || items[id] || !valid(it) || used.has(it.file)) { bad(id); continue; }
     used.add(it.file); items[id] = { ...it, parent: m[1] };
+  }
+  for (const [id, o] of Object.entries(readJson(cfg.overridesFile, null)?.items || {})) {                    // accepted replacements
+    const cur = items[id]; if (!cur || cur.publish === false || !valid(o) || (o.file !== cur.file && used.has(o.file))) { bad(id); continue; }
+    used.add(o.file); items[id] = { ...cur, file: o.file, w: o.w, h: o.h, sha256: o.sha256, flags: [...new Set([...(cur.flags || []), 'drive_upload_confirm_source_rights'])], replaced: { by: o.by, at: o.at, previous_sha256: o.previous_sha256 } };
   }
   return { ...base, items };
 }
