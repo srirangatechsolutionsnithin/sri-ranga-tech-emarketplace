@@ -241,3 +241,31 @@ test('accepting one gallery replacement preserves all other approvals and requir
   assert.equal(loadCatalogue(cfg).items['SKU-EXISTING.g2'].sha256, sha256(blue)); assert.ok(loadCatalogue(cfg).items['SKU-EXISTING.g2'].flags.includes('drive_upload_confirm_source_rights'));
   assert.deepEqual(loadApprovals(cfg).items, {});
 });
+
+test('Drive sync ignores verified identical duplicates and holds conflicting names without modifying the existing release', async t => {
+  const { cfg, drive, manifest } = fixture(t);
+  const originalList = []; for await (const f of drive.listFiles()) originalList.push(f);
+  await syncDrive(cfg, drive, { full: true });
+  const item = originalList.find(f => f.id === 'existing');
+  const copy = { ...item, id: 'aaa-copy', name: item.name.toUpperCase(), sha256Checksum: sha256(item.bytes) };
+  const canonical = { ...item, sha256Checksum: sha256(item.bytes) };
+  drive.listFiles = async function* () { yield copy; yield canonical; yield canonical; yield* originalList.filter(f=>f.id !== 'existing'); };
+  const second = await syncDrive(cfg, drive, {full:true});
+  assert.equal(second.duplicates, 1);
+  assert.equal(loadLedger(cfg).drive['aaa-copy'].status, 'DUPLICATE_IDENTICAL');
+  assert.equal(loadLedger(cfg).drive['aaa-copy'].canonicalId, 'existing');
+  assert.equal(loadLedger(cfg).drive.existing.status, 'SYNCED');
+  const conflict = { ...copy, bytes: blue, size: String(blue.length), sha256Checksum: sha256(blue), md5Checksum: crypto.createHash('md5').update(blue).digest('hex') };
+  drive.listFiles = async function* () { yield conflict; yield canonical; };
+  const third = await syncDrive(cfg, drive, {full:true});
+  assert.equal(third.duplicates, 2); assert.equal(third.downloaded, 0);
+  assert.equal(loadLedger(cfg).drive.existing.status, 'DUPLICATE_NAME');
+  assert.equal(loadLedger(cfg).drive['aaa-copy'].status, 'DUPLICATE_NAME');
+  assert.deepEqual(fs.readFileSync(path.join(cfg.originalsDir,'sku-existing.png')),red);
+  assert.deepEqual(loadApprovals(cfg).items,{});
+  assert.equal(fs.readFileSync(manifest,'utf8'),'existing release stays intact');
+  drive.listFiles = async function* () { yield canonical; };
+  await syncDrive(cfg, drive, {full:true});
+  assert.equal(loadLedger(cfg).drive['aaa-copy'].status, 'SOURCE_REMOVED');
+  assert.equal(loadLedger(cfg).drive.existing.status, 'SYNCED');
+});
