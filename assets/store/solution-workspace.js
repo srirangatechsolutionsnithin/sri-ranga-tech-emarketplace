@@ -290,7 +290,7 @@
       if(!s.editorOpen||ev.button!==0&&ev.button!==1)return;UX.floorHover(host,s,null);ev.preventDefault();board.focus({preventScroll:true});
       pointers.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});capture(ev);
       if(pointers.size>1){const b=s.batch;cancel();s.batch=b;pinch=pair();paintCanvas();return;}
-      const d=s.drawings[s.key],p=coords(ev);
+      const d=s.drawings[s.key],p=coords(ev);s.snapGuide=null;
       if(s.tool==='Pan'||ev.button===1||space){pan(ev);return;}
       if(s.tool==='Connect'){const pick=batchTarget(ev);if(pick){drag={id:ev.pointerId,batch:pick};return;}pan(ev);return;}
       if(s.tool==='Group'){drag={id:ev.pointerId,...UX.groupBegin(s,device(p),p)};drawViewport(s);return;}
@@ -308,7 +308,7 @@
         if(!inside(p)||!UX.constructionPoint(s,p))return s.roomPreset&&status('Choose a point inside the floor outline.');
         if(!s.roomPreset&&(d.shapes||[]).length>=drawingLimit(s))return status('Drawing limit: '+drawingLimit(s)+' per view.');
         if(['Room','Dimension','Passage','Obstacle','Furniture'].includes(s.tool)&&(!d.scaled||s.key!=='visual'))return status('Enable the scaled floor layout in the Floor panel first.');
-        const opening=UX.openingStart(s,p,transform(s).scale),start=opening?.point||(s.key==='visual'&&d.scaled&&s.tool!=='Text'?snapFloor(s,p,{type:s.tool}):p),preview=newMark(s.tool,start.x,start.y,start.x,start.y);drag={id:ev.pointerId,preview,opening,point:start,before:copy(d)};
+        const opening=UX.openingStart(s,p,transform(s).scale),start=opening?.point||(s.key==='visual'&&d.scaled&&s.tool!=='Text'?snapFloor(s,p,{type:s.tool}):p),preview=newMark(s.tool,start.x,start.y,start.x,start.y);drag={id:ev.pointerId,preview,opening,point:start,raw:p,before:copy(d)};
       }
       paintCanvas();
     });
@@ -326,7 +326,11 @@
       if(drag.id!==ev.pointerId)return;
       if(drag.group){drag.group.end=coords(ev);drawViewport(s);return;}
       if(drag.pan){const t=transform(s);s.camera.cx=drag.cx+(drag.x-ev.clientX)/t.scale;s.camera.cy=drag.cy+(drag.y-ev.clientY)/t.scale;boundedCamera(s);drawViewport(s);return;}
-      const pt=coords(ev),dx=pt.x-drag.point.x,dy=pt.y-drag.point.y;
+      let pt=coords(ev);const dx=pt.x-drag.point.x,dy=pt.y-drag.point.y,raw=drag.raw||drag.point;
+      if((drag.shape||drag.resize||drag.preview)&&!drag.moved){
+        if(Math.hypot(pt.x-raw.x,pt.y-raw.y)*transform(s).scale<4)return;drag.moved=true;
+      }
+      if(drag.resize)pt={x:drag.origin[drag.resize.x]+dx,y:drag.origin[drag.resize.y]+dy};
       const d=s.drawings[s.key],type=drag.preview?.type||drag.item?.type,f=s.key==='visual'&&d.scaled&&(drag.preview||drag.resize||drag.item?.proposed||['Room','Passage','Obstacle','Furniture'].includes(type)||drag.item?.cadLayer)?M.floorGeometry(s.plan):null;
       const minX=f?f.x:10,maxX=f?f.x+f.w:990,minY=f?f.y:35,maxY=f?f.y+f.h:580;
       if(drag.preview){const q=drag.opening?UX.openingDrag(s,drag.opening,pt):f&&type!=='Text'?snapFloor(s,pt,{origin:{x:drag.preview.x1,y:drag.preview.y1},type}):pt;drag.preview.x2=Math.max(minX,Math.min(maxX,q.x));drag.preview.y2=Math.max(minY,Math.min(maxY,q.y));}

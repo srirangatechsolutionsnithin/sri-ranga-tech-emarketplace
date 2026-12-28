@@ -353,20 +353,41 @@
     let q=bound(p);const axis=s.ortho&&origin&&type==='Wall'?(Math.abs(q.x-origin.x)>=Math.abs(q.y-origin.y)?'x':'y'):null,other=axis==='x'?'y':'x';
     if(axis)q[other]=origin[other];
     if(!s.snapEnabled)return q;
-    const threshold=type==='Wall'?Math.min(10/scale,f.scale*.55):9/scale,shapes=(s.drawings.visual.shapes||[]).filter(sh=>sh.id!==exclude&&['Wall','Room','Rectangle'].includes(sh.type));
-    const endpoints=shapes.flatMap(sh=>sh.type==='Wall'?[{x:sh.x1,y:sh.y1},{x:sh.x2,y:sh.y2}]:[{x:sh.x1,y:sh.y1},{x:sh.x2,y:sh.y1},{x:sh.x2,y:sh.y2},{x:sh.x1,y:sh.y2}]);
-    const nearest=items=>items.map(v=>({p:v,d:Math.hypot(v.x-q.x,v.y-q.y)})).filter(v=>v.d<=threshold).sort((a,b)=>a.d-b.d)[0]?.p;
-    let found=nearest(axis?endpoints.filter(v=>Math.abs(v[other]-origin[other])<1e-6):endpoints),label='Endpoint';
-    if(!found&&type==='Wall'){
-      const candidates=[];
-      for(const w of shapes.filter(sh=>sh.type==='Wall')){
-        if(!axis)candidates.push(wallProjection(w,q));
-        else{const a=w[other+'1'],b=w[other+'2'];if(Math.abs(a-b)<1e-8){if(Math.abs(a-origin[other])<1e-6)candidates.push(wallProjection(w,q));}
-          else{const t=(origin[other]-a)/(b-a);if(t>=0&&t<=1)candidates.push({[axis]:w[axis+'1']+(w[axis+'2']-w[axis+'1'])*t,[other]:origin[other]});}}
-      }
-      found=nearest(candidates);label='Wall join';
+    // A screen-space magnet, capped in metres so zooming out cannot
+    // silently pull a measured point across a room.
+    const threshold=Math.min((type==='Wall'?10:9)/Math.max(.01,scale),f.scale*.55),d=s.drawings.visual,points=[],edges=[];
+    const poly=(ps,corner,edge,closed=true)=>{
+      points.push(...ps.map(p=>({...p,label:corner})));
+      for(let i=1;i<ps.length+Number(closed);i++){const a=ps[i-1],b=ps[i%ps.length];edges.push({x1:a.x,y1:a.y,x2:b.x,y2:b.y,label:edge});}
+    };
+    for(const sh of d.shapes||[]){
+      if(sh.id===exclude)continue;
+      const {x1,y1,x2,y2}=sh;
+      if(sh.type==='Wall')poly([{x:x1,y:y1},{x:x2,y:y2}],'Endpoint','Wall join',false);
+      else if(['Room','Rectangle'].includes(sh.type))poly([{x:x1,y:y1},{x:x2,y:y1},{x:x2,y:y2},{x:x1,y:y2}],'Room corner','Room edge');
     }
-    if(found){q=bound(found);s.snapGuide={point:q,label};}
+    const precise=['Wall','Room','Rectangle','Dimension'].includes(type);
+    if(precise){
+      const outline=d.outline||[{x:0,y:0},{x:f.width,y:0},{x:f.width,y:f.depth},{x:0,y:f.depth}];
+      poly(outline.map(p=>({x:f.x+p.x*f.scale,y:f.y+p.y*f.scale})),'Floor corner','Floor edge');
+      if(type==='Dimension')points.push(...d.nodes.map(n=>({x:n.x,y:n.y,label:'Device centre'})));
+    }
+    const nearest=items=>{
+      let best=null,dist=Infinity;
+      for(const v of items){const b=bound(v),n=Math.hypot(v.x-q.x,v.y-q.y);
+        if(n<=threshold&&n<dist-1e-8&&Math.hypot(v.x-b.x,v.y-b.y)<1e-7){best=v;dist=n;}}
+      return best;
+    };
+    let found=nearest(axis?points.filter(v=>Math.abs(v[other]-origin[other])<1e-6):points);
+    if(!found&&precise){
+      const candidates=[];
+      for(const w of edges){
+        if(!axis||Math.abs(w[other+'1']-w[other+'2'])<1e-8&&Math.abs(w[other+'1']-origin[other])<1e-6)candidates.push({...wallProjection(w,q),label:w.label});
+        else{const a=w[other+'1'],b=w[other+'2'],t=(origin[other]-a)/(b-a);if(t>=0&&t<=1)candidates.push({[axis]:w[axis+'1']+(w[axis+'2']-w[axis+'1'])*t,[other]:origin[other],label:w.label});}
+      }
+      found=nearest(candidates);
+    }
+    if(found){q=bound(found);s.snapGuide={point:q,label:found.label};}
     else{q=bound({x:f.x+Math.round((q.x-f.x)/f.scale*10)/10*f.scale,y:f.y+Math.round((q.y-f.y)/f.scale*10)/10*f.scale});if(axis)q[other]=origin[other];}
     return q;
   }
@@ -426,7 +447,7 @@
     if(drag?.moved&&drag.item&&'x' in drag.item){const n=drag.item,f=s.key==='visual'&&d.scaled?M.floorGeometry(s.plan):null;label.hidden=false;label.textContent=(f?((n.x-f.x)/f.scale).toFixed(2)+' m left · '+((n.y-f.y)/f.scale).toFixed(2)+' m top':n.label||n.type)+(drag.guides?.length?' · '+[...new Set(drag.guides.map(g=>g.label))].join(' / '):'');return;}
     label.hidden=!sh||s.key!=='visual'||!d.scaled||!Number.isFinite(sh.x1);
     if(label.hidden)return;const f=M.floorGeometry(s.plan),x=Math.abs(sh.x2-sh.x1)/f.scale,y=Math.abs(sh.y2-sh.y1)/f.scale;
-    label.textContent=(drag?.opening||sh.bim?.host?'Hosted ':'')+(s.roomPreset?.room[1]||sh.type)+' · '+(['Room','Rectangle','Obstacle','Furniture'].includes(sh.type)?x.toFixed(2)+' × '+y.toFixed(2)+' m · '+(x*y).toFixed(2)+' m²':Math.hypot(x,y).toFixed(2)+' m');
+    label.textContent=(drag?.opening||sh.bim?.host?'Hosted ':'')+(s.roomPreset?.room[1]||sh.type)+' · '+(['Room','Rectangle','Obstacle','Furniture'].includes(sh.type)?x.toFixed(2)+' × '+y.toFixed(2)+' m · '+(x*y).toFixed(2)+' m²':Math.hypot(x,y).toFixed(2)+' m')+((drag?.preview||drag?.resize)&&s.snapGuide?' · '+s.snapGuide.label:'');
   }
   // Construction is an editor-only choice; the existing room schema and history remain authoritative.
   const roomPresets=[
