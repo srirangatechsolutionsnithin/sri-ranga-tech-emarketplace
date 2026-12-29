@@ -7,7 +7,7 @@ const html = storefrontSource().replace('name="emarket-account" content=""', 'na
 const wait = (ms = 30) => new Promise(r => setTimeout(r, ms));
 async function shop(cart) {
   const errors = [], vc = new VirtualConsole(); vc.on('jsdomError', e => errors.push(e.message)); vc.on('error', m => errors.push(String(m)));
-  const dom = new JSDOM(html, { url: 'https://shop.test/', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc, beforeParse(w) { w.fetch = async () => ({ ok: false, status: 404, json: async () => ({}) }); if (cart) w.localStorage.setItem('sr_cart', JSON.stringify(cart)); w.scrollTo = () => {}; w.matchMedia = w.matchMedia || (() => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} })); w.IntersectionObserver = class { observe() {} disconnect() {} unobserve() {} }; } });
+  const dom = new JSDOM(html, { url: 'https://shop.test/', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc, beforeParse(w) { w.fetch = async () => ({ ok: false, status: 404, json: async () => ({}) }); if (cart) w.localStorage.setItem('sr_cart', JSON.stringify(cart)); w.scrollTo = () => {}; w.matchMedia = w.matchMedia || (() => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} })); w.HTMLDialogElement.prototype.showModal = function () { this.open = true; }; w.HTMLDialogElement.prototype.close = function () { this.open = false; }; w.IntersectionObserver = class { observe() {} disconnect() {} unobserve() {} }; } });
   await wait(100); return { w: dom.window, errors, cart: () => JSON.parse(dom.window.localStorage.getItem('sr_cart') || '{}') };
 }
 test('storefront loads without script errors and keeps a known list; unknown SKUs added from My Account are preserved, not deleted', async () => {
@@ -22,7 +22,7 @@ test('the account is the primary route; the email enquiry is labelled honestly; 
 });
 test('planning tool result can be added to the quote notes (preliminary, editable) and handed to the account', async () => {
   const t = await shop(); const f = t.w.document.querySelector('form[data-t="wifi"]'); f.dispatchEvent(new t.w.Event('submit', { cancelable: true })); await wait();
-  const btn = f.querySelector('.res button'); assert.ok(btn); assert.match(f.querySelector('.res').textContent, /Indicative only/); btn.click(); await wait();
+  const d=t.w.document, dlg=d.querySelector('#estimate-dialog'), btn=dlg.querySelector('#estimate-add'); assert.ok(dlg.open); assert.equal(f.querySelector('.res'),null); assert.match(dlg.querySelector('#estimate-result').textContent, /Indicative only/); btn.click(); assert.equal(dlg.open,false); await wait();
   const plan = JSON.parse(t.w.localStorage.getItem('sr_plan')); assert.match(plan.text, /Wireless planning assistant/); assert.match(t.w.document.querySelector('#rf [name=notes]').value, /not a confirmed specification/); assert.equal(t.w.location.hash, '#quote');
 });
 test('planning tools are grouped by form size with a next-step card, then the audit form', async () => {
@@ -47,4 +47,23 @@ test('service cards use a responsive 4:3 pending-image area and the product dial
   assert.match(storeCss, /\.svc-img\s*\{[^}]*aspect-ratio:\s*4\s*\/\s*3/s);
   assert.match(detailsCss, /\.product-detail-dialog \.pd-footer\s*\{[^}]*background:\s*var\(--glass-solid\)/s);
   assert.match(detailsCss, /\.product-detail-dialog \.pd-footer \.pd-price \.q\s*\{[^}]*color:\s*var\(--accent-ink\)/s);
+});
+
+test('all five planning tools use one result dialog, preserve form values and do not change the quote until confirmed', async () => {
+  const t=await shop(),d=t.w.document,dlg=d.querySelector('#estimate-dialog');
+  try {
+    const expected={net:/PoE access switch/,wifi:/access points/,srv:/TB in 3 years/,cctv:/TB usable storage/,fw:/Category:/};
+    for(const [key,pattern] of Object.entries(expected)){
+      const f=d.querySelector('[data-t="'+key+'"]'),before=[...new t.w.FormData(f)];
+      f.dispatchEvent(new t.w.Event('submit',{cancelable:true}));
+      assert.ok(dlg.open);assert.equal(dlg.querySelector('#estimate-title').textContent,f.querySelector('h3').textContent);
+      assert.match(dlg.querySelector('#estimate-result').textContent,pattern);assert.match(dlg.querySelector('#estimate-result').textContent,/Indicative only/);
+      assert.equal(f.querySelector('.res'),null);assert.equal(t.w.localStorage.getItem('sr_plan'),null);
+      dlg.querySelector('#estimate-back').click();assert.equal(dlg.open,false);assert.deepEqual([...new t.w.FormData(f)],before);
+    }
+    d.querySelector('#rf [name=notes]').value='Existing editable notes';
+    d.querySelector('[data-t=net]').dispatchEvent(new t.w.Event('submit',{cancelable:true}));dlg.querySelector('#estimate-add').click();
+    assert.equal(d.querySelector('#rf [name=notes]').value,'Existing editable notes');assert.match(JSON.parse(t.w.localStorage.getItem('sr_plan')).text,/Network infrastructure builder/);
+    assert.deepEqual(t.errors,[]);
+  } finally {t.w.close()}
 });

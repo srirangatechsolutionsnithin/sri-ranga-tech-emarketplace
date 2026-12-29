@@ -1416,7 +1416,7 @@ a.tile-link:focus-visible{outline:3px solid var(--saffron-light);outline-offset:
 
 /* ---- Phone: slide-over drawer with quick-jump filter ---- */
 .nav-toggle,.nav-scrim,.nav-search{display:none}
-@media(max-width:47.99rem){
+@media (max-width:47.99rem), (pointer:coarse) and (max-width:63.99rem){
   .side .brand{flex:1 1 auto;min-width:0}
   .nav-toggle{display:inline-grid;place-items:center;flex:none;width:2.75rem;height:2.75rem;padding:0;border:1px solid var(--deck-line);border-radius:var(--r-sm);background:none;color:var(--saffron-light);cursor:pointer}
   .nav-toggle svg{width:1.4rem;height:1.4rem}
@@ -1465,7 +1465,7 @@ a.tile-link:focus-visible{outline:3px solid var(--saffron-light);outline-offset:
 .panel>.tw,.panel>div>.tw{padding-bottom:.65rem}
 fieldset.chk,dialog pre,.qwork #hits,.qlist{padding-right:.85rem;scrollbar-gutter:stable}
 
-@media(max-width:47.99rem){
+@media (max-width:47.99rem), (pointer:coarse) and (max-width:63.99rem){
   /* section headings show again inside the slide-over menu, as on desktop */
   .side .subnav nav .ng{display:block;margin:var(--sp-4) var(--sp-3) var(--sp-1)}
   .side .subnav nav .ng:first-child{margin-top:0}
@@ -1495,7 +1495,7 @@ fieldset.chk,dialog pre,.qwork #hits,.qlist{padding-right:.85rem;scrollbar-gutte
   .st-n{margin-left:auto}
 }
 
-@media(max-width:47.99rem){
+@media (max-width:47.99rem), (pointer:coarse) and (max-width:63.99rem){
   /* admin: the Storefront / theme / profile buttons sit in the header row next to the badge; the bar below it is gone */
   .top.moved{display:none}
   .side .who{display:flex;flex:1 1 auto;flex-wrap:nowrap;justify-content:flex-end;align-items:center;gap:.4rem;width:auto;margin-left:auto}
@@ -1509,7 +1509,7 @@ fieldset.chk,dialog pre,.qwork #hits,.qlist{padding-right:.85rem;scrollbar-gutte
 .um-wrap>.idc{min-width:8.75rem;justify-content:space-between}
 .um-wrap>.um{left:0;right:0;width:100%;min-width:0;padding:.25rem}
 .um .um-i,.um #out,.who .um #out{min-height:2.1rem;padding:.3rem .7rem;font-size:.86rem}
-@media(max-width:47.99rem){
+@media (max-width:47.99rem), (pointer:coarse) and (max-width:63.99rem){
   /* phone header: row 1 = menu, brand, portal badge at the right; row 2 = the action buttons */
   .side{align-items:center}
   .side .nav-toggle{order:0}
@@ -1584,7 +1584,7 @@ dialog.dv{max-width:min(54rem,calc(100% - 2rem))}
   .tw table[data-stack] td.act>.btn,.tw table[data-stack] td.act>a.btn,.tw table[data-stack] td[data-label=""]>.btn,.tw table[data-stack] td[data-label=""]>a.btn{flex:1 1 100%;width:100%;min-width:0;max-width:100%;min-height:2.75rem;justify-content:center;white-space:normal}
 }
 
-@media(max-width:47.99rem){
+@media (max-width:47.99rem), (pointer:coarse) and (max-width:63.99rem){
   /* phone header: logo and title at the left, the menu button at the right, the action buttons on a second row; the portal badge now sits at the top of the menu */
   .side .brand{order:0;flex:1 1 0;min-width:0}
   .side .nav-toggle{order:1;margin-left:auto}
@@ -1636,7 +1636,7 @@ dialog.dv{max-width:min(54rem,calc(100% - 2rem))}
 @media(max-width:40rem){.fw-top{grid-template-columns:minmax(0,1fr)}}
 @media(min-width:48rem){.sol-st{grid-template-columns:repeat(4,minmax(0,1fr))}}
 
-@media(max-width:47.99rem){
+@media (max-width:47.99rem), (pointer:coarse) and (max-width:63.99rem){
   /* with the sub-tabs on top, whatever sits above a panel (buttons, the framework card) gets room before it */
   #view:has(>.subtabs)>:not(.subtabs):not(.st-panel):not(.pg-hd):not(h2)~.st-panel{margin-top:var(--sp-4)}
   /* stacked rows are separate cards: leave a clear gap between them */
@@ -1653,7 +1653,7 @@ dialog.dv{max-width:min(54rem,calc(100% - 2rem))}
 .who .btn.who-bell{display:inline-flex;position:relative;flex:none;width:2.375rem;height:2.375rem;min-height:0;padding:0;align-items:center;justify-content:center;font-size:0}
 .who .btn.who-bell svg{width:1.15rem;height:1.15rem}
 .who .who-n{position:absolute;top:-.35rem;right:-.35rem;min-width:1.15rem;height:1.15rem;padding:0 .28rem;border-radius:999px;background:var(--saffron);color:#1a1000;font:800 .66rem/1.15rem var(--sans);text-align:center;box-shadow:0 0 0 2px #1a1208}
-@media(max-width:47.99rem){
+@media (max-width:47.99rem), (pointer:coarse) and (max-width:63.99rem){
   .side .who .who-go{display:inline-flex;flex:1 1 0;min-width:0;align-items:center;justify-content:center;gap:.5rem;height:2.375rem;padding:0 .8rem;border:1px solid rgba(255,214,150,.28);border-radius:var(--r-sm);background:rgba(255,255,255,.07);color:rgba(255,238,210,.9);font:600 .85rem/1 var(--sans);cursor:pointer}
   .side .who .who-go[hidden]{display:none}
   .side .who .who-go:hover,.side .who .who-go:focus-visible{border-color:var(--saffron);background:rgba(255,255,255,.12)}
@@ -1668,7 +1668,7 @@ dialog.dv{max-width:min(54rem,calc(100% - 2rem))}
 .who>.btn.who-bell svg,.who>.btn.who-help svg,.who>.theme-toggle svg{width:calc(var(--hb) * .48);height:calc(var(--hb) * .48)}
 .who>.um-wrap>.idc{align-items:center}
 .who>.um-wrap>.idc .av{width:calc(var(--hb) - .55rem);height:calc(var(--hb) - .55rem)}
-@media(max-width:47.99rem){
+@media (max-width:47.99rem), (pointer:coarse) and (max-width:63.99rem){
   .side .who{--hb:clamp(1.75rem,8.9vw,2.375rem);flex-wrap:nowrap;gap:clamp(.25rem,1.7vw,.45rem)}
   .side .who>.btn.cta{flex:0 1 auto;min-width:0;font-size:clamp(.7rem,3.3vw,.85rem);padding-inline:clamp(.45rem,2.6vw,.85rem)}
   .side .who a.btn{width:var(--hb)}

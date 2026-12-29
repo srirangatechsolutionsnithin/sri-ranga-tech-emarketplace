@@ -23,3 +23,22 @@ test('planner palette uses uniform tiles, not global fixed toolbar button widths
  assert.match(css,/\.sp-toolbar \.sp-ux-more-grid \.sp-icon-tool\{width:100%;min-width:0;height:auto;min-height:var\(--ui-control\)/);
  assert.match(css,/#v-solutions\{--sp-control-h:var\(--ui-control\);--sp-icon-size:var\(--ui-icon\)/);
 });
+
+test('scrolling comparison has an opaque pinned header/attribute column and aligned group labels; mobile drawer has no desktop underline',()=>{
+ const css=read('assets/store/shortlist.css'),js=read('assets/store/shortlist.js');
+ assert.match(css,/header\.site \.mnav\.open::after\{display:none;animation:none\}/);
+ assert.match(css,/header\.site \.mnav:has\(\.mega:not\(\[hidden\]\)\)::after\{display:none;animation:none\}/);
+ assert.match(css,/\.compare-scroll\{padding:0;min-width:0;isolation:isolate;position:relative;overflow:auto/);
+ assert.match(css,/\.compare-table thead th\{position:sticky;top:0;z-index:3;background:var\(--glass-strong\)/);
+ assert.match(css,/\.compare-table thead th:first-child\{width:var\(--compare-attribute\);left:0;z-index:4/);
+ assert.match(css,/\.compare-table tbody th\[scope=row\]\{position:sticky;left:0;z-index:2;background:var\(--glass-solid\)/);
+ assert.match(js,/<tr class="compare-group"><th scope="row">/);
+});
+test('notification bands are full bleed and quote panels size to content without changing the original forms',()=>{
+ const css=read('account/account.css');
+ assert.match(css,/#view \.panel\.nt\{padding:0;overflow:hidden;scrollbar-gutter:auto\}/);
+ assert.match(css,/#view \.nt-h\{[^}]*background:transparent/);
+ assert.match(css,/#view \.nt-f\{[^}]*background:transparent/);
+ assert.match(css,/#view \.qwork\{align-items:start\}/);
+ assert.match(css,/#view \.qwork>\.panel\{height:auto;min-height:0;overflow:visible\}/);
+});

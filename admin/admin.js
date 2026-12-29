@@ -362,4 +362,8 @@ document.addEventListener('click', async e => {
     else if (d.save) { const tr = b.closest('tr'), pt = tr.querySelector('[data-f=pt]').value, p = tr.querySelector('[data-f=price]').value, pv = tr.querySelector('[data-f=pv]').value; if (pt === 'indicative' && p === '') return toast('Enter a price, or choose Quote required.'); await api('PUT', '/admin/products/' + encodeURIComponent(d.save), { list_price_paise: pt !== 'indicative' || p === '' ? null : paise(p), price_type: pt, price_verified_on: pv || null, availability: tr.querySelector('[data-f=av]').value || undefined, min_order_qty: Math.max(1, Math.floor(Number(tr.querySelector('[data-f=moq]').value) || 1)) }); toast('Product saved'); }
   } catch (er) { fail(er); } finally { b.disabled = false; }
 });
-boot();
+// The authenticated shell is revealed only after all its local scripts have
+// built the navigation, identity and responsive action row. A cached /me must
+// not paint the legacy header while shell.js is still loading.
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
+else boot();
