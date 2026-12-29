@@ -1111,3 +1111,10 @@
 /* Keep the original fixed-height selection strip clear of adjacent borders. */
 #v-solutions .sp-ux-selected{padding-block:.25rem}
 @media(max-width:700px){#v-solutions .sp-ux-selected{padding-block:.35rem}}
+
+/* Device-scoped configuration uses the existing planner dialog and theme. */
+#v-solutions #sp-edit-controls > .sp-device-configure{width:100%;min-height:44px;margin-block:.65rem;white-space:normal}
+#v-solutions .sp-device-dialog .sp-device-radio,#v-solutions .sp-device-dialog .sp-device-cables{border-top:1px solid var(--line);padding-top:.65rem;margin-top:.75rem}
+#v-solutions .sp-device-dialog .sp-device-radio .btn{min-height:44px;white-space:normal}
+#v-solutions .sp-device-dialog .sp-system-metrics{margin-block:.7rem}
+#v-solutions .sp-device-dialog .sp-workflow-actions{padding-block:.55rem}

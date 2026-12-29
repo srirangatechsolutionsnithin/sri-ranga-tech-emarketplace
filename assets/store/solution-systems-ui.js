@@ -17,8 +17,74 @@
   const section=(el,heading,html)=>{const e=document.createElement('section');e.className='sp-advanced-section';e.innerHTML='<h4>'+esc(heading)+'</h4>'+html;el.append(e);return e;};
   const update=(list,obj,key='id')=>list.filter(v=>v[key]!==obj[key]).concat(obj);
   const tasks=[['profiles','Port profiles'],['library','Equipment library'],['placement','Rack placement'],['resilience','Network redundancy'],['ports','Port connections'],['rackfaces','Rack port view'],['allocate','Port allocation'],['uplinks','Uplink capacity'],['aggregation','Link aggregation'],['vlans','VLAN & IP planning'],['bindings','VLAN port assignments'],['optical','Optical links'],['spanning','Spanning tree'],['routing','Inter-VLAN gateways'],['routepolicy','Routed transit & policy'],['poe','PoE review'],['feeds','Power distribution'],['redundancy','Redundant power'],['ups','UPS runtime'],['thermal','Thermal review']];
+  // Configuration belongs to a particular saved storey, not merely a marker
+  // ID (the same ID can exist on two storeys). Compare validated snapshots,
+  // ignoring object key order, and ask explicitly when several match.
+  const snapshotKey=value=>JSON.stringify(value,(_k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+  function matchingStoreys(d){
+    if(!d.building?.floors?.length)return [];
+    const normalized=M.buildingSettings({floors:[{id:'context',label:'Working floor',elevation:0,drawing:M.captureStorey(d)}],risers:[],links:[]}).floors[0].drawing;
+    const key=snapshotKey(normalized);
+    return d.building.floors.filter(f=>snapshotKey(f.drawing)===key);
+  }
+  function renderDeviceContext({s,el}){
+    const d=s.drawings.visual,item=d.nodes.find(n=>n.id===s.selected);
+    if(s.key!=='visual'||!d.scaled||!item||!M.systemTargets({floors:[{id:'context',label:'Board',drawing:{nodes:[item]}}]}).length)return;
+    const host=el.closest('#solution-workspace'),form=el.querySelector('#sp-edit-item');
+    if(!host||!form)return;
+    const trigger=document.createElement('button');trigger.type='button';trigger.id='sp-device-configure';trigger.className='btn o s sp-device-configure';trigger.textContent='Configure device';trigger.setAttribute('aria-haspopup','dialog');trigger.setAttribute('aria-controls','sp-device-dialog');form.before(trigger);
+    const dialog=document.createElement('dialog');dialog.id='sp-device-dialog';dialog.className='sp-workflow-dialog sp-device-dialog';dialog.setAttribute('aria-labelledby','sp-device-title');el.append(dialog);
+    const close=(focus=true)=>{if(dialog.close&&dialog.open)dialog.close();else dialog.removeAttribute('open');if(focus&&trigger.isConnected)trigger.focus({preventScroll:true});};
+    const dirty=()=>form.dataset.spPickerBaseline!==undefined&&form.dataset.spPickerBaseline!==JSON.stringify([...new FormData(form)].map(([k,v])=>[k,typeof v==='string'?v:v.name]));
+    // Only navigate on an explicit action. Reuse the normal category transition
+    // and saved-model forms, with their validation, history and draft guards.
+    function navigate(category,task,prepare=()=>{},formId=''){
+      if(dirty()&&!root.confirm('Leave device properties? Unapplied changes will be discarded. Apply them first to keep them.'))return;
+      const dest=host.querySelector('#sp-advanced-workspace [data-sp-side="'+category+'"]');if(!dest||dest.disabled)return;
+      prepare();s.engineeringTasks[category]=task;close(false);dest.click();
+      if(dest.getAttribute('aria-pressed')!=='true')return;
+      const panel=host.querySelector('#sp-eng-panel-'+task),edit=formId&&host.querySelector('#'+formId);
+      if(edit){const details=edit.closest('details');if(details)details.open=true;}
+      if(panel){panel.tabIndex=-1;panel.focus({preventScroll:true});panel.scrollIntoView?.({block:'start',behavior:'instant'});}
+    }
+    dialog.addEventListener('cancel',ev=>{ev.preventDefault();close();});
+    trigger.addEventListener('click',()=>{
+      let floors=[],problem='';
+      try{floors=matchingStoreys(d);}catch(err){problem=err.message;}
+      const raw=d.building,sys=raw?.systems||blank(),targets=raw?M.systemTargets(raw):[];
+      dialog.innerHTML='<header class="sp-workflow-head"><div><h3 id="sp-device-title">Device configuration</h3><p class="note">'+esc(item.label)+' · '+esc(item.type)+'</p></div><button type="button" class="btn o s" id="sp-device-close" aria-label="Close device configuration">×</button></header>'+
+        (item.type==='Access point'?'<div class="sp-device-radio"><p class="note">Radio, channel width, EIRP and mounting height use the existing floor properties.</p>'+button('sp-device-radio','Edit radio & mounting')+'</div>':'')+
+        '<div class="sp-workflow-fields">'+(floors.length>1?select('sp-device-storey','Choose saved storey',option('','Select the intended storey')+floors.map(f=>option(f.id,f.label+' · '+f.elevation+' m')).join('')):'')+'<div id="sp-device-summary" aria-live="polite"></div></div>';
+      const $=q=>dialog.querySelector(q),out=$('#sp-device-summary');
+      $('#sp-device-close').addEventListener('click',()=>close());
+      $('#sp-device-radio')?.addEventListener('click',()=>{close(false);const field=form.querySelector('[name=rfFrequency]')||form.querySelector('[name=mountHeight]');field?.scrollIntoView?.({block:'center'});field?.focus({preventScroll:true});});
+      function show(floor){
+        if(!floor){
+          out.innerHTML=floors.length?'<p class="note">Identical floor snapshots exist. Select the intended storey before configuring this device.</p>':'<p class="note">'+esc(problem||'The working board is not an exact match for a saved storey. Save a new floor or explicitly update the intended storey first.')+'</p><div class="sp-workflow-actions">'+button('sp-device-storeys','Open storeys',true)+'</div>';
+          $('#sp-device-storeys')?.addEventListener('click',()=>navigate('building','storeys'));return;
+        }
+        const key='node/'+floor.id+'/'+item.id,target=targets.find(t=>t.key===key);
+        if(!target){out.textContent='This marker is not a configurable saved device.';return;}
+        const profile=sys.profiles.find(p=>p.target===key),cables=profile?sys.connections.filter(c=>c.from.profile===profile.id||c.to.profile===profile.id):[],ports=profile?M.profilePorts(profile,target):[],used=new Set(cables.flatMap(c=>[c.from,c.to].filter(e=>e.profile===profile?.id).map(e=>e.port))),free=ports.filter(p=>!used.has(p)).length,bindings=profile?(sys.networkPlan?.bindings||[]).filter(b=>b.profile===profile.id):[],vlans=sys.networkPlan?.vlans||[];
+        out.innerHTML='<p class="note"><strong>'+esc(floor.label)+' · '+esc(floor.elevation)+' m</strong> · Saved planning configuration</p>'+
+          (profile?'<div class="sp-system-metrics"><div><strong>'+free+' / '+ports.length+'</strong><span>Free physical ports</span></div><div><strong>'+cables.length+'</strong><span>Physical cables</span></div><div><strong>'+bindings.length+'</strong><span>Port VLAN assignments</span></div></div><p class="note">'+esc(profile.copper+' copper · '+profile.fibre+' fibre · '+(profile.poePorts?profile.poePorts+' PSE ports / '+profile.budgetW+' W budget':profile.demandW?profile.demandW+' W requested at PSE':'No PoE rating entered'))+'</p>':'<p class="note">No port profile yet. Enter verified copper, fibre and PoE ratings for this device.</p>')+
+          '<div class="sp-workflow-actions">'+button('sp-device-profile',profile?'Edit ports & PoE':'Configure ports & PoE',true)+(profile&&free&&sys.profiles.length>=2?button('sp-device-connect','Connect a free port'):'')+(profile&&target.kind!=='Patch panel'?button('sp-device-vlans',vlans.length?'Assign port VLANs':'Define VLANs first'):'')+'</div>'+
+          (profile&&sys.profiles.length<2?'<p class="note">Profile another device to enable physical connections.</p>':'')+
+          (cables.length?'<div class="sp-device-cables">'+select('sp-device-cable','Connected cables',option('','Choose a cable to edit')+cables.map(c=>option(c.id,c.label+' · '+(c.from.profile===profile.id?c.from.port:c.to.port))).join(''))+'<div class="sp-workflow-actions">'+button('sp-device-edit-cable','Edit selected cable')+'</div></div>':'')+
+          '<p class="note">Planning records only. No changes are pushed to network equipment.</p>';
+        $('#sp-device-profile').addEventListener('click',()=>navigate('systems','profiles',()=>{s.sysProfile=profile?.id||'';s.deviceTask={task:'profiles',target:key};},'sp-system-profile-form'));
+        $('#sp-device-connect')?.addEventListener('click',()=>navigate('systems','ports',()=>{s.sysConnection='';s.deviceTask={task:'ports',profile:profile.id};},'sp-system-port-form'));
+        $('#sp-device-vlans')?.addEventListener('click',()=>navigate('systems',vlans.length?'bindings':'vlans',()=>{s.netProfile=profile.id;s.netPort='';},vlans.length?'sp-net-bind-form':'sp-net-vlan-form'));
+        const cable=$('#sp-device-cable'),edit=$('#sp-device-edit-cable');if(cable&&edit){edit.disabled=true;cable.addEventListener('change',()=>{edit.disabled=!cables.some(c=>c.id===cable.value);});edit.addEventListener('click',()=>{if(cables.some(c=>c.id===cable.value))navigate('systems','ports',()=>{s.sysConnection=cable.value;},'sp-system-port-form');});}
+      }
+      if(floors.length>1){const picker=$('#sp-device-storey');picker.addEventListener('change',()=>show(floors.find(f=>f.id===picker.value)));show();}
+      else show(floors[0]);
+      if(dialog.showModal)dialog.showModal();else dialog.setAttribute('open','');
+    });
+  }
   function renderSystems({s,el,raw,save,rerender,status,newId}){
     if(!raw?.floors?.length){section(el,'Port profiles','<p class="note">Save a storey in Building systems to begin. Add rack equipment in MEP & cables → Rack elevations.</p>');return;}
+    const context=s.deviceTask;delete s.deviceTask;
     const $=q=>el.querySelector(q),sys=raw.systems||blank(),targets=M.systemTargets(raw),byTarget=new Map(targets.map(t=>[t.key,t])),
       byProfile=new Map(sys.profiles.map(p=>[p.id,p])),profileName=p=>byTarget.get(p.target)?.label||p.target,
       r=M.rackSystemsReview(raw),profile=sys.profiles.find(p=>p.id===s.sysProfile),
@@ -30,7 +96,7 @@
     const intro='<p class="note">Profile existing rack equipment or saved floor devices. Number copper (C) and fibre (F) ports; patch panels also expose passive rear ports (B and R). For PoE receivers enter requested output at the PSE, including any estimated cable loss. PSE ports are the first N copper ports. No vendor ratings are assumed.</p>';
     section(el,'Port profiles',intro+
       (!targets.length?'<p class="note">Add rack equipment or floor devices first.</p>':pick('sp-system-profile','Port profile',sys.profiles,profile?.id,'id','Add port profile')+
-      '<form id="sp-system-profile-form" class="fg">'+select('sp-system-target','Equipment or saved device',option('','Select device')+options(targets.filter(t=>!sys.profiles.some(p=>p.id!==profile?.id&&p.target===t.key)),profile?.target,t=>t.key,t=>t.label),'target',true)+
+      '<form id="sp-system-profile-form" class="fg">'+select('sp-system-target','Equipment or saved device',option('','Select device')+options(targets.filter(t=>!sys.profiles.some(p=>p.id!==profile?.id&&p.target===t.key)),profile?.target||(context?.task==='profiles'?context.target:''),t=>t.key,t=>t.label),'target',true)+
       input('copper','Copper ports',profile?.copper??0,0,96,1)+input('fibre','Fibre ports',profile?.fibre??0,0,48,1)+input('poePorts','PSE-enabled copper ports',profile?.poePorts??0,0,96,1)+input('portW','PSE output limit per port (W)',profile?.portW??0,0,150)+input('budgetW','Total PSE output budget (W)',profile?.budgetW??0,0,20000)+input('efficiency','Assumed PSE conversion efficiency (%)',profile?.efficiency??90,1,100)+input('demandW','PD request at PSE (W)',profile?.demandW??0,0,150)+input('inputPort','PD input copper port (0 if none)',profile?.inputPort??0,0,96,1)+submit(profile?'Update port profile':'Add port profile')+'</form>'+
       (profile?button('sp-system-profile-remove','Remove profile and connections'):'')+
       '<div id="sp-profile-results" class="sp-system-results">'+r.profiles.map(p=>row(p.label,p.used+'/'+p.ports+' physical ports connected · '+p.copper+' C / '+p.fibre+' F'+(p.kind==='Patch panel'?' · passive rear ports':''))).join('')+'</div>'+
@@ -84,7 +150,7 @@
         else if(!toPort.value){const n=available(to.value,kind).length;hint.textContent=n+' free '+kind+' '+(n===1?'port':'ports')+' on the destination. Choose a port.';}
         else hint.textContent='Selected '+kind+' ports are free on distinct devices. Verify connector and equipment compatibility, then save.';
       }
-      sync(conn?.from.profile,conn?.from.port,conn?.to.profile,conn?.to.port);
+      sync(conn?.from.profile||(context?.task==='ports'?context.profile:''),conn?.from.port,conn?.to.profile,conn?.to.port);
       from.addEventListener('change',()=>sync(from.value,'',to.value,toPort.value));
       fromPort.addEventListener('change',()=>sync(from.value,fromPort.value,to.value,toPort.value));
       to.addEventListener('change',()=>sync(from.value,fromPort.value,to.value,''));
@@ -310,5 +376,5 @@
     form.addEventListener('submit',ev=>{ev.preventDefault();if(!selected)return;try{const b=M.moveModelObject(s.plan,raw,selected.key,position());save('3D position applied to saved storey. Review routes and clashes.',value=>Object.assign(value,b));}catch(err){notice.textContent=err.message;status(err.message);}});
     container.addEventListener('sp-model-show',draw);chooseFloor();
   }
-  root.SriRangaSystemsUI=Object.freeze({renderSystems,renderModel,tasks});
+  root.SriRangaSystemsUI=Object.freeze({renderSystems,renderModel,renderDeviceContext,tasks});
 })(globalThis);

@@ -716,3 +716,32 @@ checks physical port occupancy and copper/fibre family only; connector,
 transceiver, link speed and vendor support must still be verified using
 the relevant engineering reviews. Saved records continue through the
 existing validator, undo/redo, exports and project history.
+
+### Configure a device from the floor board
+
+Select a physical device in the visual floor editor (not a room, client
+zone, rack container, Internet or cloud annotation), then choose
+**Configure device** in Object properties. The contextual dialog uses the
+existing Sri Ranga planner controls and shows:
+
+- the matching saved storey and device;
+- copper/fibre port occupancy, configured PoE budget/request, physical
+  cables and VLAN port-assignment counts, where a profile exists;
+- shortcuts into the existing port/PoE profile, guided connection editor,
+  existing connected cable, and VLAN planning or port assignment, with
+  the selected device/profile already chosen;
+- direct access to existing AP radio and mounting properties.
+
+A working board must match a validated saved storey snapshot (private
+icon artwork is excluded by the existing storey capture rules). If no
+snapshot matches, open Storeys to save a new floor or explicitly update
+the intended one. If identical snapshots match on multiple levels, the
+user selects the intended storey; a marker ID alone is never sufficient.
+This prevents configuration being saved against a different floor or an
+out-of-date geometry. Unapplied object edits require confirmation before
+leaving; closing the dialog alone preserves the draft.
+
+All actual edits use the existing engineering forms and model validators,
+including dependency checks, undo/redo and JSON/document export. The
+dialog does not change the plan, automatically allocate ports, generate
+live vendor configuration commands, or push settings to devices.

@@ -326,6 +326,48 @@ test('rack and power workbench saves port paths, feeds, UPS and thermal inputs; 
  }finally{a.dom.window.close();}
 });
 
+test('selected floor devices open scoped engineering configuration with explicit storey identity and existing history',()=>{
+ const a=workspace('growing'),{$,click,submit,set,w}=a;
+ const fill=(form,values)=>{for(const [k,v] of Object.entries(values))set(form+' [name='+k+']',String(v));};
+ const match=(sel,label)=>[...$(sel).options].find(o=>o.value&&o.textContent.includes(label))?.value;
+ const configure=()=>{click('#sp-device-configure');assert.ok($('#sp-device-dialog').hasAttribute('open'));};
+ const board=()=>click('#sp-diagram-workspace');
+ const F='#sp-system-profile-form';
+ try{
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-editor-toggle');
+  click('[data-sp-side=components]');click('[data-sp-add=Router]');set('#sp-edit-item [name=label]','Context router');submit('#sp-edit-item');
+  const router=$('#sp-object').value;configure();assert.match($('#sp-device-summary').textContent,/not an exact match/);assert.equal($('#sp-device-profile'),null);
+  click('#sp-device-close');set('#sp-edit-item [name=label]','Unapplied name');configure();w.confirm=()=>false;click('#sp-device-storeys');assert.ok($('#sp-device-dialog').hasAttribute('open'));assert.equal($('#sp-edit-item [name=label]').value,'Unapplied name');click('#sp-device-close');set('#sp-edit-item [name=label]','Context router');w.confirm=()=>true;
+  configure();click('#sp-device-storeys');assert.equal($('#sp-mobile-eng-category').value,'building');assert.equal($('#sp-mobile-eng-task').value,'storeys');
+  set('#sp-building-floor [name=label]','Ground');submit('#sp-building-floor');board();assert.equal($('#sp-object').value,router);configure();
+  assert.match($('#sp-device-summary').textContent,/Ground · 0 m/);assert.match($('#sp-device-summary').textContent,/No port profile yet/);
+  click('#sp-device-profile');assert.equal($('#sp-mobile-eng-task').value,'profiles');const ground=$('#sp-system-target').value;assert.ok(ground.endsWith('/'+router));
+  fill(F,{copper:4,fibre:2,poePorts:2,portW:30,budgetW:60});submit(F);const profile=$('#sp-system-profile').value;assert.ok(profile);
+  board();configure();assert.match($('#sp-device-summary').textContent,/6 \/ 6/);assert.match($('#sp-device-summary').textContent,/2 PSE ports \/ 60 W/);
+  click('#sp-device-profile');assert.equal($('#sp-system-profile').value,profile);assert.equal($(F+' [name=copper]').value,'4');assert.equal($(F).closest('details').open,true);
+  board();const ap=match('#sp-object','Access point');set('#sp-object',ap);configure();assert.ok($('#sp-device-radio'));click('#sp-device-radio');assert.ok(!$('#sp-device-dialog').hasAttribute('open'));assert.ok(['rfFrequency','mountHeight'].includes(a.doc.activeElement.name));
+  configure();click('#sp-device-profile');assert.ok($('#sp-system-target').value.endsWith('/'+ap));fill(F,{copper:1,demandW:15,inputPort:1});submit(F);const apProfile=$('#sp-system-profile').value;assert.notEqual(apProfile,profile);
+  board();set('#sp-object',router);configure();click('#sp-device-connect');assert.equal($('#sp-mobile-eng-task').value,'ports');assert.equal($('#sp-port-from').value,profile);assert.equal($('#sp-port-from-id').value,'');
+  fill('#sp-system-port-form',{label:'AP cable',fromPort:'C1',to:apProfile,toPort:'C1',lengthM:15});submit('#sp-system-port-form');const cable=$('#sp-system-connection').value;
+  board();configure();assert.match($('#sp-device-summary').textContent,/5 \/ 6/);assert.ok($('#sp-device-edit-cable').disabled);set('#sp-device-cable',cable);click('#sp-device-edit-cable');assert.equal($('#sp-system-connection').value,cable);assert.equal($('#sp-system-port-form').closest('details').open,true);
+  board();configure();click('#sp-device-vlans');assert.equal($('#sp-mobile-eng-task').value,'vlans');
+  fill('#sp-net-vlan-form',{vid:10,label:'Staff',cidr:'10.20.0.0/24',gateway:'10.20.0.1',dhcpStart:'10.20.0.10',dhcpEnd:'10.20.0.100',hosts:25});submit('#sp-net-vlan-form');
+  board();configure();click('#sp-device-vlans');assert.equal($('#sp-mobile-eng-task').value,'bindings');assert.equal($('#sp-net-profile').value,profile);set('#sp-net-port','C1');click('#sp-net-bind-form [name=vlan]');submit('#sp-net-bind-form');
+  board();configure();assert.match($('#sp-device-summary').textContent,/1Port VLAN assignments/);click('#sp-device-close');
+  // Two identical snapshots must never resolve a marker by ID alone.
+  click('#sp-engineering-workspace');click('[data-sp-side=building]');click('#sp-eng-tab-storeys');fill('#sp-building-floor',{label:'First',elevation:3.5});submit('#sp-building-floor');board();configure();
+  assert.ok($('#sp-device-storey'));assert.equal($('#sp-device-profile'),null);set('#sp-device-storey',match('#sp-device-storey','First'));assert.match($('#sp-device-summary').textContent,/No port profile yet/);click('#sp-device-profile');
+  assert.notEqual($('#sp-system-target').value,ground);assert.ok($('#sp-system-target').value.endsWith('/'+router));fill(F,{copper:2});submit(F);const upstairs=$('#sp-system-profile').value;assert.notEqual(upstairs,profile);
+  click('#sp-eng-undo');click('#sp-eng-redo');board();set('#sp-object',router);configure();set('#sp-device-storey',match('#sp-device-storey','Ground'));assert.match($('#sp-device-summary').textContent,/5 \/ 6/);click('#sp-device-close');
+  // Changed geometry must be explicitly saved, even if the marker still exists.
+  set('#sp-edit-item [name=label]','Router moved to new revision');submit('#sp-edit-item');configure();assert.equal($('#sp-device-profile'),null);assert.match($('#sp-device-summary').textContent,/not an exact match/);click('#sp-device-close');
+  click('#sp-to-export');click('#sp-json');const {plan,drawings}=a.downloads[0],b=drawings.visual.building;
+  assert.equal(b.systems.profiles.length,3);assert.equal(b.systems.connections.length,1);assert.equal(b.systems.networkPlan.bindings[0].profile,profile);
+  assert.ok(b.systems.profiles.some(p=>p.target===ground&&p.copper===4));assert.ok(b.systems.profiles.some(p=>p.id===upstairs&&p.target!==ground&&p.copper===2));
+  assert.equal(b.floors[0].drawing.nodes.find(n=>n.id===router).label,'Context router');assert.doesNotThrow(()=>w.SriRangaPlanner.importProject({version:1,mode:plan.mode,requirements:plan.r,diagrams:drawings}));
+ }finally{a.dom.window.close();}
+});
+
 test('manual cable entry guides free compatible endpoints, preserves valid draft inputs and reopens saved cable ports',()=>{
  const a=workspace('growing'),{$,click,submit,set,w}=a;
  const fill=(form,values)=>{for(const [k,v] of Object.entries(values))set(form+' [name='+k+']',String(v));};
