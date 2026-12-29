@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Health report. Exit status 0 = healthy. Safe to run from cron/systemd timers.
 HEALTH_FAILS=0
+HEALTH_BACKUP_FAILS=0
 hc() { if [[ "$2" == 0 ]]; then ok "$1"; else fail "$1${3:+ -- $3}"; HEALTH_FAILS=$((HEALTH_FAILS+1)); fi; }
 
 health_report() {
   HEALTH_FAILS=0
+  HEALTH_BACKUP_FAILS=0
   have docker || { fail "docker missing"; return 1; }
   local c st
   local svcs="api mail"; [[ "$DB_MODE" == local ]] && svcs="db api mail"
@@ -32,7 +34,8 @@ health_report() {
   hc "memory available: ${avail} MB" "$([[ $avail -ge 200 ]] && echo 0 || echo 1)" "less than 200 MB available"
   if [[ -f "$BACKUP_DIR/last-success" ]]; then
     local age=$(( ( $(date +%s) - $(stat -c %Y "$BACKUP_DIR/last-success") ) / 3600 ))
-    hc "last successful backup: ${age} h ago" "$([[ $age -le 36 ]] && echo 0 || echo 1)" "older than 36 hours"
+    if [[ $age -gt 36 ]]; then HEALTH_BACKUP_FAILS=1; fi
+    hc "last successful backup: ${age} h ago" "$HEALTH_BACKUP_FAILS" "older than 36 hours"
   else warn "no backup has completed yet ($BACKUP_DIR/last-success)"; fi
   [[ $HEALTH_FAILS -eq 0 ]]
 }

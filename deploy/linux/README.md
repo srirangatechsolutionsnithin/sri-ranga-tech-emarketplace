@@ -90,6 +90,23 @@ Register with the providers: Razorpay webhook `https://emarket.sri-ranga.com/api
 **Without `BACKUP_REMOTE` a backup lives on the same VM and does not survive losing it.** Env files (secrets) are included only,
 GPG-encrypted, when `BACKUP_GPG_RECIPIENT` is set; otherwise store them in a password manager. Neon also keeps its own point-in-time history
 (default 1 day; consider 7).
+If deployment reports that only the last successful backup is older than 36 hours, the application can still be serving normally. Do not roll back
+for a backup-only failure (the overall health check intentionally still fails). Check the daily timer and the service's recent logs:
+```bash
+sudo systemctl status sri-ranga-emarket-backup.timer --no-pager
+sudo journalctl -u sri-ranga-emarket-backup.service -n 80 --no-pager
+```
+If the installed timer is disabled, enable it with `sudo systemctl enable --now sri-ranga-emarket-backup.timer`.
+If the timer/service has not been installed, use the documented `install.sh --skip-docker --install-backup-timer` option.
+Once the cause of the failure has been corrected, run the installed service (avoids overlapping timer/manual service starts):
+```bash
+sudo systemctl start sri-ranga-emarket-backup.service
+sudo bash deploy/linux/healthcheck.sh
+```
+For an installation without systemd scheduling, use `sudo bash deploy/linux/backup.sh` followed by the health check; do not run it concurrently
+with a scheduled backup. Use the same custom `--config FILE` as the deployment if applicable. The backup must complete and verify before
+`last-success` is updated; never touch the marker manually or disable the freshness check. Keep credentials and unredacted backup logs private.
+
 Restore: `sudo RESTORE_DATABASE_URL='<empty database/branch>' bash deploy/linux/restore.sh --from /var/backups/sri-ranga-emarket/<timestamp>`.
 It verifies checksums, needs typed `RESTORE`, refuses a non-empty or production target, restores in one transaction and extracts files beside
 (not over) the live data. Test a restore into a scratch Neon branch regularly.
@@ -101,7 +118,7 @@ It verifies checksums, needs typed `RESTORE`, refuses a non-empty or production 
 
 ## Upgrade path
 `git pull` -> `sudo bash deploy/linux/update.sh --dry-run` -> `update.sh` (add `--migrate` when new migrations exist, after reading them) ->
-`healthcheck.sh`. If unhealthy: `rollback.sh`. Migrations are forward-only; `migrations/down/` holds reviewed manual reversals.
+`healthcheck.sh`. If application checks fail, consider `rollback.sh`; for a backup-only failure, repair and verify the backup instead. Migrations are forward-only; `migrations/down/` holds reviewed manual reversals.
 
 ## Tests
 `bash deploy/linux/test/run-tests.sh` runs offline (no root/Docker daemon/network): OS classification from fixture `os-release` files
