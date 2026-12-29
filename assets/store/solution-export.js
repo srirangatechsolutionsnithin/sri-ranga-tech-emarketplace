@@ -587,14 +587,53 @@
   const HEADS={'Requirements':['Requirement','Value'],'Sizing and analysis':['Measure','Result'],'Indicative bill of materials':['Item','Quantity and specification'],'Customer / engineer notes':['Topic','Note']};
   const CONTROL_HEAD=['Version','Date','Description of change','Prepared by','Reviewed by'];
   const planRef=rep=>{let h=2166136261;for(const c of JSON.stringify(rep.rows)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)>>>0;}return 'SRS-PLAN-'+rep.date.split('-').reverse().join('')+'-'+h.toString(16).toUpperCase().padStart(8,'0');};
+  // Insight layer: turns the planner report rows into an executive summary, KPI tiles, findings, decision cards and a phased plan,
+  // so both exports read as a narrative with supporting detail instead of a long list of tables.
+  const TOPICS=[[/\bRF\b|Wi-Fi|roaming|coverage|interference/i,'Wireless'],[/\bPoE\b|\bUPS\b|power/i,'Power'],[/firewall|\bVPN\b|\bTLS\b|\bISP\b|\bWAN\b|failover/i,'Network edge'],[/\bRPO\b|\bRTO\b|backup|restore|storage|disk/i,'Data protection'],[/camera|bitrate|retention|recording/i,'Surveillance'],[/cabling|\blink\b|rack/i,'Cabling'],[/compute|vCPU|\bRAM\b|IOPS|workload/i,'Compute']];
+  const topicOf=t=>(TOPICS.find(([re])=>re.test(t))||[0,'General'])[1];
+  const firstSentence=t=>{const s=t.split(/(?<=[.;])\s/)[0].replace(/[.;]$/,'');return s.length>150?s.slice(0,147).replace(/\s+\S*$/,'')+'…':s;};
+  const SIZE_FIRST=['Access switches','Wireless APs','Cabling points','Inspected WAN throughput','PoE floor budget','Recording capacity','Backup capacity','Compute envelope','Year 3 usable primary','VPN capacity','Raw primary disks','Peak camera ingress'];
+  const GENERIC_HEAD=rows=>rows.length&&rows.every(r=>/^\d+$/.test(r[0]))?['No.','Statement']:['Item','Detail'];
   function model(rep,images){
-    const sections=rep.rows.slice(0,-1).map(([name,rows])=>({name,rows,head:HEADS[name]||(rows.length&&rows.every(r=>/^\d+$/.test(r[0]))?['No.','Statement']:['Item','Detail'])}));
-    const list=sections.map(s=>s.name);if(images.length)list.push('Diagrams and views');list.push('Diagram schedules','Review and sign-off');
-    const ref=planRef(rep),project=projectLabel(rep);
-    return {sections,sched:rep.rows.at(-1)[1],list,ref,project,
+    const get=name=>(rep.rows.find(r=>r[0]===name)||[name,[]])[1],ref=planRef(rep),project=projectLabel(rep);
+    const req=get('Requirements'),kv=Object.fromEntries(req),metrics=get('Sizing and analysis').map(([label,v])=>{const i=v.indexOf(' — ');return {label,value:i<0?v:v.slice(0,i),detail:i<0?'':v.slice(i+3)};});
+    const bom=get('Indicative bill of materials').map(([name,v])=>{const i=v.indexOf(' — ');return [name,i<0?v:v.slice(0,i),i<0?'':v.slice(i+3)];});
+    const security=get('Security architecture').map(r=>r[1]),assumptions=get('Assumptions').map(r=>r[1]),risks=get('Validation and open risks').map(r=>r[1]),actions=get('Deployment and acceptance plan').map(r=>r[1]);
+    const used=['Requirements','Sizing and analysis','Indicative bill of materials','Security architecture','Assumptions','Validation and open risks','Deployment and acceptance plan','Customer / engineer notes','Diagram schedules'];
+    const extras=rep.rows.slice(0,-1).filter(([name])=>!used.includes(name));
+    const order=['Executive summary','Requirements','Sizing and analysis',...(images.length?['Diagrams and views']:[]),'Indicative bill of materials','Security architecture','Validation and open risks','Deployment and acceptance plan','Assumptions','Customer / engineer notes',...extras.map(e=>e[0]),'Diagram schedules','Review and sign-off'];
+    const at=name=>order.indexOf(name)+1;
+    // Executive summary
+    const pick=SIZE_FIRST.map(l=>metrics.find(x=>x.label===l)).filter(Boolean),tiles=(pick.length>=3?pick:metrics).slice(0,6);
+    const num=k=>kv[k]!==undefined&&kv[k]!==''?kv[k]:null,users=num('Users per site'),sites=+num('Identical sites')||1,floors=num('Floors per site'),area=num('Area per floor (m²)'),reserve=num('Capacity reserve (%)');
+    const scope=rep.title+(project==='Unnamed project'?'':' for '+project)+(users?': '+users+' user'+(users==='1'?'':'s')+' per site':'')+(sites>1?' across '+sites+' identical sites':'')+(floors&&area?', '+floors+' floor'+(floors==='1'?'':'s')+' of about '+area+' m²':'')+(reserve?', planned with a '+reserve+'% capacity reserve':'')+'.';
+    const findings=[scope];
+    if(tiles.length)findings.push('Headline sizing – '+tiles.slice(0,4).map(t=>t.label+' '+t.value).join('; ')+'. Every figure is a concept estimate with its reserve included; see section '+at('Sizing and analysis')+' for the basis of each.');
+    if(security.length)findings.push('Security approach – '+firstSentence(security[0])+'. The full zone and access model is in section '+at('Security architecture')+'.');
+    if(risks.length)findings.push('Most important item to validate ('+topicOf(risks[0])+') – '+firstSentence(risks[0])+'.');
+    if(actions.length)findings.push('Recommended first step – '+firstSentence(actions[0])+'.');
+    const topics=[...new Set(risks.map(topicOf))];
+    const callout={title:'Decisions to confirm before procurement',lines:[...(topics.length?['Open validation areas: '+topics.join('  ·  ')+'.']:[]),'Each risk, why it matters and what to verify is listed in section '+at('Validation and open risks')+'; the phased verification and acceptance steps are in section '+at('Deployment and acceptance plan')+'.','This plan is not a quotation. Quantities, datasheets, interoperability and costs are confirmed by Sri Ranga engineering after the site review.']};
+    const reqHead=req.slice(0,3),reqPairs=req.slice(3);
+    const S={
+      'Executive summary':[{t:'tiles',items:tiles},{t:'num',items:findings},{t:'callout',...callout}],
+      'Requirements':[{t:'text',text:'These are the inputs the plan was sized from. Change any of them in the planner and export again to see the effect on every figure that follows.',muted:true},{t:'kv',rows:reqHead,head:['Project','Detail']},...(reqPairs.length?[{t:'pairs',rows:reqPairs}]:[])],
+      'Sizing and analysis':[{t:'text',text:'Results are per site unless stated. Each tile gives the planning result and, beneath it, the rule that produced it.',muted:true},{t:'tiles',items:metrics}],
+      'Diagrams and views':[{t:'figs'}],
+      'Indicative bill of materials':[{t:'text',text:'Quantities are indicative planning allowances, not a quotation. Use the specification column as the checklist for the site survey.',muted:true},{t:'grid',head:['Item','Quantity','Specification and checks'],widths:[30,16,54],rows:bom,fill:[0],bold:[0,1]}],
+      'Security architecture':[{t:'num',items:security}],
+      'Validation and open risks':[{t:'text',text:'Items that could change the design or the cost. Resolve them during the site review, before the specification is frozen.',muted:true},{t:'cards',items:risks.map(text=>({tag:topicOf(text),text}))}],
+      'Deployment and acceptance plan':[{t:'steps',items:actions.map(a=>{const i=a.indexOf(':');return i>0&&i<=34?{title:a.slice(0,i),text:a.slice(i+1).trim().replace(/^./,c=>c.toUpperCase())}:{title:'',text:a};})}],
+      'Assumptions':[{t:'num',items:assumptions,small:true}],
+      'Customer / engineer notes':[{t:'kv',rows:get('Customer / engineer notes'),head:['Topic','Note']}],
+      ...Object.fromEntries(extras.map(([name,rows])=>[name,[{t:'kv',rows,head:HEADS[name]||GENERIC_HEAD(rows)}]])),
+      'Diagram schedules':[{t:'text',text:'Complete object and connection names for every diagram, for engineers and installers.',muted:true},{t:'kv',rows:rep.rows.at(-1)[1],head:['Item','Detail']}],
+      'Review and sign-off':[{t:'kv',head:['Role','Name / status'],rows:[['Prepared by','Sri Ranga Tech Solutions (website planner draft) · '+rep.date],['Reviewed by (Sri Ranga engineer)','[REVIEWER – TO BE CONFIRMED]'],['Customer acknowledgement','[TO BE CONFIRMED]']]}]
+    };
+    return {story:order.map(name=>({name,blocks:S[name]||[]})).filter(s=>s.blocks.length),sched:rep.rows.at(-1)[1],ref,project,
+      get list(){return this.story.map(s=>s.name);},
       info:[['Document reference',ref],['Version','Draft – preliminary'],['Issue date',rep.date],['Document status','DRAFT · Preliminary planning estimate'],['Service Provider',SERVICE_PROVIDER],['Customer / project',project],['Review','Customer / Sri Ranga engineering verification required'],['Language / currency','English; Indian Rupees (INR)']],
-      control:['Draft',rep.date,'First draft generated by the website planner','Sri Ranga Tech Solutions','[REVIEWER – TO BE CONFIRMED]'],
-      signoff:[['Prepared by','Sri Ranga Tech Solutions (website planner draft) · '+rep.date],['Reviewed by (Sri Ranga engineer)','[REVIEWER – TO BE CONFIRMED]'],['Customer acknowledgement','[TO BE CONFIRMED]']]};
+      control:['Draft',rep.date,'First draft generated by the website planner','Sri Ranga Tech Solutions','[REVIEWER – TO BE CONFIRMED]']};
   }
   const caption=n=>'Figure '+n+' – Illustrative and unverified; confirm actual positions, quantities and connections.';
   // Two passes: the first only counts pages (so every footer can say "Page n of N"), the second draws and encodes them.
@@ -625,15 +664,16 @@
     }
     function page(){
       fresh();ctx.fillStyle=D.green;ctx.fillRect(left,34,right-left,60);ctx.fillRect(left,H-73,right-left,40);ctx.fillStyle=D.gold;ctx.fillRect(left,94,right-left,4);
-      text('SRI RANGA TECH SOLUTIONS',left+14,62,docFont(13,true,true),D.cream,640);text('NETWORKING & SECURITY SOLUTIONS',left+16,82,docFont(7),D.gold,600);
+      const tx=haveLogo?left+76:left+14;if(haveLogo){try{ctx.drawImage(logo,left+14,38,52,52);}catch{}}
+      text('SRI RANGA TECH SOLUTIONS',tx,62,docFont(13,true,true),D.cream,640);text('NETWORKING & SECURITY SOLUTIONS',tx+2,82,docFont(7),D.gold,600);
       ctx.textAlign='right';text('Preliminary solution plan',right-14,58,docFont(10,true,true),D.cream,420);text(m.ref+'  |  Draft',right-14,82,docFont(8),D.gold,420);ctx.textAlign='left';
-      text(FOOT_NOTE,left+12,H-47,docFont(8),D.cream,800);ctx.textAlign='right';text('Page '+(pages.length+1)+(total?' of '+total:''),right-12,H-47,docFont(8,false,true),D.cream,200);ctx.textAlign='left';y=170;if(open){const [a,b]=open;open=null;head(a,b);}
+      text(FOOT_NOTE,left+12,H-47,docFont(8),D.cream,800);ctx.textAlign='right';text('Page '+(pages.length+1)+(total?' of '+total:''),right-12,H-47,docFont(8,false,true),D.cream,200);ctx.textAlign='left';y=170;if(open){const f=open;open=null;f();}
     }
     function need(n){if(y+n>bottom)page();}
-    function section(label){ctx.font=docFont(11.5,false,true);const lines=wrap(ctx,label,right-left);need(lines.length*30+110);y+=10;for(const l of lines){text(l,left,y+25,docFont(11.5,false,true),D.green,right-left);y+=30;}ctx.fillStyle=D.gold;ctx.fillRect(left,y+2,64,3);y+=18;}
+    function section(label,min=220){ctx.font=docFont(11.5,false,true);const lines=wrap(ctx,label,right-left);need(lines.length*30+min);y+=10;for(const l of lines){text(l,left,y+25,docFont(11.5,false,true),D.green,right-left);y+=30;}ctx.fillStyle=D.gold;ctx.fillRect(left,y+2,64,3);y+=18;}
     function sub(s){ctx.font=docFont(11,true,true);const lines=wrap(ctx,s,right-left);need(lines.length*30+60);for(const l of lines){text(l,left,y+25,docFont(11,true,true),D.maroon,right-left);y+=30;}y+=8;}
     function para(s,color=D.ink,size=10){ctx.font=docFont(size);const lines=wrap(ctx,s,right-left);for(const l of lines){need(26);text(l,left,y+21,docFont(size),color,right-left);y+=26;}y+=12;}
-    function head(a,b){const h=lineH+pad*2;need(h+lineH*2+pad*2);ctx.fillStyle=D.green;ctx.fillRect(left,y,right-left,h);text(a,left+pad,y+pad+17,docFont(9,false,true),D.white,labelW-pad*2);text(b,left+labelW+pad,y+pad+17,docFont(9,false,true),D.white,right-left-labelW-pad*2);y+=h;open=[a,b];}
+    function head(a,b){const h=lineH+pad*2;need(h+lineH*2+pad*2);ctx.fillStyle=D.green;ctx.fillRect(left,y,right-left,h);text(a,left+pad,y+pad+17,docFont(9,false,true),D.white,labelW-pad*2);text(b,left+labelW+pad,y+pad+17,docFont(9,false,true),D.white,right-left-labelW-pad*2);y+=h;open=()=>head(a,b);}
     function row(a,b,index=0){
       ctx.font=docFont(9,false,true);const al=wrap(ctx,a,labelW-pad*2);ctx.font=docFont(9);const bl=wrap(ctx,b,right-left-labelW-pad*2);
       for(let start=0;start<Math.max(al.length,bl.length);){if(bottom-y<lineH+pad*2)page();const capacity=Math.max(1,Math.floor((bottom-y-pad*2)/lineH)),count=Math.min(capacity,Math.max(al.length,bl.length)-start),aa=al.slice(start,start+count),bb=bl.slice(start,start+count),h=Math.max(aa.length,bb.length)*lineH+pad*2;
@@ -650,6 +690,64 @@
       const cells=m.control.map((t,i)=>{ctx.font=docFont(9);return wrap(ctx,t,cols[i]-pad*2);}),lines=Math.max(...cells.map(c=>c.length)),h=lines*lineH+pad*2;
       ctx.fillStyle=D.paper;ctx.fillRect(left,y,right-left,h);ctx.strokeStyle=D.line;ctx.lineWidth=1;ctx.strokeRect(left,y,right-left,h);cells.forEach((c,i)=>c.forEach((l,k)=>text(l,xs[i]+pad,y+pad+17+k*lineH,docFont(9),D.ink,cols[i]-pad*2)));y+=h+12;
     }
+
+    const fitFont=(s,size,max,serif=true)=>{let z=size;ctx.font=docFont(z,serif,true);while(z>10&&ctx.measureText(s).width>max){z-=1;ctx.font=docFont(z,serif,true);}return z;};
+    // KPI tiles: cream card, gold edge, small-caps label, large serif value, rule that produced it.
+    function tiles(items,cols=3){
+      const gap=18,w=(right-left-gap*(cols-1))/cols,inner=w-44,pd=16;
+      for(let i=0;i<items.length;i+=cols){
+        const row=items.slice(i,i+cols);ctx.font=docFont(8.5);const dl=row.map(t=>wrap(ctx,t.detail||'',inner).slice(0,4)),h=pd*2+14+50+14+Math.max(1,...dl.map(l=>l.length))*22;
+        need(h+gap);
+        row.forEach((t,k)=>{const x=left+k*(w+gap),z=fitFont(t.value,19,inner);ctx.fillStyle=D.paper;ctx.fillRect(x,y,w,h);ctx.strokeStyle=D.line;ctx.lineWidth=1;ctx.strokeRect(x,y,w,h);ctx.fillStyle=D.gold;ctx.fillRect(x,y,7,h);
+          text(t.label.toUpperCase(),x+pd+10,y+pd+14,docFont(7.5,false,true),D.maroon,inner);text(t.value,x+pd+10,y+pd+14+44,docFont(z,true,true),D.green,inner);
+          dl[k].forEach((l,j)=>text(l,x+pd+10,y+pd+14+44+30+j*22,docFont(8.5),D.muted,inner));});
+        y+=h+gap;
+      }
+    }
+    // Numbered paragraphs (1.1, 1.2 …) as in the Sri Ranga controlled documents.
+    function numbered(items,sn,small){
+      const size=small?9:10,step=small?24:26,tx=left+88;
+      items.forEach((t,i)=>{ctx.font=docFont(size);const lines=wrap(ctx,t,right-tx);need(lines.length*step+14);text(sn+'.'+(i+1),left,y+step-5,docFont(size,false,true),D.green,80);lines.forEach((l,k)=>text(l,tx,y+step-5+k*step,docFont(size),small?D.muted:D.ink,right-tx));y+=lines.length*step+(small?6:12);});y+=8;
+    }
+    function callout(title,lines){
+      ctx.font=docFont(9.5);const tx=left+34,w=right-tx-24,wrapped=lines.map(l=>wrap(ctx,l,w-24)),h=70+wrapped.reduce((a,l)=>a+l.length*26+8,0);
+      need(h+16);ctx.fillStyle=D.label;ctx.fillRect(left,y,right-left,h);ctx.strokeStyle=D.gold;ctx.lineWidth=1.5;ctx.strokeRect(left,y,right-left,h);ctx.fillStyle=D.maroon;ctx.fillRect(left,y,10,h);
+      text(title,tx,y+40,docFont(11.5,true,true),D.maroon,w);let z=y+74;wrapped.forEach(ls=>{ls.forEach((l,k)=>{if(!k)text('•',tx,z,docFont(9.5,false,true),D.maroon,20);text(l,tx+24,z,docFont(9.5),D.ink,w-24);z+=26;});z+=8;});y+=h+18;
+    }
+    // Decision cards: tag pill + statement on a cream card with a maroon edge.
+    function cards(items){
+      items.forEach((c,i)=>{ctx.font=docFont(9.5);const tx=left+30,w=right-tx-24,lines=wrap(ctx,c.text,w),h=lines.length*26+66;need(h+14);
+        ctx.fillStyle=D.paper;ctx.fillRect(left,y,right-left,h);ctx.strokeStyle=D.line;ctx.lineWidth=1;ctx.strokeRect(left,y,right-left,h);ctx.fillStyle=D.maroon;ctx.fillRect(left,y,10,h);
+        ctx.font=docFont(7.5,false,true);const tw=ctx.measureText(c.tag.toUpperCase()).width+28;round(ctx,tx,y+16,tw,30,15,D.green);text(c.tag.toUpperCase(),tx+14,y+36,docFont(7.5,false,true),D.cream,tw);
+        ctx.textAlign='right';text('Item '+(i+1),right-18,y+36,docFont(8,false,true),D.muted,160);ctx.textAlign='left';lines.forEach((l,k)=>text(l,tx,y+76+k*26,docFont(9.5),D.ink,w));y+=h+14;});y+=6;
+    }
+    // Phased plan: numbered green markers joined by a gold line.
+    function steps(items){
+      const cx=left+32,tx=left+96,w=right-tx;
+      items.forEach((s,i)=>{ctx.font=docFont(9.5);const lines=wrap(ctx,s.text,w),h=(s.title?34:0)+lines.length*26+26;need(h+4);
+        if(i<items.length-1){ctx.fillStyle=D.gold;ctx.fillRect(cx-1.5,y+30,3,h-4);}
+        ctx.beginPath();ctx.arc(cx,y+26,25,0,Math.PI*2);ctx.fillStyle=D.green;ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=D.gold;ctx.stroke();ctx.textAlign='center';text(String(i+1),cx,y+35,docFont(14,true,true),D.cream,40);ctx.textAlign='left';
+        let z=y+30;if(s.title){text(s.title,tx,z,docFont(11,true,true),D.maroon,w);z+=34;}lines.forEach((l,k)=>text(l,tx,z+k*26,docFont(9.5),D.ink,w));y+=h;});y+=10;
+    }
+    // Generic multi-column table (BOM, requirement pairs). Rows never split; the green header repeats on a new page.
+    function gridTable(head,weights,rows,{fill=[],bold=[]}={}){
+      const total=weights.reduce((a,b)=>a+b,0),ws=weights.map(x=>(right-left)*x/total),xs=ws.map((_,i)=>left+ws.slice(0,i).reduce((a,b)=>a+b,0)),h0=lineH+pad*2;
+      const header=()=>{need(h0+lineH*3);ctx.fillStyle=D.green;ctx.fillRect(left,y,right-left,h0);head.forEach((t,i)=>text(t,xs[i]+pad,y+pad+17,docFont(9,false,true),D.white,ws[i]-pad*2));y+=h0;open=header;};
+      if(head)header();
+      rows.forEach((r,ri)=>{const cells=r.map((t,i)=>{ctx.font=docFont(9,false,bold.includes(i));return wrap(ctx,String(t),ws[i]-pad*2);}),h=Math.max(...cells.map(c=>c.length))*lineH+pad*2;
+        if(y+h>bottom)page();
+        r.forEach((_,i)=>{ctx.fillStyle=fill.includes(i)?D.label:ri%2?D.white:D.paper;ctx.fillRect(xs[i],y,ws[i],h);});ctx.strokeStyle=D.line;ctx.lineWidth=1;ctx.strokeRect(left,y,right-left,h);xs.slice(1).forEach(x=>{ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+h);ctx.stroke();});
+        cells.forEach((c,i)=>c.forEach((l,k)=>text(l,xs[i]+pad,y+pad+17+k*lineH,docFont(9,false,bold.includes(i)),fill.includes(i)?D.maroon:bold.includes(i)?D.green:D.ink,ws[i]-pad*2)));y+=h;});
+      open=null;y+=16;
+    }
+    function figures(sn){let f=0;for(const im of images){f++;const aspect=im.canvas.width/im.canvas.height,w=Math.min(right-left,1050*aspect),h=w/aspect;need(h+146);sub(sn+'.'+f+'  '+(im.title||M.diagramNames[im.key]));ctx.drawImage(im.canvas,left+(right-left-w)/2,y,w,h);y+=h+10;para(caption(f),D.muted,9);}}
+    function block(b,sn){
+      if(b.t==='tiles')tiles(b.items);else if(b.t==='num')numbered(b.items,sn,b.small);else if(b.t==='callout')callout(b.title,b.lines);
+      else if(b.t==='cards')cards(b.items);else if(b.t==='steps')steps(b.items);else if(b.t==='figs')figures(sn);
+      else if(b.t==='text')para(b.text,b.muted?D.muted:D.ink,9.5);else if(b.t==='kv')table(b.rows,b.head);
+      else if(b.t==='pairs'){gridTable(null,[27,23,27,23],b.rows.reduce((a,r,i)=>{if(i%2)a[a.length-1].push(...r);else a.push([...r]);return a;},[]).map(r=>[...r,...Array(4-r.length).fill('')]),{fill:[0,2],bold:[0,2]});}
+      else if(b.t==='grid')gridTable(b.head,b.widths,b.rows,b);
+    }
     cover();page();
     if(haveLogo){try{ctx.drawImage(logo,(W-170)/2,y,170,170);y+=170+16;}catch{}}
     ctx.textAlign='center';text('ENGINEERING & SOLUTION PLAN – DRAFT',W/2,y+16,docFont(8.5,false,true),D.darkGold,right-left);y+=34;
@@ -660,10 +758,7 @@
     sub('Document Control');control();
     sub('Contents');{const half=Math.ceil(m.list.length/2),colX=[left+8,left+(right-left)/2+8];m.list.forEach((n,i)=>{const c=i<half?0:1,r=i<half?i:i-half;text((i+1)+'.  '+n,colX[c],y+22+r*30,docFont(9.5),D.ink,(right-left)/2-24);});y+=half*30+22;}
     page();
-    let n=0;for(const s of m.sections){n++;section(n+'.  '+s.name.toUpperCase());table(s.rows,s.head);}
-    if(images.length){n++;section(n+'.  DIAGRAMS AND VIEWS');let f=0;for(const im of images){f++;const aspect=im.canvas.width/im.canvas.height,w=Math.min(right-left,1050*aspect),h=w/aspect;need(h+146);sub(n+'.'+f+'  '+(im.title||M.diagramNames[im.key]));ctx.drawImage(im.canvas,left+(right-left-w)/2,y,w,h);y+=h+10;para(caption(f),D.muted,9);}}
-    n++;section(n+'.  DIAGRAM SCHEDULES');table(m.sched,['Item','Detail']);
-    n++;section(n+'.  REVIEW AND SIGN-OFF');table(m.signoff,['Role','Name / status']);
+    m.story.forEach((st,i)=>{section((i+1)+'.  '+st.name.toUpperCase(),st.blocks[0].t==='figs'?1000:220);st.blocks.forEach(b=>block(b,i+1));});
     flush();return pages;
   }
   // Downloadable .docx with editable paragraphs/tables and inline diagram images, using ZIP store (no runtime library).
@@ -697,7 +792,9 @@
     const pic=(id,cx,cy,o={})=>'<w:p><w:pPr>'+(o.cover?'':'<w:keepNext/>')+'<w:jc w:val="center"/><w:spacing w:before="'+(o.before??0)+'" w:after="'+(o.after??100)+'"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr id="'+id+'" name="Plan image '+id+'"/><a:graphic><a:graphicData uri="'+ns+'drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="'+id+'" name="Plan image"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId'+(o.rid??id)+'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
     const imgs=images.map(im=>im.url);if(logo)imgs.push(logo);const logoRid=imgs.length;
     const namespaces=' xmlns:w="'+w+'" xmlns:r="'+ns+'officeDocument/2006/relationships" xmlns:wp="'+ns+'drawingml/2006/wordprocessingDrawing" xmlns:a="'+ns+'drawingml/2006/main" xmlns:pic="'+ns+'drawingml/2006/picture"';
-    const header=declaration+'<w:hdr'+namespaces+'><w:tbl>'+tp('<w:tblBorders><w:bottom w:val="single" w:sz="18" w:color="'+color('gold')+'"/></w:tblBorders>')+grid(6650,width-6650)+'<w:tr>'+cell(p('SRI RANGA TECH SOLUTIONS',{font:'Cambria',bold:true,col:'cream',size:26,after:0})+p('NETWORKING & SECURITY SOLUTIONS',{col:'gold',size:14,after:0}),6650,'green')+cell(p('Preliminary solution plan',{font:'Cambria',bold:true,col:'cream',size:20,align:'right',after:0})+p(m.ref+'  |  Draft',{col:'gold',size:16,align:'right',after:0}),width-6650,'green')+'</w:tr></w:tbl><w:p><w:pPr><w:spacing w:after="0"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p></w:hdr>';
+    // Running header: round logo beside the brand name (left), document title and reference (right) – as in the Sri Ranga documents.
+    const hw=logo?[900,5750,width-6650]:[0,6650,width-6650];
+    const header=declaration+'<w:hdr'+namespaces+'><w:tbl>'+tp('<w:tblBorders><w:bottom w:val="single" w:sz="18" w:color="'+color('gold')+'"/></w:tblBorders>')+grid(...hw.filter(x=>x))+'<w:tr>'+(logo?cell(pic(logoRid+300,500000,500000,{rid:logoRid,after:0,cover:true}),hw[0],'green'):'')+cell(p('SRI RANGA TECH SOLUTIONS',{font:'Cambria',bold:true,col:'cream',size:26,after:0})+p('NETWORKING & SECURITY SOLUTIONS',{col:'gold',size:14,after:0}),hw[1],'green')+cell(p('Preliminary solution plan',{font:'Cambria',bold:true,col:'cream',size:20,align:'right',after:0})+p(m.ref+'  |  Draft',{col:'gold',size:16,align:'right',after:0}),hw[2],'green')+'</w:tr></w:tbl><w:p><w:pPr><w:spacing w:after="0"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p></w:hdr>';
     const field=name=>'<w:fldSimple w:instr=" '+name+' "><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:color w:val="'+color('cream')+'"/><w:sz w:val="16"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple>';
     const footRight='<w:p><w:pPr><w:spacing w:after="0"/><w:jc w:val="right"/></w:pPr>'+run('Page ',{col:'cream',size:16})+field('PAGE')+run(' of ',{col:'cream',size:16})+field('NUMPAGES')+'</w:p>';
     const foot=declaration+'<w:ftr'+namespaces+'><w:tbl>'+tp('<w:tblBorders><w:top w:val="single" w:sz="12" w:color="'+color('gold')+'"/></w:tblBorders>')+grid(7950,width-7950)+'<w:tr>'+cell(p(FOOT_NOTE,{col:'cream',size:16,after:0}),7950,'green')+cell(footRight,width-7950,'green')+'</w:tr></w:tbl><w:p><w:pPr><w:spacing w:after="0"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p></w:ftr>';
@@ -719,19 +816,37 @@
     const half=Math.ceil(m.list.length/2),contents='<w:tbl>'+tp('<w:tblBorders/>')+grid(width/2,width/2)+'<w:tr>'+[m.list.slice(0,half),m.list.slice(half)].map((col,c)=>cell(col.map((t,i)=>p((c*half+i+1)+'.  '+t,{size:19,after:30})).join('')||p('',{after:0}),width/2)).join('')+'</w:tr></w:tbl>';
     const notice='<w:tbl>'+tp('<w:tblBorders>'+['top','left','bottom','right'].map(x=>'<w:'+x+' w:val="single" w:sz="8" w:color="'+color('gold')+'"/>').join('')+'</w:tblBorders>')+grid(width)+'<w:tr>'+cell(p(rep.disclaimer,{size:18,after:0}),width,'label')+'</w:tr></w:tbl>';
     const titleBlock=(logo?pic(logoRid+200,1500000,1500000,{rid:logoRid,after:60}):'')+p('ENGINEERING & SOLUTION PLAN – DRAFT',{bold:true,col:'darkGold',size:17,align:'center',after:70,keep:true})+p(rep.title,{bold:true,col:'maroon',font:'Cambria',size:48,align:'center',keep:true})+p('Requirement analysis, architecture and engineering schedules',{italic:true,col:'muted',font:'Cambria',size:21,align:'center',after:120,keep:true,rule:true})+p('',{after:80});
-    let n=0;
-    const body=titleBlock+gt(two,null,m.info)+p('',{after:120})+notice+sub('Document Control')+gt([1100,1500,3300,2100,2092],CONTROL_HEAD,[m.control],false)+sub('Contents')+contents
-      +'<w:p><w:r><w:br w:type="page"/></w:r></w:p>'
-      +m.sections.map(s=>heading(s.name,++n)+gt(two,s.head,s.rows)+p('',{after:60})).join('')
-      +(images.length?heading('Diagrams and views',++n)+images.map((im,i)=>{const aspect=im.canvas?im.canvas.width/im.canvas.height:5/3;return sub(n+'.'+(i+1)+'  '+(im.title||M.diagramNames[im.key]))+pic(i+1,Math.round(Math.min(6000000,6500000*aspect)),Math.round(Math.min(6500000,6000000/aspect)))+p(caption(i+1),{col:'muted',size:18,italic:true});}).join(''):'')
-      +heading('Diagram schedules',++n)+gt(two,['Item','Detail'],m.sched)+p('',{after:60})
-      +heading('Review and sign-off',++n)+gt(two,['Role','Name / status'],m.signoff);
+    // Block renderers shared in structure with the PDF: KPI tiles, numbered paragraphs, callouts, decision cards, phased plan, tables.
+    const sp=n=>'<w:p><w:pPr><w:spacing w:before="0" w:after="'+n+'" w:line="20" w:lineRule="exact"/></w:pPr></w:p>';
+    const cx=(body,wid,{fill,borders,mar,top}={})=>'<w:tc><w:tcPr><w:tcW w:w="'+wid+'" w:type="dxa"/>'+(borders?'<w:tcBorders>'+borders+'</w:tcBorders>':'')+(fill?'<w:shd w:val="clear" w:fill="'+color(fill)+'"/>':'')+(mar?'<w:tcMar><w:top w:w="'+mar+'" w:type="dxa"/><w:left w:w="'+(mar+40)+'" w:type="dxa"/><w:bottom w:w="'+mar+'" w:type="dxa"/><w:right w:w="'+mar+'" w:type="dxa"/></w:tcMar>':'')+'<w:vAlign w:val="'+(top?'top':'center')+'"/></w:tcPr>'+body+'</w:tc>';
+    const edge=(k,sz,c)=>'<w:'+k+' w:val="single" w:sz="'+sz+'" w:space="0" w:color="'+color(c)+'"/>';
+    const frameB=(lead,c)=>edge('top',4,'line')+edge('left',lead,c)+edge('bottom',4,'line')+edge('right',4,'line');
+    const noB='<w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders>';
+    const tilesW=(items,cols=3)=>{const gap=140,cw=Math.floor((width-gap*(cols-1))/cols),ws=[];for(let i=0;i<cols;i++){if(i)ws.push(gap);ws.push(cw);}
+      let out='';for(let i=0;i<items.length;i+=cols){const row=items.slice(i,i+cols);while(row.length<cols)row.push(null);
+        out+='<w:tbl>'+tp(noB)+grid(...ws)+'<w:tr><w:trPr><w:cantSplit/></w:trPr>'+row.map((t,k)=>(k?cx('<w:p><w:pPr><w:spacing w:after="0"/></w:pPr></w:p>',gap):'')+(t?cx(p(t.label.toUpperCase(),{bold:true,col:'maroon',size:15,after:20,keep:true})+p(t.value,{bold:true,col:'green',font:'Cambria',size:t.value.length>16?26:36,after:30,keep:true})+p(t.detail||'',{col:'muted',size:16,after:0}),cw,{fill:'paper',borders:frameB(36,'gold'),mar:90,top:true}):cx(p('',{after:0}),cw))).join('')+'</w:tr></w:tbl>'+sp(140);}
+      return out;};
+    const numW=(items,sn,small)=>items.map((t,i)=>'<w:p><w:pPr><w:keepLines/><w:spacing w:before="0" w:after="'+(small?60:110)+'" w:line="250" w:lineRule="auto"/><w:ind w:left="760" w:hanging="760"/></w:pPr>'+run(sn+'.'+(i+1),{bold:true,col:'green',size:small?17:20})+'<w:r><w:tab/></w:r>'+run(t,{size:small?17:20,col:small?'muted':'ink'})+'</w:p>').join('')+sp(80);
+    const calloutW=(title,lines)=>'<w:tbl>'+tp('<w:tblBorders>'+['top','left','bottom','right'].map(x=>edge(x,x==='left'?48:8,x==='left'?'maroon':'gold')).join('')+'</w:tblBorders>')+grid(width)+'<w:tr><w:trPr><w:cantSplit/></w:trPr>'+cx(p(title,{bold:true,col:'maroon',font:'Cambria',size:23,after:60,keep:true})+lines.map(l=>'<w:p><w:pPr><w:spacing w:before="0" w:after="60"/><w:ind w:left="300" w:hanging="300"/></w:pPr>'+run('•',{bold:true,col:'maroon',size:19})+'<w:r><w:tab/></w:r>'+run(l,{size:19})+'</w:p>').join(''),width,{fill:'label',mar:120,top:true})+'</w:tr></w:tbl>'+sp(140);
+    const white='<w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="single" w:sz="48" w:space="0" w:color="FFFFFF"/><w:insideV w:val="nil"/></w:tblBorders>';
+    const cardsW=items=>'<w:tbl>'+tp(white)+grid(140,width-140)+items.map((c,i)=>'<w:tr><w:trPr><w:cantSplit/></w:trPr>'+cx(p('',{after:0}),140,{fill:'maroon'})+cx(p(c.tag.toUpperCase()+'   ·   Item '+(i+1),{bold:true,col:'green',size:15,after:40,keep:true})+p(c.text,{size:19,after:0}),width-140,{fill:'paper',mar:90,top:true})+'</w:tr>').join('')+'</w:tbl>'+sp(140);
+    const stepsW=items=>'<w:tbl>'+tp(white)+grid(760,width-760)+items.map((st,i)=>'<w:tr><w:trPr><w:cantSplit/></w:trPr>'+cx(p(String(i+1),{bold:true,col:'cream',font:'Cambria',size:30,align:'center',after:0}),760,{fill:'green'})+cx((st.title?p(st.title,{bold:true,col:'maroon',font:'Cambria',size:22,after:30,keep:true}):'')+p(st.text,{size:19,after:0}),width-760,{fill:'paper',mar:90})+'</w:tr>').join('')+'</w:tbl>'+sp(140);
+    // Multi-column table with a repeating green header; fill/bold choose label-style columns.
+    const gx=(widths,head,rows,{fill=[],bold=[]}={})=>'<w:tbl>'+tp(borders)+grid(...widths)+(head?'<w:tr><w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>'+head.map((h,i)=>cell(p(h,{bold:true,col:'white',size:18,after:0}),widths[i],'green')).join('')+'</w:tr>':'')
+      +rows.map((r,ri)=>'<w:tr><w:trPr><w:cantSplit/></w:trPr>'+r.map((v,i)=>cell(p(v,{bold:bold.includes(i),col:fill.includes(i)?'maroon':bold.includes(i)?'green':'ink',size:18,after:0}),widths[i],fill.includes(i)?'label':ri%2?'white':'paper')).join('')+'</w:tr>').join('')+'</w:tbl>'+sp(120);
+    const figsW=sn=>images.map((im,i)=>{const aspect=im.canvas?im.canvas.width/im.canvas.height:5/3;return sub(sn+'.'+(i+1)+'  '+(im.title||M.diagramNames[im.key]))+pic(i+1,Math.round(Math.min(6000000,6500000*aspect)),Math.round(Math.min(6500000,6000000/aspect)))+p(caption(i+1),{col:'muted',size:18,italic:true});}).join('');
+    const blockW=(b,sn)=>b.t==='tiles'?tilesW(b.items):b.t==='num'?numW(b.items,sn,b.small):b.t==='callout'?calloutW(b.title,b.lines):b.t==='cards'?cardsW(b.items):b.t==='steps'?stepsW(b.items)
+      :b.t==='figs'?figsW(sn):b.t==='text'?p(b.text,{col:b.muted?'muted':'ink',size:19,after:110}):b.t==='kv'?gt(two,b.head,b.rows)+p('',{after:60})
+      :b.t==='pairs'?gx([2300,2746,2300,2746],null,b.rows.reduce((a,r,i)=>{if(i%2)a[a.length-1].push(...r);else a.push([...r]);return a;},[]).map(r=>[...r,...Array(4-r.length).fill('')]),{fill:[0,2],bold:[0,2]})
+      :b.t==='grid'?gx(b.widths.map(x=>Math.round(width*x/100)),b.head,b.rows,b):'';
+    const titleBody=titleBlock+gt(two,null,m.info)+p('',{after:120})+notice+sub('Document Control')+gt([1100,1500,3300,2100,2092],CONTROL_HEAD,[m.control],false)+sub('Contents')+contents+'<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+    const body=titleBody+m.story.map((st,i)=>heading(st.name,i+1)+st.blocks.map(b=>blockW(b,i+1)).join('')).join('');
     const doc=declaration+'<w:document'+namespaces+'><w:body>'+cover+body+'<w:sectPr><w:headerReference w:type="default" r:id="rIdHeader"/><w:footerReference w:type="default" r:id="rIdFooter"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1701" w:right="907" w:bottom="1134" w:left="907" w:header="340" w:footer="397" w:gutter="0"/></w:sectPr></w:body></w:document>';
     const override=(part,type)=>'<Override PartName="/word/'+part+'.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.'+type+'+xml"/>';
     const relationship=(id,type,target)=>'<Relationship Id="'+id+'" Type="'+rel+type+'" Target="'+target+'"/>';
     const files={'[Content_Types].xml':declaration+'<Types xmlns="'+ns+'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>'+override('document','document.main')+override('header1','header')+override('footer1','footer')+override('styles','styles')+'</Types>',
       '_rels/.rels':declaration+'<Relationships xmlns="'+ns+'package/2006/relationships">'+relationship('rId1','officeDocument','word/document.xml')+'</Relationships>',
-      'word/document.xml':doc,'word/header1.xml':header,'word/footer1.xml':foot,'word/styles.xml':styles,'word/_rels/document.xml.rels':declaration+'<Relationships xmlns="'+ns+'package/2006/relationships">'+imgs.map((_,i)=>relationship('rId'+(i+1),'image','media/image'+(i+1)+'.png')).join('')+relationship('rIdHeader','header','header1.xml')+relationship('rIdFooter','footer','footer1.xml')+relationship('rIdStyles','styles','styles.xml')+'</Relationships>'};
+      'word/document.xml':doc,'word/header1.xml':header,'word/footer1.xml':foot,'word/styles.xml':styles,...(logo?{'word/_rels/header1.xml.rels':declaration+'<Relationships xmlns="'+ns+'package/2006/relationships">'+relationship('rId'+logoRid,'image','media/image'+logoRid+'.png')+'</Relationships>'}:{}),'word/_rels/document.xml.rels':declaration+'<Relationships xmlns="'+ns+'package/2006/relationships">'+imgs.map((_,i)=>relationship('rId'+(i+1),'image','media/image'+(i+1)+'.png')).join('')+relationship('rIdHeader','header','header1.xml')+relationship('rIdFooter','footer','footer1.xml')+relationship('rIdStyles','styles','styles.xml')+'</Relationships>'};
     imgs.forEach((url,i)=>files['word/media/image'+(i+1)+'.png']=bytesFromURL(url));return zip(files);
   }
   // Editable, metre-based DXF exchange; no certificates, raster or editor chrome.
