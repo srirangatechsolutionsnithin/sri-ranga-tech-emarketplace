@@ -37,6 +37,11 @@ test('scrolling comparison has an opaque pinned header/attribute column and alig
  assert.match(css,/\.compare-table \.compare-mobile-heading\{position:sticky;top:0/);
  assert.match(css,/\.compare-table tbody th\[scope=row\]\{position:static;grid-column:1\/-1/);
  assert.match(css,/\.compare-product-actions \.btn\{min-height:2\.75rem;[^}]*white-space:nowrap/);
+ assert.match(css,/\.compare-table tbody th\[scope=row\],\.compare-table \.compare-overview>th:first-child\{text-align:center\}/);
+ assert.match(css,/\.compare-table tbody th \.compare-label\{[^}]*width:min\(100%,calc\(100cqw - \.9rem\)\);text-align:center/);
+ assert.match(css,/\.compare-table th,\.compare-table td\{[^}]*text-align:left/);
+ assert.match(css,/\.compare-product-actions\{display:grid;grid-template-columns:max-content max-content;justify-content:center/);
+ assert.match(css,/\.compare-footer \.actions \.btn\{flex:none;width:auto/);
 });
 test('notification bands are full bleed and quote panels size to content without changing the original forms',()=>{
  const css=read('account/account.css');

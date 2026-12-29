@@ -39,7 +39,7 @@ dialog.comparison-dialog[open]{display:flex;flex-direction:column}
 .compare-product .pc-img{width:100%;aspect-ratio:4/3;border-radius:var(--r-sm);border:1px solid var(--line);padding:.35rem}
 .compare-product b{font-size:.91rem;line-height:1.35}
 .compare-product small{font-size:.73rem;color:var(--ink-3)}
-.compare-product .btn{width:100%;min-height:2.4rem}
+.compare-product .btn{min-height:2.4rem}
 .compare-only-differences .compare-same{display:none}
 .compare-footer{flex:0 0 auto;border-top:1px solid var(--lum-edge-hi);padding:.75rem 1rem;background:var(--glass-inner);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem}
 .compare-footer p{margin:0;flex:1 1 22rem}
@@ -82,16 +82,17 @@ dialog.comparison-dialog{border-radius:var(--r-dialog);min-width:0}
 .compare-product .pc-img img{object-fit:contain}
 .compare-product b{font-size:.86rem;line-height:1.25}
 .compare-product small{font-size:.72rem;line-height:1.25}
-.compare-product-actions{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:.2rem;margin-top:.15rem}
-.compare-product-actions .btn{min-width:0;min-height:var(--ui-control-sm);padding:.22rem .25rem;font-size:.76rem;white-space:normal;overflow-wrap:normal}
+.compare-product-actions{display:grid;grid-template-columns:max-content max-content;justify-content:center;align-items:center;gap:.3rem;margin-top:.15rem}
+.compare-product-actions .btn{width:auto;min-width:0;min-height:var(--ui-control-sm);padding:.22rem .4rem;font-size:.76rem;white-space:normal;overflow-wrap:normal}
 .compare-footer{padding:var(--sp-2) var(--sp-3);gap:var(--sp-2)}
-.compare-footer .actions{gap:var(--sp-2)}
+.compare-footer .actions{gap:var(--sp-2);justify-content:center;padding-top:0}
+.compare-footer .actions .btn{flex:none;width:auto;min-height:var(--ui-control-sm);padding:.22rem .55rem}
 @media(max-width:40rem){
   .compare-table{--compare-attribute:6rem;--compare-product:10.5rem}
   .compare-table th,.compare-table td{padding:.35rem .4rem}
   .compare-product-actions .btn{font-size:.75rem}
   .compare-footer .actions{display:flex;flex-wrap:wrap;width:100%}
-  .compare-footer .actions .btn{flex:1 1 8rem}
+  .compare-footer .actions .btn{flex:none}
 }
 @media(max-height:620px){
   .compare-product .pc-img{height:2.75rem}
@@ -114,6 +115,9 @@ dialog.estimate-dialog{width:min(32rem,calc(100% - 1.5rem));max-width:none;paddi
    characters in the narrow pinned attribute column. */
 .compare-table tbody th[scope=row]{font-family:var(--sans);font-size:.78rem;line-height:1.35;letter-spacing:normal;text-transform:none;overflow-wrap:break-word}
 .compare-table tbody .compare-group>th{font-size:.78rem;font-weight:700}
+/* Center headings only; the specification values retain their original alignment. */
+.compare-table tbody th[scope=row],.compare-table .compare-overview>th:first-child{text-align:center}
+.comparison-dialog .compare-close{width:var(--ui-control);height:var(--ui-control)}
 .compare-product .pc-ph{gap:.1rem}
 .compare-product .pc-ph .pc-ill{width:1.6rem;height:1.6rem}
 .compare-product .pc-ph small{font-size:.65rem;line-height:1.1;letter-spacing:normal;color:#6f6454}
@@ -123,7 +127,7 @@ dialog.estimate-dialog{width:min(32rem,calc(100% - 1.5rem));max-width:none;paddi
   .compare-controls .note{display:none}
   .compare-footer p{flex:1 1 15rem;font-size:.68rem;line-height:1.3}
   .compare-footer .actions{width:auto;flex:0 1 auto;gap:.25rem}
-  .compare-footer .actions .btn{flex:0 1 auto;font-size:.72rem;padding:.2rem .4rem}
+  .compare-footer .actions .btn{flex:none;font-size:.72rem;padding:.2rem .4rem}
   .compare-product{gap:.1rem}
 }
 
@@ -145,6 +149,7 @@ dialog.estimate-dialog{width:min(32rem,calc(100% - 1.5rem));max-width:none;paddi
   .compare-controls{align-items:center}
   .compare-controls .note.compare-mobile-note{font-size:.72rem;line-height:1.3}
   .compare-controls label{min-height:2.25rem;font-size:.79rem;white-space:nowrap}
+  .compare-scroll{container-type:inline-size}
   .compare-table{display:block;--compare-product:9rem;width:max(100%,calc(var(--compare-product) * var(--compare-count)))}
   .compare-table thead,.compare-table tbody{display:contents}
   .compare-table tr{display:grid;grid-template-columns:repeat(var(--compare-count),minmax(0,1fr))}
@@ -156,26 +161,27 @@ dialog.estimate-dialog{width:min(32rem,calc(100% - 1.5rem));max-width:none;paddi
   .compare-product{gap:.25rem}
   .compare-product>b,.compare-product>small{display:none}
   .compare-product .pc-img{display:flex;height:3.75rem;max-height:none;width:100%;padding:.15rem}
-  .compare-product-actions{grid-template-columns:minmax(0,1fr) 2.75rem;gap:.2rem;margin:0}
-  .compare-product-actions .btn{min-height:2.75rem;padding:.2rem .12rem;font-size:.72rem;line-height:1.15;white-space:nowrap}
+  .compare-product-actions{grid-template-columns:max-content 2.75rem;gap:.25rem;margin:0}
+  .compare-product-actions .btn{min-height:2.75rem;padding:.2rem .35rem;font-size:.72rem;line-height:1.15;white-space:nowrap}
   .compare-remove-text{display:none}
   .compare-remove-icon{display:inline;font-size:1.2rem;line-height:1}
   .compare-table tbody th[scope=row]{position:static;grid-column:1/-1;width:auto;min-width:0;box-shadow:none;border-right:0;background:var(--glass-inner);padding:.3rem .45rem;font-size:.75rem;line-height:1.3}
   .compare-table tbody tr.compare-group>th{background:var(--glass-strong);color:var(--accent-ink);padding:.35rem .45rem;font-weight:700}
   .compare-table tbody tr.compare-group>td{display:none}
-  .compare-table tbody th .compare-label{position:sticky;left:.45rem;display:inline-block;max-width:100%;overflow-wrap:break-word}
+  /* Center each band in the visible scrollport, even with three or four items. */
+  .compare-table tbody th .compare-label{position:sticky;left:.45rem;display:block;width:min(100%,calc(100vw - 2.2rem));width:min(100%,calc(100cqw - .9rem));text-align:center;overflow-wrap:break-word}
   .compare-table tbody td{min-width:0;font-size:.78rem;line-height:1.35;padding:.4rem .45rem;overflow-wrap:anywhere}
   .compare-table tbody .compare-message td{grid-column:1/-1}
   .compare-table .compare-message .compare-label{display:inline-block;position:sticky;left:.45rem;max-width:min(28rem,calc(100dvw - 3rem))}
   .compare-only-differences .compare-table .compare-same{display:none}
   .compare-footer p{flex:1 1 100%;font-size:.7rem;line-height:1.25}
-  .compare-footer .actions{display:grid;grid-template-columns:1fr 1fr;gap:.3rem;width:100%}
-  .compare-footer .actions .btn{min-width:0;min-height:2.75rem;padding:.2rem .35rem;font-size:.76rem;white-space:nowrap}
+  .compare-footer .actions{display:flex;flex-wrap:nowrap;justify-content:center;gap:.35rem;width:100%}
+  .compare-footer .actions .btn{min-width:0;min-height:2.75rem;padding:.2rem .55rem;font-size:.76rem;white-space:nowrap}
 }
 @media(max-height:520px) and (max-width:47.99rem),(max-height:520px) and (pointer:coarse) and (max-width:63.99rem){
   .compare-head .kicker,.compare-controls .note.compare-mobile-note{display:none}
   .compare-head,.compare-controls,.compare-footer{padding:.25rem .55rem}
   .compare-footer{flex-wrap:nowrap}
   .compare-footer p{flex:1 1 45%;font-size:.65rem}
-  .compare-footer .actions{flex:1 1 auto;width:auto}
+  .compare-footer .actions{flex:0 0 auto;width:auto}
 }
