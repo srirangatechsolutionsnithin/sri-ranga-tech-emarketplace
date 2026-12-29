@@ -25,7 +25,7 @@
   --t-small:.875rem;--t-label:.72rem;
   /* ---- compact spacing: consistent steps, no viewport/root scaling ---- */
   --sp-1:.25rem;--sp-2:.375rem;--sp-3:.5rem;--sp-4:.675rem;--sp-5:.8rem;--sp-6:.9rem;--sp-8:1.25rem;--sp-10:1.6rem;--sp-12:2rem;--sp-16:2.4rem;--sp-20:3.25rem;
-  --ui-control:1.875rem;--ui-control-sm:1.625rem;--ui-icon:1rem;--ui-field:2rem;
+  --ui-control:1.75rem;--ui-control-sm:max(24px,1.5rem);--ui-icon:1rem;--ui-field:2rem;--ui-nav:max(24px,1.625rem);--ui-arrow:max(24px,1.5rem);
   --ui-panel-pad:clamp(.55rem,1vw,.85rem);
   /* ---- radii: small and exact; pills only for chips ---- */
   --r-sm:.375rem;--r-input:.5rem;--r-md:.625rem;--r-card:.75rem;--r-dialog:1rem;--r-panel:.75rem;--r-pill:999px;
@@ -205,7 +205,6 @@ a{color:var(--link);text-underline-offset:.2em}
 .btn.o{background:var(--btn-o-bg);color:var(--ink);border-color:var(--line-strong);box-shadow:none}
 .btn.o:hover{background:var(--hover);border-color:var(--saffron);color:var(--accent-ink);box-shadow:none}
 .btn.s{min-height:var(--ui-control-sm);padding:.1rem .5rem;font-size:.82rem}
-@media(pointer:coarse){.btn.s{min-height:2.25rem}}
 
 /* ---------- theme toggle ---------- */
 .theme-toggle{flex:none;display:inline-grid;place-items:center;width:var(--ui-control);height:var(--ui-control);border-radius:var(--r-sm);border:1px solid var(--line-strong);background:var(--btn-o-bg);color:var(--accent-ink);cursor:pointer;transition:border-color var(--tr),background var(--tr)}
@@ -372,7 +371,7 @@ body{background:transparent}
 .card .tw,.panel .tw,dialog .tw,.filters .tw{background:linear-gradient(180deg,var(--th-bg),transparent 3.2rem),var(--glass-inner)}
 
 /* ---------- buttons: primary champagne metal, secondary translucent glass, clear disabled / active / focus ---------- */
-.btn{gap:.3rem;padding:.3rem .7rem;background-size:260% 100%,100% 100%,100% 100%;background-position:-130% 0,0 0,0 0;background-repeat:no-repeat;transition:background-position .7s ease,box-shadow var(--lx-t),transform var(--lx-t),border-color var(--lx-t),background-color var(--lx-t)}
+.btn{gap:.25rem;padding:.15rem .5rem;background-size:260% 100%,100% 100%,100% 100%;background-position:-130% 0,0 0,0 0;background-repeat:no-repeat;transition:background-position .7s ease,box-shadow var(--lx-t),transform var(--lx-t),border-color var(--lx-t),background-color var(--lx-t)}
 .btn:not(.o):not(.danger){color:var(--ch-btn-ink);border-color:var(--ch-btn-edge);
   background-image:linear-gradient(115deg,transparent 36%,var(--ch-sheen) 50%,transparent 64%),linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,0) 52%),var(--ch-btn-bg);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.75),inset 0 -1px 0 rgba(141,97,37,.35),inset 0 0 16px -2px var(--ch-btn-glow),0 8px 16px -12px rgba(111,76,29,.7)}
@@ -382,8 +381,7 @@ body{background:transparent}
 .btn.o:not(:disabled):not([aria-disabled=true]):hover{background-color:var(--ch-sec-bg-hi);border-color:var(--lum-edge-hi);box-shadow:inset 0 0 0 1px var(--lum-edge-hi),inset 0 0 22px -3px var(--ch-btn-glow)}
 .btn:disabled,.btn[aria-disabled=true]{opacity:.5;filter:grayscale(.35);box-shadow:none;cursor:not-allowed}
 .btn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.btn.s{min-height:var(--ui-control-sm);padding:.25rem .55rem}
-@media(pointer:coarse){.btn.s{min-height:2.25rem}}
+.btn.s{min-height:var(--ui-control-sm);padding:.1rem .45rem}
 input:focus,select:focus,textarea:focus,.sel-trig:focus,.sel-trig[aria-expanded=true]{box-shadow:var(--ch-ring)}
 input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{box-shadow:none}
 :root .tag{box-shadow:inset 0 1px 0 var(--lum-pill-hi),inset 0 0 10px -3px currentColor}
@@ -474,7 +472,7 @@ html{font-size:93.75%}
 /* Compact desktop controls; restore the normal root on touch and narrow screens. */
 @media (hover:none),(pointer:coarse),(max-width:40rem){
   html{font-size:100%}
-  :root{--ui-control:2.25rem;--ui-control-sm:2rem;--ui-field:2.375rem;--ui-icon:1.0625rem}
+  :root{--ui-control:2.125rem;--ui-control-sm:1.875rem;--ui-field:2.375rem;--ui-nav:1.875rem;--ui-arrow:1.75rem;--ui-icon:1.0625rem}
   input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea,.sel-trig{font-size:1rem}
 }
 .sel-pop{padding:.2rem}
@@ -497,7 +495,7 @@ html{font-size:93.75%}
 
 /* ---------- header: utility strip (scrolls away) + brand/search/actions bar + navigation bar (both stay) ---------- */
 header.site{position:sticky;top:-2.25rem;z-index:60;padding-top:env(safe-area-inset-top,0px);background:var(--hdr-bg);box-shadow:var(--sh-1)}
-.util{position:relative;height:2.25rem;background:var(--deck);color:var(--deck-ink-2);font-size:.78rem;border-bottom:1px solid var(--deck-line)}
+.util{position:relative;height:2rem;background:var(--deck);color:var(--deck-ink-2);font-size:.78rem;border-bottom:1px solid var(--deck-line)}
 .util::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,var(--saffron) 20%,var(--saffron-light) 50%,var(--saffron) 80%,transparent);opacity:.55}
 .util-in{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-4);height:100%}
 .util ul{display:flex;align-items:center;margin:0;padding:0;list-style:none}
@@ -520,9 +518,9 @@ header.site{position:sticky;top:-2.25rem;z-index:60;padding-top:env(safe-area-in
 @media(max-width:47.99rem){.util-in{gap:var(--sp-2)}.util-l{flex:1 1 auto}.util .u-t,.util-r a span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.util-l li:not(.u-id)>a,.util-r a{width:1.75rem;height:1.75rem;justify-content:center}.util li+li{margin-left:var(--sp-1);padding-left:var(--sp-1);border-left:0}.util .u-id{flex:1 1 auto;min-width:0}.util .u-id>a{font-size:.82rem;letter-spacing:0;text-transform:none;gap:.5rem;max-width:100%}.util .u-id>a span{display:block;white-space:nowrap;min-width:0}}
 @media(max-width:23.5rem){.util .u-id>a{font-size:.74rem;gap:.4rem}}
 .bar{border-bottom:1px solid var(--line)}
-.bar-in{display:flex;align-items:center;gap:var(--sp-4);padding-block:var(--sp-2)}
+.bar-in{display:flex;align-items:center;gap:var(--sp-3);padding-block:.2rem}
 .brand{display:flex;align-items:center;gap:var(--sp-2);flex:none;min-width:0;text-decoration:none;color:var(--ink)}
-.brand img{width:2.75rem;height:2.75rem;flex:none;border-radius:50%;object-fit:cover;border:2px solid var(--saffron);background:var(--brown-900)}
+.brand img{width:2.35rem;height:2.35rem;flex:none;border-radius:50%;object-fit:cover;border:2px solid var(--saffron);background:var(--brown-900)}
 .brand b{display:block;font:700 1.05rem/1.15 var(--serif);color:var(--ink);white-space:nowrap}
 .brand small{display:block;font-size:.66rem;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:var(--accent-ink)}
 .menu-btn{display:none;flex:none;place-items:center;width:var(--ui-control);height:var(--ui-control);border:1px solid var(--line-strong);border-radius:var(--r-sm);background:none;color:var(--ink);cursor:pointer}
@@ -559,8 +557,8 @@ header.site{position:sticky;top:-2.25rem;z-index:60;padding-top:env(safe-area-in
 .mnav{background:var(--glass-inner);border-bottom:1px solid var(--hdr-line);position:relative}
 .mnav::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px;pointer-events:none;background:linear-gradient(90deg,transparent,var(--saffron) 18%,var(--saffron-light) 50%,var(--saffron) 82%,transparent);opacity:.7}
 #mainnav{display:flex;align-items:center;gap:var(--sp-1)}
-#mainnav>a,.mt{display:inline-flex;align-items:center;gap:.25rem;min-height:var(--ui-control);padding:.3rem .65rem;border:0;border-bottom:3px solid transparent;background:none;color:var(--ink-2);font:600 .87rem/1.2 var(--sans);text-decoration:none;white-space:nowrap;cursor:pointer;transition:color var(--tr),border-color var(--tr),background var(--tr)}
-.mt svg{width:1rem;height:1rem;transition:transform var(--tr)}
+#mainnav>a,.mt{display:inline-flex;align-items:center;gap:.2rem;min-height:var(--ui-nav);padding:.1rem .45rem;border:0;border-bottom:2px solid transparent;background:none;color:var(--ink-2);font:600 .87rem/1.2 var(--sans);text-decoration:none;white-space:nowrap;cursor:pointer;transition:color var(--tr),border-color var(--tr),background var(--tr)}
+.mt svg{width:.85rem;height:.85rem;transition:transform var(--tr)}
 .mt[aria-expanded=true] svg{transform:rotate(180deg)}
 #mainnav>a:hover,.mt:hover,.mt[aria-expanded=true]{color:var(--ink);background:var(--hover)}
 #mainnav>a.on,.mt.on{color:var(--accent-ink);border-bottom-color:var(--saffron)}
@@ -688,7 +686,7 @@ form.card:hover,#audit:hover,.filters:hover,.empty:hover,.seg:hover,.why .card:h
 .pc-cat{position:relative;max-width:64%;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;line-height:1.35;font-size:.66rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
 .pc-flag{position:relative;flex:none;padding:.1rem .5rem;border-radius:var(--r-sm);border:1px solid var(--ok-line);background:var(--ok-bg);color:var(--ok);font-size:.68rem;font-weight:700}
 .pc-flag.q{border-color:var(--warn-line);background:var(--warn-bg);color:var(--warn)}
-/* product photo tile: a light neutral 4:3 stage (photos are shot on white), the photo contained and padded, never cropped; status row sits BELOW it so nothing overlaps */
+/* Contained product photo; status row below. */
 :root .pc-media{display:block;height:auto;padding:0;background:none;transition:none}
 .pc-img{position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;padding:.35rem;overflow:hidden;background:#fff;border-bottom:1px solid var(--line)}
 .pc-photo{transition:transform .25s ease}.card:hover .pc-photo{transform:scale(1.05)}@media(prefers-reduced-motion:reduce){.pc-photo{transition:none}.card:hover .pc-photo{transform:none}}
@@ -856,7 +854,7 @@ footer .fcta .btn.o:hover{background:rgba(255,255,255,.5);color:var(--cta-ink);t
   .srch{order:3;flex:1 1 100%;max-width:none}
   .mnav{display:none;border-top:1px solid var(--line)}
   .mnav.open{display:block}
-  #mainnav{flex-direction:column;align-items:stretch;gap:0;padding-block:var(--sp-2)}
+  #mainnav{flex-direction:column;align-items:stretch;gap:0;padding-block:.12rem}
   #mainnav>a,.mt{justify-content:space-between;width:100%;border-bottom:1px solid var(--line);border-left:3px solid transparent}
   #mainnav>a.on,.mt.on{border-left-color:var(--saffron);border-bottom-color:var(--line)}
   #mainnav>a.nl{margin-left:0}
@@ -886,8 +884,8 @@ footer .fcta .btn.o:hover{background:rgba(255,255,255,.5);color:var(--cta-ink);t
 @media print{header,.wa,#scroll-top,.cmpbar,#toast,#preloader,.orbs,.theme-toggle,.mega{display:none!important}}
 
 /* ---- Sub-tabs: the same glass segmented bar as Network assessment and Support in the account portal ---- */
-.subtabs{display:flex;gap:.2rem;width:fit-content;max-width:100%;margin:0 0 var(--sp-4);padding:.2rem;overflow-x:auto;border:1px solid var(--lum-edge);border-radius:var(--r-md,.75rem);background:var(--lum-glass-2);box-shadow:var(--ch-shadow)}
-.subtabs [role=tab]{display:inline-flex;align-items:center;gap:.3rem;min-height:var(--ui-control);padding:.25rem .6rem;border:1px solid transparent;border-radius:var(--r-sm,.5rem);background:transparent;color:var(--ink-2);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer;transition:color .15s,background-color .15s,border-color .15s,box-shadow .15s;font-size:.86rem}
+.subtabs{display:flex;gap:.12rem;width:fit-content;max-width:100%;margin:0 0 var(--sp-3);padding:.12rem;overflow-x:auto;border:1px solid var(--lum-edge);border-radius:var(--r-md,.75rem);background:var(--lum-glass-2);box-shadow:var(--ch-shadow)}
+.subtabs [role=tab]{display:inline-flex;align-items:center;gap:.25rem;min-height:var(--ui-nav);padding:.1rem .4rem;border:1px solid transparent;border-radius:var(--r-sm,.5rem);background:transparent;color:var(--ink-2);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer;transition:color .15s,background-color .15s,border-color .15s,box-shadow .15s;font-size:.86rem}
 .subtabs [role=tab]:hover{color:var(--ink);background:var(--lum-tint)}
 .subtabs [role=tab][aria-selected=true]{color:var(--accent-ink);border-color:var(--lum-edge-hi);background:linear-gradient(180deg,var(--lum-top),transparent),var(--lum-tint);box-shadow:0 0 14px var(--lum-glow)}
 .subtabs [role=tab][aria-disabled=true]{opacity:.5;cursor:not-allowed}
@@ -903,7 +901,7 @@ footer .fcta .btn.o:hover{background:rgba(255,255,255,.5);color:var(--cta-ink);t
 .wz-ack{display:flex;align-items:flex-start;gap:.6rem;font-weight:500;line-height:1.45;cursor:pointer}
 .wz-ack input{flex:none;margin-top:.2rem}
 .wz-nav .row{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-3)}
-.wz-nav .row .btn{flex:1 1 9rem;min-height:2.75rem;justify-content:center}
+.wz-nav .row .btn{flex:1 1 9rem;min-height:var(--ui-control);justify-content:center}
 .wz-nav .row .btn:not(.o){flex:2 1 12rem}
 @media all{
   #v-quote.wz .qsteps{display:flex;scroll-margin-top:8rem}
@@ -918,7 +916,7 @@ footer .fcta .btn.o:hover{background:rgba(255,255,255,.5);color:var(--cta-ink);t
   #v-quote.wz .qwork{padding-bottom:4.5rem;grid-template-columns:minmax(0,1fr);max-width:72rem;margin-inline:0}
   #v-quote.wz .qside{position:static}
   #v-quote.wz #rf .row[data-p="3"]{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-2)}
-  #v-quote.wz #rf .row[data-p="3"] .btn{width:100%;min-height:2.75rem;justify-content:center;text-align:center}
+  #v-quote.wz #rf .row[data-p="3"] .btn{width:100%;min-height:var(--ui-control);justify-content:center;text-align:center}
 }
 @media(max-width:40rem){
   .qsteps{width:100%}
@@ -935,7 +933,7 @@ footer .fcta .btn.o:hover{background:rgba(255,255,255,.5);color:var(--cta-ink);t
   #cart .qt td.qt-i,#cart .qt td.qt-x{grid-column:1/-1}
   #cart .qt td[data-l]::before{content:attr(data-l);display:block;margin-bottom:.2rem;font-size:.68rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
   #cart .qt .w-qty{width:100%;max-width:6rem}
-  #cart .qt td.qt-x .btn{width:100%;min-height:2.5rem;justify-content:center}
+  #cart .qt td.qt-x .btn{width:100%;min-height:var(--ui-control-sm);justify-content:center}
 }
 
 /* ---- Signed-in button on phones: the avatar (photo or initials) stays, with a green dot, instead of an empty box ---- */
@@ -957,7 +955,7 @@ footer .fcta .btn.o:hover{background:rgba(255,255,255,.5);color:var(--cta-ink);t
 
 /* Approved multi-view card photographs: controls stay on the media stage, not the quote actions. */
 .pc-gallery{touch-action:pan-y pinch-zoom}
-.pc-gallery-arrow{position:absolute;z-index:2;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid #b8a788;border-radius:50%;background:#fff;color:#493416;box-shadow:0 2px 8px #38281226;cursor:pointer;font:700 1.8rem/1 system-ui}
+.pc-gallery-arrow{position:absolute;z-index:2;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:var(--ui-arrow);height:var(--ui-arrow);padding:0;border:1px solid #b8a788;border-radius:50%;background:#fff;color:#493416;box-shadow:0 2px 8px #38281226;cursor:pointer;font:700 1.2rem/1 system-ui}
 .pc-gallery-arrow[data-gallery-step="-1"]{left:.5rem}
 .pc-gallery-arrow[data-gallery-step="1"]{right:.5rem}
 .pc-gallery-arrow:focus-visible{outline:2px solid #774b10;outline-offset:2px}
@@ -988,7 +986,7 @@ dialog.sr-photo-viewer{position:fixed;inset:0;margin:auto;width:min(94vw,70rem);
 dialog.sr-photo-viewer::backdrop{background:rgba(0,0,0,.8)}
 .sr-photo-viewer>header{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:.75rem}
 .sr-photo-viewer>header h3{font-size:1rem;margin:0;overflow-wrap:anywhere}
-.sr-photo-viewer>header button{flex:none;min-height:44px}
+.sr-photo-viewer>header button{flex:none;min-height:var(--ui-control)}
 .sr-viewer-count{font-size:.8rem;color:var(--ink-2);white-space:nowrap}
 .sr-viewer-stage{position:relative;display:grid;place-items:center;background:#fff;border-radius:var(--r-sm);min-height:6rem;overflow:hidden}
 .sr-viewer-stage img{display:block;width:100%;max-height:73dvh;object-fit:contain}
@@ -997,15 +995,14 @@ dialog.sr-photo-viewer::backdrop{background:rgba(0,0,0,.8)}
 
 /* Compact chrome; preserve the existing drawer. */
 @media (min-width:64rem) and (hover:hover) and (pointer:fine){
-  header.site .brand img{width:2.4rem;height:2.4rem}
+  header.site .brand img{width:2.2rem;height:2.2rem}
   header.site .act-av{width:1.65rem;height:1.65rem}
 }
-.wz-nav .row .btn,#v-quote.wz #rf .row[data-p="3"] .btn{min-height:var(--ui-control)}
 @media (max-width:63.99rem){
   header.site .menu-btn{width:var(--ui-control);height:var(--ui-control)}
 }
 @media (max-width:47.99rem){
-  header.site .act{padding:.25rem .4rem}
+  header.site .act{padding:.1rem .35rem}
   .mm-list a,.pc-foot .btn{min-height:var(--ui-control)}
 }
 @media(hover:none),(pointer:coarse),(max-width:40rem){.pc-img{aspect-ratio:1/1}}

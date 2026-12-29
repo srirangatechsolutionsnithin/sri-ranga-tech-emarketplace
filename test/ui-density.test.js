@@ -5,8 +5,8 @@ const read=f=>fs.readFileSync(new URL('../'+f,import.meta.url),'utf8');
 
 test('compact shared density keeps normal text scaling, touch hit targets and synchronized console styles',()=>{
  const base=read('design/ui-base.css'),app=read('design/ui-app.css');
- assert.match(base,/--ui-control:1\.875rem;--ui-control-sm:1\.625rem;--ui-icon:1rem;--ui-field:2rem/);
- assert.match(base,/@media \(hover:none\),\(pointer:coarse\),\(max-width:40rem\)\{\s*html\{font-size:100%\}\s*:root\{--ui-control:2\.25rem;--ui-control-sm:2rem;--ui-field:2\.375rem/);
+ assert.match(base,/--ui-control:1\.75rem;--ui-control-sm:max\(24px,1\.5rem\);--ui-icon:1rem;--ui-field:2rem;--ui-nav:max\(24px,1\.625rem\);--ui-arrow:max\(24px,1\.5rem\)/);
+ assert.match(base,/@media \(hover:none\),\(pointer:coarse\),\(max-width:40rem\)\{\s*html\{font-size:100%\}\s*:root\{--ui-control:2\.125rem;--ui-control-sm:1\.875rem;--ui-field:2\.375rem;--ui-nav:1\.875rem;--ui-arrow:1\.75rem/);
  assert.match(base,/html\{font-size:100%\}/);
  assert.match(base,/\.btn\{[^}]*min-height:var\(--ui-control\)/);
  for(const file of ['account/account.css','admin/admin.css']){
@@ -36,11 +36,14 @@ test('scrolling comparison has an opaque pinned header/attribute column and alig
  assert.match(css,/\.compare-table tr\{display:grid;grid-template-columns:repeat\(var\(--compare-count\),minmax\(0,1fr\)\)/);
  assert.match(css,/\.compare-table \.compare-mobile-heading\{position:sticky;top:0/);
  assert.match(css,/\.compare-table tbody th\[scope=row\]\{position:static;grid-column:1\/-1/);
- assert.match(css,/\.compare-product-actions \.btn\{min-height:2\.75rem;[^}]*white-space:nowrap/);
+ assert.match(css,/\.compare-product-actions \.btn\{min-height:var\(--ui-control-sm\);[^}]*white-space:nowrap/);
  assert.match(css,/\.compare-table tbody th\[scope=row\],\.compare-table \.compare-overview>th:first-child\{text-align:center\}/);
  assert.match(css,/\.compare-table tbody th \.compare-label\{[^}]*width:min\(100%,calc\(100cqw - \.9rem\)\);text-align:center/);
- assert.match(css,/\.compare-table th,\.compare-table td\{[^}]*text-align:left/);
- assert.match(css,/\.compare-product-actions\{display:grid;grid-template-columns:max-content max-content;justify-content:center/);
+ assert.match(css,/\.compare-table tbody td\.compare-value-short\{text-align:center\}/);
+ assert.match(css,/\.compare-table tbody td\.compare-value-long\{text-align:left\}/);
+ assert.match(css,/\.compare-product \.pc-img\{width:min\(100%,8rem\);height:auto;max-height:none;aspect-ratio:1\/1/);
+ assert.match(css,/\.compare-product-actions\{grid-template-columns:minmax\(0,1fr\) var\(--ui-control-sm\)/);
+ assert.match(css,/\.compare-product-actions\{display:grid;grid-template-columns:minmax\(0,1\.3fr\) minmax\(0,1fr\);width:100%/);
  assert.match(css,/\.compare-footer \.actions \.btn\{flex:none;width:auto/);
 });
 test('notification bands are full bleed and quote panels size to content without changing the original forms',()=>{
@@ -50,4 +53,12 @@ test('notification bands are full bleed and quote panels size to content without
  assert.match(css,/#view \.nt-f\{[^}]*background:transparent/);
  assert.match(css,/#view \.qwork\{align-items:start\}/);
  assert.match(css,/#view \.qwork>\.panel\{height:auto;min-height:0;overflow:visible\}/);
+});
+
+test('store and planner navigation use compact shared control sizes, including the rail arrows',()=>{
+ const store=read('assets/store/store.css'),rails=read('assets/store/scroll-rails.css'),app=read('design/ui-app.css');
+ assert.match(store,/#mainnav>a,\.mt\{[^}]*min-height:var\(--ui-nav\);padding:\.1rem \.45rem/);
+ assert.match(rails,/\.sr-tab-rail>\.sr-rail-arrow\{width:var\(--ui-arrow\);height:var\(--ui-arrow\)/);
+ assert.match(rails,/\.sr-tab-rail>\.sr-rail-track>button\{min-height:var\(--ui-nav\);padding:\.1rem \.35rem/);
+ assert.match(app,/#view \.subtabs \[role=tab\],dialog \.subtabs \[role=tab\]\{min-height:var\(--ui-nav\);padding:\.1rem \.4rem/);
 });

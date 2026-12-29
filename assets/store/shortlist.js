@@ -19,9 +19,11 @@ const kind=comparisonKind(L),hasServices=kind!=='products',hasProducts=kind!=='s
 const identification=[...(hasServices?[['Name',x=>x.n]]:[]),...(kind==='items'?[['Type',x=>isComparedService(x)?'Service':'Product']]:[]),...(hasProducts?[['Brand',x=>isComparedService(x)?NA:x.br],['Model',x=>isComparedService(x)?NA:x.m]]:[]),['Category',x=>x.sec],['SKU',x=>x.id],['Overview',x=>x.d]];
 const ordering=[['Indicative price',x=>x.p?inr(x.p):'Quote required'],[kind==='products'?'HSN / GST':kind==='services'?'SAC / GST':'HSN or SAC / GST',x=>(isComparedService(x)?x.sac:x.hsn)+' / '+Math.round(x.gst*100)+'%'],...(hasServices?[['Billed per',x=>isComparedService(x)?x.u:NA]]:[]),['Minimum order',x=>x.mq||1],...(hasProducts?[['Availability',x=>isComparedService(x)?NA:x.av],['Warranty',x=>isComparedService(x)?NA:x.w]]:[])];
 const basics=[['Identification',identification],['Ordering',ordering]];
+// Keep short facts centered, but preserve the reading alignment of prose.
+const shortValue=v=>{if(v===NA||v==null||v==='')return true;const t=String(v).trim();return t.length<=64&&t.split(/\s+/).length<=7&&!/[.!?]\s+\S|[\r\n]/.test(t)};
 const cellRow=(name,values)=>{
   const known=values.filter(v=>v!==NA&&v!==null&&v!==undefined&&v!==''),dif=new Set(known.map(String)).size>1;
-  return `<tr role="row" class="${dif?'compare-different':'compare-same'}"><th scope="row" role="rowheader"><span class="compare-label">${esc(name)}</span></th>${values.map(v=>`<td role="cell" class="${dif?'diff':''}">${v===NA?'<span class="note compare-status">Not applicable</span>':v===null||v===undefined||v===''?'<span class="note compare-status">Not verified</span>':esc(v)}</td>`).join('')}</tr>`
+  return `<tr role="row" class="${dif?'compare-different':'compare-same'}"><th scope="row" role="rowheader"><span class="compare-label">${esc(name)}</span></th>${values.map(v=>`<td role="cell" class="${dif?'diff ':''}${shortValue(v)?'compare-value-short':'compare-value-long'}">${v===NA?'<span class="note compare-status">Not applicable</span>':v===null||v===undefined||v===''?'<span class="note compare-status">Not verified</span>':esc(v)}</td>`).join('')}</tr>`
 };
 const group=(name,rows)=>`<tr class="compare-group" role="row"><th scope="row" role="rowheader"><span class="compare-label">${esc(name)}</span></th><td colspan="${L.length}" aria-hidden="true"></td></tr>${rows.join('')}`;
 const messageRow=message=>`<tr role="row" class="compare-message"><td role="cell" colspan="${L.length+1}" aria-live="polite"><span class="compare-label">${esc(message)}</span></td></tr>`;

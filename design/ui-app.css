@@ -531,8 +531,8 @@ dialog,.panel{scrollbar-gutter:stable}
 #view .form,dialog .form{gap:var(--sp-3);margin-top:var(--sp-2)}
 #view .form>label,dialog .form>label{gap:.25rem}
 #view .grid{gap:var(--sp-3)}
-#view .subtabs,dialog>.subtabs{gap:.2rem;padding:.2rem;margin-block:var(--sp-3)}
-#view .subtabs [role=tab],dialog .subtabs [role=tab]{min-height:var(--ui-control);padding:.25rem .6rem;gap:.3rem;font-size:.86rem}
+#view .subtabs,dialog>.subtabs{gap:.12rem;padding:.12rem;margin-block:var(--sp-3)}
+#view .subtabs [role=tab],dialog .subtabs [role=tab]{min-height:var(--ui-nav);padding:.1rem .4rem;gap:.25rem;font-size:.86rem}
 #view .row>.btn,dialog .row>.btn{min-height:var(--ui-control)}
 #view .row>.btn.s,dialog .row>.btn.s{min-height:var(--ui-control-sm)}
 #view :is(.panel.tw,.tw) :is(th,td),dialog .tw :is(th,td){padding-block:.42rem}
@@ -548,11 +548,11 @@ dialog,.panel{scrollbar-gutter:stable}
 #view .stat-strip>div{gap:.18rem;padding:.5rem .75rem}
 #view .tw,dialog .tw{padding-bottom:.25rem}
 #view .kv>div,dialog .kv>div{padding-block:.38rem}
-.side nav button{min-height:var(--ui-control);padding:.3rem var(--sp-3);gap:var(--sp-2);font-size:.86rem}
+.side nav button{min-height:var(--ui-nav);padding:.12rem var(--sp-2);gap:var(--sp-2);font-size:.86rem}
 .side nav .ni{width:var(--ui-icon);height:var(--ui-icon)}
-.top{min-height:3.25rem;padding-block:var(--sp-2)}
+.top{min-height:2.75rem;padding-block:.2rem}
 @media (max-width:700px){
-  #view .subtabs [role=tab],dialog .subtabs [role=tab]{min-height:var(--ui-control)}
+  #view .subtabs [role=tab],dialog .subtabs [role=tab]{min-height:var(--ui-nav)}
   #view .tw table[data-stack] tr,dialog .tw table[data-stack] tr{padding:var(--sp-2) var(--sp-3)}
   #view .tw table[data-stack] td,dialog .tw table[data-stack] td{padding-block:.4rem!important;gap:var(--sp-2)}
   #view .tw table[data-stack] td:not([data-label=""])>.pill,dialog .tw table[data-stack] td:not([data-label=""])>.pill{width:fit-content;max-width:100%;justify-self:start}
