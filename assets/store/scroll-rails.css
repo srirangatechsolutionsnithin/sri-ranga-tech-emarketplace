@@ -1,0 +1,77 @@
+/* Tablet and phone desktop-site mode use the same two-column hero as desktop.
+   Ordinary narrow mobile keeps the original stacked hero and full-width CTAs. */
+@media (min-width:48rem) and (width < 64rem){
+  .deck-in{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:clamp(1rem,3vw,3rem)}
+  .deck-viz{max-width:none;width:100%;margin-inline:0}
+  .deck-in>*{min-width:0}
+}
+
+/* The original elements remain the scroll tracks, preserving the existing card,
+   tab, keyboard and delegated event handlers. Only these rails scroll sideways. */
+.sr-scroll-rail{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:stretch;
+  gap:.35rem;min-width:0;max-width:100%;width:100%;box-sizing:border-box
+}
+.sr-rail-arrow{
+  align-self:center;display:grid;place-items:center;width:2.5rem;height:2.5rem;
+  min-width:0;padding:0;border:1px solid var(--lum-edge);border-radius:var(--r-sm);
+  background:linear-gradient(180deg,var(--lum-top),transparent),var(--lum-glass-2);
+  color:var(--accent-ink);font:700 1.35rem/1 system-ui;cursor:pointer
+}
+.sr-rail-arrow:hover:not([aria-disabled=true]){border-color:var(--lum-edge-hi);background:var(--lum-tint)}
+.sr-rail-arrow[aria-disabled=true]{opacity:.42;cursor:default}
+.sr-rail-arrow:focus-visible{outline:2px solid var(--focus,var(--accent-ink));outline-offset:2px}
+@media(pointer:coarse){.sr-rail-arrow{width:44px;height:44px}}
+.sr-scroll-rail>.sr-rail-track{min-width:0;max-width:100%;width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+.sr-rail-track::-webkit-scrollbar{display:none}
+.sr-scroll-rail:has(>.sr-rail-track[hidden]),.sr-feature-rail:has(>#feat:empty){display:none}
+
+/* Four cards when they fit, otherwise one horizontal row of full-width cards.
+   No changes to the catalogue/list grids or each product's photo gallery. */
+#feat.sr-rail-track{
+  --sr-feature-gap:clamp(.85rem,1.5vw,1.5rem);
+  display:grid;grid-template-columns:none;grid-auto-flow:column;
+  grid-auto-columns:minmax(min(100%,15.5rem),calc((100% - 3 * var(--sr-feature-gap))/4));
+  gap:var(--sr-feature-gap);align-items:stretch;scroll-snap-type:x proximity;
+  padding-block:.15rem .35rem;overflow-y:hidden
+}
+#feat.sr-rail-track>.pc{min-width:0;scroll-snap-align:start}
+.sr-feature-rail>.sr-rail-arrow{align-self:center}
+
+/* A single theme-matched navigation row, including the editor's narrow side
+   panel. Each label retains its full text and can be reached with arrows/swipe. */
+#v-solutions .sr-tab-rail{
+  flex:none;padding:.3rem;margin:0 0 .8rem;
+  background:var(--lum-glass-2);border:1px solid var(--lum-edge);
+  border-radius:var(--r-md);box-shadow:var(--ch-shadow)
+}
+#v-solutions .sr-tab-rail:has(>.sp-steps){margin-bottom:1rem;scroll-margin-top:10rem}
+#v-solutions .sr-tab-rail:has(>.sp-workspace-switch){margin:1rem 0}
+#v-solutions .sr-tab-rail:has(>.sp-library-switch){margin:.6rem 0}
+#v-solutions .sr-tab-rail:has(>.sr-rail-track[hidden]){display:none}
+#v-solutions .sr-tab-rail:has(>.sp-eng-task-nav:empty){display:none}
+#v-solutions #sp-advanced-workspace[data-sp-nav-mode=compact] .sr-tab-rail:has(>:is(.sp-eng-nav,.sp-eng-task-nav,.sp-ux-task-group)){display:none}
+#v-solutions .sr-tab-rail>.sr-rail-track:not([hidden]),
+#v-solutions .sp-designer[data-view=visual] .sr-tab-rail>.sr-rail-track:not([hidden]){
+  display:flex;flex-wrap:nowrap;align-items:stretch;justify-content:flex-start;
+  gap:.35rem;min-width:0;width:100%;max-width:100%;padding:.2rem;
+  margin:0;overflow-x:auto;overflow-y:hidden;
+  border:0;background:transparent;box-shadow:none;box-sizing:border-box
+}
+/* Override just the existing tiles-mode grid declaration, not compact/hidden mode. */
+#v-solutions #sp-advanced-workspace[data-sp-nav-mode=tiles] .sr-tab-rail>:is(.sp-eng-nav,.sp-eng-task-nav:not(:empty),.sp-ux-task-group:not([hidden])).sr-rail-track:not([hidden]){display:flex!important}
+#v-solutions .sr-tab-rail>.sr-rail-track>button{
+  flex:1 0 auto;min-width:max-content;min-height:44px;max-width:none;
+  display:inline-flex;align-items:center;justify-content:center;
+  white-space:nowrap;overflow-wrap:normal;text-align:center;padding:.5rem .7rem
+}
+#v-solutions .sr-tab-rail>.sr-rail-track>button[hidden]{display:none!important}
+
+/* In normal phone view keep the full card width: put the outer carousel
+   controls above it, leaving the product's own gallery arrows unobstructed. */
+@media(max-width:47.99rem){
+  .sr-feature-rail{grid-template-columns:minmax(0,1fr) auto auto}
+  .sr-feature-rail>#feat{grid-column:1/-1;grid-row:2;grid-auto-columns:100%}
+  .sr-feature-rail>.sr-rail-arrow:first-child{grid-column:2;grid-row:1}
+  .sr-feature-rail>.sr-rail-arrow:last-child{grid-column:3;grid-row:1}
+}
