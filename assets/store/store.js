@@ -8,7 +8,7 @@ let cart=ls.g('sr_cart',{}),cmp=ls.g('sr_cmp',[]),wish=ls.g('sr_wish',[]),st={q:
 function readCart(raw){raw=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{};const known={},other={};for(const[k,v]of Object.entries(raw)){if(!/^[A-Za-z0-9._-]{1,40}$/.test(k))continue;const q=Math.max(1,Math.min(10000,parseInt(v,10)||1));(byId[k]?known:other)[k]=q}return{known,other}}
 /* SKUs the shop list does not know (added from My Account) are preserved, never deleted, and are managed in the account */
 {const r=readCart(cart);cart=r.known;var cartExtra=r.other}
-cmp=[...new Set((Array.isArray(cmp)?cmp:[]).filter(i=>typeof i==='string'&&byId[i]&&!i.startsWith('SV-')))].slice(0,4);const validWish = list => [...new Set((Array.isArray(list)?list:[]).filter(i=>typeof i==='string'&&/^[A-Za-z0-9._-]{1,64}$/.test(i)))]; wish=validWish(wish);
+cmp=[...new Set((Array.isArray(cmp)?cmp:[]).filter(i=>typeof i==='string'&&byId[i]))].slice(0,4);const validWish = list => [...new Set((Array.isArray(list)?list:[]).filter(i=>typeof i==='string'&&/^[A-Za-z0-9._-]{1,64}$/.test(i)))]; wish=validWish(wish);
 const saveAll=()=>{ls.s('sr_cart',{...cartExtra,...cart});ls.s('sr_cmp',cmp);ls.s('sr_wish',wish)};
 const lc=s=>String(s||'').toLowerCase();
 function lev(a,b){const m=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=m[0];m[0]=i;for(let j=1;j<=b.length;j++){const t=m[j];m[j]=Math.min(m[j]+1,m[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return m[b.length]}
@@ -39,11 +39,11 @@ $('#feat').innerHTML=(P.some(x=>x.p)?P.filter(x=>x.p):P).slice().sort((a,b)=>a.s
 $('#brands').innerHTML=brs.map(b=>`<button type="button" class="btile" data-brand="${esc(b)}"><span class="btile-m" aria-hidden="true">${esc(b[0])}</span><span><b>${esc(b)}</b><small>${P.filter(x=>x.br===b).length} SKUs</small></span></button>`).join('');
 drawServices();
 drawList();drawSaved();upd()}
-function upd(){$('#cn').textContent=Object.values(cart).reduce((a,b)=>a+b,0);$('#cmpn').textContent=cmp.length;$('#cmpbar').classList.toggle('on',cmp.length>1);saveAll();paintSavedButtons()}
+function upd(){$('#cn').textContent=Object.values(cart).reduce((a,b)=>a+b,0);$('#cmpn').textContent=cmp.length;$('#cmp-kind').textContent='Compare '+(cmp.length?comparisonKind(cmp.map(i=>byId[i]).filter(Boolean)):'products');$('#cmpbar').classList.toggle('on',cmp.length>1);saveAll();paintSavedButtons()}
 function go(sec,br){st.c=sec||'';st.b=br||'';$('#fc').value=st.c;$('#fb').value=st.b;drawList();location.hash='#products'}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-add],[data-det],[data-cmp],[data-wish],[data-cat],[data-brand],[data-rm],[data-close]');if(!t)return;const d=t.dataset;if(t.tagName==='A'&&(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button))return;if(t.tagName==='A')e.preventDefault();
 if(d.add){const mq=byId[d.add].mq||1;cart[d.add]=cart[d.add]?cart[d.add]+1:mq;upd();toast(byId[d.add].n+' added to your quote'+(mq>1&&cart[d.add]===mq?' (minimum order '+mq+')':''))}
-else if(d.det)detail(d.det);else if(d.cmp&&byId[d.cmp]&&!d.cmp.startsWith('SV-')){if(cmp.includes(d.cmp))cmp=cmp.filter(i=>i!==d.cmp);else if(cmp.length<4)cmp.push(d.cmp);else toast('You can compare up to four products. Remove one first.');upd();$$('[data-cmp]').forEach(b=>{const on=cmp.includes(b.dataset.cmp);b.setAttribute('aria-pressed',String(on));if(!b.closest('.comparison-dialog'))b.textContent=on?'Remove compare':'Compare'});if($('#dlg').open&&$('#dlg').classList.contains('comparison-dialog')){if(cmp.length>1)openComparison();else $('#dlg').close()}}
+else if(d.det)detail(d.det);else if(d.cmp&&byId[d.cmp]){if(cmp.includes(d.cmp))cmp=cmp.filter(i=>i!==d.cmp);else if(cmp.length<4)cmp.push(d.cmp);else toast('You can compare up to four items. Remove one first.');upd();$$('[data-cmp]').forEach(b=>{const on=cmp.includes(b.dataset.cmp);b.setAttribute('aria-pressed',String(on));if(!b.closest('.comparison-dialog'))b.textContent=on?'Remove compare':'Compare'});if($('#dlg').open&&$('#dlg').classList.contains('comparison-dialog')){if(cmp.length>1)openComparison();else $('#dlg').close()}}
 else if(d.wish&&(byId[d.wish]||wish.includes(d.wish))){const removing=wish.includes(d.wish);wish=removing?wish.filter(i=>i!==d.wish):[...wish,d.wish];upd();if(location.hash==='#saved')drawSaved();toast(removing?'Removed from saved items':'Saved for later. Open Saved items to view it.')}
 else if(d.cat)go(d.cat);else if(d.brand)go('',d.brand);else if(d.rm){delete cart[d.rm];upd();drawCart()}
 else if(t.dataset.close!==undefined)$('#dlg').close()});
