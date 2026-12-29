@@ -5,8 +5,8 @@ const read=f=>fs.readFileSync(new URL('../'+f,import.meta.url),'utf8');
 
 test('compact shared density keeps normal text scaling, touch hit targets and synchronized console styles',()=>{
  const base=read('design/ui-base.css'),app=read('design/ui-app.css');
- assert.match(base,/--ui-control:2\.125rem;--ui-control-sm:2rem;--ui-icon:1rem;--ui-field:2\.25rem/);
- assert.match(base,/@media \(hover:none\),\(pointer:coarse\),\(max-width:40rem\)\{\s*html\{font-size:100%\}\s*:root\{--ui-control:2\.75rem;--ui-control-sm:2\.75rem;--ui-field:2\.75rem/);
+ assert.match(base,/--ui-control:1\.875rem;--ui-control-sm:1\.625rem;--ui-icon:1rem;--ui-field:2rem/);
+ assert.match(base,/@media \(hover:none\),\(pointer:coarse\),\(max-width:40rem\)\{\s*html\{font-size:100%\}\s*:root\{--ui-control:2\.25rem;--ui-control-sm:2rem;--ui-field:2\.375rem/);
  assert.match(base,/html\{font-size:100%\}/);
  assert.match(base,/\.btn\{[^}]*min-height:var\(--ui-control\)/);
  for(const file of ['account/account.css','admin/admin.css']){

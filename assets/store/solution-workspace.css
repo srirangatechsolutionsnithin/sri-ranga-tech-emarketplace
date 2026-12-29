@@ -196,7 +196,7 @@
 #v-solutions .sp-toolbar svg,#v-solutions .sp-draw-choices svg{flex:none;pointer-events:none}
 #v-solutions .sp-3d canvas{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:var(--r-md);background:#fffdf8}
 #v-solutions .sp-candidate-panel #sp-detect-layout{margin-inline-start:.5rem}
-@media(max-width:640px){#v-solutions .sp-toolbar [data-sp-tool]{flex:1 1 30%;min-height:44px}#v-solutions .sp-candidate-panel #sp-detect-layout{margin-inline-start:0;margin-top:.5rem}}
+@media(max-width:640px){#v-solutions .sp-toolbar [data-sp-tool]{flex:1 1 30%;min-height:var(--ui-control)}#v-solutions .sp-candidate-panel #sp-detect-layout{margin-inline-start:0;margin-top:.5rem}}
 @media(min-width:1400px){#v-solutions #sp-export-controls>.sp-export-grid:first-of-type{grid-template-columns:repeat(5,minmax(0,1fr))}}
 
 /* Compact, originally drawn icon-only tools. The same brand border, active
@@ -204,7 +204,7 @@
 #v-solutions .sp-toolbar{gap:.55rem;align-items:center;overflow:visible}
 #v-solutions .sp-tool-cluster{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem;padding:.3rem;border:1px solid var(--line-strong);border-radius:var(--r-md);background:var(--glass-inner);max-width:100%;min-width:0}
 #v-solutions .sp-tool-cluster[hidden]{display:none}
-#v-solutions .sp-toolbar .sp-icon-tool,#v-solutions .sp-draw-choices .sp-icon-tool{display:inline-flex;position:relative;align-items:center;justify-content:center;flex:0 0 44px;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;white-space:nowrap;overflow:visible;border:1px solid var(--line-strong);border-radius:var(--r-sm)}
+#v-solutions .sp-toolbar .sp-icon-tool,#v-solutions .sp-draw-choices .sp-icon-tool{display:inline-flex;position:relative;align-items:center;justify-content:center;flex:0 0 var(--ui-control);width:var(--ui-control);min-width:var(--ui-control);height:var(--ui-control);min-height:var(--ui-control);padding:0;white-space:nowrap;overflow:visible;border:1px solid var(--line-strong);border-radius:var(--r-sm)}
 #v-solutions .sp-icon-tool[hidden]{display:none!important}
 #v-solutions .sp-icon-tool svg{flex:none;pointer-events:none}
 #v-solutions .sp-icon-tool[aria-pressed=true]{border-color:var(--saffron);box-shadow:inset 0 -3px var(--saffron),0 0 0 1px var(--saffron)}
@@ -220,7 +220,7 @@
 #v-solutions .sp-angle{display:flex;flex-direction:column;gap:.35rem;margin:.6rem 0;max-width:28rem}
 #v-solutions .sp-angle span{display:flex;justify-content:space-between}
 #v-solutions .sp-angle input{accent-color:var(--saffron)}
-@media(max-width:640px){#v-solutions .sp-tool-cluster{flex:0 1 auto;gap:.25rem;padding:.25rem}#v-solutions .sp-toolbar .sp-icon-tool{flex:0 0 44px}#v-solutions .sp-icon-tool::after{max-width:128px}}
+@media(max-width:640px){#v-solutions .sp-tool-cluster{flex:0 1 auto;gap:.25rem;padding:.25rem}#v-solutions .sp-toolbar .sp-icon-tool{flex:0 0 var(--ui-control)}#v-solutions .sp-icon-tool::after{max-width:128px}}
 /* Advanced floor engineering uses the existing inspector surfaces and tokens. */
 #v-solutions .sp-advanced-section{padding:.8rem 0;border-top:1px solid var(--line);margin-top:.8rem;min-width:0}
 #v-solutions .sp-advanced-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem}
@@ -234,16 +234,16 @@
    inspector. Uses the same brand tokens, button language and forms as the
    quote wizard; no nested scrolling surface or fixed panel height. */
 #v-solutions .sp-workspace-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin:1rem 0}
-#v-solutions .sp-workspace-switch .btn{min-height:44px;justify-content:center;text-align:center;white-space:normal}
+#v-solutions .sp-workspace-switch .btn{min-height:var(--ui-control);justify-content:center;text-align:center;white-space:normal}
 #v-solutions .sp-workspace-switch [aria-pressed=true]{background:linear-gradient(180deg,var(--lum-top),transparent),var(--lum-tint);border-color:var(--lum-edge-hi);box-shadow:0 0 12px var(--lum-glow);color:var(--accent-ink)}
 #v-solutions .sp-advanced-workspace{border:1px solid var(--line-strong);border-radius:var(--r-md);background:var(--glass-inner);padding:clamp(.85rem,2vw,1.45rem);min-width:0;overflow:visible}
 #v-solutions .sp-eng-head{display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin-bottom:.85rem}
 #v-solutions .sp-eng-head h3{font-size:clamp(1.25rem,2vw,1.65rem);margin:0 0 .35rem}
 #v-solutions .sp-eng-head p{margin:0}
 #v-solutions .sp-eng-actions{display:flex;gap:.35rem;flex:none}
-#v-solutions .sp-eng-actions .sp-icon-tool{width:44px;height:44px;min-width:44px;min-height:44px;padding:0;position:relative;overflow:visible}
+#v-solutions .sp-eng-actions .sp-icon-tool{width:var(--ui-control);height:var(--ui-control);min-width:var(--ui-control);min-height:var(--ui-control);padding:0;position:relative;overflow:visible}
 #v-solutions .sp-eng-nav,#v-solutions .sp-eng-task-nav{display:grid;gap:.45rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.6rem),1fr));padding:.45rem;background:var(--lum-glass-2);border:1px solid var(--lum-edge);border-radius:var(--r-md);margin:0 0 1rem}
-#v-solutions .sp-eng-nav button,#v-solutions .sp-eng-task-nav button{min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;white-space:normal;padding:.6rem .65rem;border:1px solid transparent;border-radius:var(--r-sm);background:transparent;color:var(--ink-2);font:inherit;font-size:.88rem;font-weight:600;line-height:1.3;cursor:pointer}
+#v-solutions .sp-eng-nav button,#v-solutions .sp-eng-task-nav button{min-width:0;min-height:var(--ui-control);display:flex;align-items:center;justify-content:center;text-align:center;white-space:normal;padding:.6rem .65rem;border:1px solid transparent;border-radius:var(--r-sm);background:transparent;color:var(--ink-2);font:inherit;font-size:.88rem;font-weight:600;line-height:1.3;cursor:pointer}
 #v-solutions .sp-eng-nav button[aria-pressed=true],#v-solutions .sp-eng-task-nav button[aria-selected=true]{background:linear-gradient(180deg,var(--lum-top),transparent),var(--lum-tint);border-color:var(--lum-edge-hi);box-shadow:inset 0 -2px var(--saffron),0 0 9px var(--lum-glow);color:var(--accent-ink)}
 #v-solutions .sp-eng-task-nav{background:transparent;border-color:var(--line);margin-bottom:.85rem}
 #v-solutions .sp-eng-task-nav:empty,#v-solutions .sp-eng-status:empty{display:none}
@@ -259,14 +259,14 @@
 #v-solutions .sp-advanced-workspace .fg,#v-solutions .sp-advanced-workspace .sp-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.85rem 1rem;align-items:stretch}
 #v-solutions .sp-advanced-workspace label:not(.sp-cad-check):not(.sp-engineering-toggle){display:flex;flex-direction:column;gap:.4rem;min-width:0;justify-content:flex-end}
 #v-solutions .sp-advanced-workspace label>span{overflow-wrap:anywhere}
-#v-solutions .sp-advanced-workspace input:not([type=checkbox]):not([type=range]),#v-solutions .sp-advanced-workspace select{min-height:44px;width:100%;min-width:0;max-width:100%;font:inherit;font-size:.95rem;margin:0}
+#v-solutions .sp-advanced-workspace input:not([type=checkbox]):not([type=range]),#v-solutions .sp-advanced-workspace select{min-height:var(--ui-control);width:100%;min-width:0;max-width:100%;font:inherit;font-size:.95rem;margin:0}
 #v-solutions .sp-advanced-workspace .fg>.col-all,#v-solutions .sp-advanced-workspace .sp-fields>.col-all{grid-column:1/-1}
 #v-solutions .sp-advanced-workspace .fg>label.col-all:has(select),#v-solutions .sp-advanced-workspace .fg>label.col-all:has(input:not([type=checkbox])){grid-column:auto}
-#v-solutions .sp-advanced-workspace .sp-engineering-toggle,#v-solutions .sp-advanced-workspace .sp-cad-check{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;min-height:44px}
+#v-solutions .sp-advanced-workspace .sp-engineering-toggle,#v-solutions .sp-advanced-workspace .sp-cad-check{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;min-height:var(--ui-control)}
 #v-solutions .sp-advanced-workspace .sp-engineering-toggle{grid-column:auto}
 #v-solutions .sp-advanced-workspace .sp-engineering-toggle input,#v-solutions .sp-advanced-workspace .sp-cad-check input{min-height:1.15rem;min-width:1.15rem;max-width:1.15rem}
 #v-solutions .sp-advanced-workspace form{margin:.75rem 0;padding:0;min-width:0}
-#v-solutions .sp-advanced-workspace .btn{white-space:normal;min-height:44px;max-width:100%;text-align:center}
+#v-solutions .sp-advanced-workspace .btn{white-space:normal;min-height:var(--ui-control);max-width:100%;text-align:center}
 #v-solutions .sp-advanced-workspace form>.btn{justify-self:start;min-width:min(100%,12rem)}
 #v-solutions .sp-eng-settings form>.btn{margin-top:1rem}
 #v-solutions .sp-advanced-workspace .sp-reference-actions{align-items:stretch}
@@ -311,7 +311,7 @@
 #v-solutions .sp-eng-assumptions summary{cursor:pointer;font-weight:600;color:var(--ink-2);padding:.25rem 0}
 #v-solutions .sp-eng-assumptions p{margin:.65rem 0 .2rem}
 #v-solutions .sp-advanced-workspace #sp-building-back,#v-solutions .sp-advanced-workspace #sp-bim-back,#v-solutions .sp-advanced-workspace #sp-coord-back,#v-solutions .sp-advanced-workspace #sp-building-open{display:none}
-#v-solutions .sp-advanced-workspace input[type=range]{accent-color:var(--saffron);width:100%;min-height:44px}
+#v-solutions .sp-advanced-workspace input[type=range]{accent-color:var(--saffron);width:100%;min-height:var(--ui-control)}
 #v-solutions .sp-eng-fields>h4{margin:.15rem 0}
 @media(max-width:640px){
   #v-solutions .sp-eng-nav,#v-solutions .sp-eng-task-nav{display:none}
@@ -496,7 +496,7 @@
 #v-solutions .sp-field-card .fg label{display:flex;flex-direction:column;justify-content:flex-end;min-width:0;gap:.4rem}
 #v-solutions .sp-field-card .sp-ux-dimension{padding:.75rem .9rem;border-inline-start:3px solid var(--saffron);background:var(--lum-glass-2);border-radius:var(--r-sm)}
 #v-solutions .sp-ux-task-group{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.45rem;margin:.25rem 0 .65rem;padding:.4rem;border:1px solid var(--line);border-radius:var(--r-md);background:var(--glass-inner)}
-#v-solutions .sp-ux-task-group button{min-width:0;min-height:44px;font:inherit;font-size:.88rem;font-weight:600;white-space:normal;border:1px solid transparent;border-radius:var(--r-sm);background:transparent;color:var(--ink-2);padding:.55rem .65rem;cursor:pointer}
+#v-solutions .sp-ux-task-group button{min-width:0;min-height:var(--ui-control);font:inherit;font-size:.88rem;font-weight:600;white-space:normal;border:1px solid transparent;border-radius:var(--r-sm);background:transparent;color:var(--ink-2);padding:.55rem .65rem;cursor:pointer}
 #v-solutions .sp-ux-task-group button[aria-pressed=true]{background:var(--lum-tint);border-color:var(--lum-edge-hi);color:var(--accent-ink);box-shadow:inset 0 -2px var(--saffron)}
 #v-solutions .sp-ux-task-group button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 #v-solutions .sp-eng-task-nav{grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));margin-bottom:.65rem}
@@ -509,7 +509,7 @@
 #v-solutions .sp-ux-floor-context{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem;padding:.65rem .85rem;border-bottom:1px solid var(--line);background:var(--glass-inner)}
 #v-solutions .sp-ux-floor-info{min-width:0;font-size:.84rem;font-weight:600;line-height:1.4;color:var(--ink-2);margin:0}
 #v-solutions .sp-ux-floor-actions{display:flex;align-items:center;gap:.5rem;min-width:0;font-size:.8rem;color:var(--ink-2)}
-#v-solutions .sp-ux-floor-actions select{font:inherit;min-height:44px;max-width:100%;min-width:0;margin:0}
+#v-solutions .sp-ux-floor-actions select{font:inherit;min-height:var(--ui-control);max-width:100%;min-width:0;margin:0}
 #v-solutions .sp-advanced-workspace .sp-ux-details .fg{grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));margin:0}
 #v-solutions .sp-advanced-workspace .sp-ux-details{margin:.2rem 0}
 @media(max-width:760px){
@@ -531,7 +531,7 @@
 #v-solutions .sp-ux-count-suggestion{display:flex;gap:.75rem;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px solid var(--line);border-radius:var(--r-md);padding:.75rem .85rem;background:var(--glass-inner)}
 #v-solutions .sp-ux-count-suggestion[hidden]{display:none!important}
 #v-solutions .sp-ux-count-suggestion>p{flex:1 1 13rem;margin:0}
-#v-solutions .sp-ux-count-suggestion>.btn{flex:none;white-space:normal;min-height:44px}
+#v-solutions .sp-ux-count-suggestion>.btn{flex:none;white-space:normal;min-height:var(--ui-control)}
 @media(max-width:640px){#v-solutions .sp-ux-count-suggestion>.btn{width:100%}}
 #v-solutions .sp-advanced-workspace .sp-ux-saved-edit{margin:.2rem 0 .5rem}
 #v-solutions .sp-advanced-workspace .sp-ux-saved-edit>form{margin:.5rem 0 1rem}
@@ -552,20 +552,20 @@
 #v-solutions .sp-ux-raw-coords .fg{margin:0}
 #v-solutions .sp-ux-task-guide{display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap}
 #v-solutions .sp-ux-task-guide>p{flex:1 1 15rem;margin:0;min-width:0}
-#v-solutions .sp-ux-task-guide>.btn{flex:0 1 auto;min-height:44px;white-space:normal}
+#v-solutions .sp-ux-task-guide>.btn{flex:0 1 auto;min-height:var(--ui-control);white-space:normal}
 #v-solutions .sp-ux-draft{font-size:.84rem;font-weight:600;line-height:1.4;color:var(--accent-ink);border-inline-start:3px solid var(--saffron);border-radius:var(--r-sm);padding:.6rem .8rem;margin:.4rem 0 .7rem;background:var(--lum-tint);overflow-wrap:anywhere}
 #v-solutions .sp-board,#v-solutions #sp-advanced-workspace{scroll-margin-top:clamp(10rem,18vh,15rem)}
 @media(max-width:66rem){
   #v-solutions .sp-editor{height:auto;min-height:0;overflow:visible;gap:.65rem}
   #v-solutions #sp-edit-controls{overflow:visible;scrollbar-gutter:auto;flex:none;padding:.15rem 0}
-  #v-solutions .sp-ux-board-return{display:inline-flex;align-self:flex-start;min-height:44px;font-size:.85rem}
+  #v-solutions .sp-ux-board-return{display:inline-flex;align-self:flex-start;min-height:var(--ui-control);font-size:.85rem}
   #v-solutions #sp-editor,#v-solutions #sp-diagram{scroll-margin-top:11rem}
 }
 @media(max-width:640px){
   #v-solutions .sp-ux-selected{padding:.5rem .65rem;align-items:flex-start;flex-wrap:wrap}
   #v-solutions .sp-ux-selected-label{flex:1 1 100%}
   #v-solutions .sp-ux-selection-actions{width:100%}
-  #v-solutions .sp-ux-selection-actions .btn{flex:1;min-height:44px}
+  #v-solutions .sp-ux-selection-actions .btn{flex:1;min-height:var(--ui-control)}
   #v-solutions .sp-ux-task-guide>.btn{width:100%;flex:1 1 100%}
   #v-solutions .sp-ux-draft{padding:.55rem .65rem}
 }
@@ -610,7 +610,7 @@
   #v-solutions .sp-designer.sp-floor-expanded #sp-edit-controls{overflow:visible;flex:none}
   #v-solutions .sp-designer.sp-floor-expanded .sp-palette{grid-template-columns:repeat(auto-fit,minmax(8rem,1fr))}
   #v-solutions .sp-designer.sp-floor-expanded .sp-inspector-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
-  #v-solutions .sp-designer.sp-floor-expanded .sp-ux-board-return{display:inline-flex;align-self:flex-start;min-height:44px}
+  #v-solutions .sp-designer.sp-floor-expanded .sp-ux-board-return{display:inline-flex;align-self:flex-start;min-height:var(--ui-control)}
 }
 @media(max-width:66rem){
   #v-solutions .sp-ux-expand{display:none!important}
@@ -638,7 +638,7 @@
 /* Floating tool palettes leave the toolbar's geometry unchanged. */
 #v-solutions .sp-toolbar{position:relative;align-items:center}
 #v-solutions .sp-ux-floating{position:static;flex:0 0 auto;border:1px solid var(--line-strong);border-radius:var(--r-sm);background:var(--glass-inner);padding:0;min-width:0}
-#v-solutions .sp-ux-floating>summary{display:flex;align-items:center;gap:.4rem;min-height:44px;padding:.45rem .7rem;font-size:.83rem;font-weight:600;white-space:nowrap;color:var(--accent-ink);cursor:pointer;list-style:none}
+#v-solutions .sp-ux-floating>summary{display:flex;align-items:center;gap:.4rem;min-height:var(--ui-control);padding:.45rem .7rem;font-size:.83rem;font-weight:600;white-space:nowrap;color:var(--accent-ink);cursor:pointer;list-style:none}
 #v-solutions .sp-ux-floating>summary::-webkit-details-marker{display:none}
 #v-solutions .sp-ux-floating>summary::after{content:'';width:.42rem;height:.42rem;border-right:1.5px solid currentColor;border-top:1.5px solid currentColor;transform:rotate(-45deg);margin-top:.2rem}
 #v-solutions .sp-ux-floating[data-placement=below]>summary::after{transform:rotate(135deg);margin-top:-.2rem}
@@ -657,16 +657,16 @@
 #v-solutions .sp-ux-room-preset small{font-size:.75rem;color:var(--ink-2)}
 #v-solutions .sp-ux-room-preset:hover,#v-solutions .sp-ux-room-preset:focus-visible{border-color:var(--saffron);background:var(--hover)}
 #v-solutions .sp-ux-room-preset:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-#v-solutions .sp-ux-clear-suggested{justify-self:start;white-space:normal;min-height:44px}
+#v-solutions .sp-ux-clear-suggested{justify-self:start;white-space:normal;min-height:var(--ui-control)}
 @media(max-width:640px){#v-solutions .sp-ux-room-presets{grid-template-columns:repeat(2,minmax(0,1fr))}#v-solutions .sp-ux-floating>summary{padding:.45rem .55rem}#v-solutions .sp-ux-build-items{width:100%;max-height: min(66vh,30rem);overflow:auto;overscroll-behavior:contain}}
 #v-solutions .sp-ux-footprint{display:grid;gap:.65rem}
 #v-solutions .sp-ux-footprint:not([open])>*:not(summary){display:none}
 #v-solutions .sp-ux-footprint>p{margin:0}
 #v-solutions .sp-ux-footprint-canvas{display:block;width:min(100%,35rem);height:auto;aspect-ratio:2/1;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--bg-alt);color:var(--ink);touch-action:none;cursor:nwse-resize}
 #v-solutions .sp-ux-footprint-canvas:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-#v-solutions #sp-footprint-apply{justify-self:start;min-height:44px}
+#v-solutions #sp-footprint-apply{justify-self:start;min-height:var(--ui-control)}
 #v-solutions .sp-ux-palette-head{display:flex;align-items:center;justify-content:space-between;gap:.75rem}
-#v-solutions .sp-ux-palette-head>.btn{flex:0 0 44px;width:44px;min-width:44px;min-height:44px;font-size:1.2rem;padding:0;line-height:1}
+#v-solutions .sp-ux-palette-head>.btn{flex:0 0 var(--ui-control);width:var(--ui-control);min-width:var(--ui-control);min-height:var(--ui-control);font-size:1.2rem;padding:0;line-height:1}
 @media(min-width:1200px){
   #v-solutions .sp-ux-floating{position:relative}
   #v-solutions .sp-ux-floating>.sp-ux-float-panel{inset-inline-start:auto;inset-inline-end:0;max-width:calc(100vw - 4rem)}
@@ -693,7 +693,7 @@
 
 /* Palette row: both touch controls share an immediate, stable popup anchor. */
 #v-solutions .sp-ux-palette-cluster{display:flex;align-items:center;gap:.55rem;flex:0 0 auto;min-width:0}
-#v-solutions .sp-ux-precision-launch{width:100%;min-height:44px;white-space:normal}
+#v-solutions .sp-ux-precision-launch{width:100%;min-height:var(--ui-control);white-space:normal}
 @media(max-width:1199px){
   #v-solutions .sp-ux-palette-cluster{position:relative;flex:1 1 100%;width:100%;gap:.5rem}
   #v-solutions .sp-ux-palette-cluster>.sp-ux-floating{flex:1 1 0;min-width:0;position:static}
@@ -713,9 +713,9 @@
 #v-solutions .sp-precision-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;margin-bottom:1rem}
 #v-solutions .sp-precision-heading h3{margin:0 0 .3rem}
 #v-solutions .sp-precision-heading p{margin:0}
-#v-solutions #sp-precision-close{width:44px;min-width:44px;height:44px;font-size:1.3rem;padding:0}
+#v-solutions #sp-precision-close{width:var(--ui-control);min-width:var(--ui-control);height:var(--ui-control);font-size:1.3rem;padding:0}
 #v-solutions .sp-precision-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 .9rem}
-#v-solutions .sp-precision-tabs button{font:inherit;font-weight:600;min-height:44px;border-radius:var(--r-sm);border:1px solid transparent;background:transparent;color:var(--ink-2);cursor:pointer}
+#v-solutions .sp-precision-tabs button{font:inherit;font-weight:600;min-height:var(--ui-control);border-radius:var(--r-sm);border:1px solid transparent;background:transparent;color:var(--ink-2);cursor:pointer}
 #v-solutions .sp-precision-tabs button[aria-pressed=true]{border-color:var(--saffron);background:var(--hover);color:var(--accent-ink);box-shadow:inset 0 -2px var(--saffron)}
 #v-solutions .sp-precision-layout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(240px,1fr);gap:1rem;align-items:start}
 #v-solutions .sp-precision-board,#v-solutions .sp-precision-controls{min-width:0;border:1px solid var(--line);border-radius:var(--r-md);background:var(--glass-inner);padding:.75rem;display:grid;gap:.65rem}
@@ -728,16 +728,16 @@
 #v-solutions .sp-precision-controls>div,#v-solutions .sp-precision-polar{display:grid;gap:.6rem}
 #v-solutions .sp-precision-controls label{display:grid;gap:.3rem;min-width:0;font-size:.83rem;font-weight:600;color:var(--ink-2)}
 #v-solutions .sp-precision-controls label.sp-ux-wall-choice{display:flex;font-weight:500}
-#v-solutions .sp-precision-controls :is(input:not([type=checkbox]),select){width:100%;min-width:0;min-height:44px;box-sizing:border-box}
+#v-solutions .sp-precision-controls :is(input:not([type=checkbox]),select){width:100%;min-width:0;min-height:var(--ui-control);box-sizing:border-box}
 #v-solutions .sp-precision-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
 #v-solutions .sp-precision-polar{padding:.65rem;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--bg)}
 #v-solutions .sp-precision-polar>summary{color:var(--accent-ink);font-weight:600;cursor:pointer}
 #v-solutions .sp-precision-polar:not([open])>*:not(summary){display:none}
 #v-solutions .sp-precision-controls p{margin:0}
-#v-solutions .sp-precision-controls .btn{min-height:44px;white-space:normal;justify-self:start}
+#v-solutions .sp-precision-controls .btn{min-height:var(--ui-control);white-space:normal;justify-self:start}
 #v-solutions .sp-precision-footer{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;padding-top:.8rem;margin-top:.8rem;border-top:1px solid var(--line)}
 #v-solutions .sp-precision-footer>p{flex:1 1 14rem;margin:0;color:var(--accent-ink);font-size:.85rem;font-weight:600;overflow-wrap:anywhere}
-#v-solutions .sp-precision-footer .btn{min-height:44px}
+#v-solutions .sp-precision-footer .btn{min-height:var(--ui-control)}
 @media(max-width:760px){
   #v-solutions .sp-precision{width:calc(100vw - 1rem);max-width:calc(100vw - 1rem);max-height:calc(100dvh - 1rem);padding:.75rem}
   #v-solutions .sp-precision-layout{grid-template-columns:minmax(0,1fr);gap:.7rem}
@@ -750,7 +750,7 @@
 #v-solutions #sp-precision-canvas.is-panning{cursor:grab;touch-action:none}
 #v-solutions #sp-precision-canvas.is-panning:active{cursor:grabbing}
 #v-solutions #sp-precision-pan[aria-pressed=true]{border-color:var(--saffron);color:var(--accent-ink);background:var(--hover)}
-@media(max-width:700px){#v-solutions .sp-precision-tabs{width:100%}#v-solutions .sp-precision-board-foot>div>.btn{min-height:44px;min-width:44px}}
+@media(max-width:700px){#v-solutions .sp-precision-tabs{width:100%}#v-solutions .sp-precision-board-foot>div>.btn{min-height:var(--ui-control);min-width:var(--ui-control)}}
 
 #v-solutions .sp-precision-fields>label+label{margin-top:0}
 
@@ -785,7 +785,7 @@
 #v-solutions .sp-ux-more-grid .sp-icon-tool svg{width:19px;height:19px}
 #v-solutions .sp-ux-tool-caption{font-size:.72rem;font-weight:600;line-height:1.12;overflow-wrap:anywhere}
 #v-solutions .sp-ux-palette-cluster .sp-ux-precision-launch{
-  width:100%;min-height:44px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+  width:100%;min-height:var(--ui-control);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
   gap:.12rem;padding:.4rem .6rem;white-space:normal;text-align:left;line-height:1.2;
   border-color:var(--line-strong);background:var(--glass-inner)
 }
@@ -808,7 +808,7 @@
   grid-template-columns:repeat(auto-fill,minmax(min(100%,6.1rem),1fr));grid-auto-rows:1fr;gap:.28rem
 }
 #v-solutions .sp-ux-palette-cluster .sp-ux-room-preset{
-  min-height:44px;padding:.3rem .38rem;gap:.12rem;font-size:.8rem;font-weight:600;line-height:1.15;
+  min-height:var(--ui-control);padding:.3rem .38rem;gap:.12rem;font-size:.8rem;font-weight:600;line-height:1.15;
   border-color:var(--line);background:var(--glass-inner);overflow-wrap:anywhere
 }
 #v-solutions .sp-ux-palette-cluster .sp-ux-room-preset small{font-size:.72rem;font-weight:400;white-space:nowrap}
@@ -819,16 +819,16 @@
   display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.35rem;
   padding-top:.4rem;border-top:1px solid var(--line)
 }
-#v-solutions .sp-ux-build-footer .sp-ux-wall-choice{min-height:44px;min-width:0;gap:.35rem;font-size:.76rem;line-height:1.15;margin:0}
+#v-solutions .sp-ux-build-footer .sp-ux-wall-choice{min-height:var(--ui-control);min-width:0;gap:.35rem;font-size:.76rem;line-height:1.15;margin:0}
 #v-solutions .sp-ux-wall-text{display:grid;gap:.12rem;min-width:0}
 #v-solutions .sp-ux-wall-text small{font-size:.7rem;color:var(--ink-2);white-space:normal}
 #v-solutions .sp-ux-build-footer .sp-ux-clear-suggested{
-  align-self:stretch;min-height:44px;max-width:8.5rem;padding:.28rem .45rem;
+  align-self:stretch;min-height:var(--ui-control);max-width:8.5rem;padding:.28rem .45rem;
   font-size:.76rem;line-height:1.15;white-space:normal;word-break:normal
 }
 /* Selection actions retain a single stable row; only their short text labels
    become icons on small screens. No camera shift on selection or pointer drag. */
-#v-solutions .sp-ux-selection-actions .btn{display:inline-flex;align-items:center;justify-content:center;gap:.3rem;min-height:44px}
+#v-solutions .sp-ux-selection-actions .btn{display:inline-flex;align-items:center;justify-content:center;gap:.3rem;min-height:var(--ui-control)}
 #v-solutions .sp-ux-selection-actions .btn svg{flex:none;width:17px;height:17px}
 #v-solutions .sp-ux-selected-label{line-height:1.35}
 @media(min-width:1200px){
@@ -841,14 +841,14 @@
   #v-solutions .sp-ux-palette-cluster .sp-ux-more-tools[data-placement=floating]>.sp-ux-float-panel{width:min(18rem,calc(100vw - 2rem))}
 }
 @media(max-width:640px),(pointer:coarse){
-  #v-solutions .sp-ux-palette-cluster .sp-ux-palette-dismiss{flex-basis:44px;width:44px;height:44px;min-width:44px;min-height:44px}
-  #v-solutions .sp-ux-room-group{min-height:44px}
+  #v-solutions .sp-ux-palette-cluster .sp-ux-palette-dismiss{flex-basis:var(--ui-control);width:var(--ui-control);height:var(--ui-control);min-width:var(--ui-control);min-height:var(--ui-control)}
+  #v-solutions .sp-ux-room-group{min-height:var(--ui-control)}
 }
 @media(max-width:640px){
   #v-solutions .sp-ux-selected{height:58px;max-height:58px;flex-wrap:nowrap;align-items:center;gap:.35rem}
   #v-solutions .sp-ux-selected-label{flex:1 1 0}
   #v-solutions .sp-ux-selection-actions{width:auto;gap:.3rem}
-  #v-solutions .sp-ux-selection-actions .btn{flex:0 0 44px;width:44px;min-width:44px;min-height:44px;padding:0}
+  #v-solutions .sp-ux-selection-actions .btn{flex:0 0 var(--ui-control);width:var(--ui-control);min-width:var(--ui-control);min-height:var(--ui-control);padding:0}
   #v-solutions .sp-ux-selection-caption{display:none}
   #v-solutions .sp-ux-selection-actions .btn svg{width:19px;height:19px}
 }
@@ -882,15 +882,15 @@
 #v-solutions .sp-ux-engineering-navigation{display:grid;gap:.5rem;margin:.55rem 0 .65rem}
 #v-solutions .sp-ux-engineering-switch{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
 #v-solutions .sp-ux-engineering-switch strong{font-size:.88rem;color:var(--ink-2)}
-#v-solutions .sp-ux-engineering-switch .btn{min-height:44px;font-size:.8rem;white-space:normal}
+#v-solutions .sp-ux-engineering-switch .btn{min-height:var(--ui-control);font-size:.8rem;white-space:normal}
 #v-solutions .sp-ux-engineering-prerequisite{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.45rem .65rem;background:var(--glass-inner);border:1px solid var(--line);border-radius:var(--r-sm)}
 #v-solutions .sp-ux-engineering-prerequisite[hidden]{display:none!important}
 #v-solutions .sp-ux-engineering-prerequisite p{margin:0;min-width:0;font-size:.8rem;line-height:1.35}
-#v-solutions .sp-ux-engineering-prerequisite .btn{flex:none;min-height:44px;font-size:.78rem;white-space:normal}
+#v-solutions .sp-ux-engineering-prerequisite .btn{flex:none;min-height:var(--ui-control);font-size:.78rem;white-space:normal}
 #v-solutions #sp-advanced-workspace[data-sp-nav-mode=compact] :is(.sp-eng-nav,.sp-ux-task-group,.sp-eng-task-nav){display:none!important}
 #v-solutions #sp-advanced-workspace[data-sp-nav-mode=compact] .sp-eng-mobile-navigation{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:.55rem;margin:.4rem 0 .65rem;padding:.6rem;background:var(--glass-inner);border:1px solid var(--line);border-radius:var(--r-md)}
 #v-solutions #sp-advanced-workspace[data-sp-nav-mode=compact] .sp-eng-mobile-navigation label{display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;justify-items:stretch;width:100%;gap:.25rem;min-width:0;margin:0;font-size:.8rem;font-weight:600;color:var(--ink-2)}
-#v-solutions #sp-advanced-workspace[data-sp-nav-mode=compact] .sp-eng-mobile-navigation select{width:100%;min-width:0;min-height:44px;margin:0;font-weight:400}
+#v-solutions #sp-advanced-workspace[data-sp-nav-mode=compact] .sp-eng-mobile-navigation select{width:100%;min-width:0;min-height:var(--ui-control);margin:0;font-weight:400}
 #v-solutions #sp-advanced-workspace[data-sp-nav-mode=compact] #sp-mobile-task-field[hidden]{display:none!important}
 #v-solutions #sp-advanced-workspace[data-sp-nav-mode=tiles] .sp-eng-mobile-navigation{display:none!important}
 #v-solutions #sp-advanced-workspace[data-sp-nav-mode=tiles] :is(.sp-eng-nav,.sp-eng-task-nav:not(:empty),.sp-ux-task-group:not([hidden])){display:grid!important}
@@ -906,12 +906,12 @@
 /* Both starting choices use the same compact, equal-width touch targets. */
 #v-solutions .sp-ux-build-footer{grid-template-columns:minmax(0,1fr)}
 #v-solutions .sp-ux-floor-start-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
-#v-solutions .sp-ux-floor-start-actions .btn{width:100%;max-width:none;min-height:44px;padding:.3rem .45rem;font-size:.76rem;line-height:1.15;white-space:normal}
+#v-solutions .sp-ux-floor-start-actions .btn{width:100%;max-width:none;min-height:var(--ui-control);padding:.3rem .45rem;font-size:.76rem;line-height:1.15;white-space:normal}
 
 /* Local project manager and visual batch review share the storefront theme.
    No content shifts during target selection; dialogs are bounded to viewport. */
 #v-solutions .sp-project-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;min-width:0;flex:0 1 27rem;align-items:stretch}
-#v-solutions .sp-project-actions .btn{width:100%;min-width:0;min-height:44px;padding:.45rem .65rem;white-space:normal;font-size:.8rem;text-align:center}
+#v-solutions .sp-project-actions .btn{width:100%;min-width:0;min-height:var(--ui-control);padding:.45rem .65rem;white-space:normal;font-size:.8rem;text-align:center}
 #v-solutions .sp-project-indicator{grid-column:1/-1;font-size:.75rem;color:var(--ink-2);overflow-wrap:anywhere;line-height:1.3}
 #v-solutions .sp-workflow-dialog:not([open]){display:none}
 #v-solutions .sp-workflow-dialog{box-sizing:border-box;color:var(--ink);background:var(--bg);border:1px solid var(--line-strong);border-radius:var(--r-dialog);box-shadow:var(--sh-3);padding:clamp(.85rem,2vw,1.3rem);width:min(37rem,calc(100vw - 1.5rem));max-width:calc(100vw - 1.5rem);max-height:calc(100dvh - 1.5rem);margin:auto;overflow:auto;overscroll-behavior:contain}
@@ -919,26 +919,26 @@
 #v-solutions .sp-batch-dialog{width:min(51rem,calc(100vw - 1.5rem))}
 #v-solutions .sp-workflow-head{display:flex;align-items:flex-start;justify-content:space-between;gap:.65rem;padding-bottom:.8rem;margin-bottom:.7rem;border-bottom:1px solid var(--line)}
 #v-solutions .sp-workflow-head h3{font-size:clamp(1.15rem,2vw,1.4rem);margin:0;line-height:1.3}
-#v-solutions .sp-workflow-head .btn{min-width:44px;width:44px;min-height:44px;padding:0;font-size:1.25rem}
+#v-solutions .sp-workflow-head .btn{min-width:var(--ui-control);width:var(--ui-control);min-height:var(--ui-control);padding:0;font-size:1.25rem}
 #v-solutions .sp-workflow-dialog .note{margin:.35rem 0;font-size:.82rem;line-height:1.45;overflow-wrap:anywhere}
 #v-solutions .sp-workflow-fields{display:grid;grid-template-columns:minmax(0,1fr);gap:.65rem;margin:.75rem 0;min-width:0}
 #v-solutions .sp-workflow-dialog label{display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;justify-items:stretch;gap:.25rem;min-width:0;margin:0;font-size:.8rem;font-weight:600;color:var(--ink-2)}
-#v-solutions .sp-workflow-dialog :is(input,select){box-sizing:border-box;width:100%;min-width:0;min-height:44px;margin:0;font-size:.88rem;font-weight:400}
+#v-solutions .sp-workflow-dialog :is(input,select){box-sizing:border-box;width:100%;min-width:0;min-height:var(--ui-control);margin:0;font-size:.88rem;font-weight:400}
 #v-solutions .sp-workflow-actions{display:flex;flex-wrap:wrap;gap:.5rem;padding-top:.55rem;align-items:stretch}
-#v-solutions .sp-workflow-actions .btn{flex:1 1 9rem;min-height:44px;white-space:normal;font-size:.82rem;text-align:center}
+#v-solutions .sp-workflow-actions .btn{flex:1 1 9rem;min-height:var(--ui-control);white-space:normal;font-size:.82rem;text-align:center}
 #v-solutions .sp-workflow-message{font-size:.83rem;line-height:1.4;color:var(--accent-ink);font-weight:600;overflow-wrap:anywhere;min-height:1.2em;margin:.5rem 0}
 #v-solutions .sp-workflow-message:empty{display:none}
 #v-solutions .sp-batch-add{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:.45rem}
-#v-solutions .sp-batch-add .btn{min-height:44px;min-width:4rem;white-space:normal;font-size:.8rem}
+#v-solutions .sp-batch-add .btn{min-height:var(--ui-control);min-width:4rem;white-space:normal;font-size:.8rem}
 #v-solutions .sp-batch-targets{display:grid;gap:.55rem;min-width:0;padding:.2rem 0}
 #v-solutions .sp-batch-target{background:var(--glass-inner);border:1px solid var(--line);border-radius:var(--r-md);padding:.65rem;min-width:0}
 #v-solutions .sp-batch-target-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
 #v-solutions .sp-batch-target-head strong{font-size:.9rem;overflow-wrap:anywhere;min-width:0}
-#v-solutions .sp-batch-target-head .btn{min-height:44px;flex:none;font-size:.76rem}
+#v-solutions .sp-batch-target-head .btn{min-height:var(--ui-control);flex:none;font-size:.76rem}
 #v-solutions .sp-batch-fields{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1fr) minmax(0,1.15fr);gap:.45rem;margin-top:.5rem;align-items:end}
 #v-solutions .sp-ux-selected:has(.sp-ux-batch-actions:not([hidden])){background:var(--glass-inner)}
 #v-solutions .sp-ux-selected:has(.sp-ux-batch-actions:not([hidden])) .sp-ux-selected-label{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow:hidden;color:var(--accent-ink)}
-#v-solutions .sp-ux-batch-actions .btn{flex:none;width:auto;min-width:44px;max-width:8.5rem;padding:.35rem .55rem;font-size:.78rem;white-space:normal}
+#v-solutions .sp-ux-batch-actions .btn{flex:none;width:auto;min-width:var(--ui-control);max-width:8.5rem;padding:.35rem .55rem;font-size:.78rem;white-space:normal}
 @media(max-width:640px){
   #v-solutions .sp-project-actions{flex:1 1 100%;grid-template-columns:repeat(3,minmax(0,1fr))}
   #v-solutions .sp-project-actions .btn{padding:.35rem .25rem;font-size:.76rem}
@@ -960,17 +960,17 @@
 #v-solutions .sp-recovery-row{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;align-items:center;min-width:0}
 #v-solutions .sp-recovery-row[hidden],#v-solutions .sp-recovery-row button[hidden]{display:none!important}
 #v-solutions .sp-recovery-state{grid-column:1/-1;font-size:.76rem;line-height:1.35;overflow-wrap:anywhere;color:var(--ink-2)}
-#v-solutions .sp-recovery-opt{display:flex;align-items:center;gap:.55rem;min-height:44px;font-size:.82rem;font-weight:600}
+#v-solutions .sp-recovery-opt{display:flex;align-items:center;gap:.55rem;min-height:var(--ui-control);font-size:.82rem;font-weight:600}
 #v-solutions .sp-recovery-opt input{flex:none;width:1.1rem;height:1.1rem;accent-color:var(--saffron)}
-#v-solutions .sp-ux-group-actions .btn{flex:none;width:auto;min-width:44px;max-width:8rem;padding:.35rem .55rem;font-size:.78rem;white-space:normal}
+#v-solutions .sp-ux-group-actions .btn{flex:none;width:auto;min-width:var(--ui-control);max-width:8rem;padding:.35rem .55rem;font-size:.78rem;white-space:normal}
 #v-solutions .sp-ux-selected:has(.sp-ux-group-actions:not([hidden])){background:var(--glass-inner)}
 #v-solutions .sp-ux-selected:has(.sp-ux-group-actions:not([hidden])) .sp-ux-selected-label{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow:hidden;color:var(--accent-ink)}
 #v-solutions .editing #sp-canvas[data-tool=Group]{cursor:crosshair}
 #v-solutions .sp-group-checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;max-height:12rem;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent;overscroll-behavior:contain}
-#v-solutions .sp-group-checks label{display:flex;align-items:center;gap:.45rem;min-height:44px;padding:.35rem .5rem;background:var(--glass-inner);border:1px solid var(--line);border-radius:var(--r-sm);overflow-wrap:anywhere;font-size:.8rem}
+#v-solutions .sp-group-checks label{display:flex;align-items:center;gap:.45rem;min-height:var(--ui-control);padding:.35rem .5rem;background:var(--glass-inner);border:1px solid var(--line);border-radius:var(--r-sm);overflow-wrap:anywhere;font-size:.8rem}
 #v-solutions .sp-group-checks input{flex:none;width:1rem;height:1rem;min-height:0;accent-color:var(--saffron)}
 #v-solutions .sp-group-arrange{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem;margin-top:.6rem}
-#v-solutions .sp-group-arrange .btn{min-height:44px;white-space:normal;font-size:.8rem;padding:.45rem .35rem}
+#v-solutions .sp-group-arrange .btn{min-height:var(--ui-control);white-space:normal;font-size:.8rem;padding:.45rem .35rem}
 @media(max-width:640px){
   #v-solutions .sp-ux-group-actions .btn{max-width:6.2rem;padding:.3rem .35rem;font-size:.73rem}
   #v-solutions .sp-group-arrange{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -982,7 +982,7 @@
 #v-solutions .sp-compare-dialog{width:min(76rem,calc(100vw - 1.5rem))}
 #v-solutions .sp-compare-dialog [hidden]{display:none!important}
 #v-solutions .sp-compare-selects{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;align-items:end;gap:.6rem}
-#v-solutions .sp-compare-selects .btn{min-height:44px}
+#v-solutions .sp-compare-selects .btn{min-height:var(--ui-control)}
 #v-solutions .sp-compare-view{display:flex;align-items:flex-end;justify-content:space-between;gap:.6rem;flex-wrap:wrap;margin:.65rem 0}
 #v-solutions .sp-compare-view label{flex:0 1 18rem}
 #v-solutions .sp-compare-view p{margin:0;font-weight:600}
@@ -1021,12 +1021,12 @@
 #v-solutions #sp-selected-links[hidden]{display:none!important}
 #v-solutions .sp-link-filter{display:flex;align-items:center;justify-content:space-between;gap:.65rem;flex-wrap:wrap;padding:.5rem .65rem;margin-bottom:.65rem;background:var(--glass-inner);border:1px solid var(--line);border-radius:var(--r-sm)}
 #v-solutions .sp-link-filter .note{flex:1 1 8rem;margin:0;min-width:0;overflow-wrap:anywhere}
-#v-solutions .sp-link-filter .btn{flex:none;min-height:44px}
+#v-solutions .sp-link-filter .btn{flex:none;min-height:var(--ui-control)}
 
 /* Compact applied-design review. No new sidebar or canvas row. Use the
    existing branded modal, typography, buttons and overflow conventions. */
 #v-solutions .sp-form-head>.sp-dr-header-actions{display:flex;flex:0 1 auto;flex-wrap:wrap;gap:.65rem;align-items:center;justify-content:flex-end}
-#v-solutions .sp-dr-header-actions .btn{min-height:44px}
+#v-solutions .sp-dr-header-actions .btn{min-height:var(--ui-control)}
 #v-solutions .sp-design-review-dialog{width:min(58rem,calc(100vw - 1.5rem))}
 #v-solutions .sp-design-review-dialog [hidden]{display:none!important}
 #v-solutions .sp-design-review-dialog .sp-workflow-head{align-items:flex-start}
@@ -1053,9 +1053,9 @@
 #v-solutions .sp-dr-verify{color:var(--accent-ink,#81510b)}
 #v-solutions .sp-dr-input{color:var(--ink-2)}
 #v-solutions .sp-dr-section{font-size:.72rem;color:var(--ink-2)}
-#v-solutions .sp-dr-finding>.btn{min-height:44px;white-space:normal;max-width:12rem;font-size:.8rem}
+#v-solutions .sp-dr-finding>.btn{min-height:var(--ui-control);white-space:normal;max-width:12rem;font-size:.8rem}
 #v-solutions .sp-dr-page{display:flex;justify-content:space-between;align-items:center;gap:.55rem;margin-top:.65rem}
-#v-solutions .sp-dr-page .btn{min-height:44px}
+#v-solutions .sp-dr-page .btn{min-height:var(--ui-control)}
 @media(max-width:700px){
   #v-solutions .sp-form-head>.sp-dr-header-actions{flex:1 1 100%;justify-content:stretch}
   #v-solutions .sp-dr-header-actions .btn{flex:1;min-width:0}
@@ -1070,7 +1070,7 @@
 
 /* Object locator occupies the existing selection slot, not an extra toolbar
    or expanding inspector. The modal uses the established Sri Ranga surface. */
-#v-solutions .sp-ux-pick-trigger{display:flex;flex:1 1 0;min-width:0;min-height:44px;align-items:center;gap:.45rem;text-align:left;padding:.23rem .45rem;border:1px solid var(--line-strong);border-radius:var(--r-sm);background:var(--glass-inner);color:var(--ink);font:inherit;cursor:pointer;overflow:hidden}
+#v-solutions .sp-ux-pick-trigger{display:flex;flex:1 1 0;min-width:0;min-height:var(--ui-control);align-items:center;gap:.45rem;text-align:left;padding:.23rem .45rem;border:1px solid var(--line-strong);border-radius:var(--r-sm);background:var(--glass-inner);color:var(--ink);font:inherit;cursor:pointer;overflow:hidden}
 #v-solutions .sp-ux-pick-trigger>svg{flex:none;width:19px;height:19px;color:var(--accent-ink)}
 #v-solutions .sp-ux-pick-text{display:flex;flex-direction:column;min-width:0;flex:1;gap:.08rem}
 #v-solutions .sp-ux-pick-label{color:var(--accent-ink);font-size:.72rem;line-height:1.15}
@@ -1082,7 +1082,7 @@
 #v-solutions .sp-ux-pick-trigger:disabled .sp-ux-selected-label{font-size:.81rem}
 #v-solutions .sp-object-picker{width:min(48rem,calc(100vw - 1.5rem))}
 #v-solutions .sp-picker-filters{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:.65rem;align-items:end;margin:.65rem 0}
-#v-solutions .sp-object-picker .sp-picker-focus{display:flex;justify-content:flex-start;align-items:center;min-height:44px;gap:.45rem}
+#v-solutions .sp-object-picker .sp-picker-focus{display:flex;justify-content:flex-start;align-items:center;min-height:var(--ui-control);gap:.45rem}
 #v-solutions .sp-object-picker .sp-picker-focus input{flex:none;width:1.1rem;height:1.1rem;min-height:0;margin:0;accent-color:var(--accent,#af781b)}
 #v-solutions .sp-picker-results{display:grid;gap:.45rem}
 #v-solutions .sp-picker-result{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;text-align:left;gap:.65rem;min-height:58px;width:100%;padding:.65rem .75rem;color:var(--ink);font:inherit;border:1px solid var(--line);border-radius:var(--r-md);background:var(--glass-inner);cursor:pointer}
@@ -1094,7 +1094,7 @@
 #v-solutions .sp-picker-detail{font-size:.75rem;color:var(--ink-2);line-height:1.35}
 #v-solutions .sp-picker-result-action{font-size:.78rem;font-weight:700;color:var(--accent-ink);padding:.3rem .45rem;border:1px solid var(--line-strong);border-radius:var(--r-sm)}
 #v-solutions .sp-picker-pages{display:flex;justify-content:space-between;align-items:center;gap:.45rem;margin-top:.65rem}
-#v-solutions .sp-picker-pages .btn{min-height:44px}
+#v-solutions .sp-picker-pages .btn{min-height:var(--ui-control)}
 @media(max-width:700px){
   #v-solutions .sp-ux-pick-trigger{gap:.25rem;padding:.23rem .3rem}
   #v-solutions .sp-ux-pick-trigger>svg{width:16px;height:16px}
@@ -1113,15 +1113,15 @@
 @media(max-width:700px){#v-solutions .sp-ux-selected{padding-block:.35rem}}
 
 /* Device-scoped configuration uses the existing planner dialog and theme. */
-#v-solutions #sp-edit-controls > .sp-device-configure{width:100%;min-height:44px;margin-block:.65rem;white-space:normal}
+#v-solutions #sp-edit-controls > .sp-device-configure{width:100%;min-height:var(--ui-control);margin-block:.65rem;white-space:normal}
 #v-solutions .sp-device-dialog .sp-device-radio,#v-solutions .sp-device-dialog .sp-device-cables{border-top:1px solid var(--line);padding-top:.65rem;margin-top:.75rem}
-#v-solutions .sp-device-dialog .sp-device-radio .btn{min-height:44px;white-space:normal}
+#v-solutions .sp-device-dialog .sp-device-radio .btn{min-height:var(--ui-control);white-space:normal}
 #v-solutions .sp-device-dialog .sp-system-metrics{margin-block:.7rem}
 #v-solutions .sp-device-dialog .sp-workflow-actions{padding-block:.55rem}
 
 /* Compact planner density: preserve the storefront typefaces, gold/glass tokens,
    equal grid tracks and 44px touch targets. Never scale the whole editor. */
-#v-solutions{--sp-control-h:44px;--sp-icon-size:18px;padding-block:clamp(.65rem,1.7vw,1.2rem) 1.75rem}
+#v-solutions{--sp-control-h:var(--ui-control);--sp-icon-size:18px;padding-block:clamp(.65rem,1.7vw,1.2rem) 1.75rem}
 #v-solutions .sp-heading{margin-bottom:.8rem;padding-bottom:.65rem}
 #v-solutions .sp-heading h2{font-size:clamp(1.65rem,2.4vw,2.35rem)}
 #v-solutions .sp-topbar{gap:.5rem;margin-bottom:.65rem}
