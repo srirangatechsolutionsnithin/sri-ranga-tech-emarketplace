@@ -168,23 +168,25 @@
     browse.type='button';browse.id='sp-eng-browse-tasks';browse.setAttribute('aria-controls','sp-eng-task-nav');controls.append(heading,browse);
     const prerequisite=make('div','sp-ux-engineering-prerequisite'),caption=make('p','note','Save a storey to unlock MEP, rack and network tasks.'),start=make('button','btn o s','Save a storey');
     start.type='button';start.id='sp-eng-storey-shortcut';start.addEventListener('click',()=>openTask(host,'building','storeys'));prerequisite.id='sp-eng-prerequisite';prerequisite.append(caption,start);
-    nav.append(controls,prerequisite);one(work,'.sp-eng-nav').before(nav);
+    nav.append(controls,prerequisite);railHost(one(work,'.sp-eng-nav')).before(nav);
     const display=()=>{const tiles=s.engineeringNavigation==='tiles';work.dataset.spNavMode=tiles?'tiles':'compact';browse.textContent=tiles?'Use compact selectors':'Browse task tiles';browse.setAttribute('aria-pressed',String(tiles));};
     browse.addEventListener('click',()=>{s.engineeringNavigation=s.engineeringNavigation==='tiles'?'compact':'tiles';display();});
     navigation.querySelector('label span').textContent='Category';display();
   }
+  const railHost=nav=>nav.parentElement?.classList.contains('sr-tab-rail')?nav.parentElement:nav;
+  const clearTaskGroups=container=>{for(const e of all(container,':scope > .sp-ux-task-group,:scope > .sr-tab-rail > .sp-ux-task-group,:scope > .sp-ux-task-guide'))railHost(e).remove();};
   function taskTabs(s,tasks,onSelect,$){
-    const nav=$('#sp-eng-task-nav'),mobile=$('#sp-mobile-eng-task'),key=s.side,container=nav.parentElement;
-    for(const e of all(container,':scope > .sp-ux-task-group,:scope > .sp-ux-task-guide'))e.remove();
+    const nav=$('#sp-eng-task-nav'),mobile=$('#sp-mobile-eng-task'),key=s.side,anchor=railHost(nav),container=anchor.parentElement;
+    clearTaskGroups(container);
     const assigned=new Set(),clusters=(groups[key]||[]).map(([label,ids])=>[label,ids.map(id=>tasks.find(t=>t[0]===id)).filter(Boolean).map(t=>{assigned.add(t[0]);return t;})]).filter(x=>x[1].length);
     const remaining=tasks.filter(t=>!assigned.has(t[0]));if(remaining.length)clusters.push([clusters.length?'Other tasks':'Tasks',remaining]);
     const byId=id=>clusters.findIndex(c=>c[1].some(t=>t[0]===id));
     $('#sp-mobile-task-field').hidden=false;mobile.replaceChildren();
     for(const [label,list] of clusters){const parent=clusters.length>1?doc.createElement('optgroup'):mobile;if(parent!==mobile){parent.label=label;mobile.append(parent);}for(const [id,name] of list){const option=make('option','',name);option.value=id;parent.append(option);}}
     const group=make('div','sp-ux-task-group');group.setAttribute('role','group');group.setAttribute('aria-label','Engineering task groups');
-    nav.before(group);group.hidden=clusters.length<=1;
+    anchor.before(group);group.hidden=clusters.length<=1;
     clusters.forEach(([name],i)=>{const b=make('button','',name);b.type='button';b.dataset.uxGroup=i;group.append(b);});
-    const guide=make('div','sp-ux-task-guide'),guidetext=make('p'),next=make('button','btn o s sp-ux-next-task');next.type='button';next.hidden=true;guide.append(guidetext,next);nav.after(guide);let nextAction=null;next.addEventListener('click',()=>{if(nextAction)openTask(container.closest('#solution-workspace'),nextAction.category,nextAction.task);});
+    const guide=make('div','sp-ux-task-guide'),guidetext=make('p'),next=make('button','btn o s sp-ux-next-task');next.type='button';next.hidden=true;guide.append(guidetext,next);anchor.after(guide);let nextAction=null;next.addEventListener('click',()=>{if(nextAction)openTask(container.closest('#solution-workspace'),nextAction.category,nextAction.task);});
     nav.replaceChildren();
     for(const [id,name] of clusters.flatMap(c=>c[1])){const b=make('button','',name);b.type='button';b.id='sp-eng-tab-'+id;b.dataset.engTask=id;b.setAttribute('role','tab');b.setAttribute('aria-controls','sp-eng-panel-'+id);nav.append(b);}
     const remembered=(s.engineeringGroupTasks||={})[key]||={};
@@ -200,7 +202,7 @@
     nav.onkeydown=ev=>{if(!['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','Home','End'].includes(ev.key))return;ev.preventDefault();const list=clusters[byId(s.engineeringTasks[key])][1],i=list.findIndex(t=>t[0]===s.engineeringTasks[key]),n=ev.key==='Home'?0:ev.key==='End'?list.length-1:(i+(['ArrowRight','ArrowDown'].includes(ev.key)?1:-1)+list.length)%list.length;choose(list[n][0],true);};
     choose(tasks.some(t=>t[0]===s.engineeringTasks[key])?s.engineeringTasks[key]:tasks[0][0]);
   }
-  function clearTaskUI($){const nav=$('#sp-eng-task-nav');for(const e of all(nav.parentElement,':scope > .sp-ux-task-group,:scope > .sp-ux-task-guide'))e.remove();}
+  function clearTaskUI($){clearTaskGroups(railHost($('#sp-eng-task-nav')).parentElement);}
   const M=root.SriRangaPlanner,E=root.SriRangaPlanExport;
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
   const defaultCamera=()=>({zoom:1,cx:500,cy:300});
