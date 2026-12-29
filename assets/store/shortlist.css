@@ -82,7 +82,7 @@ dialog.comparison-dialog{border-radius:var(--r-dialog);min-width:0}
 .compare-product .pc-img img{object-fit:contain}
 .compare-product b{font-size:.86rem;line-height:1.25}
 .compare-product small{font-size:.72rem;line-height:1.25}
-.compare-product-actions{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);width:100%;align-items:center;gap:.25rem;margin-top:.15rem}
+.compare-product-actions{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);width:100%;align-items:center;gap:.25rem;margin-top:.15rem;border-top:1px solid var(--line-strong);padding-top:.2rem}
 .compare-product-actions .btn{width:100%;min-width:0;min-height:var(--ui-control-sm);padding:.1rem .2rem;font-size:.76rem;white-space:normal;overflow-wrap:normal}
 .compare-footer{padding:var(--sp-2) var(--sp-3);gap:var(--sp-2)}
 .compare-footer .actions{gap:var(--sp-2);justify-content:center;padding-top:0}
