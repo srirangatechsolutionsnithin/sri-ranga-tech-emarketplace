@@ -16,7 +16,7 @@ function workspace(mode='network',db=new IDBFactory(),frameTest=false){
  w.confirm=()=>true;w.TextEncoder=TextEncoder;
  w.eval(source('solution-engine.js'));w.eval(source('solution-network.js'));w.eval(source('solution-advanced-network.js'));w.eval(source('solution-advanced-network-ui.js'));w.eval(source('solution-export.js'));
  const realDiagram=w.SriRangaPlanExport.diagram;w.SriRangaPlanExport={...w.SriRangaPlanExport,diagram:(...args)=>{renders++;return realDiagram(...args);},exportFile:(format,plan,drawings,notes)=>downloads.push({format,plan,drawings:JSON.parse(JSON.stringify(drawings)),notes})};
- w.eval(source('solution-systems-ui.js'));w.eval(source('solution-ux.js'));w.eval(source('solution-render.js'));w.eval(source('solution-workspace.js'));
+ w.eval(source('solution-systems-ui.js'));w.eval(source('solution-selection.js'));w.eval(source('solution-ux.js'));w.eval(source('solution-render.js'));w.eval(source('solution-workspace.js'));
  const $=s=>doc.querySelector(s),click=s=>$(s).click(),set=(s,value)=>{const el=$(s);el.value=value;el.dispatchEvent(new w.Event('input',{bubbles:true}));el.dispatchEvent(new w.Event('change',{bubbles:true}));};
  const submit=s=>$(s).dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
  const visible=()=>[...doc.querySelectorAll('[data-sp-panel]')].filter(p=>!p.hidden).map(p=>p.dataset.spPanel);
@@ -1213,5 +1213,51 @@ test('leaving a solution during an uncommitted device drag cancels the render an
   const route=hash=>{w.location.hash=hash;w.dispatchEvent(new w.HashChangeEvent('hashchange'));};
   route('#solution-wireless');assert.equal(frames.size,0);const count=renderCount();flushFrames();assert.equal(renderCount(),count);
   route('#solution-network');assert.deepEqual(save(),old);assert.equal($('#sp-undo').disabled,true);
+ }finally{a.dom.window.close();}
+});
+
+test('long press groups devices, chooses an explicit source and visually adds links with atomic history',async()=>{
+ const a=workspace('growing'),{$,w,click,submit,set}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('#sp-editor-toggle');
+  const M=w.SriRangaPlanner,p=M.calculate('growing',M.defaults('growing')),original=M.diagrams(p).logical,canvas=$('#sp-canvas'),n=id=>original.nodes.find(n=>n.id===id);
+  const pointer=(type,pos,id=1)=>{const ev=new w.MouseEvent(type,{clientX:pos.x,clientY:pos.y,bubbles:true,cancelable:true,button:0});Object.defineProperties(ev,{pointerId:{value:id},pointerType:{value:'touch'}});canvas.dispatchEvent(ev);};
+  const tap=pos=>{pointer('pointerdown',pos);pointer('pointerup',pos);};
+  const drag=(from,to)=>{pointer('pointerdown',from);pointer('pointermove',to);pointer('pointerup',to);};
+  tap(n('wan'));assert.equal($('[data-sp-tool=Select]').getAttribute('aria-pressed'),'true');
+  pointer('pointerdown',n('wan'));pointer('pointermove',{x:n('wan').x+2,y:n('wan').y+2});
+  await waitFor(()=>$('[data-sp-tool=Group]').getAttribute('aria-pressed')==='true');
+  pointer('pointerup',n('wan'));assert.match($('#sp-group-review').textContent,/Arrange \(1\)/);assert.equal($('#sp-group-link').disabled,true);
+  tap(n('fw'));tap(n('core'));assert.match($('#sp-group-link').textContent,/Link \(3\)/);assert.equal($('#sp-undo').disabled,true);
+  click('#sp-group-link');assert.equal($('#sp-batch-dialog').open,true);assert.equal($('#sp-batch-source').value,'');assert.equal($('#sp-batch-apply').disabled,true);
+  assert.match($('#sp-batch-group-note').textContent,/3 selected devices/);set('#sp-batch-source','wan');
+  const rows=()=>[...a.doc.querySelectorAll('.sp-batch-target')];assert.equal(rows().length,2);
+  w.confirm=()=>false;set('#sp-batch-source','core');assert.equal($('#sp-batch-source').value,'wan');assert.equal(rows().length,2);
+  w.confirm=()=>true;set('#sp-batch-source','core');assert.equal(rows().length,2);set('#sp-batch-source','wan');
+  const change=(el,v)=>{el.value=v;el.dispatchEvent(new w.Event('change',{bubbles:true}));};
+  change(rows()[0].querySelectorAll('select')[1],'VPN');change(rows()[1].querySelectorAll('select')[1],'Wireless');
+  click('#sp-batch-more');const extra=original.nodes.find(x=>!['wan','fw','core'].includes(x.id));assert.ok(extra);
+  drag(n('wan'),extra);assert.match($('#sp-batch-review').textContent,/Review \(3\)/);
+  drag(n('wan'),extra);drag(n('fw'),n('core'));drag(n('wan'),{x:1,y:1});
+  assert.match($('#sp-batch-review').textContent,/Review \(3\)/);assert.equal($('#sp-undo').disabled,true);
+  click('#sp-batch-review');assert.equal(rows().length,3);assert.equal(rows()[0].querySelectorAll('select')[1].value,'VPN');assert.equal(rows()[1].querySelectorAll('select')[1].value,'Wireless');
+  click('#sp-batch-apply');assert.equal($('#sp-batch-dialog').open,false);
+  const exportBoard=()=>{click('#sp-to-export');click('#sp-json');const d=a.downloads.at(-1).drawings;click('#sp-back-design');return d;};
+  const changed=exportBoard();assert.ok(changed.logical.links.some(l=>l.from==='wan'&&l.to==='fw'&&l.style==='VPN'));assert.ok(changed.logical.links.some(l=>l.from==='wan'&&l.to==='core'&&l.style==='Wireless'));assert.ok(changed.logical.links.some(l=>l.from==='wan'&&l.to===extra.id));
+  assert.doesNotThrow(()=>M.validateDiagrams(changed));click('#sp-undo');assert.deepEqual(exportBoard().logical,JSON.parse(JSON.stringify(original)));click('#sp-redo');assert.deepEqual(exportBoard(),changed);
+ }finally{a.dom.window.close();}
+});
+
+test('long press is disarmed by movement, cancellation, pinch and view changes',async()=>{
+ const a=workspace('growing'),{$,w,click,submit}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('#sp-editor-toggle');
+  const M=w.SriRangaPlanner,p=M.calculate('growing',M.defaults('growing')),n=M.diagrams(p).logical.nodes.find(n=>n.id==='wan'),canvas=$('#sp-canvas');
+  const pointer=(type,pos=n,id=1)=>{const ev=new w.MouseEvent(type,{clientX:pos.x,clientY:pos.y,bubbles:true,cancelable:true,button:0});Object.defineProperties(ev,{pointerId:{value:id},pointerType:{value:'touch'}});canvas.dispatchEvent(ev);};
+  const pause=()=>new Promise(resolve=>setTimeout(resolve,550)),select=()=>assert.equal($('[data-sp-tool=Select]').getAttribute('aria-pressed'),'true');
+  pointer('pointerdown');pointer('pointermove',{x:n.x+20,y:n.y+10});await pause();select();pointer('pointerup',{x:n.x+20,y:n.y+10});click('#sp-undo');
+  pointer('pointerdown');pointer('pointercancel');await pause();select();assert.equal($('#sp-undo').disabled,true);
+  pointer('pointerdown');pointer('pointerdown',{x:n.x+40,y:n.y+40},2);await pause();select();pointer('pointerup',n,2);pointer('pointerup');
+  pointer('pointerdown');click('[data-sp-view=visual]');await pause();select();assert.equal($('#sp-undo').disabled,true);
  }finally{a.dom.window.close();}
 });

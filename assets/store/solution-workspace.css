@@ -1118,3 +1118,79 @@
 #v-solutions .sp-device-dialog .sp-device-radio .btn{min-height:44px;white-space:normal}
 #v-solutions .sp-device-dialog .sp-system-metrics{margin-block:.7rem}
 #v-solutions .sp-device-dialog .sp-workflow-actions{padding-block:.55rem}
+
+/* Compact planner density: preserve the storefront typefaces, gold/glass tokens,
+   equal grid tracks and 44px touch targets. Never scale the whole editor. */
+#v-solutions{--sp-control-h:44px;--sp-icon-size:18px;padding-block:clamp(.65rem,1.7vw,1.2rem) 1.75rem}
+#v-solutions .sp-heading{margin-bottom:.8rem;padding-bottom:.65rem}
+#v-solutions .sp-heading h2{font-size:clamp(1.65rem,2.4vw,2.35rem)}
+#v-solutions .sp-topbar{gap:.5rem;margin-bottom:.65rem}
+#v-solutions [data-sp-panel]{padding:clamp(.7rem,1.65vw,1.25rem);gap:.7rem}
+#v-solutions [data-sp-panel] h3{font-size:clamp(1.2rem,1.7vw,1.55rem)}
+#v-solutions [data-sp-panel] h4{margin:.75rem 0 .45rem}
+#v-solutions .sp-steps,#v-solutions .sp-viewbar{margin-bottom:.55rem}
+#v-solutions :is(.sp-steps,.sp-viewbar) [role=tab]{min-height:var(--sp-control-h);padding:.35rem .55rem;font-size:.85rem}
+#v-solutions .sp-form-head{gap:.65rem;margin-bottom:.8rem}
+#v-solutions :is(.sp-field-card,.sp-export-card,.sp-metric){padding:clamp(.65rem,1.1vw,.9rem)}
+#v-solutions .sp-field-card{min-height:0}
+#v-solutions .sp-field-card .note{margin-bottom:.7rem}
+#v-solutions :is(.sp-fields,.sp-context){gap:.65rem .85rem}
+#v-solutions .sp-context{margin-bottom:.8rem}
+#v-solutions :is(.sp-fields,.sp-context) label{gap:.25rem}
+#v-solutions :is(.sp-fields,.sp-context) :is(input,select){min-height:var(--sp-control-h)}
+#v-solutions .sp-metrics{gap:.65rem;margin:.65rem 0 1rem}
+#v-solutions .sp-metric strong{font-size:clamp(1.15rem,1.7vw,1.5rem)}
+#v-solutions .sp-step-footer{margin-top:.9rem;padding-top:.75rem;gap:.55rem}
+#v-solutions .sp-editor-tools{padding:.4rem;margin:.6rem 0 .45rem}
+#v-solutions .sp-toolbar{gap:.35rem}
+#v-solutions .sp-tool-cluster{gap:.25rem;padding:.2rem}
+#v-solutions .sp-toolbar .sp-icon-tool,#v-solutions .sp-draw-choices .sp-icon-tool{flex:0 0 var(--sp-control-h);width:var(--sp-control-h);min-width:var(--sp-control-h);height:var(--sp-control-h);min-height:var(--sp-control-h)}
+#v-solutions .sp-icon-tool svg{width:var(--sp-icon-size);height:var(--sp-icon-size)}
+#v-solutions .sp-ux-palette-cluster{gap:.35rem}
+#v-solutions .sp-ux-floating>summary{min-height:var(--sp-control-h);padding:.28rem .48rem;font-size:.8rem}
+#v-solutions .sp-ux-more-grid .sp-icon-tool svg{width:var(--sp-icon-size);height:var(--sp-icon-size)}
+#v-solutions #sp-tool-hint{margin:.38rem .1rem 0}
+#v-solutions .sp-board-top{padding:.35rem .5rem;gap:.35rem}
+#v-solutions .sp-zoom-controls{gap:.2rem}
+#v-solutions .sp-zoom-controls .btn{min-width:var(--sp-control-h);min-height:var(--sp-control-h);padding:.25rem .4rem}
+#v-solutions .sp-editor{padding:.6rem}
+#v-solutions .sp-palette button{height:3.9rem;min-height:3.9rem;padding:.28rem .2rem;gap:.15rem;font-size:.75rem}
+#v-solutions .sp-palette canvas{width:1.55rem;height:1.55rem}
+#v-solutions .sp-advanced-workspace{--sp-component-gap:.7rem;--sp-action-gap:.5rem}
+#v-solutions .sp-advanced-workspace .sp-eng-task-panel:not(.sp-reference-task){padding:clamp(.65rem,1.3vw,1rem)}
+#v-solutions .sp-advanced-workspace .sp-programme-row{padding:.65rem}
+#v-solutions .sp-workflow-dialog{padding:clamp(.7rem,1.5vw,1.05rem)}
+#v-solutions .sp-workflow-dialog :is(input,select){min-height:var(--sp-control-h)}
+#v-solutions .sp-ux-group-actions{display:flex;gap:.25rem;flex:none}
+#v-solutions .sp-ux-group-actions .btn{display:inline-flex;align-items:center;justify-content:center;gap:.25rem;min-height:var(--sp-control-h);min-width:var(--sp-control-h);padding:.28rem .4rem;white-space:nowrap}
+#v-solutions .sp-ux-group-actions .btn svg{width:var(--sp-icon-size);height:var(--sp-icon-size);flex:none}
+@media (hover:hover) and (pointer:fine){
+  #v-solutions{--sp-control-h:36px;--sp-icon-size:17px}
+  #v-solutions .sp-ux-selected{height:48px;max-height:48px}
+  #v-solutions .sp-ux-pick-trigger{min-height:var(--sp-control-h)}
+}
+@media (max-width:700px){
+  #v-solutions .sp-ux-selected{height:58px;max-height:58px}
+  #v-solutions .sp-ux-group-actions .btn{flex:0 0 var(--sp-control-h);width:var(--sp-control-h);max-width:var(--sp-control-h);padding:0}
+  #v-solutions .sp-ux-group-actions .sp-group-caption{display:none}
+  #v-solutions .sp-ux-selected:has(.sp-ux-group-actions:not([hidden])) .sp-ux-pick-trigger{min-width:0}
+  #v-solutions .sp-ux-selected:has(.sp-ux-group-actions:not([hidden])) .sp-ux-selected-label{font-size:.74rem}
+}
+@media (hover:none), (pointer:coarse){
+  #v-solutions :is(.sp-fields,.sp-context,.sp-workflow-dialog) :is(input,select,textarea){font-size:16px}
+}
+@media (hover:hover) and (pointer:fine) and (min-width:701px){
+  #v-solutions .sp-ux-selection-actions .btn{min-height:var(--sp-control-h)}
+  #v-solutions .sp-ux-batch-actions .btn{min-width:var(--sp-control-h)}
+}
+/* Review dialog: keep review actions visible and avoid clipped select labels
+   on compact phones; its destination list remains independently scrollable. */
+#v-solutions .sp-batch-dialog .sp-workflow-head{padding-bottom:.45rem;margin-bottom:.45rem}
+#v-solutions .sp-batch-dialog .sp-workflow-fields{gap:.45rem;margin:.45rem 0}
+#v-solutions .sp-batch-dialog .sp-batch-target{padding:.5rem}
+#v-solutions .sp-batch-dialog .sp-batch-fields{gap:.35rem;margin-top:.3rem}
+#v-solutions .sp-batch-dialog .sp-batch-target>.note{margin:.22rem 0}
+#v-solutions .sp-batch-dialog .sp-workflow-head .btn{width:var(--sp-control-h);min-width:var(--sp-control-h);min-height:var(--sp-control-h)}
+@media (hover:hover) and (pointer:fine){
+  #v-solutions .sp-batch-dialog :is(.sp-batch-add,.sp-batch-target-head,.sp-workflow-actions) .btn{min-height:var(--sp-control-h)}
+}
