@@ -177,7 +177,7 @@
     Number.isInteger(entry[1]) && entry[1] > 0 && Number.isInteger(entry[2]) && entry[2] > 0 &&
     /^[a-f0-9]{8}$/.test(entry[3]);
   const button = (step, label, mark) => `<button type="button" class="pc-gallery-arrow" data-gallery-step="${step}" aria-label="${label}"><span aria-hidden="true">${mark}</span></button>`;
-  window.SRTSCardGallery = { markup(html, product, manifest, sizes, base, local, esc) {
+  window.SRTSCardGallery = { markup(html, product, manifest, sizes, base, local, esc, {previewOnly=false}={}) {
     const primary = manifest[product.id];
     if (!valid(primary)) return html;
     const entries = [primary], ids = [product.id], used = new Set([primary[0]]);
@@ -189,6 +189,7 @@
     sets.set(product.id, { entries, ids, sizes, base, local, name: product.n, service: product.id.startsWith('SV-') });
     const zoomable = html.replace('<img class="pc-photo"', '<img role="button" tabindex="0" data-photo-zoom aria-label="Enlarge image" class="pc-photo"');
     const group = zoomable.replace('class="pc-img', 'role="group" aria-label="' + esc(product.n + (product.id.startsWith('SV-')?' service images':' product photos')) + '" data-card-gallery="' + esc(product.id) + '" class="pc-img pc-gallery');
+    if (previewOnly) return group.replace('pc-img pc-gallery','pc-img pc-gallery pc-gallery-preview').replace(/<\/div>$/, '<span class="pc-gallery-preview-hint" aria-hidden="true">View</span></div>');
     return entries.length < 2 ? group : group.replace(/<\/div>$/, button(-1, product.id.startsWith('SV-')?'Previous service image':'Previous product photo', '‹') + button(1, product.id.startsWith('SV-')?'Next service image':'Next product photo', '›') +
         '<span class="pc-gallery-count" aria-live="polite" aria-atomic="true">1 / ' + entries.length + '</span></div>');
   } };
@@ -275,11 +276,11 @@
   document.addEventListener('keydown', e => {
     const img = e.target.closest?.('[data-photo-zoom]'); if (img && ['Enter',' '].includes(e.key)) { e.preventDefault(); zoom(img); return; }
     const box = e.target.closest?.('[data-card-gallery]');
-    if (!box || !['ArrowLeft', 'ArrowRight'].includes(e.key) || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (!box || box.classList.contains('pc-gallery-preview') || !['ArrowLeft', 'ArrowRight'].includes(e.key) || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault(); step(box, e.key === 'ArrowLeft' ? -1 : 1);
   });
   document.addEventListener('touchstart', e => {
-    const box = e.target.closest?.('[data-card-gallery]'); if (!box) return;
+    const box = e.target.closest?.('[data-card-gallery]'); if (!box || box.classList.contains('pc-gallery-preview')) return;
     const s = state(box); if (!s) return;
     s.touch = e.touches.length === 1 && !e.target.closest('button') ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
   }, { passive: true });
@@ -305,7 +306,7 @@
     }
     s.failed.add(s.index);
     if (s.failed.has(0)) {
-      img.remove(); box.querySelectorAll('[data-gallery-step],.pc-gallery-count').forEach(el => { el.hidden = true; });
+      img.remove(); box.querySelectorAll('[data-gallery-step],.pc-gallery-count,.pc-gallery-preview-hint').forEach(el => { el.hidden = true; });
     } else show(box, s, 0);
   }, true);
 }());
