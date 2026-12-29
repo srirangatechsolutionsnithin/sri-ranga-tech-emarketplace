@@ -705,6 +705,7 @@ test('compact tool palettes keep one active group, all original tools, room opti
   const more=$('.sp-ux-more-tools'),build=$('.sp-ux-build'),mt=more.querySelector('summary'),bt=build.querySelector('summary'),rooms=()=>[...build.querySelectorAll('[data-sp-room]:not([hidden])')].map(x=>x.dataset.spRoom);
   assert.equal(mt.getAttribute('aria-controls'),'sp-more-palette');assert.equal(bt.getAttribute('aria-controls'),'sp-build-palette');
   assert.equal(more.querySelectorAll('[data-sp-tool]').length,7);assert.equal(more.querySelectorAll('.sp-ux-tool-caption').length,7);
+  assert.equal(more.dataset.columns,'4');assert.equal(more.querySelectorAll('[data-sp-tool]:not([hidden])').length,7);
   assert.deepEqual(rooms(),['work','meeting','office','reception','focus']);
   click('.sp-ux-build summary');assert.equal(bt.getAttribute('aria-expanded'),'true');click('[data-sp-room-group=facilities]');
   assert.deepEqual(rooms(),['it','pantry','washroom','storage','other']);assert.equal($('[data-sp-room-group=facilities]').getAttribute('aria-pressed'),'true');
@@ -720,6 +721,16 @@ test('compact tool palettes keep one active group, all original tools, room opti
   mt.dispatchEvent(new w.MouseEvent('click',{bubbles:true,cancelable:true,detail:1}));pointer('pointerleave');await new Promise(r=>setTimeout(r,260));
   assert.equal(more.open,true);mt.dispatchEvent(new w.MouseEvent('click',{bubbles:true,cancelable:true,detail:1}));assert.equal(more.open,false);
   click('.sp-ux-more-tools summary');doc.body.dispatchEvent(new w.MouseEvent('pointerdown',{bubbles:true}));assert.equal(more.open,false);assert.equal(mt.getAttribute('aria-expanded'),'false');
+  const toolNodes=[...more.querySelectorAll('[data-sp-tool]')];
+  for(const view of ['logical','physical','visual']){
+    click('[data-sp-view='+view+']');
+    const visible=[...more.querySelectorAll('[data-sp-tool]:not([hidden])')];
+    assert.equal(visible.length,view==='visual'?7:3);
+    assert.equal(more.dataset.columns,view==='visual'?'4':'3');
+    assert.deepEqual([...more.querySelectorAll('[data-sp-tool]')],toolNodes);
+    click('.sp-ux-more-tools summary');assert.equal(more.open,true);
+    click('.sp-ux-more-tools .sp-ux-palette-dismiss');assert.equal(more.open,false);
+  }
   assert.equal($('#sp-undo').disabled,true);
  }finally{a.dom.window.close();}
 });
