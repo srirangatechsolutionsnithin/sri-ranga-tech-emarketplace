@@ -43,6 +43,7 @@ test('scrolling comparison has an opaque pinned header/attribute column and alig
  assert.match(css,/\.compare-table tbody td\.compare-value-long\{text-align:left\}/);
  assert.match(css,/\.compare-product \.pc-img\{width:min\(100%,8rem\);height:auto;max-height:none;aspect-ratio:1\/1/);
  assert.match(css,/\.compare-product-actions\{grid-template-columns:minmax\(0,1fr\) var\(--ui-control-sm\)/);
+ assert.match(css,/\.compare-product-actions\{[^}]*width:100%;[^}]*border-top:1px solid var\(--line-strong\);padding-top:\.2rem/);
  assert.match(css,/\.compare-product-actions\{display:grid;grid-template-columns:minmax\(0,1\.3fr\) minmax\(0,1fr\);width:100%/);
  assert.match(css,/\.compare-footer \.actions \.btn\{flex:none;width:auto/);
 });
