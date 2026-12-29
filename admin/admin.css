@@ -24,9 +24,9 @@
   --t-h2:clamp(1.3rem,1.1rem + .75vw,1.75rem);--t-h3:clamp(1.02rem,1rem + .15vw,1.15rem);
   --t-small:.875rem;--t-label:.72rem;
   /* ---- compact spacing: consistent steps, no viewport/root scaling ---- */
-  --sp-1:.25rem;--sp-2:.375rem;--sp-3:.5rem;--sp-4:.75rem;--sp-5:.875rem;--sp-6:1rem;--sp-8:1.5rem;--sp-10:2rem;--sp-12:2.5rem;--sp-16:3rem;--sp-20:4rem;
+  --sp-1:.25rem;--sp-2:.375rem;--sp-3:.5rem;--sp-4:.675rem;--sp-5:.8rem;--sp-6:.9rem;--sp-8:1.25rem;--sp-10:1.6rem;--sp-12:2rem;--sp-16:2.4rem;--sp-20:3.25rem;
   --ui-control:2.125rem;--ui-control-sm:2rem;--ui-icon:1rem;--ui-field:2.25rem;
-  --ui-panel-pad:clamp(.65rem,1.2vw,1rem);
+  --ui-panel-pad:clamp(.55rem,1vw,.85rem);
   /* ---- radii: small and exact; pills only for chips ---- */
   --r-sm:.375rem;--r-input:.5rem;--r-md:.625rem;--r-card:.75rem;--r-dialog:1rem;--r-panel:.75rem;--r-pill:999px;
   --tr:.18s cubic-bezier(.3,0,.2,1);
