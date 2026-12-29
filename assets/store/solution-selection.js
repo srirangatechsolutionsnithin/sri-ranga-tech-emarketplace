@@ -3,6 +3,11 @@
 (function(root){
   'use strict';
   function create({M,E,one,all,make,clamp,openDialog,closeDialog,toolGlyph}){
+    // Search matches every word across display name, device type and identifier.
+    // Disambiguate identical labels without renaming equipment in the model.
+    const matchesDevice=(n,query)=>query.trim().toLowerCase().split(/\s+/).every(q=>[n.label,n.type,n.id].join(' ').toLowerCase().includes(q));
+    const deviceDetail=(n,nodes)=>n.type+(nodes.some(x=>x.id!==n.id&&x.label===n.label)?' · '+n.id:'');
+    const deviceCaption=(n,nodes)=>n.label+' · '+deviceDetail(n,nodes);
     // Multi-link drafts are editor state, never part of the exported drawings.
     function beginBatch(s){
       const node=s.drawings[s.key].nodes.find(n=>n.id===s.selected);
@@ -62,7 +67,10 @@
         if(old?.ambiguous)throw Error('Multiple links already exist for this pair. Select exact anchors or edit in the Links inspector.');
         if(old){
           const l=links[old.i];if(c.action!=='update')throw Error('Review the existing connection before updating it.');
-          const next={...l,style:c.style,label:c.label};
+          // A generated link without a style is already wired. Do not
+          // materialize the default merely by reviewing an unchanged link.
+          const next={...l,label:c.label};
+          if(c.style!==(l.style||'Cable'))next.style=c.style;
           if(b.source.port&&t.port&&!l.fromPort&&!l.toPort){next.fromPort=l.from===b.source.node?b.source.port:t.port;next.toPort=l.from===b.source.node?t.port:b.source.port;}
           if(JSON.stringify(next)!==JSON.stringify(l)){links[old.i]=next;updated++;}else skipped++;
         }else{
@@ -80,7 +88,7 @@
       const xy=(n,p)=>{const q=p?E.nodePort(s.key,n,p):n;return {x:t.x+q.x*t.scale,y:t.y+q.y*t.scale};};
       ctx.save();ctx.strokeStyle='#b77c16';ctx.lineWidth=2.2;ctx.setLineDash([5,4]);
       if(source){const a=xy(source,b.source.port);
-        for(const target of b.targets){const n=node(target.node);if(!n)continue;const z=xy(n,target.port);ctx.strokeStyle={Cable:'#b77c16',Fibre:'#397b9b',Wireless:'#53754e',VPN:'#81528c'}[target.previewStyle]||'#b77c16';ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(z.x,z.y);ctx.stroke();}
+        for(const target of b.targets){if(target.previewSkip)continue;const n=node(target.node);if(!n)continue;const z=xy(n,target.port);ctx.strokeStyle={Cable:'#b77c16',Fibre:'#397b9b',Wireless:'#53754e',VPN:'#81528c'}[target.previewStyle]||'#b77c16';ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(z.x,z.y);ctx.stroke();}
       }
       // Draw the live rubber-band in the viewport only. It is never exported
       // and never creates a connection until the reviewed batch is applied.
@@ -164,30 +172,36 @@
       review.innerHTML=toolGlyph('Group')+'<span class="sp-group-caption">Choose devices</span>';link.innerHTML=toolGlyph('Connect')+'<span class="sp-group-caption">Link</span>';clear.innerHTML='<span aria-hidden="true" class="sp-group-clear-glyph">×</span><span class="sp-group-caption">Clear</span>';
       review.setAttribute('aria-label','Choose or arrange devices');clear.setAttribute('aria-label','Clear device selection');clear.title='Clear device selection';actions.append(review,link,clear);selected.append(actions);
       const dialog=make('dialog','sp-workflow-dialog sp-group-dialog');dialog.id='sp-group-dialog';dialog.setAttribute('aria-labelledby','sp-group-title');
-      dialog.innerHTML='<header class="sp-workflow-head"><h3 id="sp-group-title">Arrange devices</h3><button type="button" class="btn o s" id="sp-group-close" aria-label="Close device arrangement">×</button></header><p class="note">Select devices here or on the diagram. Align edges or centres, or space centres evenly. Connections, room geometry and equipment quantities stay unchanged.</p><div class="sp-group-checks" id="sp-group-devices" role="group" aria-label="Select devices"></div><div class="sp-workflow-actions"><button type="button" class="btn o s" id="sp-group-all">Select all</button><button type="button" class="btn o s" id="sp-group-none">Clear selection</button></div><div class="sp-group-arrange" role="group" aria-label="Arrange selected devices"></div><p id="sp-group-message" class="sp-workflow-message" role="status"></p><div class="sp-workflow-actions"><button type="button" class="btn o" id="sp-group-done">Return to diagram</button><button type="button" class="btn" id="sp-group-link-review">Link selected devices</button></div>';
+      dialog.innerHTML='<header class="sp-workflow-head"><h3 id="sp-group-title">Arrange devices</h3><button type="button" class="btn o s" id="sp-group-close" aria-label="Close device arrangement">×</button></header><p class="note">Select devices here or on the diagram. Align edges or centres, or space centres evenly. Connections, room geometry and equipment quantities stay unchanged.</p><div class="sp-selection-filter"><label><span>Find devices</span><input type="search" id="sp-group-search" aria-controls="sp-group-devices" placeholder="Name or device type" autocomplete="off"></label><label class="sp-selection-toggle"><input type="checkbox" id="sp-group-only"><span>Selected only</span></label></div><div id="sp-group-count" class="sp-selection-count" role="status"></div><div class="sp-group-checks" id="sp-group-devices" role="group" aria-label="Select devices"></div><div class="sp-workflow-actions"><button type="button" class="btn o s" id="sp-group-all">Select all</button><button type="button" class="btn o s" id="sp-group-none">Clear selection</button></div><div class="sp-group-arrange" role="group" aria-label="Arrange selected devices"></div><p id="sp-group-message" class="sp-workflow-message" role="status"></p><div class="sp-workflow-actions"><button type="button" class="btn o" id="sp-group-done">Return to diagram</button><button type="button" class="btn" id="sp-group-link-review">Link selected devices</button></div>';
       one(host,'#sp-designer').after(dialog);const $=id=>one(dialog,'#sp-group-'+id),list=$('devices');
       const options=[['left','Align left'],['centreX','Align centres horizontally'],['right','Align right'],['top','Align top'],['centreY','Align centres vertically'],['bottom','Align bottom'],['spaceX','Space horizontally'],['spaceY','Space vertically']];
       const say=t=>$('message').textContent=t;
+      const visibleNodes=()=>s.drawings[s.key].nodes.filter(n=>matchesDevice(n,$('search').value)&&(!$('only').checked||(s.groupIds||[]).includes(n.id)));
       function refresh(){
-        const count=groupNodes(s).length;for(const b of all(dialog,'[data-sp-arrange]'))b.disabled=count<(b.dataset.spArrange.startsWith('space')?3:2);
-        $('all').disabled=count===s.drawings[s.key].nodes.length;$('none').disabled=!count;$('link-review').disabled=count<2;say(count+' devices selected. Each arrangement can be undone.');syncGroup(host,s);
+        const count=groupNodes(s).length,shown=visibleNodes(),total=s.drawings[s.key].nodes.length;
+        $('count').textContent=count+' selected · '+shown.length+' of '+total+' shown';
+        $('all').textContent=$('search').value.trim()||$('only').checked?'Select shown':'Select all';for(const b of all(dialog,'[data-sp-arrange]'))b.disabled=count<(b.dataset.spArrange.startsWith('space')?3:2);
+        $('all').disabled=shown.every(n=>(s.groupIds||[]).includes(n.id));$('none').disabled=!count;$('link-review').disabled=count<2;say(count+' devices selected. Each arrangement can be undone.');syncGroup(host,s);
       }
       function render(){
-        list.replaceChildren();for(const n of s.drawings[s.key].nodes){const l=make('label'),input=make('input');input.type='checkbox';input.checked=(s.groupIds||[]).includes(n.id);input.value=n.id;l.append(input,make('span','',n.label+' · '+n.type));list.append(l);
-          input.addEventListener('change',()=>{const ids=new Set(s.groupIds||[]);if(input.checked)ids.add(n.id);else ids.delete(n.id);s.groupIds=[...ids];refresh();});}
+        const nodes=s.drawings[s.key].nodes,shown=visibleNodes();list.replaceChildren();
+        for(const n of shown){const l=make('label'),input=make('input'),content=make('span','sp-selection-device');input.type='checkbox';input.checked=(s.groupIds||[]).includes(n.id);input.value=n.id;content.append(make('strong','',n.label),make('small','',deviceDetail(n,nodes)));l.append(input,content);list.append(l);
+          input.addEventListener('change',()=>{const ids=new Set(s.groupIds||[]);if(input.checked)ids.add(n.id);else ids.delete(n.id);s.groupIds=[...ids];if($('only').checked&&!input.checked){render();(list.querySelector('input')||$('search')).focus({preventScroll:true});}else refresh();});}
+        if(!shown.length)list.append(make('p','note sp-selection-empty',nodes.length?'No matching devices. Change the filters to see more.':'No devices on this diagram.'));
         refresh();
       }
       for(const [kind,label] of options){const b=make('button','btn o s',label);b.type='button';b.dataset.spArrange=kind;one(dialog,'.sp-group-arrange').append(b);
         b.addEventListener('click',()=>{try{const changes=groupArrangement(s,kind);if(callbacks.commit(()=>{for(const n of groupNodes(s))Object.assign(n,changes.get(n.id));},label+' · '+changes.size+' devices.'))say(label+' applied. Undo is available in the editor.');}catch(e){say(e.message);}});}
       function dismiss(){closeDialog(dialog);callbacks.refresh();review.focus({preventScroll:true});}
-      review.addEventListener('click',()=>{render();openDialog(dialog);$('close').focus({preventScroll:true});});
+      review.addEventListener('click',()=>{$('search').value='';$('only').checked=false;render();openDialog(dialog);$('close').focus({preventScroll:true});});
       function linkGroup(){
         const members=groupNodes(s).map(n=>n.id);if(members.length<2)return;
         if(dialog.open)closeDialog(dialog);s.batch={source:null,targets:[],members};s.tool='Connect';s.selected=null;s.groupIds=[];s.portDraft=null;s.hoverPort=null;s.connectFrom=null;callbacks.refresh();one(host,'#sp-batch-review').click();
       }
       link.addEventListener('click',linkGroup);$('link-review').addEventListener('click',linkGroup);
       clear.addEventListener('click',()=>{s.groupIds=[];callbacks.refresh();});
-      $('all').addEventListener('click',()=>{s.groupIds=s.drawings[s.key].nodes.map(n=>n.id);render();});
+      $('search').addEventListener('input',render);$('only').addEventListener('change',render);
+      $('all').addEventListener('click',()=>{s.groupIds=[...new Set([...(s.groupIds||[]),...visibleNodes().map(n=>n.id)])];render();});
       $('none').addEventListener('click',()=>{s.groupIds=[];render();});
       for(const id of ['close','done'])$(id).addEventListener('click',dismiss);dialog.addEventListener('cancel',ev=>{ev.preventDefault();dismiss();});
     }
@@ -195,44 +209,62 @@
       const actions=make('div','sp-ux-selection-actions sp-ux-batch-actions'),review=make('button','btn s','Choose devices'),cancel=make('button','btn o s','Cancel');
       actions.hidden=true;review.type=cancel.type='button';review.id='sp-batch-review';cancel.id='sp-batch-cancel';actions.append(review,cancel);selected.append(actions);
       const dialog=make('dialog','sp-workflow-dialog sp-batch-dialog');dialog.id='sp-batch-dialog';dialog.setAttribute('aria-labelledby','sp-batch-title');
-      dialog.innerHTML='<header class="sp-workflow-head"><div><h3 id="sp-batch-title">Review connections</h3><p class="note">Choose connection types before applying the batch.</p></div><button type="button" class="btn o s" id="sp-batch-close" aria-label="Close connection review">×</button></header><div class="sp-workflow-fields"><label><span>Source device</span><select id="sp-batch-source"></select></label><p id="sp-batch-source-anchor" class="note" hidden></p><p id="sp-batch-group-note" class="note" hidden></p><div class="sp-batch-add"><label><span>Add destination</span><select id="sp-batch-destination"></select></label><button class="btn o s" type="button" id="sp-batch-add">Add</button></div><div class="sp-batch-add"><label><span>Default connection type</span><select id="sp-batch-default"></select></label><button class="btn o s" type="button" id="sp-batch-set-all">Apply to all</button></div></div><div id="sp-batch-targets" class="sp-batch-targets"></div><p class="note">Wired and fibre links can be used by the existing cable estimates. Wireless and VPN are logical associations, not physical cable runs.</p><p id="sp-batch-message" class="sp-workflow-message" role="status" aria-live="polite"></p><div class="sp-workflow-actions"><button class="btn o" type="button" id="sp-batch-more">Continue selecting</button><button class="btn" type="button" id="sp-batch-apply">Apply connections</button></div>';
+      dialog.innerHTML='<header class="sp-workflow-head"><div><h3 id="sp-batch-title">Review connections</h3><p class="note">Choose connection types before applying the batch.</p></div><button type="button" class="btn o s" id="sp-batch-close" aria-label="Close connection review">×</button></header><div class="sp-workflow-fields"><label><span>Source device</span><select id="sp-batch-source"></select></label><p id="sp-batch-source-anchor" class="note" hidden></p><p id="sp-batch-group-note" class="note" hidden></p><label><span>Find destinations</span><input type="search" id="sp-batch-search" placeholder="Name or device type" autocomplete="off" aria-controls="sp-batch-destination"></label><div class="sp-batch-add"><label><span>Add destination</span><select id="sp-batch-destination"></select></label><button class="btn o s" type="button" id="sp-batch-add">Add</button></div><div class="sp-batch-add"><label><span>Default connection type</span><select id="sp-batch-default"></select></label><button class="btn o s" type="button" id="sp-batch-set-all">Apply to active</button></div></div><div id="sp-batch-targets" class="sp-batch-targets"></div><p class="note">Wired and fibre links can be used by the existing cable estimates. Wireless and VPN are logical associations, not physical cable runs.</p><p id="sp-batch-summary" class="sp-batch-summary" role="status"></p><p id="sp-batch-message" class="sp-workflow-message" role="status" aria-live="polite"></p><div class="sp-workflow-actions"><button class="btn o" type="button" id="sp-batch-more">Continue selecting</button><button class="btn" type="button" id="sp-batch-apply">Apply connections</button></div>';
       one(host,'#sp-designer').after(dialog);const $=id=>one(dialog,'#sp-batch-'+id),draft=()=>s.batch,drawing=()=>s.drawings[s.key],choices=new Map();let lastBatch=null;
       const option=(v,l)=>{const o=make('option','',l);o.value=v;return o;},typeOptions=()=>M.linkStyles.map(t=>option(t,batchTypeLabels[t]));
       $('default').append(...typeOptions());const say=t=>$('message').textContent=t;
       const dismiss=()=>{closeDialog(dialog);callbacks.refresh();review.focus({preventScroll:true});};
       function rowChoice(t){
         const d=drawing(),b=draft(),prev=choices.get(t.node),existing=batchExisting(d,b.source,t),signature=[b.source.node,b.source.port,t.port,existing?.i,existing?.ambiguous].join('|');
-        if(prev?.signature===signature){t.previewStyle=prev.style;return prev;}
-        const c={signature,action:existing?.ambiguous?'skip':existing?'update':'add',style:existing?.l?.style||$('default').value||'Cable',label:existing?.l?.label||''};choices.set(t.node,c);t.previewStyle=c.style;return c;
+        if(prev?.signature===signature){t.previewStyle=prev.style;t.previewSkip=prev.action==='skip';return prev;}
+        const c={signature,action:existing?.ambiguous?'skip':existing?'update':'add',style:existing?.l?.style||$('default').value||'Cable',label:existing?.l?.label||''};choices.set(t.node,c);t.previewStyle=c.style;t.previewSkip=c.action==='skip';return c;
+      }
+      function renderDestinations(){
+        const b=draft(),nodes=drawing().nodes,select=$('destination'),previous=select.value;
+        const available=nodes.filter(n=>n.id!==b.source?.node&&!b.targets.some(t=>t.node===n.id)&&matchesDevice(n,$('search').value));
+        select.replaceChildren(option('',available.length?'Choose destination…':'No available matches'),...available.map(n=>option(n.id,deviceCaption(n,nodes))));
+        if(available.some(n=>n.id===previous))select.value=previous;
+        select.disabled=!b.source||!available.length;$('search').disabled=!b.source;
+        $('add').disabled=!b.source||!select.value;
+      }
+      function updateSummary(){
+        const b=draft(),active=b.targets.filter(t=>choices.get(t.node)?.action!=='skip').length;
+        $('set-all').disabled=!active;$('apply').disabled=!active;
+        if(!b.source||!b.targets.length){$('summary').textContent='Choose a source and destinations to review the batch.';return;}
+        try{
+          const result=batchLinks(drawing(),b,choices);
+          $('summary').textContent=result.added+' new · '+result.updated+' updated · '+result.skipped+' unchanged/skipped. '+(result.added||result.updated?'Review, then apply as one undoable change.':'No drawing changes in this review.');
+        }catch(e){$('summary').textContent=e.message;$('apply').disabled=true;}
       }
       function render(){
         const b=draft(),d=drawing(),nodes=d.nodes,src=b.source?.node,group=b.members;
         $('group-note').hidden=!group;$('group-note').textContent=group?group.length+' selected devices. Choose one source (or another device); the remaining selection becomes destinations.':'';
         const ordered=group?[...nodes].sort((a,z)=>Number(group.includes(z.id))-Number(group.includes(a.id))):nodes;
-        $('source').replaceChildren(option('','Choose source…'),...ordered.map(n=>option(n.id,n.label+(group?.includes(n.id)?' · selected':''))));$('source').value=src||'';$('source-anchor').hidden=!b.source?.port;$('source-anchor').textContent=b.source?.port?'Source anchor: '+b.source.port.toUpperCase():'';
-        $('destination').replaceChildren(option('','Choose destination…'),...nodes.filter(n=>n.id!==src&&!b.targets.some(t=>t.node===n.id)).map(n=>option(n.id,n.label)));$('add').disabled=!src;
-        const out=$('targets');out.replaceChildren();let applicable=0;
+        $('source').replaceChildren(option('','Choose source…'),...ordered.map(n=>option(n.id,deviceCaption(n,nodes)+(group?.includes(n.id)?' · selected':''))));$('source').value=src||'';$('source-anchor').hidden=!b.source?.port;$('source-anchor').textContent=b.source?.port?'Source anchor: '+b.source.port.toUpperCase():'';
+        renderDestinations();
+        const out=$('targets');out.replaceChildren();
         for(const t of b.targets){
           const n=nodes.find(n=>n.id===t.node);if(!n)continue;
-          const existing=batchExisting(d,b.source,t),c=rowChoice(t),row=make('article','sp-batch-target'),head=make('div','sp-batch-target-head'),title=make('strong','',n.label),remove=make('button','btn o s','Remove');remove.type='button';head.append(title,remove);row.append(head);
+          const existing=batchExisting(d,b.source,t),c=rowChoice(t),row=make('article','sp-batch-target'),head=make('div','sp-batch-target-head'),title=make('strong','',deviceCaption(n,nodes)),remove=make('button','btn o s','Remove');remove.type='button';head.append(title,remove);row.append(head);
           const note=make('p','note',existing?.ambiguous?'Multiple existing links: choose exact anchors or skip.':(existing?'Existing connection · review before updating':'New connection')+(t.port?' · '+t.port.toUpperCase()+' anchor':''));row.append(note);
           const fields=make('div','sp-batch-fields'),label=(text,el)=>{const l=make('label');l.append(make('span','',text),el);return l;};
           const style=make('select');style.append(...typeOptions());style.value=c.style;const name=make('input');name.maxLength=40;name.value=c.label;name.placeholder='Optional';
           const action=make('select');action.append(option('skip','Skip'),...(!existing?.ambiguous?[option(existing?'update':'add',existing?'Update':'Add new')]:[]));action.value=c.action;
-          const update=()=>{c.action=action.value;c.style=style.value;t.previewStyle=c.style;c.label=name.value;style.disabled=name.disabled=c.action==='skip';$('apply').disabled=!b.targets.some(x=>choices.get(x.node)?.action!=='skip');};
-          style.addEventListener('change',update);name.addEventListener('input',update);action.addEventListener('change',update);style.disabled=name.disabled=c.action==='skip';if(c.action!=='skip')applicable++;
+          const update=()=>{c.action=action.value;c.style=style.value;t.previewStyle=c.style;t.previewSkip=c.action==='skip';c.label=name.value;style.disabled=name.disabled=c.action==='skip';updateSummary();};
+          style.addEventListener('change',update);name.addEventListener('input',update);action.addEventListener('change',update);style.disabled=name.disabled=c.action==='skip';
           fields.append(label('Action',action),label('Connection type',style),label('Label',name));row.append(fields);out.append(row);
           remove.addEventListener('click',()=>{removeTarget(b,t.node);choices.delete(t.node);render();});
         }
         if(!b.targets.length)out.append(make('p','note','Select destinations on the canvas or add them above.'));
-        $('apply').disabled=!applicable;$('set-all').disabled=!b.targets.length;
+        updateSummary();
       }
-      review.addEventListener('click',()=>{if(!draft())beginBatch(s);if(lastBatch!==draft()){choices.clear();$('default').value='Cable';lastBatch=draft();}for(const key of choices.keys())if(!draft().targets.some(t=>t.node===key))choices.delete(key);say('');render();openDialog(dialog);$('close').focus({preventScroll:true});});
+      review.addEventListener('click',()=>{if(!draft())beginBatch(s);if(lastBatch!==draft()){choices.clear();$('default').value='Cable';$('search').value='';lastBatch=draft();}for(const key of choices.keys())if(!draft().targets.some(t=>t.node===key))choices.delete(key);say('');render();openDialog(dialog);$('close').focus({preventScroll:true});});
       cancel.addEventListener('click',()=>one(host,'[data-sp-tool=Select]').click());
       $('close').addEventListener('click',dismiss);$('more').addEventListener('click',dismiss);dialog.addEventListener('cancel',ev=>{ev.preventDefault();dismiss();});
       $('source').addEventListener('change',()=>{const b=draft(),id=$('source').value;if(b.source?.node===id)return;if(b.targets.length&&!root.confirm(b.members?'Change the source and rebuild links for the selected group?':'Change the source and clear the selected destinations?')){$('source').value=b.source?.node||'';return;}chooseSource(b,id?{node:id,port:''}:null);choices.clear();render();});
+      $('search').addEventListener('input',renderDestinations);$('destination').addEventListener('change',()=>{$('add').disabled=!draft().source||!$('destination').value;});
       $('add').addEventListener('click',()=>{const id=$('destination').value;if(id&&draft().source&&!draft().targets.some(t=>t.node===id)){addTarget(draft(),{node:id,port:''});render();}});
-      $('set-all').addEventListener('click',()=>{for(const t of draft().targets){rowChoice(t).style=$('default').value;t.previewStyle=$('default').value;}render();});
+      $('set-all').addEventListener('click',()=>{for(const t of draft().targets){const c=rowChoice(t);if(c.action==='skip')continue;c.style=$('default').value;t.previewStyle=c.style;}render();});
       $('apply').addEventListener('click',()=>{
         try{const b=draft(),result=batchLinks(drawing(),b,choices);const msg=result.added+' added · '+result.updated+' updated · '+result.skipped+' unchanged/skipped.';
           if(callbacks.commit(()=>{drawing().links=result.links;s.batch=null;s.tool='Select';s.side='connections';s.linkPane='edit';s.linkIndex=-1;},msg)){choices.clear();closeDialog(dialog);one(host,'[data-sp-tool=Connect]').focus({preventScroll:true});}

@@ -1272,3 +1272,58 @@ test('long press is disarmed by movement, cancellation, pinch and view changes',
   pointer('pointerdown');click('[data-sp-view=visual]');await pause();select();assert.equal($('#sp-undo').disabled,true);
  }finally{a.dom.window.close();}
 });
+
+test('group device search and selected-only checklist retain hidden selections without mutating the plan',()=>{
+ const a=workspace('growing'),{$,w,click,submit,set,doc}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('#sp-editor-toggle');
+  const M=w.SriRangaPlanner,original=M.diagrams(M.calculate('growing',M.defaults('growing'))).logical;
+  click('[data-sp-tool=Group]');click('#sp-group-review');
+  const devices=()=>[...doc.querySelectorAll('#sp-group-devices input')];
+  assert.equal(devices().length,original.nodes.length);
+  set('#sp-group-search','  WAN  ');assert.ok(devices().some(n=>n.value==='wan'));assert.ok(devices().length<original.nodes.length);
+  const selected=devices().map(n=>n.value);click('#sp-group-all');
+  assert.equal($('#sp-group-all').textContent,'Select shown');assert.equal($('#sp-group-all').disabled,true);
+  set('#sp-group-search','no device matches this string');assert.equal(devices().length,0);assert.match($('#sp-group-devices').textContent,/No matching devices/);
+  assert.match($('#sp-group-count').textContent,new RegExp('^'+selected.length+' selected'));
+  set('#sp-group-search','');click('#sp-group-only');assert.deepEqual(devices().map(n=>n.value),selected);assert.ok(devices().every(n=>n.checked));
+  devices()[0].click();assert.deepEqual(devices().map(n=>n.value),selected.slice(1));
+  click('#sp-group-only');set('#sp-group-search','core');assert.ok(devices().some(n=>n.value==='core'));click('#sp-group-all');
+  click('#sp-group-done');assert.equal($('#sp-undo').disabled,true);click('#sp-group-review');
+  assert.equal($('#sp-group-search').value,'');assert.equal($('#sp-group-only').checked,false);
+  const checked=devices().filter(n=>n.checked).map(n=>n.value);assert.ok(checked.includes('core'));assert.ok(selected.slice(1).every(id=>checked.includes(id)));
+  click('#sp-group-none');assert.ok(devices().every(n=>!n.checked));click('#sp-group-done');
+  click('#sp-to-export');click('#sp-json');assert.deepEqual(a.downloads.at(-1).drawings.logical,JSON.parse(JSON.stringify(original)));
+ }finally{a.dom.window.close();}
+});
+
+test('connection review filters unused destinations, previews exact changes and leaves skipped edits intact',()=>{
+ const a=workspace('growing'),{$,w,click,submit,set,doc}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('#sp-editor-toggle');
+  const M=w.SriRangaPlanner,original=M.diagrams(M.calculate('growing',M.defaults('growing'))).logical;
+  click('[data-sp-tool=Connect]');click('#sp-batch-review');assert.equal($('#sp-batch-search').disabled,true);
+  set('#sp-batch-source','wan');assert.equal($('#sp-batch-add').disabled,true);
+  set('#sp-batch-search','no destination matches');assert.equal($('#sp-batch-destination').disabled,true);assert.match($('#sp-batch-destination').textContent,/No available matches/);
+  set('#sp-batch-search','FW');assert.ok([...$('#sp-batch-destination').options].some(o=>o.value==='fw'));
+  set('#sp-batch-destination','fw');click('#sp-batch-add');
+  assert.ok(![...$('#sp-batch-destination').options].some(o=>o.value==='fw'));assert.match($('#sp-batch-summary').textContent,/0 new · 0 updated · 1 unchanged\/skipped/);
+  set('#sp-batch-search','CORE');set('#sp-batch-destination','core');click('#sp-batch-add');assert.match($('#sp-batch-summary').textContent,/1 new · 0 updated · 1 unchanged\/skipped/);
+  const rows=()=>[...doc.querySelectorAll('.sp-batch-target')],change=(el,v)=>{el.value=v;el.dispatchEvent(new w.Event('change',{bubbles:true}));};
+  change(rows()[0].querySelectorAll('select')[1],'VPN');assert.match($('#sp-batch-summary').textContent,/1 new · 1 updated/);
+  change(rows()[0].querySelectorAll('select')[0],'skip');set('#sp-batch-default','Fibre');click('#sp-batch-set-all');
+  assert.equal(rows()[0].querySelectorAll('select')[1].value,'VPN');assert.equal(rows()[1].querySelectorAll('select')[1].value,'Fibre');
+  change(rows()[1].querySelectorAll('select')[0],'skip');assert.equal($('#sp-batch-apply').disabled,true);assert.equal($('#sp-batch-set-all').disabled,true);
+  change(rows()[1].querySelectorAll('select')[0],'add');assert.match($('#sp-batch-summary').textContent,/1 new · 0 updated · 1 unchanged\/skipped/);
+  click('#sp-batch-more');assert.equal($('#sp-undo').disabled,true);click('#sp-batch-review');assert.equal($('#sp-batch-search').value,'CORE');assert.equal(rows()[0].querySelectorAll('select')[0].value,'skip');
+  click('#sp-batch-apply');assert.match($('#sp-status').textContent,/1 added · 0 updated · 1 unchanged\/skipped/);
+  const exportBoard=()=>{click('#sp-to-export');click('#sp-json');const d=a.downloads.at(-1).drawings;click('#sp-back-design');return d;};
+  const edited=exportBoard();assert.deepEqual(edited.logical.links.slice(0,original.links.length),JSON.parse(JSON.stringify(original.links)));assert.ok(edited.logical.links.some(l=>l.from==='wan'&&l.to==='core'&&l.style==='Fibre'));
+  click('#sp-undo');assert.deepEqual(exportBoard().logical,JSON.parse(JSON.stringify(original)));click('#sp-redo');assert.deepEqual(exportBoard(),edited);
+  // Reviewing an implicit wired link without edits must not add a history entry.
+  click('[data-sp-tool=Connect]');click('#sp-batch-review');assert.equal($('#sp-batch-search').value,'');
+  set('#sp-batch-source','wan');set('#sp-batch-destination','fw');click('#sp-batch-add');
+  assert.match($('#sp-batch-summary').textContent,/No drawing changes/);click('#sp-batch-apply');assert.deepEqual(exportBoard(),edited);
+  click('#sp-undo');assert.deepEqual(exportBoard().logical,JSON.parse(JSON.stringify(original)));
+ }finally{a.dom.window.close();}
+});
