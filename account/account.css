@@ -1421,7 +1421,7 @@ dialog,.panel{scrollbar-gutter:stable}
 
 /* ---- Phone: slide-over drawer with quick-jump filter ---- */
 .nav-toggle,.nav-scrim,.nav-search{display:none}
-@media(max-width:47.99rem){
+@media (max-width:47.99rem), (pointer:coarse) and (max-width:63.99rem){
   .side .brand{flex:1 1 auto;min-width:0}
   .nav-toggle{display:inline-grid;place-items:center;flex:none;width:2.75rem;height:2.75rem;padding:0;border:1px solid var(--deck-line);border-radius:var(--r-sm);background:none;color:var(--saffron-light);cursor:pointer}
   .nav-toggle svg{width:1.4rem;height:1.4rem}
@@ -1470,7 +1470,7 @@ dialog,.panel{scrollbar-gutter:stable}
 .panel>.tw,.panel>div>.tw{padding-bottom:.65rem}
 fieldset.chk,dialog pre,.qwork #hits,.qlist{padding-right:.85rem;scrollbar-gutter:stable}
 
-@media(max-width:47.99rem){
+@media (max-width:47.99rem), (pointer:coarse) and (max-width:63.99rem){
   /* section headings show again inside the slide-over menu, as on desktop */
   .side .subnav nav .ng{display:block;margin:var(--sp-4) var(--sp-3) var(--sp-1)}
   .side .subnav nav .ng:first-child{margin-top:0}
@@ -1500,7 +1500,7 @@ fieldset.chk,dialog pre,.qwork #hits,.qlist{padding-right:.85rem;scrollbar-gutte
   .st-n{margin-left:auto}
 }
 
-@media(max-width:47.99rem){
+@media (max-width:47.99rem), (pointer:coarse) and (max-width:63.99rem){
   /* account: the navigation becomes the same slide-over menu as the console; the top bar keeps the actions only */
   .crumbs-t{display:none}
   .top{min-height:0;align-items:stretch;gap:var(--sp-2)}
@@ -1515,7 +1515,7 @@ fieldset.chk,dialog pre,.qwork #hits,.qlist{padding-right:.85rem;scrollbar-gutte
 .um-wrap>.idc{min-width:8.75rem;justify-content:space-between}
 .um-wrap>.um{left:0;right:0;width:100%;min-width:0;padding:.25rem}
 .um .um-i,.um #out,.who .um #out{min-height:2.1rem;padding:.3rem .7rem;font-size:.86rem}
-@media(max-width:47.99rem){
+@media (max-width:47.99rem), (pointer:coarse) and (max-width:63.99rem){
   /* phone header: row 1 = menu, brand, portal badge at the right; row 2 = the action buttons */
   .side{align-items:center}
   .side .nav-toggle{order:0}
@@ -1528,7 +1528,7 @@ fieldset.chk,dialog pre,.qwork #hits,.qlist{padding-right:.85rem;scrollbar-gutte
   .side .who .um-wrap>.um{left:auto;right:0;width:11rem}
   .top.moved{display:none}
 }
-@media(max-width:47.99rem){
+@media (max-width:47.99rem), (pointer:coarse) and (max-width:63.99rem){
   .side .who .btn.cta{flex:1 1 auto;width:auto;min-height:2.375rem;height:2.375rem;margin:0;padding:0 .9rem;font-size:.88rem;justify-content:center;white-space:nowrap}
   .side .who .theme-toggle{order:1}.side .who .um-wrap{order:2}
 }
@@ -1567,7 +1567,7 @@ dialog.dv{max-width:min(54rem,calc(100% - 2rem))}
   .tw table[data-stack] td.act>.btn,.tw table[data-stack] td.act>a.btn,.tw table[data-stack] td[data-label=""]>.btn,.tw table[data-stack] td[data-label=""]>a.btn{flex:1 1 100%;width:100%;min-width:0;max-width:100%;min-height:2.75rem;justify-content:center;white-space:normal}
 }
 
-@media(max-width:47.99rem){
+@media (max-width:47.99rem), (pointer:coarse) and (max-width:63.99rem){
   /* phone header: logo and title at the left, the menu button at the right, the action buttons on a second row; the portal badge now sits at the top of the menu */
   .side .brand{order:0;flex:1 1 0;min-width:0}
   .side .nav-toggle{order:1;margin-left:auto}
@@ -1587,7 +1587,7 @@ dialog.dv{max-width:min(54rem,calc(100% - 2rem))}
 .who .btn.who-bell{display:inline-flex;position:relative;flex:none;width:2.375rem;height:2.375rem;min-height:0;padding:0;align-items:center;justify-content:center;font-size:0}
 .who .btn.who-bell svg{width:1.15rem;height:1.15rem}
 .who .who-n{position:absolute;top:-.35rem;right:-.35rem;min-width:1.15rem;height:1.15rem;padding:0 .28rem;border-radius:999px;background:var(--saffron);color:#1a1000;font:800 .66rem/1.15rem var(--sans);text-align:center;box-shadow:0 0 0 2px #1a1208}
-@media(max-width:47.99rem){
+@media (max-width:47.99rem), (pointer:coarse) and (max-width:63.99rem){
   .side .who .btn.cta{flex:0 1 auto;margin-right:auto;padding:0 .85rem;font-size:.85rem}
   .side .who .btn.who-bell{order:0;width:2.375rem}
 }
@@ -1596,7 +1596,7 @@ dialog.dv{max-width:min(54rem,calc(100% - 2rem))}
 /* ---- Header: a Support shortcut beside the Notifications bell (icon button, same size) ---- */
 .who .btn.who-help{display:inline-flex;flex:none;width:2.375rem;height:2.375rem;min-height:0;padding:0;align-items:center;justify-content:center;font-size:0}
 .who .btn.who-help svg{width:1.15rem;height:1.15rem}
-@media(max-width:47.99rem){.side .who .btn.who-help{order:0;width:2.375rem}}
+@media (max-width:47.99rem), (pointer:coarse) and (max-width:63.99rem){.side .who .btn.who-help{order:0;width:2.375rem}}
 /* narrow phones: no "+" glyph so the label fits */
 @media(max-width:24rem){.side .who .btn.cta::before{content:none;margin:0}.side .who .btn.cta{padding:0 .7rem}}
 
@@ -1607,7 +1607,7 @@ dialog.dv{max-width:min(54rem,calc(100% - 2rem))}
 .who>.btn.who-bell svg,.who>.btn.who-help svg,.who>.theme-toggle svg{width:calc(var(--hb) * .48);height:calc(var(--hb) * .48)}
 .who>.um-wrap>.idc{align-items:center}
 .who>.um-wrap>.idc .av{width:calc(var(--hb) - .55rem);height:calc(var(--hb) - .55rem)}
-@media(max-width:47.99rem){
+@media (max-width:47.99rem), (pointer:coarse) and (max-width:63.99rem){
   .side .who{--hb:clamp(1.75rem,8.9vw,2.375rem);flex-wrap:nowrap;gap:clamp(.25rem,1.7vw,.45rem)}
   .side .who>.btn.cta{height:var(--hb);min-height:var(--hb);max-height:var(--hb);flex:0 1 auto;min-width:0;font-size:clamp(.7rem,3.3vw,.85rem);padding-inline:clamp(.45rem,2.6vw,.85rem)}
   .side .who a.btn{width:var(--hb)}
@@ -1627,3 +1627,24 @@ dialog.dv{max-width:min(54rem,calc(100% - 2rem))}
   .side .subnav nav button{min-height:var(--ui-control)}
   .side .subnav .nav-search input{min-height:var(--ui-field)}
 }
+
+/* Notifications are integrated cards, not a padded panel containing three
+   disconnected bands. The full-bleed header/footer share the card's radius. */
+#view .panel.nt{padding:0;overflow:hidden;scrollbar-gutter:auto}
+#view .nt-h{padding:var(--sp-3) var(--sp-4);background:transparent;align-items:flex-start}
+#view .nt-h h3{min-width:0;flex:1 1 16rem;display:block;overflow-wrap:anywhere}
+#view .nt-when{flex:none;max-width:100%;white-space:normal}
+#view .nt-b{padding:var(--sp-3) var(--sp-4) 0;overflow-wrap:anywhere}
+#view .nt-b p{margin:0 0 var(--sp-2)}
+#view .nt-kv{margin:var(--sp-2) var(--sp-4) var(--sp-3)}
+#view .nt-f{padding:var(--sp-3) var(--sp-4);background:transparent}
+#view .nt-b:last-child{padding-bottom:var(--sp-3)}
+#view .nt-kv dd{min-width:0;overflow-wrap:anywhere}
+
+/* Quote cards follow their own content. Keep the product list bounded, while
+   the basket form expands only when items actually require more space. */
+#view .qwork{align-items:start}
+#view .qwork>.panel{height:auto;min-height:0;overflow:visible}
+#view .qwork>.qfind #hits{flex:0 1 auto;min-height:0;max-height:clamp(12rem,45dvh,24rem);overflow:auto}
+#view .qwork>.qlist{position:static;max-height:none;overflow:visible}
+#view .qwork>.qlist>h3:first-child{position:static;margin:0 0 var(--sp-3);padding:0 0 var(--sp-2);background:none;border-bottom:1px solid var(--line)}

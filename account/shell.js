@@ -134,7 +134,7 @@
     brand.after(tg); sub.id = 'drawer';
     const sc = document.createElement('div'); sc.className = 'nav-scrim'; sc.hidden = true; side.appendChild(sc);
     const q = document.createElement('div'); q.className = 'nav-search'; q.innerHTML = '<input type="search" placeholder="Jump to a section…" aria-label="Filter sections" autocomplete="off">'; sub.prepend(q);
-    const inp = q.querySelector('input'), mq = window.matchMedia ? matchMedia('(max-width:47.99rem)') : { matches: false };
+    const inp = q.querySelector('input'), mq = window.matchMedia ? matchMedia('(max-width:47.99rem), (pointer:coarse) and (max-width:63.99rem)') : { matches: false };
     const filter = () => {
       const t = inp.value.trim().toLowerCase(); let head = null, any = false;
       [...nav.children].forEach(n => { if (n.classList.contains('ng')) { if (head) head.hidden = !any; head = n; any = false; } else { const show = !t || n.textContent.toLowerCase().includes(t); n.hidden = !show; if (show) any = true; } });
@@ -150,7 +150,7 @@
   // ---- phone: the action buttons join the header row (menu, "My account" badge at the right, then Request a quote, Storefront, theme and profile); the bar below it goes away ----
   {
     const sideEl = document.querySelector('aside.side'), topEl = document.querySelector('header.top'), ptag = sideEl && sideEl.querySelector('.ptag'), whoEl = document.querySelector('.who');
-    const mqp = window.matchMedia ? matchMedia('(max-width:47.99rem)') : { matches: false };
+    const mqp = window.matchMedia ? matchMedia('(max-width:47.99rem), (pointer:coarse) and (max-width:63.99rem)') : { matches: false };
     const sf = whoEl && whoEl.querySelector('a.btn'); if (sf) { sf.setAttribute('aria-label', 'Storefront'); sf.title = 'Storefront'; }
     const place = () => {
       if (!sideEl || !topEl || !whoEl || !ptag) return;

@@ -51,3 +51,78 @@ dialog.comparison-dialog[open]{display:flex;flex-direction:column}
 .saved-toolbar button{min-height:var(--ui-control);padding:.3rem .65rem}
 .compare-head{padding:var(--ui-panel-pad)}
 .compare-head h3{font-size:var(--t-h2)}
+
+/* Keep the header accent on closed navigation only. It must not cross an
+   open mega-menu, including the independently scrolling mobile drawer. */
+header.site .mnav:has(.mega:not([hidden]))::after{display:none;animation:none}
+@media(max-width:63.99rem){
+  header.site .mnav.open::after{display:none;animation:none}
+}
+
+/* A single bounded scrollport, no inset between the sticky attribute column
+   and its clipping edge. Both axes share one table so columns cannot drift. */
+dialog.comparison-dialog{border-radius:var(--r-dialog);min-width:0}
+.compare-head,.compare-controls,.compare-footer{flex:none;min-width:0}
+.compare-controls{padding:var(--sp-2) var(--sp-4)}
+.compare-controls .note{font-size:.75rem}
+.compare-scroll{padding:0;min-width:0;isolation:isolate;position:relative;overflow:auto;scrollbar-gutter:auto}
+.compare-table{--compare-attribute:clamp(6.25rem,18vw,10rem);--compare-product:clamp(10rem,22vw,15rem);--compare-count:2;
+  width:max(100%,calc(var(--compare-attribute) + var(--compare-product) * var(--compare-count)));min-width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0}
+.compare-table[data-count="3"]{--compare-count:3}
+.compare-table[data-count="4"]{--compare-count:4}
+.compare-table thead th{position:sticky;top:0;z-index:3;background:var(--glass-strong);border-bottom:2px solid var(--lum-edge-hi);box-shadow:0 2px 0 var(--line);vertical-align:top;text-transform:none;letter-spacing:normal;min-width:0;padding:.4rem}
+.compare-table thead th:first-child{width:var(--compare-attribute);left:0;z-index:4;background:var(--glass-strong)}
+.compare-table thead th:not(:first-child){width:var(--compare-product)}
+.compare-table tbody th[scope=row]{position:sticky;left:0;z-index:2;background:var(--glass-solid);border-right:1px solid var(--line-strong);box-shadow:1px 0 0 var(--line)}
+.compare-table th,.compare-table td{padding:.45rem .55rem;overflow-wrap:anywhere;vertical-align:top}
+.compare-table tbody tr.compare-group>th,.compare-table tbody tr.compare-group>td{background:var(--glass-strong);border-block:1px solid var(--lum-edge-hi);color:var(--accent-ink);padding:.4rem .55rem;font-size:.76rem;box-shadow:none}
+.compare-table tbody tr.compare-group>th{z-index:2}
+.compare-product{gap:.2rem;min-width:0;align-content:start}
+.compare-product .pc-img{height:clamp(3.1rem,7vh,5rem);max-height:5rem;aspect-ratio:auto;width:100%;padding:.2rem}
+.compare-product .pc-img img{object-fit:contain}
+.compare-product b{font-size:.86rem;line-height:1.25}
+.compare-product small{font-size:.72rem;line-height:1.25}
+.compare-product-actions{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:.2rem;margin-top:.15rem}
+.compare-product-actions .btn{min-width:0;min-height:var(--ui-control-sm);padding:.22rem .25rem;font-size:.76rem;white-space:normal;overflow-wrap:normal}
+.compare-footer{padding:var(--sp-2) var(--sp-3);gap:var(--sp-2)}
+.compare-footer .actions{gap:var(--sp-2)}
+@media(max-width:40rem){
+  .compare-table{--compare-attribute:6rem;--compare-product:10.5rem}
+  .compare-table th,.compare-table td{padding:.35rem .4rem}
+  .compare-product-actions .btn{font-size:.75rem}
+  .compare-footer .actions{display:flex;flex-wrap:wrap;width:100%}
+  .compare-footer .actions .btn{flex:1 1 8rem}
+}
+@media(max-height:620px){
+  .compare-product .pc-img{display:none}
+  .compare-head,.compare-controls,.compare-footer{padding:.35rem .65rem}
+  .compare-head p:not(.kicker),.compare-footer p{font-size:.72rem}
+}
+
+/* Estimate modal: independent of the tools grid and of product comparison. */
+dialog.estimate-dialog{width:min(32rem,calc(100% - 1.5rem));max-width:none;padding:0;border-radius:var(--r-dialog);background:var(--glass-solid);overflow:auto}
+.estimate-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--sp-3);padding:var(--ui-panel-pad);border-bottom:1px solid var(--line)}
+.estimate-head h3{font:700 var(--t-h2)/1.2 var(--serif);margin:.2rem 0 0}
+.estimate-head .compare-close{width:var(--ui-control);height:var(--ui-control)}
+.estimate-body{padding:var(--ui-panel-pad);overflow-wrap:anywhere}
+.estimate-body p{margin:0;color:var(--ink)}
+.estimate-actions{border-top:1px solid var(--line);display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--sp-2);padding:var(--ui-panel-pad)}
+.estimate-actions .btn{white-space:normal}
+@media(max-width:40rem){.estimate-actions .btn{flex:1 1 100%}}
+
+/* Row labels are readable, not letter-spaced all-caps split at arbitrary
+   characters in the narrow pinned attribute column. */
+.compare-table tbody th[scope=row]{font-family:var(--sans);font-size:.78rem;line-height:1.35;letter-spacing:normal;text-transform:none;overflow-wrap:break-word}
+.compare-table tbody .compare-group>th{font-size:.78rem;font-weight:700}
+.compare-product .pc-ph{gap:.1rem}
+.compare-product .pc-ph .pc-ill{width:1.6rem;height:1.6rem}
+.compare-product .pc-ph small{font-size:.65rem;line-height:1.1;letter-spacing:normal;color:#6f6454}
+@media(max-height:520px){
+  .compare-head .kicker{display:none}
+  .compare-head p:not(.kicker){font-size:.68rem;line-height:1.2;margin:.1rem 0 0}
+  .compare-controls .note{display:none}
+  .compare-footer p{flex:1 1 15rem;font-size:.68rem;line-height:1.3}
+  .compare-footer .actions{width:auto;flex:0 1 auto;gap:.25rem}
+  .compare-footer .actions .btn{flex:0 1 auto;font-size:.72rem;padding:.2rem .4rem}
+  .compare-product{gap:.1rem}
+}

@@ -236,7 +236,7 @@ async function start() {
   const h = location.hash;
   if (h.startsWith('#verify=')) { try { await api('POST', '/auth/verify-email', { token: h.slice(8) }); showAuth(); amsg('Email verified. You can sign in now.', true); } catch { showAuth(); amsg(ERR.invalid_token); } history.replaceState(null, '', location.pathname); return; }
   if (h.startsWith('#reset=')) { showAuth('reset'); return; }
-  if (h.startsWith('#join=')) { const tok = h.slice(6); addEventListener('load', () => (window.showJoin ? window.showJoin(tok) : boot()), { once: true }); return; } // team invitation: account/team.js is loaded after this file, so wait for it
+  if (h.startsWith('#join=')) { const tok = h.slice(6); if (window.showJoin) await window.showJoin(tok); else await boot(); return; } // team.js has loaded before start()
   if (h === '#new') { try { sessionStorage.setItem('sr_next', 'new'); } catch { /* private mode */ } history.replaceState(null, '', location.pathname); }
   await boot();
 }
@@ -419,4 +419,8 @@ document.addEventListener('click', async e => {
     }
   } catch (er) { fail(er); b.disabled = false; }
 });
-start();
+// The authenticated shell is revealed only after all its local scripts have
+// built the navigation, identity and responsive action row. A cached /me must
+// not paint the legacy header while shell.js is still loading.
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
+else start();

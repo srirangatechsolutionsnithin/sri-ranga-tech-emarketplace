@@ -123,3 +123,14 @@ test('layout polish: desktop quote width, button/text spacing, status tiles, fra
   assert.match(sol, /filter\(Boolean\)/, 'the customer line skips empty parts instead of printing a double dot');
   assert.match(orgs, /<dl class="stat-strip org-strip">/);
 });
+
+test('phone desktop-site mode uses the same coarse-pointer drawer breakpoint as normal mobile, with shell ready before boot',()=>{
+  for(const p of ['account','admin']){
+    const js=read(p+'/shell.js'),css=read(p+'/'+p+'.css'),html=read(p+'/index.html'),core=read(p+'/'+p+'.js');
+    const query='(max-width:47.99rem), (pointer:coarse) and (max-width:63.99rem)';
+    assert.ok(js.includes("matchMedia('"+query+"')"));assert.ok(css.includes('@media '+query+'{'));
+    assert.ok(html.indexOf('/assets/store/store-theme.js')<html.indexOf('rel="stylesheet"'));
+    assert.match(core,/document.readyState === 'loading'\) document.addEventListener\('DOMContentLoaded', (start|boot), \{ once: true \}\)/);
+    assert.match(html,/id="app" class="shell" hidden/);
+  }
+});

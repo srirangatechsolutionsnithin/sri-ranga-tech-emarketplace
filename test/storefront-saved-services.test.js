@@ -37,3 +37,16 @@ test('comparison has a separate title, accessible table, difference filter and r
     dialog.querySelector('[data-cmp="'+other+'"]').click();assert.equal(dialog.open,false);assert.deepEqual(JSON.parse(w.localStorage.getItem('sr_cmp')),[sku]);assert.deepEqual(errors,[]);
   }finally{dom.window.close()}
 });
+
+test('comparison group labels have a dedicated pinned column and removing a product preserves the differences filter',async()=>{
+  const {dom,w,errors}=boot();try{
+    await sleep(100);const d=w.document,third=w.eval('P.find(x=>x.id!=='+JSON.stringify(sku)+'&&x.id!=='+JSON.stringify(other)+').id');
+    w.eval('cmp='+JSON.stringify([sku,other,third])+';upd()');d.querySelector('#cmpgo').click();await sleep(100);
+    const dialog=d.querySelector('#dlg'),table=dialog.querySelector('.compare-table');
+    assert.equal(table.dataset.count,'3');assert.equal(table.querySelectorAll('thead th').length,4);
+    for(const row of table.querySelectorAll('.compare-group')){assert.equal(row.cells[0].getAttribute('scope'),'row');assert.equal(row.cells[1].colSpan,3);assert.equal(row.cells[1].getAttribute('aria-hidden'),'true')}
+    dialog.querySelector('#compare-differences').click();dialog.querySelector('[data-cmp="'+third+'"]').click();await sleep(80);
+    assert.ok(dialog.open);assert.equal(dialog.querySelector('.compare-table').dataset.count,'2');assert.ok(dialog.querySelector('#compare-differences').checked);
+    assert.ok(dialog.classList.contains('compare-only-differences'));assert.deepEqual(errors,[]);
+  }finally{dom.window.close()}
+});
