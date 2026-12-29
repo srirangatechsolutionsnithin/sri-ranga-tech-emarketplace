@@ -326,6 +326,46 @@ test('rack and power workbench saves port paths, feeds, UPS and thermal inputs; 
  }finally{a.dom.window.close();}
 });
 
+test('manual cable entry guides free compatible endpoints, preserves valid draft inputs and reopens saved cable ports',()=>{
+ const a=workspace('growing'),{$,click,submit,set,w}=a;
+ const fill=(form,values)=>{for(const [k,v] of Object.entries(values))set(form+' [name='+k+']',String(v));};
+ const match=(sel,label)=>[...$(sel).options].find(o=>o.value&&o.textContent.includes(label))?.value;
+ const opt=(sel,id)=>[...$(sel).options].find(o=>o.value===id);
+ const ids=sel=>[...$(sel).options].filter(o=>o.value).map(o=>o.value);
+ const F='#sp-system-port-form',A=F+' button[type=submit]';
+ try{
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-engineering-workspace');click('[data-sp-side=building]');set('#sp-building-floor [name=label]','Ground');submit('#sp-building-floor');
+  click('[data-sp-side=coordination]');click('#sp-eng-tab-racks');set('#sp-rack-form [name=marker]',ids('#sp-rack-form [name=marker]')[0]);set('#sp-rack-form [name=label]','Rack A');submit('#sp-rack-form');
+  for(const [kind,label,startU] of [['Switch','Dual media',1],['Patch panel','Copper panel',2],['Switch','Fibre only',3]]){
+   set('#sp-rack-item-select','');fill('#sp-rack-item-form',{kind,label,startU,units:1,depthMm:300,kg:1,watts:0});submit('#sp-rack-item-form');
+  }
+  click('[data-sp-side=systems]');click('#sp-eng-tab-profiles');
+  const profile=(label,copper,fibre)=>{set('#sp-system-profile','');set('#sp-system-target',match('#sp-system-target',label));fill('#sp-system-profile-form',{copper,fibre});submit('#sp-system-profile-form');return $('#sp-system-profile').value;};
+  const dual=profile('Dual media',2,2);
+  click('#sp-eng-tab-ports');assert.equal($('.sp-ux-next-task').textContent,'Create port profiles');click('.sp-ux-next-task');assert.equal($('#sp-mobile-eng-task').value,'profiles');
+  const panel=profile('Copper panel',1,0),fibre=profile('Fibre only',0,1);
+  click('#sp-eng-tab-ports');assert.equal($(A).disabled,true);assert.equal($('#sp-port-to').disabled,true);
+  fill(F,{label:'Measured cable',lengthM:17,from:dual,fromPort:'C1'});
+  assert.equal(opt('#sp-port-to',dual).disabled,true);assert.equal(opt('#sp-port-to',fibre).disabled,true);assert.equal(opt('#sp-port-to',panel).disabled,false);
+  assert.match($('#sp-port-hint').textContent,/1 compatible device/);
+  set('#sp-port-to',panel);assert.deepEqual(ids('#sp-port-to-id'),['C1','B1']);assert.match(opt('#sp-port-to-id','B1').textContent,/rear copper/);
+  set('#sp-port-to-id','B1');assert.equal($(A).disabled,false);
+  set('#sp-port-from-id','C2');assert.equal($('#sp-port-to').value,panel);assert.equal($('#sp-port-to-id').value,'B1');
+  set('#sp-port-from-id','F1');assert.equal($('#sp-port-to').value,'');assert.equal($('#sp-port-to-id').value,'');assert.equal($(A).disabled,true);assert.equal(opt('#sp-port-to',panel).disabled,true);assert.equal(opt('#sp-port-to',fibre).disabled,false);
+  assert.equal($(F+' [name=label]').value,'Measured cable');assert.equal($(F+' [name=lengthM]').value,'17');
+  submit(F);assert.equal($('#sp-port-results').children.length,0);
+  fill(F,{to:fibre,toPort:'F1'});submit(F);assert.match($('#sp-port-results').textContent,/Measured cable/);
+  assert.equal($('#sp-port-from-id').value,'F1');assert.equal($('#sp-port-to-id').value,'F1');assert.equal($(A).disabled,false);
+  set('#sp-system-connection','');assert.equal(opt('#sp-port-from',fibre).disabled,true);set('#sp-port-from',dual);assert.deepEqual(ids('#sp-port-from-id'),['C1','C2','F2']);
+  set('#sp-port-from-id','F2');assert.match($('#sp-port-hint').textContent,/No other device has a free fibre port/);assert.equal($(A).disabled,true);
+  fill(F,{label:'Rear patch',fromPort:'C1',to:panel,toPort:'B1',lengthM:4});submit(F);assert.match($('#sp-port-results').textContent,/Rear patch/);
+  click('#sp-eng-undo');assert.doesNotMatch($('#sp-port-results').textContent,/Rear patch/);click('#sp-eng-redo');assert.match($('#sp-port-results').textContent,/Rear patch/);
+  click('#sp-to-export');click('#sp-json');const {plan,drawings}=a.downloads[0],cables=drawings.visual.building.systems.connections;
+  assert.equal(cables.length,2);assert.ok(cables.some(c=>c.label==='Measured cable'&&c.lengthM===17&&c.from.port==='F1'&&c.to.port==='F1'));assert.ok(cables.some(c=>c.label==='Rear patch'&&c.to.port==='B1'));
+  assert.doesNotThrow(()=>w.SriRangaPlanner.importProject({version:1,mode:plan.mode,requirements:plan.r,diagrams:drawings}));
+ }finally{a.dom.window.close();}
+});
+
 test('visual patch ports, previewed allocation and redundant feeds save through validated project history',()=>{
  const a=workspace('growing'),{$,click,submit,set,w}=a;
  const fill=(form,values)=>{for(const [k,v] of Object.entries(values))set(form+' [name='+k+']',String(v));};

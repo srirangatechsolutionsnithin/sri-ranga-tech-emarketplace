@@ -26,8 +26,7 @@
       listen=(id,key)=>$('#'+id)?.addEventListener('change',ev=>{s[key]=ev.target.value;rerender();}),
       bind=(id,fn)=>$('#'+id)?.addEventListener('submit',ev=>{ev.preventDefault();fn(new FormData(ev.target));}),
       options=(items,selected,id,label)=>items.map(v=>option(id(v),label(v),selected)).join(''),
-      pick=(id,label,items,selected,field,caption)=>select(id,label,option('',caption||'Choose record')+options(items,selected,v=>v[field],v=>v.label||profileName(v))),
-      profilesOptions=(selected)=>option('','Select profiled device')+options(sys.profiles,selected,p=>p.id,profileName);
+      pick=(id,label,items,selected,field,caption)=>select(id,label,option('',caption||'Choose record')+options(items,selected,v=>v[field],v=>v.label||profileName(v)));
     const intro='<p class="note">Profile existing rack equipment or saved floor devices. Number copper (C) and fibre (F) ports; patch panels also expose passive rear ports (B and R). For PoE receivers enter requested output at the PSE, including any estimated cable loss. PSE ports are the first N copper ports. No vendor ratings are assumed.</p>';
     section(el,'Port profiles',intro+
       (!targets.length?'<p class="note">Add rack equipment or floor devices first.</p>':pick('sp-system-profile','Port profile',sys.profiles,profile?.id,'id','Add port profile')+
@@ -42,12 +41,56 @@
     const conn=sys.connections.find(c=>c.id===s.sysConnection);
     section(el,'Port connections','<p class="note">Assign exactly one compatible physical cable to each port. Passive patch-panel front/rear continuity is traced in the PoE review. Length is an entered schedule value; it does not modify automatic building routing.</p>'+
       (sys.profiles.length<2?'<p class="note">Add two or more port profiles first.</p>':pick('sp-system-connection','Cable record',sys.connections,conn?.id,'id','Add connection')+
-      '<form id="sp-system-port-form" class="fg">'+nameField(conn?.label)+select('sp-port-from','From device',profilesOptions(conn?.from.profile),'from',true)+select('sp-port-from-id','From port','','fromPort',true)+select('sp-port-to','To device',profilesOptions(conn?.to.profile),'to',true)+select('sp-port-to-id','To port','','toPort',true)+input('lengthM','Measured cable length (m)',conn?.lengthM??0,0,30000)+submit(conn?'Update connection':'Connect ports')+'</form>'+(conn?button('sp-system-connection-remove','Remove connection'):'')+
+      '<form id="sp-system-port-form" class="fg">'+nameField(conn?.label)+select('sp-port-from','From device','','from',true)+select('sp-port-from-id','From port','','fromPort',true)+select('sp-port-to','To device','','to',true)+select('sp-port-to-id','To port','','toPort',true)+input('lengthM','Measured cable length (m)',conn?.lengthM??0,0,30000)+'<p id="sp-port-hint" class="note col-all" role="status" aria-live="polite"></p>'+submit(conn?'Update connection':'Connect ports')+'</form>'+(conn?button('sp-system-connection-remove','Remove connection'):'')+
       '<div id="sp-port-results" class="sp-system-results">'+r.connections.map(c=>'<div class="sp-programme-row"><strong>'+esc(c.label)+' · '+esc(c.medium)+'</strong><div class="sp-port-pair"><span>'+esc(c.fromLabel)+'</span><span aria-hidden="true">↔</span><span>'+esc(c.toLabel)+'</span></div><span>'+fmt(c.lengthM,2)+' m entered length</span></div>').join('')+'</div>'));
     listen('sp-system-connection','sysConnection');
-    function portOptions(side,selected){const p=byProfile.get($('#sp-port-'+side).value),element=$('#sp-port-'+side+'-id');element.innerHTML=option('','Choose free port')+(p?M.profilePorts(p,byTarget.get(p.target)).filter(port=>!sys.connections.some(c=>c.id!==conn?.id&&[c.from,c.to].some(e=>e.profile===p.id&&e.port===port))).map(port=>option(port,port,selected)).join(''):'');}
-    if($('#sp-system-port-form'))for(const side of ['from','to']){portOptions(side,conn?.[side].port);$('#sp-port-'+side).addEventListener('change',()=>portOptions(side));}
-    bind('sp-system-port-form',v=>{const id=conn?.id||newId('patch'),c={id,label:String(v.get('label')).trim(),from:{profile:v.get('from'),port:v.get('fromPort')},to:{profile:v.get('to'),port:v.get('toPort')},lengthM:+v.get('lengthM')};edit('Port connection saved.',o=>{o.connections=update(o.connections,c);s.sysConnection=id;});});
+    // Preview only: the model validator remains authoritative for saved records.
+    // Exclude the cable being edited from the occupancy map so its own ends
+    // remain selectable. The same C/B and F/R grouping is used by the model.
+    const portForm=$('#sp-system-port-form');
+    if(portForm){
+      const from=$('#sp-port-from'),fromPort=$('#sp-port-from-id'),to=$('#sp-port-to'),toPort=$('#sp-port-to-id'),hint=$('#sp-port-hint'),apply=portForm.querySelector('button[type=submit]');
+      for(const control of [from,fromPort,to,toPort])control.setAttribute('aria-describedby',hint.id);
+      const occupied=new Set(sys.connections.filter(c=>c.id!==conn?.id).flatMap(c=>[c.from,c.to].map(e=>e.profile+'/'+e.port)));
+      const free=new Map(sys.profiles.map(p=>[p.id,M.profilePorts(p,byTarget.get(p.target)).filter(port=>!occupied.has(p.id+'/'+port))]));
+      const medium=port=>['C','B'].includes(port[0])?'copper':'fibre';
+      const available=(id,kind)=> (free.get(id)||[]).filter(port=>!kind||medium(port)===kind);
+      const portLabel=port=>port+' · '+(['B','R'].includes(port[0])?'rear ':'')+medium(port);
+      // Leave unavailable devices visible, but unselectable, so users can see
+      // why equipment is missing rather than repeatedly reopening the list.
+      function choices(element,caption,items,selected){
+        element.replaceChildren();
+        for(const [value,label,disabled] of [['',caption,false],...items]){
+          const entry=document.createElement('option');entry.value=value;entry.textContent=label;entry.disabled=!!disabled;element.append(entry);
+        }
+        element.value=items.some(([v,,disabled])=>v===selected&&!disabled)?selected:'';
+      }
+      function sync(source,sourcePort,dest,destPort){
+        const count=available(source).length;
+        choices(from,'Select source device',sys.profiles.map(p=>[p.id,profileName(p)+' · '+available(p.id).length+' free',!available(p.id).length]),source);
+        choices(fromPort,'Choose free source port',available(from.value).map(port=>[port,portLabel(port),false]),sourcePort);
+        fromPort.disabled=!from.value;
+        const kind=fromPort.value?medium(fromPort.value):'',eligible=p=>p.id!==from.value&&available(p.id,kind).length>0;
+        choices(to,kind?'Select '+kind+' destination':'Select destination device',sys.profiles.map(p=>[p.id,profileName(p)+' · '+(p.id===from.value?'same device':available(p.id,kind).length+' free'+(kind?' '+kind:'')),!eligible(p)]),dest);
+        to.disabled=!kind;
+        choices(toPort,kind?'Choose free '+kind+' port':'Choose destination port',available(to.value,kind).map(port=>[port,portLabel(port),false]),destPort);
+        toPort.disabled=!kind||!to.value;
+        const matches=sys.profiles.filter(eligible).length;
+        apply.disabled=!(from.value&&fromPort.value&&to.value&&toPort.value);
+        if(!from.value)hint.textContent=from.options.length>1&&[...from.options].slice(1).every(o=>o.disabled)?'All profiled ports are occupied. Free a port or expand a verified port profile.':'Choose a source device with a free port.';
+        else if(!kind)hint.textContent=count+' free source '+(count===1?'port':'ports')+'. Choose the port to see compatible destinations.';
+        else if(!matches)hint.textContent='No other device has a free '+kind+' port. Choose another source port or review port profiles.';
+        else if(!to.value)hint.textContent=matches+' compatible '+(matches===1?'device':'devices')+' with free '+kind+' ports. Choose a destination.';
+        else if(!toPort.value){const n=available(to.value,kind).length;hint.textContent=n+' free '+kind+' '+(n===1?'port':'ports')+' on the destination. Choose a port.';}
+        else hint.textContent='Selected '+kind+' ports are free on distinct devices. Verify connector and equipment compatibility, then save.';
+      }
+      sync(conn?.from.profile,conn?.from.port,conn?.to.profile,conn?.to.port);
+      from.addEventListener('change',()=>sync(from.value,'',to.value,toPort.value));
+      fromPort.addEventListener('change',()=>sync(from.value,fromPort.value,to.value,toPort.value));
+      to.addEventListener('change',()=>sync(from.value,fromPort.value,to.value,''));
+      toPort.addEventListener('change',()=>sync(from.value,fromPort.value,to.value,toPort.value));
+      bind('sp-system-port-form',v=>{if(apply.disabled){status('Choose two free, compatible ports on different devices.');return;}const id=conn?.id||newId('patch'),c={id,label:String(v.get('label')).trim(),from:{profile:v.get('from'),port:v.get('fromPort')},to:{profile:v.get('to'),port:v.get('toPort')},lengthM:+v.get('lengthM')};edit('Port connection saved.',o=>{o.connections=update(o.connections,c);s.sysConnection=id;});});
+    }
     $('#sp-system-connection-remove')?.addEventListener('click',()=>edit('Port connection removed.',o=>{o.connections=o.connections.filter(c=>c.id!==conn.id);s.sysConnection='';}));
     section(el,'PoE review','<p class="note">Requested watts are measured at the PSE output. Paths are traced through passive patch panels only. Link negotiation, actual PD class, voltage drop, cable heating and powering safety are not verified. Allocated demand is not guaranteed delivery.</p>'+
       '<div class="sp-system-metrics"><div><strong>'+r.demands.filter(d=>d.source).length+'/'+r.demands.length+'</strong><span>PD paths traced</span></div><div><strong>'+fmt(r.sources.reduce((n,p)=>n+p.requestedW,0))+' W</strong><span>Requested PSE output</span></div><div><strong>'+fmt(r.sources.reduce((n,p)=>n+p.extraACW,0))+' W</strong><span>Estimated extra AC input</span></div></div>'+

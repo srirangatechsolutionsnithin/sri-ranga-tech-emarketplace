@@ -702,3 +702,17 @@ spanning and routing reviews. Wires, LAG membership, VLAN IDs and port
 bindings are dependencies; removal or rewiring prunes stale reviews with
 the existing workbench review/undo flow. No new external API or deployment
 configuration is required.
+
+### Guided manual port connections
+
+In Engineering → Equipment & networks → Port connections, select the
+source device and free source port first. Destination devices display free
+matching copper/fibre port counts; the same device and incompatible or
+fully occupied devices are unavailable. Passive patch-panel rear ports are
+labelled explicitly. Changing the source retains still-valid destination
+choices, clears invalid endpoints, and preserves the name and length draft.
+An existing cable can retain its own endpoints when edited. The guidance
+checks physical port occupancy and copper/fibre family only; connector,
+transceiver, link speed and vendor support must still be verified using
+the relevant engineering reviews. Saved records continue through the
+existing validator, undo/redo, exports and project history.

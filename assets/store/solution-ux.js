@@ -153,7 +153,7 @@
     if(p==='coordination'){if(!hasStoreys)return action('building','storeys','Save a building storey');if(id==='racks')return action('systems','library','Select equipment');if(id==='network'&&!c?.trays?.length)return action('coordination','trays','Define tray sections');if(id==='pulling')return action('coordination','specs','Review cable specifications');return null;}
     if(p==='systems'){
       if(['library','placement','rackfaces','feeds','thermal'].includes(id)&&!c?.racks?.length)return action('coordination','racks','Define rack elevations');
-      if(['ports','allocate','uplinks','aggregation','optical','resilience','bindings','spanning','routing','routepolicy','poe'].includes(id)&&!sys?.profiles?.length)return action('systems','profiles','Create port profiles');
+      if(id==='ports'?(sys?.profiles?.length||0)<2:['allocate','uplinks','aggregation','optical','resilience','bindings','spanning','routing','routepolicy','poe'].includes(id)&&!sys?.profiles?.length)return action('systems','profiles','Create port profiles');
       if(['uplinks','aggregation','optical','resilience','spanning'].includes(id)&&!sys?.connections?.length)return action('systems','ports','Connect device ports');
       if(['bindings','routing','routepolicy'].includes(id)&&!np?.vlans?.length)return action('systems','vlans','Define VLANs and subnets');
       if(['routing','routepolicy'].includes(id)&&!np?.bindings?.length)return action('systems','bindings','Assign VLANs to ports');
