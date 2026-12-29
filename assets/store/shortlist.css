@@ -45,3 +45,9 @@ dialog.comparison-dialog[open]{display:flex;flex-direction:column}
 .compare-footer p{margin:0;flex:1 1 22rem}
 .compare-footer .actions{margin:0}
 @media(max-width:40rem){.compare-head{padding:.8rem}.compare-controls{padding:.55rem .8rem}.compare-footer{padding:.55rem .8rem}.compare-footer p{font-size:.72rem;flex-basis:100%}.compare-table th:first-child{width:7rem}.compare-table thead th:not(:first-child){width:12rem}.compare-product .pc-img{max-height:7rem}}
+
+/* Match saved and comparison actions to the compact storefront rhythm. */
+.saved-toolbar .subtabs{gap:.2rem}
+.saved-toolbar button{min-height:var(--ui-control);padding:.3rem .65rem}
+.compare-head{padding:var(--ui-panel-pad)}
+.compare-head h3{font-size:var(--t-h2)}

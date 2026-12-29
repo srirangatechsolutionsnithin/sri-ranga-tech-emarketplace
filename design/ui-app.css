@@ -271,6 +271,7 @@ tbody tr:hover>td,table>tr:hover>td{background:var(--ch-row-hi)}
    - KPI tiles share one grid so labels and values line up across a row
    ===================================================================== */
 html:has(body[data-portal]){font-size:87.5%}
+@media (hover:none),(pointer:coarse),(max-width:40rem){html:has(body[data-portal]){font-size:100%}}
 body[data-portal] h1{font-size:clamp(1.45rem,1.2rem + .9vw,1.85rem)}
 body[data-portal] h2{font-size:clamp(1.15rem,1.05rem + .5vw,1.4rem)}
 
@@ -515,3 +516,49 @@ dialog>.row:last-child>.muted:first-child{margin-right:auto;flex:1 1 12rem}
 /* breathing room between scrolling content and its scrollbar */
 .tw{padding-bottom:.55rem}
 dialog,.panel{scrollbar-gutter:stable}
+
+/* Compact application surfaces: shared customer/staff rules. Preserve the
+   panels, table stack semantics, scroll regions, status colours and focus. */
+#view .pg-hd{margin-bottom:var(--sp-4);padding-bottom:var(--sp-3)}
+#view .pg-hd.hero{padding:var(--sp-5)}
+#view .pg-hd h2{font-size:var(--t-h1)}
+#view :is(.panel:not(.tw),.dl-sec,.callout){padding:var(--ui-panel-pad)}
+#view .panel:not(.tw){margin-top:var(--sp-4)}
+#view .panel>h3:first-child,#view .panel>.ph>h3{margin-bottom:var(--sp-3);padding-bottom:var(--sp-2)}
+#view .pg-hd+.panel,#view .dash>.panel,#view .qwork>.panel,#view .pro>.panel{margin-top:0}
+#view .tile,#view>.grid.ov .tile{min-height:0;justify-content:flex-start;gap:.2rem;padding:.55rem .7rem}
+#view .tile b,#view>.grid.ov .tile b{font-size:clamp(1.25rem,1.05rem + .65vw,1.65rem)}
+#view .form,dialog .form{gap:var(--sp-3);margin-top:var(--sp-2)}
+#view .form>label,dialog .form>label{gap:.25rem}
+#view .grid{gap:var(--sp-3)}
+#view .subtabs,dialog>.subtabs{gap:.2rem;padding:.2rem;margin-block:var(--sp-3)}
+#view .subtabs [role=tab],dialog .subtabs [role=tab]{min-height:var(--ui-control);padding:.25rem .6rem;gap:.3rem;font-size:.86rem}
+#view .row>.btn,dialog .row>.btn{min-height:var(--ui-control)}
+#view .row>.btn.s,dialog .row>.btn.s{min-height:var(--ui-control-sm)}
+#view :is(.panel.tw,.tw) :is(th,td),dialog .tw :is(th,td){padding-block:.42rem}
+#view .tw :is(th,td),dialog .tw :is(th,td){padding-inline:.55rem}
+#view .tw :is(th,td):first-child,dialog .tw :is(th,td):first-child{padding-inline-start:var(--sp-3)}
+#view .tw :is(th,td):last-child,dialog .tw :is(th,td):last-child{padding-inline-end:var(--sp-3)}
+/* Status is informational, not a button: avoid a fixed-width empty pill.
+   Actions remain distinct and keep the user-input target size. */
+#view .pill,dialog .pill{min-width:0;min-height:0;padding:.12rem .4rem;line-height:1.3;font-size:max(.76rem,12px)}
+#view .tw td .btn,dialog .tw td .btn,#view .hit .btn{min-width:0;min-height:var(--ui-control-sm);padding:.25rem .55rem;font-size:.82rem}
+#view .tw td .pill,dialog .tw td .pill,#view .hit .pill{min-width:0;min-height:0;padding:.16rem .45rem;font-size:max(.76rem,12px);white-space:normal}
+#view .hit{gap:var(--sp-2);padding-block:var(--sp-2)}
+#view .stat-strip>div{gap:.18rem;padding:.5rem .75rem}
+#view .tw,dialog .tw{padding-bottom:.25rem}
+#view .kv>div,dialog .kv>div{padding-block:.38rem}
+.side nav button{min-height:var(--ui-control);padding:.3rem var(--sp-3);gap:var(--sp-2);font-size:.86rem}
+.side nav .ni{width:var(--ui-icon);height:var(--ui-icon)}
+.top{min-height:3.25rem;padding-block:var(--sp-2)}
+@media (max-width:700px){
+  #view .subtabs [role=tab],dialog .subtabs [role=tab]{min-height:var(--ui-control)}
+  #view .tw table[data-stack] tr,dialog .tw table[data-stack] tr{padding:var(--sp-2) var(--sp-3)}
+  #view .tw table[data-stack] td,dialog .tw table[data-stack] td{padding-block:.4rem!important;gap:var(--sp-2)}
+  #view .tw table[data-stack] td:not([data-label=""])>.pill,dialog .tw table[data-stack] td:not([data-label=""])>.pill{width:fit-content;max-width:100%;justify-self:start}
+  #view .tw table[data-stack] td .btn,dialog .tw table[data-stack] td .btn{min-height:var(--ui-control-sm)}
+}
+
+@media (min-width:64rem) and (hover:hover) and (pointer:fine){
+  #view .tw td:last-child>.btn:only-child,dialog .tw td:last-child>.btn:only-child{display:inline-flex;width:auto;min-width:0}
+}

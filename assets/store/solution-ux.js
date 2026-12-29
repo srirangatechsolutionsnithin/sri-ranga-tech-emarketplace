@@ -1103,7 +1103,7 @@
   }
   function syncDesign(host,s){
     const extra=one(host,'.sp-ux-more-tools'),context=one(host,'#sp-floor-context');if(!extra)return;one(host,'#sp-eng-prerequisite').hidden=!!s.drawings.visual.building?.floors?.length;
-    const buttons=all(extra,'[data-sp-tool]'),active=buttons.find(b=>!b.hidden&&b.dataset.spTool===s.tool);extra.hidden=buttons.every(b=>b.hidden);extra.dataset.active=String(!!active);one(extra,'summary').title=active?'More tools · '+s.tool+' active':'More tools';
+    const buttons=all(extra,'[data-sp-tool]'),visible=buttons.filter(b=>!b.hidden),active=visible.find(b=>b.dataset.spTool===s.tool);extra.hidden=!visible.length;extra.dataset.columns=String(Math.min(4,Math.max(1,visible.length)));extra.dataset.active=String(!!active);one(extra,'summary').title=active?'More tools · '+s.tool+' active':'More tools';
     const build=one(host,'.sp-ux-build');build.hidden=s.key!=='visual'||!s.drawings.visual.scaled;
     if(!s.editorOpen||build.hidden||s.tool!=='Room')s.roomPreset=null;
     if(build.hidden||!s.editorOpen||one(host,'#sp-advanced-workspace').hidden===false){build.open=false;extra.open=false;}

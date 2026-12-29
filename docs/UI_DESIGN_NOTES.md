@@ -12,7 +12,7 @@ designed, and about 19% larger at 2560. The block is removed; the root is `html{
 setting, 16px by default). Measured in Chromium before the change: root 17px at 1920 and 19px at 2560; after: 16px at every width.
 
 Windows display scaling (125% to 200%) and browser zoom (80% to 150%) both change the CSS viewport width and the device pixel
-ratio. The layout adapts through breakpoints and fluid grids; there is no `zoom` or `transform: scale` anywhere.
+ratio. The layout adapts through breakpoints and fluid grids rather than page-level zoom. The existing desktop type scales (93.75% storefront, 87.5% consoles) are retained; touch/narrow layouts restore the browser default root to avoid undersized text and targets.
 
 ## Shared base: "Ember Lattice"
 The design system lives in one file, `design/ui-base.css` (tokens, themes, reset, plates, buttons, forms, dropdowns, tables, dialogs, toast).
@@ -29,15 +29,18 @@ Storefront structure: utility strip (scrolls away) + brand/search/account/quote-
 two-panel dialog, and the quote page is a two-column workspace (items and totals, then the request form).
 
 ## Spacing and cards
-* Spacing uses the `--sp-*` tokens (4px steps). Hero, section and card padding were reduced; the storefront home page is about 15% shorter at 1920.
+* Shared spacing uses compact `--sp-*` tokens (6, 8, 12, 14, 16 and 24px at a 16px root). Cards, fields, section headings, navigation, statuses and table actions use tighter internal padding; product images and document layouts retain their existing proportions.
+* Fine-pointer desktop controls use a 2.125rem default button height, 2rem compact control height and 2.25rem field height (about 32, 30 and 34px at the existing storefront 15px root; 30, 28 and 32px in the consoles). On narrow or coarse-pointer screens, primary shared controls and fields use a 44px minimum, and form inputs retain 16px text. The existing desktop type scale, brand colours, typefaces, focus treatment and existing routes remain unchanged.
+* Console-specific density rules live in `design/ui-app.css` and are synchronized to account and admin by the same script. Status badges size to their content rather than reserving a large minimum width.
+* The planner's More tools menu uses a consistent grid per design view (three columns for logical/physical, four for the fully populated visual view). Equal-width, equal-height tiles fill the tracks with a small uniform gap; a final partial row stays left-aligned. The toolbar's fixed-width icon rule must not apply to these palette tiles. Keep popup placement and existing hover, click, keyboard and touch behavior intact.
 * `.grid.bal` balances small fixed sets (3, 4 or 6 cards) so there is no orphan row.
 * Planning-tool cards and portal dashboard panels stretch to equal height per row; actions stay at the bottom of the card.
 
 ## Manual verification on Windows (Chrome and Edge)
-1. Open the site. Press F12, Console, run `getComputedStyle(document.documentElement).fontSize`. It must print `16px` at any window width.
+1. Open the site. Press F12, Console, run `getComputedStyle(document.documentElement).fontSize`. At the default browser font setting it prints `15px` in the storefront and `14px` in the consoles on fine-pointer desktop screens and `16px` on touch/narrow screens.
 2. For each Windows scale (Settings, System, Display, Scale: 100, 125, 150, 175, 200%) and for browser zoom 80, 90, 100, 110, 125 and 150%:
    open `/`, `/account/` and `/admin/`. Nothing may be clipped, there must be no horizontal scrollbar, and the header must stay one or two rows.
-3. At 100% on a 1920x1080 screen the header bar is about 72px tall and buttons about 44px. If they are larger, a stale cached stylesheet is loading: hard refresh (Ctrl+F5).
+3. At 100% on a 1920x1080 screen, fine-pointer buttons should be approximately 32px tall and fields 34px; touch and narrow screens retain larger targets. If the older sizing persists, verify the published build ID and hard refresh (Ctrl+F5).
 4. Check light and dark (moon/sun button), the compare dialog and the quote form.
 5. Resize the window from 1920 down to 360px wide and confirm the navigation scrolls instead of overflowing.
 
@@ -53,9 +56,9 @@ Since the build-id change, every published page carries a build id:
 * the stylesheet link must read `/assets/store/store.css?v=<same id>`.
 * `curl -s https://emarket.sri-ranga.com/assets/store/store.css | grep -c "Root size is"` must print `1`; `0` means an old stylesheet is on disk.
 * on the server: `cd <checkout> && git log -1 --oneline && sudo bash deploy/linux/update.sh --dry-run`, then `update.sh`.
-* in the browser: `getComputedStyle(document.documentElement).fontSize` must be `16px`.
+* in the browser: `getComputedStyle(document.documentElement).fontSize` should match the desktop or touch scale above.
 
-If all of the above are right and the page still feels large, the cause is the Windows display scale or browser zoom, not the site: at 125% to 150%
+If all of the above are right and the page still feels large, also check Windows display scale and browser zoom: at 125% to 150%
 scaling a 1920x1080 screen has a CSS viewport of 1536 to 1280px, and the site is designed for that. Send the scale, zoom, window size and a screenshot.
 
 ## Accessibility checks (WCAG 2.2 AA)

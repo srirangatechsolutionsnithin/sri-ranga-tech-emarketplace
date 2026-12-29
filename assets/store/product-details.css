@@ -116,3 +116,15 @@ dialog.product-detail-dialog[open] { display: grid; grid-template-rows: auto aut
 .product-detail-dialog .pd-footer .pd-price small{color:var(--ink-2)}
 .product-detail-dialog .pd-footer .pd-actions .btn{color:var(--ch-btn-ink)}
 .product-detail-dialog .pd-footer .pd-actions .btn.o{color:var(--accent-ink);border-color:var(--line-strong);background:var(--btn-o-bg)}
+
+/* Compact product details while retaining the image, independent scroll body
+   and sticky actions. */
+.product-detail-dialog .pd-header,.product-detail-dialog .pd-footer{padding:var(--sp-3) var(--sp-4)}
+.product-detail-dialog .pd-tabs{gap:.2rem;padding:.2rem}
+.product-detail-dialog .pd-tabs [role=tab]{min-height:var(--ui-control);padding:.25rem .4rem}
+.product-detail-dialog :is(.pd-intro,.pd-section){padding:var(--ui-panel-pad)}
+.product-detail-dialog .pd-section-head{margin-bottom:var(--sp-2);gap:var(--sp-2)}
+.product-detail-dialog .pd-metrics{gap:var(--sp-2);margin-top:var(--sp-2)}
+.product-detail-dialog .pd-metrics>div,.product-detail-dialog .pd-docs li{padding:var(--sp-3)}
+.product-detail-dialog :is(.pd-section-head,.pd-actions,.rel) .btn,.pd-search input{min-height:var(--ui-control)}
+.product-detail-dialog .pd-actions{gap:var(--sp-2)}
