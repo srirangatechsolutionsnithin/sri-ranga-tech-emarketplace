@@ -55,7 +55,7 @@ td.muted[colspan]{padding:var(--sp-10) var(--sp-4)}
 .form>label,.fg>label{display:flex;flex-direction:column;justify-content:flex-start;gap:.4rem;min-width:0;font-size:.82rem;font-weight:700;letter-spacing:.01em;color:var(--ink-2)}
 .form>label>input,.form>label>select,.form>label>textarea,.form>label>.sel{margin-top:0;font-weight:400}
 .form>label:has(textarea),.form>label.full,.form>.col-all{grid-column:1/-1}
-.form>label:has(input[type=checkbox]),.form>label:has(input[type=radio]){flex-direction:row;align-items:center;gap:.6rem;min-height:2.75rem;font-weight:600}
+.form>label:has(input[type=checkbox]),.form>label:has(input[type=radio]){flex-direction:row;align-items:center;gap:.6rem;min-height:2.25rem;font-weight:600}
 .form>label>.muted,.form>label>span.muted{font-weight:400;font-size:.78rem;line-height:1.35}
 .form+.row,.form+.btn{margin-top:var(--sp-5)}
 fieldset{margin:var(--sp-4) 0 0;padding:var(--sp-4);border:1px solid var(--line);border-radius:var(--r-md)}
@@ -63,7 +63,7 @@ legend{padding:0 .4rem;font:700 .72rem/1 var(--sans);letter-spacing:.08em;text-t
 .row:has(>label){align-items:flex-end}
 
 /* ---- status badges: one shape, a state dot, one colour per meaning ---- */
-.pill{display:inline-flex;align-items:center;gap:.4rem;padding:.2rem .7rem .2rem .6rem;border-radius:var(--r-pill);font-size:.74rem;font-weight:700;line-height:1.4;letter-spacing:.01em;text-transform:capitalize;vertical-align:middle}
+.pill{display:inline-flex;align-items:center;gap:.4rem;padding:.1rem .55rem .1rem .5rem;border-radius:var(--r-pill);font-size:.74rem;font-weight:700;line-height:1.4;letter-spacing:.01em;text-transform:capitalize;vertical-align:middle}
 .pill::before{content:'';flex:none;width:.45rem;height:.45rem;border-radius:50%;background:currentColor;opacity:.85}
 .pill:is(.approved,.spec_approved,.design_approved,.published,.qualified,.customer_confirmed,.passed,.verified,.approved_mapping,.technically_approved){background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok)}
 .pill:is(.proposed,.discovery,.needs_clarification,.needs_info,.spec_pending_approval,.in_review,.review,.qualifying,.required,.scheduled,.done,.reviewed,.changed,.new,.draft_framework,.customer_provided,.assumption,.unverified,.rfq_created,.quote_required,.auto_match){background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn)}
@@ -142,8 +142,8 @@ dl.kv>div{grid-template-columns:9rem minmax(0,1fr)}
   .who{display:grid;grid-template-columns:minmax(0,1fr) auto auto minmax(0,1fr);align-items:center;gap:var(--sp-2);width:100%;margin-left:0}
   .who>*{min-width:0}
   .who .btn.cta{grid-column:1/-1;margin-right:0}
-  .who .btn,.who .btn.cta{width:100%;min-height:2.75rem;justify-content:center}
-  .who .theme-toggle{width:2.75rem;height:2.75rem}
+  .who .btn,.who .btn.cta{width:100%;min-height:var(--ui-control);justify-content:center}
+  .who .theme-toggle{width:var(--ui-control);height:var(--ui-control)}
 }
 
 /* ---- vertical rhythm: a group of controls never touches the block above it (all consoles) ---- */
@@ -231,7 +231,7 @@ th{background:linear-gradient(180deg,var(--th-bg),transparent),var(--glass-inner
 .panel.tw td .btn,.tw td .btn,.hit .btn{min-height:2rem;min-width:0;padding:.25rem .75rem;font-size:.82rem;line-height:1.2}
 td .btn.s{min-height:2rem;padding:.25rem .75rem}
 @media(pointer:coarse){
-  .panel.tw td .btn,.tw td .btn,.hit .btn,td .btn.s{min-height:2.5rem}
+  .panel.tw td .btn,.tw td .btn,.hit .btn,td .btn.s{min-height:2rem}
 }
 @media(max-width:700px){
   /* stacked phone cards: the badge hugs its text next to its label instead of stretching across the card */
@@ -493,7 +493,7 @@ dialog .row>.btn{flex:0 0 auto}
 
 /* ---- Sub-tabs inside a view (Network assessment, Support): a glass segmented bar under the page header ---- */
 .subtabs{display:flex;gap:.3rem;width:fit-content;max-width:100%;margin:0 0 var(--sp-4);padding:.3rem;overflow-x:auto;border:1px solid var(--lum-edge);border-radius:var(--r-md,.75rem);background:var(--lum-glass-2);box-shadow:var(--ch-shadow)}
-.subtabs [role=tab]{display:inline-flex;align-items:center;gap:.5rem;min-height:2.5rem;padding:.45rem 1.15rem;border:1px solid transparent;border-radius:var(--r-sm,.5rem);background:transparent;color:var(--ink-2);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer;transition:color .15s,background-color .15s,border-color .15s,box-shadow .15s}
+.subtabs [role=tab]{display:inline-flex;align-items:center;gap:.5rem;min-height:var(--ui-control);padding:.2rem .8rem;border:1px solid transparent;border-radius:var(--r-sm,.5rem);background:transparent;color:var(--ink-2);font:inherit;font-weight:600;white-space:nowrap;cursor:pointer;transition:color .15s,background-color .15s,border-color .15s,box-shadow .15s}
 .subtabs [role=tab]:hover{color:var(--ink);background:var(--lum-tint)}
 .subtabs [role=tab][aria-selected=true]{color:var(--accent-ink);border-color:var(--lum-edge-hi);background:linear-gradient(180deg,var(--lum-top),transparent),var(--lum-tint);box-shadow:0 0 14px var(--lum-glow)}
 .subtabs [role=tab]:focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
