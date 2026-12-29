@@ -804,7 +804,7 @@
       const intro=[...el.children].find(e=>e.tagName==='P'&&e.classList.contains('note')&&e.textContent.length>150);
       if(intro){const details=document.createElement('details');details.className='sp-eng-assumptions';details.innerHTML='<summary>Assumptions &amp; limitations</summary>';intro.before(details);details.append(intro);}
     }
-    if(isAdvanced(s)){UX.enhanceAdvanced(el,host,formSignature);UX.baseline(host,formSignature);}else if(s.side==='inspector')UX.metricInspector(host,s);if(!isAdvanced(s))UX.objectBaseline(host);
+    if(isAdvanced(s)){UX.enhanceAdvanced(el,host,formSignature);UX.baseline(host,formSignature);}else if(s.side==='inspector'){UX.metricInspector(host,s);globalThis.SriRangaSystemsUI?.renderDeviceContext?.({s,el});}if(!isAdvanced(s))UX.objectBaseline(host);
   }
   function renderEditorBody(){
     const s=current,d=s.drawings[s.key],el=isAdvanced(s)?$('#sp-advanced-controls'):$('#sp-edit-controls'),item=getSelection(s,d),node=d.nodes.includes(item);
