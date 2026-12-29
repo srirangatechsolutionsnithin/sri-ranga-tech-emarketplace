@@ -745,3 +745,37 @@ All actual edits use the existing engineering forms and model validators,
 including dependency checks, undo/redo and JSON/document export. The
 dialog does not change the plan, automatically allocate ports, generate
 live vendor configuration commands, or push settings to devices.
+
+### Select and visually link several devices
+
+In Edit diagram, use Select and hold the centre of a device for half a
+second to start a group (mouse, stylus or touch). Release, then tap other
+devices to toggle them. The Group tool also supports a selection box and
+the accessible Choose/Arrange devices checklist. Drag selected devices
+in Group mode to move them together, or use the arrangement commands.
+Quick taps, regular drags, two-finger zoom, cancelled pointers and
+switching views do not activate a long press.
+
+Use **Link** on the selected group (at least two devices). Choose the
+source explicitly; the other selected devices become destinations. The
+source may also be a device outside the group. For visual linking without
+a group, choose Connect, then tap the source and destinations or drag
+from the source to another device. A live dashed line and highlighted
+valid target are previews only. Additional drags add destinations without
+accidentally toggling previously selected devices off. Drag to a visible
+perimeter anchor for precise attachment. Continue selecting or review the
+draft, choose wired/Ethernet, fibre, wireless or VPN per connection, and
+confirm existing-link updates or skip them. Invalid drops and cancelled
+drafts change nothing. All applied changes form one undo/redo transaction.
+Logical, physical and floor views retain separate drawing histories.
+Diagram links are planning annotations, not operational port allocations
+or live device configuration.
+
+The planner-only compact layout uses the existing brand design tokens
+and fonts, with smaller tool symbols, tabs, palette tiles and card
+spacing. Mouse/trackpad controls are compact; touch controls retain 44px
+targets and input text remains readable. The responsive navigation rails,
+canvas pan/zoom, independent component sidebar, export document styling
+and the rest of the storefront remain independent. Selection outlines,
+draft links and compact canvas symbols do not change the exported
+diagram geometry.

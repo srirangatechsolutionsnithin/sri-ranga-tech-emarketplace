@@ -60,7 +60,7 @@
         }ctx.restore();
       }
       for(const h of shapeHandles(s)){const p=screenPoint(h.p,t);ctx.fillStyle='#fff8e5';ctx.strokeStyle='#a56b0d';ctx.lineWidth=1.8;ctx.fillRect(p.x-4.5,p.y-4.5,9,9);ctx.strokeRect(p.x-4.5,p.y-4.5,9,9);}
-      UX.batchOverlay(ctx,s,t);UX.groupOverlay(ctx,s,t,drag);UX.snapOverlay(ctx,s,t,drag);UX.deviceGuides(ctx,s,t,drag);
+      UX.batchOverlay(ctx,s,t,drag);UX.groupOverlay(ctx,s,t,drag);UX.snapOverlay(ctx,s,t,drag);UX.deviceGuides(ctx,s,t,drag);
       if(s.key==='visual'&&s.drawings.visual.scaled)E.floorViewportScale(ctx,s.plan,t);
       const zoom=$('#sp-zoom'),value=Math.round(s.camera.zoom*100)+'%';if(zoom.textContent!==value)zoom.textContent=value;$('#sp-zoom-in').disabled=s.camera.zoom>=8;$('#sp-zoom-out').disabled=s.camera.zoom<=.75;
     }

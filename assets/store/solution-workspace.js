@@ -18,7 +18,7 @@
   const status=message=>{UX.roomFeedback(host,current,message);const el=$('#sp-status');if(el)el.textContent=message;const advanced=$('#sp-eng-status');if(advanced)advanced.textContent=message;if(typeof toast==='function')toast(message);};
   const renderer=R.create({M,E,UX,host,transform,shapeHandles,isAdvanced,status,getCurrent:()=>current,getDrag:()=>drag,getScene:()=>scene});
   const paintCanvas=()=>renderer.paint(current),drawViewport=s=>renderer.viewport(s);
-  function abortGesture(s){renderer.clear();if(drag?.before&&s?.drawings)s.drawings[s.key]=drag.before;drag=null;}
+  function abortGesture(s){renderer.clear();clearTimeout(drag?.holdTimer);if(drag?.before&&s?.drawings)s.drawings[s.key]=drag.before;drag=null;}
   const input=(f,v)=>{const [key,label,min,max,step]=f; if(key==='ha')return '<label><span>Firewall availability</span><select name="ha"><option value="0"'+(!Number(v)?' selected':'')+'>Single appliance</option><option value="1"'+(Number(v)?' selected':'')+'>High availability pair</option></select></label>';return '<label><span>'+esc(label)+'</span><input required name="'+key+'" type="number" min="'+min+'" max="'+max+'" step="'+step+'" value="'+esc(v)+'"></label>';};
   const groupKeys=s=>['site',...M.groupMap[s.mode]];
   function requirementForm(s){
@@ -263,18 +263,28 @@
       if(pointers.size>1){const b=s.batch;cancel();s.batch=b;pinch=pair();paintCanvas();return;}
       const d=s.drawings[s.key],p=coords(ev);s.snapGuide=null;
       if(s.tool==='Pan'||ev.button===1||space){pan(ev);return;}
-      if(s.tool==='Connect'){const pick=batchTarget(ev);if(pick){drag={id:ev.pointerId,batch:pick};return;}pan(ev);return;}
+      if(s.tool==='Connect'){const pick=batchTarget(ev);if(pick){drag={id:ev.pointerId,batch:pick,batchX:ev.clientX,batchY:ev.clientY,batchPoint:p};canvas.dataset.gesture='link';return;}pan(ev);return;}
       if(s.tool==='Group'){drag={id:ev.pointerId,...UX.groupBegin(s,device(p),p)};drawViewport(s);return;}
       const handle=!s.roomPreset&&shapeHandleAt(s,ev.clientX,ev.clientY,ev.pointerType==='touch');if(handle){drag={id:ev.pointerId,resize:handle,item:handle.sh,origin:copy(handle.sh),point:p,before:copy(d)};canvas.dataset.gesture='move';return;}
-      const anchor=!s.roomPreset&&hitPort(s,ev.clientX,ev.clientY,ev.pointerType==='touch',true);
+      const node=device(p),bounds=node&&E.nodeBounds(s.key,node),centre=node&&Math.abs(node.x-p.x)<bounds.w/4&&Math.abs(node.y-p.y)<bounds.h/4;
+      const anchor=!s.roomPreset&&(!centre||s.portDraft)&&hitPort(s,ev.clientX,ev.clientY,ev.pointerType==='touch',true);
       if(anchor){startLink(ev,anchor,p);return;}
-      const node=device(p);
       if(s.tool==='Select'){
         if(s.portDraft){clearConnection(s);drawViewport(s);}
         const shape=!node&&inside(p)&&UX.hitShape(d.shapes||[],p,transform(s).scale),item=node||shape;
         if(!item){pan(ev);return;}
         const before=copy(d);s.selected=item.id;s.linkFilter=null;s.side='inspector';paintView();
         drag={id:ev.pointerId,item,shape:!!shape,origin:copy(item),point:p,before};canvas.dataset.gesture='move';
+        // Holding a device enters Group without recording movement or a
+        // history item. A real drag, pinch, tool/view change or cancel disarms it.
+        if(node&&ev.button===0){
+          const action=drag,key=s.key;action.holdX=ev.clientX;action.holdY=ev.clientY;action.holdSlop=ev.pointerType==='touch'?8:4;
+          action.holdTimer=setTimeout(()=>{
+            if(current!==s||drag!==action||s.key!==key||s.tool!=='Select'||!s.editorOpen||!canvas.isConnected||pointers.size!==1||!pointers.has(action.id))return;
+            clearConnection(s);s.tool='Group';s.groupIds=[node.id];s.selected=null;s.pickContext=null;drag={id:action.id,heldGroup:true};canvas.dataset.gesture='';paintView();
+            $('#sp-connection-live').textContent='Group selection started. Tap more devices or drag a selection box.';
+          },500);
+        }
       }else{
         if(!inside(p)||!UX.constructionPoint(s,p))return s.roomPreset&&status('Choose a point inside the floor outline.');
         if(!s.roomPreset&&(d.shapes||[]).length>=drawingLimit(s))return status('Drawing limit: '+drawingLimit(s)+' per view.');
@@ -286,7 +296,13 @@
     canvas.addEventListener('pointermove',ev=>{
       if(pointers.has(ev.pointerId))pointers.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
       if(pinch&&pointers.size>=2){const next=pair(),t=transform(s);s.camera.cx+=(pinch.x-next.x)/t.scale;s.camera.cy+=(pinch.y-next.y)/t.scale;zoomAt(s,next.dist/pinch.dist,next.x,next.y,true);pinch=next;return;}
-      if(!s.editorOpen||drag?.batch)return;
+      if(!s.editorOpen||drag?.heldGroup)return;
+      if(drag?.batch){
+        if(drag.id!==ev.pointerId)return;
+        drag.batchMoved=drag.batchMoved||Math.hypot(ev.clientX-drag.batchX,ev.clientY-drag.batchY)>=(ev.pointerType==='touch'?8:4);
+        if(drag.batchMoved){drag.batchPoint=coords(ev);drag.batchHover=batchTarget(ev);renderer.motion(s);}
+        return;
+      }
       if(!drag||drag.link){
         UX.floorHover(host,s,!drag&&!s.portDraft&&ev.pointerType==='mouse'?coords(ev):null);
         const anchor=!s.roomPreset&&hitPort(s,ev.clientX,ev.clientY,ev.pointerType==='touch'),old=s.hoverPort;
@@ -295,6 +311,10 @@
         return;
       }
       if(drag.id!==ev.pointerId)return;
+      if(drag.holdTimer!==undefined){
+        if(Math.hypot(ev.clientX-drag.holdX,ev.clientY-drag.holdY)<drag.holdSlop)return;
+        clearTimeout(drag.holdTimer);delete drag.holdTimer;
+      }
       if(drag.group){drag.group.end=coords(ev);renderer.motion(s);return;}
       if(drag.pan){const t=transform(s);s.camera.cx=drag.cx+(drag.x-ev.clientX)/t.scale;s.camera.cy=drag.cy+(drag.y-ev.clientY)/t.scale;boundedCamera(s);renderer.motion(s);return;}
       let pt=coords(ev);const dx=pt.x-drag.point.x,dy=pt.y-drag.point.y,raw=drag.raw||drag.point;
@@ -314,9 +334,13 @@
     canvas.addEventListener('pointerup',ev=>{
       pointers.delete(ev.pointerId);if(pinch){if(pointers.size<2)pinch=null;return;}
       if(!drag||drag.id!==ev.pointerId)return;
-      const action=drag;drag=null;canvas.dataset.gesture='';if(action.pan){if(s.tool==='Select'&&!space&&ev.button===0&&Math.hypot(ev.clientX-action.x,ev.clientY-action.y)<4){const room=UX.roomAt(s,coords(ev));if(room||s.selected){s.selected=room?.id||null;s.linkFilter=null;if(room)s.side='inspector';UX.rememberPick(s,room?coords(ev):null,transform(s).scale);paintView();}}return;}
+      const action=drag;clearTimeout(action.holdTimer);drag=null;canvas.dataset.gesture='';if(action.heldGroup){drawViewport(s);return;}if(action.pan){if(s.tool==='Select'&&!space&&ev.button===0&&Math.hypot(ev.clientX-action.x,ev.clientY-action.y)<4){const room=UX.roomAt(s,coords(ev));if(room||s.selected){s.selected=room?.id||null;s.linkFilter=null;if(room)s.side='inspector';UX.rememberPick(s,room?coords(ev):null,transform(s).scale);paintView();}}return;}
       if(action.group){UX.groupFinish(s,action,coords(ev),transform(s).scale,mutate,paintView);return;}
-      if(action.batch){UX.pickBatch(s,action.batch,batchTarget(ev));UX.syncBatch(host,s);drawViewport(s);return;}
+      if(action.batch){
+        const moved=action.batchMoved||Math.hypot(ev.clientX-action.batchX,ev.clientY-action.batchY)>=(ev.pointerType==='touch'?8:4);
+        if(!UX.pickBatch(s,action.batch,batchTarget(ev),moved)&&moved)status('Drag between the source and another device; release on a device to add it.');
+        UX.syncBatch(host,s);drawViewport(s);return;
+      }
       if(action.link){const target=hitPort(s,ev.clientX,ev.clientY,ev.pointerType==='touch'),draft=s.portDraft;
         if(draft&&target&&target.node!==draft.node)connectNodes(draft.node,target.node,'','Cable',draft.port,target.port);
         else if(draft){draft.point=coords(ev);drawViewport(s);}return;}
@@ -344,7 +368,8 @@
       if(JSON.stringify(action.before)!==JSON.stringify(d))remember(s,action.before);paintView();if(action.preview?.type==='Room')status('Room placed. Choose Build floor to add another.');else if(action.opening)status('Wall-hosted opening placed. Review exact height and sill in BIM; not an approved cable passage.');
     });
     canvas.addEventListener('pointerleave',()=>{if(!drag){s.hoverPort=null;canvas.dataset.gesture='';drawViewport(s);}});
-    for(const event of ['pointercancel','lostpointercapture'])canvas.addEventListener(event,ev=>{pointers.delete(ev.pointerId);if(pointers.size<2)pinch=null;if(drag?.id!==ev.pointerId)return;cancel();paintView();});
+    canvas.addEventListener('contextmenu',ev=>{if(s.editorOpen&&(drag?.holdTimer!==undefined||drag?.heldGroup||ev.pointerType==='touch'&&s.tool==='Group'))ev.preventDefault();});
+    for(const event of ['pointercancel','lostpointercapture'])canvas.addEventListener(event,ev=>{pointers.delete(ev.pointerId);if(pointers.size<2)pinch=null;if(drag?.id!==ev.pointerId)return;const batch=s.batch;cancel();if(s.tool==='Connect')s.batch=batch;paintView();});
   }
   function paintView(){
     const s=current,v=s.key;

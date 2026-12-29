@@ -46,3 +46,10 @@ test('renderer is loaded before workspace and is included in static deployment b
  assert.match(read('deploy/linux/lib/deployment.sh'),/solution-ux\.js solution-render\.js solution-workspace\.js/);
  assert.match(read('scripts/check-files.js'),/assets\/store\/solution-render\.js/);
 });
+
+test('selection module loads before the UI and is included in the static deployment fingerprint',()=>{
+ const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
+ const html=read('sri-ranga-emarket.html');const start=html.indexOf('/assets/store/solution-selection.js');assert.ok(start>=0&&start<html.indexOf('/assets/store/solution-ux.js'));
+ assert.match(read('deploy/linux/lib/deployment.sh'),/solution-selection\.js solution-ux\.js/);
+ assert.match(read('scripts/check-files.js'),/assets\/store\/solution-selection\.js/);
+});

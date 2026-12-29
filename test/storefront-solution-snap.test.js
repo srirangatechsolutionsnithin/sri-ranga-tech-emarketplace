@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const c=vm.createContext({});
-for(const file of ['solution-engine.js','solution-network.js','solution-advanced-network.js','solution-export.js','solution-ux.js'])vm.runInContext(fs.readFileSync(new URL('../assets/store/'+file,import.meta.url),'utf8'),c);
+for(const file of ['solution-engine.js','solution-network.js','solution-advanced-network.js','solution-export.js','solution-selection.js','solution-ux.js'])vm.runInContext(fs.readFileSync(new URL('../assets/store/'+file,import.meta.url),'utf8'),c);
 const M=c.SriRangaPlanner,UX=c.SriRangaPlannerUX,plan=M.calculate('growing',M.defaults('growing')),f=M.floorGeometry(plan);
 const at=(x,y)=>({x:f.x+x*f.scale,y:f.y+y*f.scale});
 const near=(a,b)=>{assert.ok(Math.abs(a.x-b.x)<1e-7,JSON.stringify({a,b}));assert.ok(Math.abs(a.y-b.y)<1e-7,JSON.stringify({a,b}));};

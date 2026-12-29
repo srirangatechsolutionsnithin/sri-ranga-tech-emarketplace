@@ -491,7 +491,7 @@
         ctx.shadowColor=active?'rgba(187,117,24,.58)':'rgba(61,45,22,.24)';ctx.shadowBlur=active?11:5;ctx.shadowOffsetY=active?0:2;
         round(ctx,x,y,w,h,7,g,active?floorGold:color,active?2.7:1.45);ctx.shadowBlur=0;ctx.shadowOffsetY=0;
         round(ctx,x+3,y+3,w-6,h-6,5,null,'rgba(255,255,255,.88)',.9);
-        if(!customIcon(ctx,asset,n.x,n.y-1,25))icon(ctx,n.type,n.x,n.y-1,24,color);
+        const iconSize=options.viewport?20:24;if(!customIcon(ctx,asset,n.x,n.y-1,iconSize+1))icon(ctx,n.type,n.x,n.y-1,iconSize,color);
         round(ctx,n.x-6,y+h-4,12,2.3,1.1,color,null);
         ctx.restore();continue;
       }
@@ -500,9 +500,9 @@
       ctx.beginPath();ctx.roundRect(x,y,w,h,8);ctx.fill();ctx.stroke();ctx.shadowBlur=0;
       const asset=(drawing.icons||[]).find(a=>a.id===n.iconId),drawIcon=(ix,iy,size)=>{if(!customIcon(ctx,asset,ix,iy,size))icon(ctx,n.type,ix,iy,size,color);};
       if(key==='visual'){
-        drawIcon(n.x,n.y,24);ctx.textAlign='center';ctx.font='bold 10px Arial';const label=wrap(ctx,n.label,74).slice(0,2);label.forEach((l,i)=>{const tw=Math.min(76,ctx.measureText(l).width);ctx.fillStyle='rgba(255,253,244,.86)';ctx.fillRect(n.x-tw/2-2,y+h+1+i*11,tw+4,12);ctx.fillStyle=C.ink;ctx.fillText(l,n.x,y+h+10+i*11,76);});
+        drawIcon(n.x,n.y,options.viewport?20:24);ctx.textAlign='center';ctx.font='bold 10px Arial';const label=wrap(ctx,n.label,74).slice(0,2);label.forEach((l,i)=>{const tw=Math.min(76,ctx.measureText(l).width);ctx.fillStyle='rgba(255,253,244,.86)';ctx.fillRect(n.x-tw/2-2,y+h+1+i*11,tw+4,12);ctx.fillStyle=C.ink;ctx.fillText(l,n.x,y+h+10+i*11,76);});
       }else{
-        ctx.fillStyle=color;ctx.globalAlpha=.09;ctx.beginPath();ctx.roundRect(x+7,y+13,39,46,6);ctx.fill();ctx.globalAlpha=1;drawIcon(x+26.5,y+h/2,31);
+        ctx.fillStyle=color;ctx.globalAlpha=.09;ctx.beginPath();ctx.roundRect(x+7,y+13,39,46,6);ctx.fill();ctx.globalAlpha=1;drawIcon(x+26.5,y+h/2,options.viewport?26:31);
         ctx.textAlign='left';ctx.fillStyle=color;ctx.font='bold 10px Arial';ctx.fillText((asset?'CUSTOM ICON':n.type.toUpperCase()),x+53,y+18,w-61);
         ctx.font='bold 12px Arial';ctx.fillStyle=C.ink;const lines=wrap(ctx,n.label,w-61);lines.slice(0,3).forEach((l,i)=>ctx.fillText(i===2&&lines.length>3?l.slice(0,-1)+'…':l,x+53,y+34+i*13,w-61));
       }
