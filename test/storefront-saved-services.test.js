@@ -105,3 +105,23 @@ test('the four-item limit, saved selection and verified technical rows survive a
     assert.deepEqual(errors,[]);assert.deepEqual(reload.errors,[]);
   }finally{dom.window.close();reload?.dom.window.close()}
 });
+
+test('comparison centers short facts and missing statuses, but leaves descriptive prose left-aligned',async()=>{
+  const {dom,w,errors}=boot(null,JSON.stringify([sku,other,svc]));try{
+    await sleep(150);const d=w.document;
+    w.SRProductDetails={...w.SRProductDetails,comparisonTechnical:async x=>({specifications:[
+      {group:'Network',label:'Metric',value:x.id===sku?'6 Gbps (FTD, 1024 B)':'Confirm configuration and the applicable test conditions before ordering.'},
+      {group:'Network',label:'Description',value:x.id===sku?'Fast. Confirm separately.':'Not specified'}]})};
+    d.querySelector('#cmpgo').click();await sleep(60);
+    const dialog=d.querySelector('#dlg'),cells=name=>[...dialog.querySelectorAll('tr')].find(r=>r.querySelector('th')?.textContent===name).querySelectorAll('td');
+    assert.ok([...cells('Brand')].every(c=>c.classList.contains('compare-value-short')));
+    assert.ok(cells('Overview')[0].classList.contains('compare-value-long'));
+    assert.ok(cells('Metric')[0].classList.contains('compare-value-short'));
+    assert.ok(cells('Metric')[1].classList.contains('compare-value-long'));
+    assert.ok(cells('Metric')[2].classList.contains('compare-value-short'));
+    assert.ok(cells('Description')[0].classList.contains('compare-value-long'));
+    assert.ok(cells('Description')[1].classList.contains('compare-value-short'));
+    assert.ok(cells('Metric')[0].classList.contains('diff'));
+    assert.deepEqual(errors,[]);
+  }finally{dom.window.close()}
+});
