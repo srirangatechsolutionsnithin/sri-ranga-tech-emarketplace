@@ -164,8 +164,17 @@ deploy_flow() {
       warn "The assets-worker image is separate from the website. Rebuild it using the installed timer's Compose command and run a full sync after catalogue/worker changes (docs/assets/DRIVE_WORKFLOW.md)."
     fi
   else
-    warn "Health check failed after deployment."
-    if image_exists "$APP_IMAGE:previous"; then warn "A previous image exists. Roll back with: sudo bash $SRS_LINUX_DIR/rollback.sh"; fi
+    if [[ "${HEALTH_BACKUP_FAILS:-0}" -gt 0 && "$HEALTH_FAILS" -eq "$HEALTH_BACKUP_FAILS" ]]; then
+      warn "Application checks passed, but the backup freshness check failed after deployment."
+      warn "Do not roll back a healthy application for an overdue backup. Check the backup timer/service logs, run a verified backup, then rerun healthcheck.sh."
+      warn "Backup logs: sudo journalctl -u sri-ranga-emarket-backup.service -n 80 --no-pager"
+      warn "If the timer is installed: sudo systemctl start sri-ranga-emarket-backup.service"
+      warn "Otherwise (no concurrent scheduled backup): sudo bash $SRS_LINUX_DIR/backup.sh --config $CONFIG_FILE"
+      warn "Verify: sudo bash $SRS_LINUX_DIR/healthcheck.sh --config $CONFIG_FILE"
+    else
+      warn "Health check failed after deployment."
+      if image_exists "$APP_IMAGE:previous"; then warn "A previous image exists. Roll back with: sudo bash $SRS_LINUX_DIR/rollback.sh"; fi
+    fi
     return 1
   fi
 }

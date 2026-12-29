@@ -35,13 +35,19 @@ backup_all() {
   zcat "$out.partial/database.sql.gz" | tail -5 | grep -q "PostgreSQL database dump complete" || die "Database dump is incomplete (no completion marker). Backup discarded."
   [[ $(stat -c %s "$out.partial/database.sql.gz") -gt 2000 ]] || die "Database dump is suspiciously small. Backup discarded."
   ok "database dump verified"
-  if [[ -d "$DATA_DIR" ]]; then tar -czf "$out.partial/app-data.tar.gz" -C "$DATA_DIR" . && tar -tzf "$out.partial/app-data.tar.gz" >/dev/null && ok "application data archived (uploads, encrypted log exports)"; fi
+  if [[ -d "$DATA_DIR" ]]; then
+    tar -czf "$out.partial/app-data.tar.gz" -C "$DATA_DIR" . || die "Application data archive failed. Backup incomplete; last-success unchanged."
+    tar -tzf "$out.partial/app-data.tar.gz" >/dev/null || die "Application data archive verification failed. Backup incomplete; last-success unchanged."
+    ok "application data archived (uploads, encrypted log exports)"
+  fi
   local cfg=(/etc/nginx/conf.d/emarket.conf "$CONFIG_FILE" "$SRS_LINUX_DIR/docker/docker-compose.production.yml"); local f present=()
   for f in "${cfg[@]}"; do [[ -f "$f" ]] && present+=("$f"); done
   tar -czf "$out.partial/config.tar.gz" "${present[@]}" 2>/dev/null; ok "configuration archived (no secrets)"
   if [[ -n "$BACKUP_GPG_RECIPIENT" ]] && have gpg; then
     local envfiles=("$ENV_FILE" "$MIGRATE_ENV_FILE"); [[ "$DB_MODE" == local ]] && envfiles+=("$DB_ENV_FILE")
-    tar -cz "${envfiles[@]}" 2>/dev/null | gpg --batch --yes --trust-model always -e -r "$BACKUP_GPG_RECIPIENT" -o "$out.partial/secrets.tar.gz.gpg" && ok "environment files archived, GPG-encrypted"
+    tar -cz "${envfiles[@]}" 2>/dev/null | gpg --batch --yes --trust-model always -e -r "$BACKUP_GPG_RECIPIENT" -o "$out.partial/secrets.tar.gz.gpg" || die "Encrypted environment archive failed. Backup incomplete; last-success unchanged."
+    [[ -s "$out.partial/secrets.tar.gz.gpg" ]] || die "Encrypted environment archive is empty. Backup incomplete; last-success unchanged."
+    ok "environment files archived, GPG-encrypted"
   else warn "Environment files (secrets) are NOT in the backup. Set BACKUP_GPG_RECIPIENT to include them encrypted, or store them in your password manager."; fi
   if [[ -n "$BACKUP_GPG_RECIPIENT" ]]; then
     have gpg || die "BACKUP_GPG_RECIPIENT is set but gpg is not installed. Backup discarded."
@@ -49,7 +55,8 @@ backup_all() {
     bk_encrypt_file "$out.partial/app-data.tar.gz" || die "Could not encrypt the application data archive. Backup discarded."
     ok "database dump and application data encrypted (GPG, recipient $BACKUP_GPG_RECIPIENT)"
   else warn "Database dump and uploads are stored UNENCRYPTED. Set BACKUP_GPG_RECIPIENT to encrypt them, and keep the private key off this VM."; fi
-  ( cd "$out.partial" && sha256sum ./* >SHA256SUMS && sha256sum -c SHA256SUMS >/dev/null ) && ok "checksums written and verified"
+  ( cd "$out.partial" && sha256sum ./* >SHA256SUMS && sha256sum -c SHA256SUMS >/dev/null ) || die "Backup checksum verification failed. Backup incomplete; last-success unchanged."
+  ok "checksums written and verified"
   mv "$out.partial" "$out"
   copy_offsite "$out"
   prune_backups
@@ -68,10 +75,21 @@ copy_offsite() {
 
 # Delete backups older than BACKUP_KEEP_DAYS but always keep the 3 newest.
 prune_backups() {
-  local keep=3 n=0 d
-  while IFS= read -r d; do n=$((n+1)); [[ $n -le $keep ]] && continue
-    [[ $(( ( $(date +%s) - $(stat -c %Y "$d") ) / 86400 )) -gt $BACKUP_KEEP_DAYS ]] && { rm -rf -- "$d"; debug "pruned $d"; }
-  done < <(find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d -name '20*' ! -name '*.partial' | sort -r)
+  local keep=3 n=0 d dirs mtime
+  dirs="$(find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d -name '20*' ! -name '*.partial' | sort -r)" || die "Could not list backups for retention: $BACKUP_DIR"
+  while IFS= read -r d; do
+    [[ -n "$d" ]] || continue
+    n=$((n+1)); [[ $n -le $keep ]] && continue
+    mtime="$(stat -c %Y "$d")" || die "Could not inspect backup age: $d"
+    # A retained backup is not a failure. An && list as the last loop
+    # command returned 1 for a young backup, aborting backup_all under set -e
+    # before last-success could be written.
+    if [[ $(( ( $(date +%s) - mtime ) / 86400 )) -gt $BACKUP_KEEP_DAYS ]]; then
+      rm -rf -- "$d" || die "Could not prune expired backup: $d"
+      debug "pruned $d"
+    fi
+  done <<<"$dirs"
+  return 0
 }
 
 verify_backup_dir() {
