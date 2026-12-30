@@ -29,7 +29,7 @@ const CSS = path.join(STORE_DIR, 'product-page.css');
 // exact theme bootstrap may execute here (CSP hash + SRI); no storefront/cart JS.
 const hashFile = (name, encoding) => createHash('sha256').update(fs.readFileSync(path.join(STORE_DIR, name))).digest(encoding);
 const assetVersion = name => hashFile(name, 'hex').slice(0, 12);
-const COMMON_VERSION = assetVersion('store.css'), PAGE_VERSION = assetVersion('product-page.css'), LOGO_VERSION = assetVersion('logo.png');
+const FONT_VERSION=assetVersion('google-sans.css'), COMMON_VERSION = assetVersion('store.css'), PAGE_VERSION = assetVersion('product-page.css'), LOGO_VERSION = assetVersion('logo.png');
 const THEME_HASH = 'sha256-' + hashFile('store-theme.js', 'base64');
 export const PRODUCT_CSP = `default-src 'none'; script-src '${THEME_HASH}'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'`;
 const SKU = /^[A-Za-z0-9._-]{1,60}$/;
@@ -48,8 +48,8 @@ const priceBlock = p => {
 const shell = ({ title, description, body, robots = '' }) => `<!doctype html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#FFF8EA">
 <title>${e(title)}</title><meta name="description" content="${e(description)}">${robots ? `<meta name="robots" content="${robots}">` : ''}
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Google+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" as="font" type="font/woff2" href="/assets/store/fonts/google-sans/v77/normal-latin.woff2" crossorigin>
+<link rel="stylesheet" href="/assets/store/google-sans.css?v=${FONT_VERSION}">
 <link rel="stylesheet" href="/assets/store/store.css?v=${COMMON_VERSION}">
 <link rel="stylesheet" href="/products/static/page.css?v=${PAGE_VERSION}">
 <script src="/assets/store/store-theme.js" integrity="${THEME_HASH}"></script>

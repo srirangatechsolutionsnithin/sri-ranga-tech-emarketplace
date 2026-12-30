@@ -16,7 +16,7 @@ export const STORE_CSP = "default-src 'self'; script-src 'self'; style-src 'self
 
 // The page's own script and stylesheet. Only these names are served (no path from the URL reaches the filesystem).
 const STORE_ASSET_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'store');
-export const STORE_ASSETS = { 'store.css': 'text/css; charset=utf-8', 'shortlist.css': 'text/css; charset=utf-8', 'shortlist.js': 'text/javascript; charset=utf-8', 'product-details.css': 'text/css; charset=utf-8', 'store-theme.js': 'text/javascript; charset=utf-8', 'product-details.js': 'text/javascript; charset=utf-8', 'store.js': 'text/javascript; charset=utf-8', 'store-nav.js': 'text/javascript; charset=utf-8', 'store-live.js': 'text/javascript; charset=utf-8', 'logo.png': 'image/png', 'solution-workspace.css': 'text/css; charset=utf-8', 'solution-engine.js': 'text/javascript; charset=utf-8', 'solution-network.js': 'text/javascript; charset=utf-8', 'solution-advanced-network.js': 'text/javascript; charset=utf-8', 'solution-advanced-network-ui.js': 'text/javascript; charset=utf-8', 'solution-export.js': 'text/javascript; charset=utf-8', 'solution-systems-ui.js': 'text/javascript; charset=utf-8', 'solution-selection.js': 'text/javascript; charset=utf-8', 'solution-ux.js': 'text/javascript; charset=utf-8', 'solution-render.js': 'text/javascript; charset=utf-8', 'solution-workspace.js': 'text/javascript; charset=utf-8', 'scroll-rails.css': 'text/css; charset=utf-8', 'scroll-rails.js': 'text/javascript; charset=utf-8' };
+export const STORE_ASSETS = { 'store.css': 'text/css; charset=utf-8', 'shortlist.css': 'text/css; charset=utf-8', 'shortlist.js': 'text/javascript; charset=utf-8', 'product-details.css': 'text/css; charset=utf-8', 'store-theme.js': 'text/javascript; charset=utf-8', 'product-details.js': 'text/javascript; charset=utf-8', 'store.js': 'text/javascript; charset=utf-8', 'store-nav.js': 'text/javascript; charset=utf-8', 'store-live.js': 'text/javascript; charset=utf-8', 'logo.png': 'image/png', 'solution-workspace.css': 'text/css; charset=utf-8', 'solution-engine.js': 'text/javascript; charset=utf-8', 'solution-network.js': 'text/javascript; charset=utf-8', 'solution-advanced-network.js': 'text/javascript; charset=utf-8', 'solution-advanced-network-ui.js': 'text/javascript; charset=utf-8', 'solution-export.js': 'text/javascript; charset=utf-8', 'solution-systems-ui.js': 'text/javascript; charset=utf-8', 'solution-selection.js': 'text/javascript; charset=utf-8', 'solution-ux.js': 'text/javascript; charset=utf-8', 'solution-render.js': 'text/javascript; charset=utf-8', 'solution-workspace.js': 'text/javascript; charset=utf-8', 'scroll-rails.css': 'text/css; charset=utf-8', 'scroll-rails.js': 'text/javascript; charset=utf-8', 'google-sans.css': 'text/css; charset=utf-8' };
 // Lazily requested, public OEM snapshots are not page script/style references.
 export const SPECIFICATION_ASSETS = Object.freeze(Object.fromEntries(Array.from({ length: SPECIFICATION_SHARDS }, (_, i) => ['product-specifications-' + i + '.json', 'application/json; charset=utf-8'])));
 // Reuse the repository's commercial-document fonts; requested only on PDF export.
@@ -41,11 +41,24 @@ export const OCR_ASSETS = Object.freeze({
   'planner-ocr-core-LICENSE.txt': 'text/plain; charset=utf-8',
   'planner-ocr-eng-NOTICE.txt': 'text/plain; charset=utf-8',
 });
+// Only the pinned Google Fonts v77 web subsets and their license are public.
+export const UI_FONT_FILES=Object.freeze(['italic-arabic.woff2', 'italic-armenian.woff2', 'italic-bengali.woff2', 'italic-canadian-aboriginal.woff2', 'italic-cyrillic-ext.woff2', 'italic-cyrillic.woff2', 'italic-devanagari.woff2', 'italic-ethiopic.woff2', 'italic-georgian.woff2', 'italic-greek-ext.woff2', 'italic-greek.woff2', 'italic-gujarati.woff2', 'italic-gurmukhi.woff2', 'italic-hebrew.woff2', 'italic-kannada.woff2', 'italic-khmer.woff2', 'italic-lao.woff2', 'italic-latin-ext.woff2', 'italic-latin.woff2', 'italic-malayalam.woff2', 'italic-oriya.woff2', 'italic-sinhala.woff2', 'italic-symbols.woff2', 'italic-tamil.woff2', 'italic-telugu.woff2', 'italic-thai.woff2', 'italic-vietnamese.woff2', 'normal-arabic.woff2', 'normal-armenian.woff2', 'normal-bengali.woff2', 'normal-canadian-aboriginal.woff2', 'normal-cyrillic-ext.woff2', 'normal-cyrillic.woff2', 'normal-devanagari.woff2', 'normal-ethiopic.woff2', 'normal-georgian.woff2', 'normal-greek-ext.woff2', 'normal-greek.woff2', 'normal-gujarati.woff2', 'normal-gurmukhi.woff2', 'normal-hebrew.woff2', 'normal-kannada.woff2', 'normal-khmer.woff2', 'normal-lao.woff2', 'normal-latin-ext.woff2', 'normal-latin.woff2', 'normal-malayalam.woff2', 'normal-oriya.woff2', 'normal-sinhala.woff2', 'normal-symbols.woff2', 'normal-tamil.woff2', 'normal-telugu.woff2', 'normal-thai.woff2', 'normal-vietnamese.woff2']);
+const UI_FONT_NAMES=new Set(UI_FONT_FILES);
 export function mountStoreAssets(app, dir = STORE_ASSET_DIR) {
   app.get('/assets/store/:name', (req, res, next) => {
     const type = Object.hasOwn(STORE_ASSETS, req.params.name) ? STORE_ASSETS[req.params.name] : Object.hasOwn(SPECIFICATION_ASSETS, req.params.name) ? SPECIFICATION_ASSETS[req.params.name] : Object.hasOwn(OCR_ASSETS, req.params.name) ? OCR_ASSETS[req.params.name] : Object.hasOwn(REPORT_FONTS, req.params.name) ? REPORT_FONTS[req.params.name] : Object.hasOwn(REPORT_IMAGES, req.params.name) ? REPORT_IMAGES[req.params.name] : null; if (!type) return next();
     let body; try { body = fs.readFileSync(path.join(Object.hasOwn(REPORT_FONTS, req.params.name) ? path.join(dir, '..', 'fonts') : dir, req.params.name)); } catch { return next(); }
     res.set({ 'Content-Type': type, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', ...(req.params.name === OCR_WORKER ? { 'Content-Security-Policy': OCR_WORKER_CSP } : {}) }); res.send(body);
+  });
+  app.get('/assets/store/fonts/google-sans/v77/:name', (req,res,next)=>{
+    if(!UI_FONT_NAMES.has(req.params.name))return next();
+    let body;try{body=fs.readFileSync(path.join(dir,'fonts','google-sans','v77',req.params.name));}catch{return next();}
+    res.set({'Content-Type':'font/woff2','Cache-Control':'public, max-age=31536000, immutable','X-Content-Type-Options':'nosniff'}).send(body);
+  });
+  app.get('/assets/store/fonts/google-sans/:name',(req,res,next)=>{
+    if(!['OFL.txt','TRADEMARKS.md'].includes(req.params.name))return next();
+    let body;try{body=fs.readFileSync(path.join(dir,'fonts','google-sans',req.params.name));}catch{return next();}
+    res.set({'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'}).send(body);
   });
 }
 
@@ -89,7 +102,15 @@ export function buildId(rawHtml, dir = STORE_ASSET_DIR) {
   for (const n of Object.keys(REPORT_IMAGES)) { try { h.update(fs.readFileSync(path.join(dir, n))); } catch { h.update('missing:' + n); } }
   return h.digest('hex').slice(0, 10);
 }
-export const stampBuild = (html, id) => html.replace('name="emarket-build" content=""', `name="emarket-build" content="${id}"`).replace(/(\/assets\/store\/[\w.-]+)"/g, `$1?v=${id}"`);
+// Apply presentation at render time rather than rewriting business/policy source text.
+const UI_FONT_HEAD = '<link rel="preload" as="font" type="font/woff2" href="/assets/store/fonts/google-sans/v77/normal-latin.woff2" crossorigin><link rel="stylesheet" href="/assets/store/google-sans.css">';
+export function withUiFont(html,{policy=false}={}) {
+  if(html.includes('/assets/store/google-sans.css')) return html;
+  if(policy) return html.replace('</head>',UI_FONT_HEAD+'</head>');
+  return html.replace(/<link rel="preconnect" href="https:\/\/fonts\.googleapis\.com"><link rel="preconnect" href="https:\/\/fonts\.gstatic\.com" crossorigin>\s*/,'')
+    .replace(/<link href="https:\/\/fonts\.googleapis\.com\/css2\?[^"]+" rel="stylesheet">/,UI_FONT_HEAD);
+}
+export const stampBuild = (html, id) => withUiFont(html).replace('name="emarket-build" content=""', `name="emarket-build" content="${id}"`).replace(/(\/assets\/store\/[\w.-]+)"/g, `$1?v=${id}"`);
 
 let cache = null;
 // Reads the page once. The account link meta is filled in so "Continue in my account" works on this origin.
@@ -105,12 +126,13 @@ export function storefrontHtml(file = FILE) {
 // footer and consent links never 404. Only these six names are served (no path from the URL ever reaches the filesystem).
 const LEGAL_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'legal');
 export const LEGAL_PAGES = ['terms', 'privacy', 'refund-cancellation', 'shipping', 'pricing', 'contact'];
-export const LEGAL_CSP = "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+export const LEGAL_CSP = "default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 export function mountLegal(app, dir = LEGAL_DIR, base = '') {
   app.get('/legal/:name', (req, res, next) => {
     const name = String(req.params.name).replace(/\.html$/, '');
     if (!LEGAL_PAGES.includes(name)) return next();
     let html; try { html = fs.readFileSync(path.join(dir, name + '.html'), 'utf8'); } catch { return next(); }
+    html = withUiFont(html,{policy:true});
     if (base) html = withSeo(html, { base, path: `/legal/${name}` });
     res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': LEGAL_CSP, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' });
     res.send(html);

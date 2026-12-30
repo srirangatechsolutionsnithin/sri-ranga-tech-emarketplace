@@ -148,7 +148,7 @@
   const labelFrame={x:3,y:28,w:994,h:542};
   const crossesLabel=(line,b)=>segmentHits(line[0],line[1],{x1:b.x-1,y1:b.y-1,x2:b.x+b.w+1,y2:b.y+b.h+1});
   function linkLabelLayout(ctx,key,drawing,records,reserved=[],selected=null,leaders=[]){
-    ctx.save();ctx.font='12px Arial';
+    ctx.save();ctx.font='12px "Google Sans", Arial, sans-serif';
     const occupied=[...reserved],labels=[];
     // Schematic cards and legacy unscaled marker captions are not part of
     // the architectural label pass, but still reserve their full area.
@@ -187,7 +187,7 @@
     ctx.beginPath();points.forEach((p,i)=>(i?ctx.lineTo(f.x+p.x*f.scale,f.y+p.y*f.scale):ctx.moveTo(f.x+p.x*f.scale,f.y+p.y*f.scale)));ctx.closePath();
   }
   function outlineDimensionBoxes(ctx,f,points){
-    ctx.font='600 11px Arial';const boxes=[];
+    ctx.font='600 11px "Google Sans", Arial, sans-serif';const boxes=[];
     const winding=Math.sign(points.reduce((sum,p,i)=>{const q=points[(i+1)%points.length];return sum+p.x*q.y-q.x*p.y;},0));
     for(let i=0;i<points.length;i++){
       const a=points[i],b=points[(i+1)%points.length],d=Math.hypot(a.x-b.x,a.y-b.y),label=d.toFixed(2)+' m',w=ctx.measureText(label).width+10;
@@ -209,7 +209,7 @@
   }
   function floorDimensions(ctx,f){
     // Real supplied envelope, not inferred dimensions or a north arrow.
-    ctx.save();ctx.font='600 12px Arial';ctx.textAlign='center';
+    ctx.save();ctx.font='600 12px "Google Sans", Arial, sans-serif';ctx.textAlign='center';
     const annotate=(length,label)=>{segment(ctx,0,0,length,0,'#9c8054',1);for(const x of [0,length]){segment(ctx,x,-5,x,5,'#9c8054',1);segment(ctx,x-3,3,x+3,-3,'#9c8054',1.4);}const tw=ctx.measureText(label).width+12;round(ctx,(length-tw)/2,-9,tw,18,4,'#fcf8ec','#d7c29a',.8);ctx.fillStyle=floorInk;ctx.fillText(label,length/2,4);};
     ctx.save();ctx.translate(f.x,f.y-17);annotate(f.w,+f.width.toFixed(2)+' m');ctx.restore();
     ctx.save();ctx.translate(f.x-17,f.y+f.h);ctx.rotate(-Math.PI/2);annotate(f.h,+f.depth.toFixed(2)+' m');ctx.restore();ctx.restore();
@@ -258,13 +258,13 @@
   function floorMark(ctx,sh,f,active,reference,emphasis){
     const b=shapeBox(sh),{x,y,w,h}=b;ctx.save();
     if(roomMark(sh)){if(active)round(ctx,x,y,w,h,1,'rgba(233,184,47,.08)',floorGold,2.5);if(sh.type==='Room'&&!active){ctx.strokeStyle=tint(sh)[1];ctx.lineWidth=1.8;ctx.strokeRect(x,y,w,h);}ctx.restore();return true;}
-    if(sh.type==='Furniture'){floorFurniture(ctx,sh,active,emphasis,reference);if(sh.label){ctx.font='11px Arial';ctx.fillStyle=floorInk;ctx.fillText(sh.label,x+3,y-3,Math.max(20,w));}ctx.restore();return true;}
+    if(sh.type==='Furniture'){floorFurniture(ctx,sh,active,emphasis,reference);if(sh.label){ctx.font='11px "Google Sans", Arial, sans-serif';ctx.fillStyle=floorInk;ctx.fillText(sh.label,x+3,y-3,Math.max(20,w));}ctx.restore();return true;}
     if(sh.type==='Wall'){
       const thick=Math.max(4,Math.min(18,(sh.wallThickness||0)*f.scale)),base=sh.proposed?'#786c58':'#463e33';
       ctx.lineCap='square';ctx.globalAlpha=reference&&!active?.83:1;
       segment(ctx,sh.x1,sh.y1,sh.x2,sh.y2,active?'#cc8700':base,thick+1.5);
       segment(ctx,sh.x1,sh.y1,sh.x2,sh.y2,active?'#eac27c':sh.proposed?'#aa9a80':'#887c68',Math.max(1,thick*.39));
-      if(sh.label){ctx.font='11px Arial';ctx.fillStyle=floorInk;ctx.fillText(sh.label,Math.max(8,x+4),Math.max(35,y-7),210);}ctx.restore();return true;
+      if(sh.label){ctx.font='11px "Google Sans", Arial, sans-serif';ctx.fillStyle=floorInk;ctx.fillText(sh.label,Math.max(8,x+4),Math.max(35,y-7),210);}ctx.restore();return true;
     }
     if(sh.type==='Door'||sh.type==='Window'){
       const dx=sh.x2-sh.x1,dy=sh.y2-sh.y1,len=Math.hypot(dx,dy);if(len){ctx.translate(sh.x1,sh.y1);ctx.rotate(Math.atan2(dy,dx));
@@ -273,12 +273,12 @@
         if(sh.type==='Door'){const swing=sh.doorSwing===1?1:-1;ctx.fillStyle='rgba(184,150,99,.12)';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(len,0);ctx.arc(0,0,len,0,swing*Math.PI/2,swing<0);ctx.closePath();ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=1.2;ctx.stroke();segment(ctx,0,0,0,swing*len,color,2.2);}
         else{round(ctx,0,-3,len,6,.8,'#dbe9e9',color,1.2);segment(ctx,0,0,len,0,color,.9);segment(ctx,len/2,-2.8,len/2,2.8,color,.9);}
         if(active)round(ctx,-1,-4,len+2,8,1,null,floorGold,1.8);
-        if(sh.label){ctx.restore();ctx.save();ctx.font='11px Arial';ctx.fillStyle=floorInk;ctx.fillText(sh.label,x+4,Math.max(35,y-7),210);}
+        if(sh.label){ctx.restore();ctx.save();ctx.font='11px "Google Sans", Arial, sans-serif';ctx.fillStyle=floorInk;ctx.fillText(sh.label,x+4,Math.max(35,y-7),210);}
       }ctx.restore();return true;
     }
     if(sh.type==='Obstacle'){
       ctx.fillStyle='rgba(150,75,52,.14)';ctx.fillRect(x,y,w,h);ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.strokeStyle='rgba(150,75,52,.40)';ctx.lineWidth=.8;ctx.beginPath();for(let t=-h;t<w;t+=9){ctx.moveTo(x+t,y);ctx.lineTo(x+t+h,y+h);}ctx.stroke();ctx.restore();
-      ctx.save();ctx.strokeStyle=active?floorGold:'#9b422d';ctx.lineWidth=active?2.5:1.6;ctx.strokeRect(x,y,w,h);ctx.font='bold 11px Arial';ctx.fillStyle='#773e2c';if(w>22&&h>15)ctx.fillText(sh.label||'Obstacle',x+4,y+13,w-8);if(w>48&&h>31){ctx.font='10px Arial';ctx.fillText((w/f.scale).toFixed(2)+' × '+(h/f.scale).toFixed(2)+' m',x+4,y+26,w-8);}ctx.restore();return true;
+      ctx.save();ctx.strokeStyle=active?floorGold:'#9b422d';ctx.lineWidth=active?2.5:1.6;ctx.strokeRect(x,y,w,h);ctx.font='bold 11px "Google Sans", Arial, sans-serif';ctx.fillStyle='#773e2c';if(w>22&&h>15)ctx.fillText(sh.label||'Obstacle',x+4,y+13,w-8);if(w>48&&h>31){ctx.font='10px "Google Sans", Arial, sans-serif';ctx.fillText((w/f.scale).toFixed(2)+' × '+(h/f.scale).toFixed(2)+' m',x+4,y+26,w-8);}ctx.restore();return true;
     }
     ctx.restore();return false;
   }
@@ -292,7 +292,7 @@
   function floorAnnotationBoxes(ctx,drawing,marks,plan){
     ctx.save();const f=M.floorGeometry(plan),boxes=[];
     const add=(text,x,y,max,font,center=false)=>{ctx.font=font;const w=Math.min(max,ctx.measureText(String(text)).width);if(w>0)boxes.push({x:center?x-w/2:x,y:y-12,w,h:15});};
-    ctx.font='600 12px Arial';let w=ctx.measureText(+f.width.toFixed(2)+' m').width+12;boxes.push({x:f.x+(f.w-w)/2,y:f.y-26,w,h:18});
+    ctx.font='600 12px "Google Sans", Arial, sans-serif';let w=ctx.measureText(+f.width.toFixed(2)+' m').width+12;boxes.push({x:f.x+(f.w-w)/2,y:f.y-26,w,h:18});
     w=ctx.measureText(+f.depth.toFixed(2)+' m').width+12;boxes.push({x:f.x-26,y:f.y+(f.h-w)/2,w:18,h:w});
     if(drawing.outline)boxes.push(...outlineDimensionBoxes(ctx,f,drawing.outline));
     const scaleM=[1,2,5,10,20,50].filter(n=>n*f.scale<=135).at(-1)||.5;
@@ -301,16 +301,16 @@
       if(roomMark(sh))continue;
       const {x,y,w,h}=shapeBox(sh);
       if(sh.type==='Obstacle'){
-        if(w>22&&h>15)add(sh.label||'Obstacle',x+4,y+13,w-8,'bold 11px Arial');
-        if(w>48&&h>31)add((w/f.scale).toFixed(2)+' × '+(h/f.scale).toFixed(2)+' m',x+4,y+26,w-8,'10px Arial');
+        if(w>22&&h>15)add(sh.label||'Obstacle',x+4,y+13,w-8,'bold 11px "Google Sans", Arial, sans-serif');
+        if(w>48&&h>31)add((w/f.scale).toFixed(2)+' × '+(h/f.scale).toFixed(2)+' m',x+4,y+26,w-8,'10px "Google Sans", Arial, sans-serif');
         continue;
       }
-      if(sh.type==='Dimension')add((Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)/f.scale).toFixed(2)+' m',(sh.x1+sh.x2)/2,(sh.y1+sh.y2)/2-7,Infinity,'bold 12px Arial',true);
-      if(sh.type==='Rectangle'&&w>45&&h>35){const z=M.roomSize(plan,sh);add('≈ '+z.width.toFixed(2)+' × '+z.depth.toFixed(2)+' m',x+7,y+30,Math.max(12,w-14),'11px Arial');}
+      if(sh.type==='Dimension')add((Math.hypot(sh.x2-sh.x1,sh.y2-sh.y1)/f.scale).toFixed(2)+' m',(sh.x1+sh.x2)/2,(sh.y1+sh.y2)/2-7,Infinity,'bold 12px "Google Sans", Arial, sans-serif',true);
+      if(sh.type==='Rectangle'&&w>45&&h>35){const z=M.roomSize(plan,sh);add('≈ '+z.width.toFixed(2)+' × '+z.depth.toFixed(2)+' m',x+7,y+30,Math.max(12,w-14),'11px "Google Sans", Arial, sans-serif');}
       if(!sh.label)continue;
-      if(sh.type==='Furniture')add(sh.label,x+3,y-3,Math.max(20,w),'11px Arial');
-      else if(['Wall','Door','Window'].includes(sh.type))add(sh.label,sh.type==='Wall'?Math.max(8,x+4):x+4,Math.max(35,y-7),210,'11px Arial');
-      else {const rect=sh.type==='Rectangle',max=rect?Math.max(16,w-14):210;ctx.font='bold 12px Arial';add(wrap(ctx,sh.label,max)[0],rect?x+7:Math.max(10,Math.min(780,x+4)),Math.max(38,rect?y+16:Math.min(575,y-5)),max,'bold 12px Arial');}
+      if(sh.type==='Furniture')add(sh.label,x+3,y-3,Math.max(20,w),'11px "Google Sans", Arial, sans-serif');
+      else if(['Wall','Door','Window'].includes(sh.type))add(sh.label,sh.type==='Wall'?Math.max(8,x+4):x+4,Math.max(35,y-7),210,'11px "Google Sans", Arial, sans-serif');
+      else {const rect=sh.type==='Rectangle',max=rect?Math.max(16,w-14):210;ctx.font='bold 12px "Google Sans", Arial, sans-serif';add(wrap(ctx,sh.label,max)[0],rect?x+7:Math.max(10,Math.min(780,x+4)),Math.max(38,rect?y+16:Math.min(575,y-5)),max,'bold 12px "Google Sans", Arial, sans-serif');}
     }
     ctx.restore();return boxes;
   }
@@ -319,7 +319,7 @@
     ctx.save();const rooms=[],devices=[],leaders=[],markers=drawing.nodes.map(n=>{const b=nodeBounds('visual',n);return {x:n.x-b.w/2-2,y:n.y-b.h/2-2,w:b.w+4,h:b.h+4,id:n.id};}),occupied=[...markers,...floorAnnotationBoxes(ctx,drawing,marks,plan)];
     const free=b=>labelFree(b,occupied,labelFrame)&&!leaders.some(line=>crossesLabel(line,b));
     const placeDevice=n=>{
-      ctx.font='bold 11px Arial';const bounds=nodeBounds('visual',n),raw=n.label||n.type,all=wrap(ctx,raw,96),lines=all.slice(0,2);if(all.length>2)lines[1]=fitText(ctx,lines[1]+'…',96);
+      ctx.font='bold 11px "Google Sans", Arial, sans-serif';const bounds=nodeBounds('visual',n),raw=n.label||n.type,all=wrap(ctx,raw,96),lines=all.slice(0,2);if(all.length>2)lines[1]=fitText(ctx,lines[1]+'…',96);
       const compact=[fitText(ctx,raw,64)],variants=[lines,...(compact[0]&&compact.join()!==lines.join()?[compact]:[])];
       for(const variant of variants){
         const w=Math.max(...variant.map(t=>ctx.measureText(t).width))+10,h=variant.length*12+6,dx=bounds.w/2+5,dy=bounds.h/2+5;
@@ -348,7 +348,7 @@
     const roomList=marks.filter(roomMark).sort((a,b)=>Number(b.id===selected)-Number(a.id===selected)||shapeBox(b).w*shapeBox(b).h-shapeBox(a).w*shapeBox(a).h);
     for(const sh of roomList){
       const b=shapeBox(sh),size=M.roomSize(plan,sh),available=b.w-10;if(available<19||b.h<18)continue;
-      const font=available>=105?13:available>=55?11:10;ctx.font='bold '+font+'px Arial';
+      const font=available>=105?13:available>=55?11:10;ctx.font='bold '+font+'px "Google Sans", Arial, sans-serif';
       const full=sh.label||'Room',max=available-8;
       const generic={washroom:'WC',restroom:'WC',toilet:'WC','storage room':'Storage'},lower=full.toLowerCase(),short=Object.hasOwn(generic,lower)?generic[lower]:null;
       const line=fitText(ctx,short&&ctx.measureText(full).width>max?short:full,max);if(!line)continue;
@@ -358,13 +358,13 @@
         const words=full.split(/\s+/);for(let i=1;i<words.length;i++){const a=words.slice(0,i).join(' '),b=words.slice(i).join(' ');if(ctx.measureText(a).width<=max&&ctx.measureText(b).width<=max){nameLines.splice(0,1,a,b);break;}}
       }
       let dimension='';
-      ctx.font='10.5px Arial';const dim=(sh.proposed?'≈ ':'')+(+size.width.toFixed(2))+' × '+(+size.depth.toFixed(2))+' m',area=(sh.proposed?'≈ ':'')+(+(size.width*size.depth).toFixed(1))+' m²';
+      ctx.font='10.5px "Google Sans", Arial, sans-serif';const dim=(sh.proposed?'≈ ':'')+(+size.width.toFixed(2))+' × '+(+size.depth.toFixed(2))+' m',area=(sh.proposed?'≈ ':'')+(+(size.width*size.depth).toFixed(1))+' m²';
       if(b.h>=nameLines.length*(font+1)+22)dimension=[dim,area].find(t=>ctx.measureText(t).width<=available-8)||'';
       // If the measured dimensions cannot fit, keep the room name
       // rather than dropping the entire label.
       for(const d of dimension?[dimension,'']:['']){
-        ctx.font='bold '+font+'px Arial';let w=Math.max(...nameLines.map(t=>ctx.measureText(t).width))+10;
-        if(d){ctx.font='10.5px Arial';w=Math.max(w,ctx.measureText(d).width+10);}
+        ctx.font='bold '+font+'px "Google Sans", Arial, sans-serif';let w=Math.max(...nameLines.map(t=>ctx.measureText(t).width))+10;
+        if(d){ctx.font='10.5px "Google Sans", Arial, sans-serif';w=Math.max(w,ctx.measureText(d).width+10);}
         const h=nameLines.length*(font+1)+(d?13:0)+6;if(w>b.w-10||h>b.h-10)continue;
         const xs=[b.x+5,b.x+b.w-w-5,b.x+(b.w-w)/2],ys=[b.y+5,b.y+b.h-h-5,b.y+(b.h-h)/2];
         const candidates=(sh.roomUse==='circulation'?[ys[2],ys[0],ys[1]]:ys).flatMap(y=>xs.map(x=>({x,y,w,h})));
@@ -377,12 +377,12 @@
   function drawFloorRoomLabel(ctx,p){
     ctx.save();round(ctx,p.x,p.y,p.w,p.h,3,'rgba(255,253,246,.95)',p.active?floorGold:'rgba(116,99,73,.23)',p.active?1.4:.65);
     ctx.fillStyle=p.accent;ctx.fillRect(p.x+1,p.y+3,2,p.h-6);
-    ctx.font='bold '+p.font+'px Arial';ctx.fillStyle=floorInk;ctx.textAlign='left';p.lines.forEach((t,i)=>ctx.fillText(t,p.x+5,p.y+3+p.font+i*(p.font+1)));
-    if(p.dimension){ctx.font='10.5px Arial';ctx.fillStyle=p.accent;ctx.fillText(p.dimension,p.x+5,p.y+p.h-4);}ctx.restore();
+    ctx.font='bold '+p.font+'px "Google Sans", Arial, sans-serif';ctx.fillStyle=floorInk;ctx.textAlign='left';p.lines.forEach((t,i)=>ctx.fillText(t,p.x+5,p.y+3+p.font+i*(p.font+1)));
+    if(p.dimension){ctx.font='10.5px "Google Sans", Arial, sans-serif';ctx.fillStyle=p.accent;ctx.fillText(p.dimension,p.x+5,p.y+p.h-4);}ctx.restore();
   }
   function drawFloorDeviceLabel(ctx,p,emphasis){
     ctx.save();ctx.globalAlpha=emphasis==='floor'&&!p.active?.64:1;if(p.leader){ctx.setLineDash([2,2]);segment(ctx,p.leader[0].x,p.leader[0].y,p.leader[1].x,p.leader[1].y,p.active?floorGold:p.color,.8);ctx.setLineDash([]);}round(ctx,p.x,p.y,p.w,p.h,4,'rgba(255,253,247,.97)',p.active?floorGold:p.color,p.active?1.5:.8);
-    ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillStyle=p.color;p.lines.forEach((t,i)=>ctx.fillText(t,p.x+p.w/2,p.y+12+i*12));ctx.restore();
+    ctx.font='bold 11px "Google Sans", Arial, sans-serif';ctx.textAlign='center';ctx.fillStyle=p.color;p.lines.forEach((t,i)=>ctx.fillText(t,p.x+p.w/2,p.y+12+i*12));ctx.restore();
   }
   function floorRfKey(a){
     if(!a?.rf?.cells.length)return [];
@@ -394,7 +394,7 @@
   function floorViewportScale(ctx,plan,t){
     const px=M.floorGeometry(plan).scale*t.scale,limit=Math.min(110,t.w*.35)/px;if(!Number.isFinite(limit)||limit<=0||t.h<36)return;
     const unit=10**Math.floor(Math.log10(limit)),m=[5,2,1].map(v=>v*unit).find(v=>v<=limit)||unit*.5,len=m*px,x=12,y=t.h-31,label=Number(m.toPrecision(3))+' m';
-    ctx.save();ctx.font='bold 11px Arial';ctx.textAlign='left';
+    ctx.save();ctx.font='bold 11px "Google Sans", Arial, sans-serif';ctx.textAlign='left';
     round(ctx,x-5,y-3,Math.max(len,ctx.measureText(label).width)+14,28,4,'rgba(255,253,244,.94)','#cfb88b',.8);
     ctx.fillStyle=floorInk;ctx.fillText(label,x,y+9);segment(ctx,x,y+17,x+len,y+17,floorInk,1.5);segment(ctx,x,y+13,x,y+21,floorInk,1.2);segment(ctx,x+len,y+13,x+len,y+21,floorInk,1.2);ctx.restore();
   }
@@ -435,11 +435,11 @@
         ctx.restore();
       }
       if(sh.type==='Door'||sh.type==='Window'){const dx=sh.x2-sh.x1,dy=sh.y2-sh.y1,len=Math.hypot(dx,dy);if(len>0){ctx.save();ctx.translate(sh.x1,sh.y1);ctx.rotate(Math.atan2(dy,dx));ctx.strokeStyle=sh.type==='Door'?'#947043':'#487b97';if(sh.proposed){ctx.strokeStyle='#fffdf4';ctx.lineWidth=scaled?Math.max(5,Math.min(12,M.floorGeometry(plan).scale*.22)):5;ctx.beginPath();ctx.moveTo(1,0);ctx.lineTo(len-1,0);ctx.stroke();ctx.strokeStyle=sh.type==='Door'?'#947043':'#487b97';}ctx.lineWidth=2;ctx.beginPath();if(sh.type==='Door'){const swing=sh.doorSwing===1?1:-1;ctx.moveTo(len,0);ctx.arc(0,0,len,0,swing*Math.PI/2,swing<0);ctx.lineTo(0,0);}else{ctx.moveTo(0,0);ctx.lineTo(len,0);ctx.moveTo(0,4);ctx.lineTo(len,4);ctx.moveTo(0,-4);ctx.lineTo(len,-4);}ctx.stroke();ctx.restore();}}
-      if(sh.type==='Dimension'){const dx=sh.x2-sh.x1,dy=sh.y2-sh.y1,len=Math.hypot(dx,dy);if(len){ctx.save();ctx.translate(sh.x1,sh.y1);ctx.rotate(Math.atan2(dy,dx));ctx.beginPath();ctx.moveTo(0,-6);ctx.lineTo(0,6);ctx.moveTo(0,0);ctx.lineTo(len,0);ctx.moveTo(len,-6);ctx.lineTo(len,6);ctx.stroke();ctx.restore();}if(scaled){ctx.fillStyle=C.ink;ctx.font='bold 12px Arial';ctx.textAlign='center';ctx.fillText((len/M.floorGeometry(plan).scale).toFixed(2)+' m',(sh.x1+sh.x2)/2,(sh.y1+sh.y2)/2-7);ctx.textAlign='left';}}
-      if(rect&&!roomMark&&scaled&&w>45&&h>35){const size=M.roomSize(plan,sh);ctx.font='11px Arial';ctx.fillStyle=C.muted;ctx.fillText((sh.type==='Rectangle'||sh.proposed?'≈ ':'')+size.width.toFixed(2)+' × '+size.depth.toFixed(2)+' m',x+7,y+30,Math.max(12,w-14));}
+      if(sh.type==='Dimension'){const dx=sh.x2-sh.x1,dy=sh.y2-sh.y1,len=Math.hypot(dx,dy);if(len){ctx.save();ctx.translate(sh.x1,sh.y1);ctx.rotate(Math.atan2(dy,dx));ctx.beginPath();ctx.moveTo(0,-6);ctx.lineTo(0,6);ctx.moveTo(0,0);ctx.lineTo(len,0);ctx.moveTo(len,-6);ctx.lineTo(len,6);ctx.stroke();ctx.restore();}if(scaled){ctx.fillStyle=C.ink;ctx.font='bold 12px "Google Sans", Arial, sans-serif';ctx.textAlign='center';ctx.fillText((len/M.floorGeometry(plan).scale).toFixed(2)+' m',(sh.x1+sh.x2)/2,(sh.y1+sh.y2)/2-7);ctx.textAlign='left';}}
+      if(rect&&!roomMark&&scaled&&w>45&&h>35){const size=M.roomSize(plan,sh);ctx.font='11px "Google Sans", Arial, sans-serif';ctx.fillStyle=C.muted;ctx.fillText((sh.type==='Rectangle'||sh.proposed?'≈ ':'')+size.width.toFixed(2)+' × '+size.depth.toFixed(2)+' m',x+7,y+30,Math.max(12,w-14));}
       if(sh.type==='Passage'){ctx.strokeStyle='#27815d';ctx.lineWidth=5;ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(sh.x1,sh.y1);ctx.lineTo(sh.x2,sh.y2);ctx.stroke();ctx.setLineDash([]);}
       if(sh.type==='Line'||sh.type==='Wall'){ctx.lineWidth=sh.type==='Wall'?Math.max(4,Math.min(18,(sh.wallThickness||0)*(scaled?M.floorGeometry(plan).scale:1))):2;if(sh.type==='Wall')ctx.strokeStyle=selected===sh.id?'#CC8700':sh.proposed?'#867457':'#514936';ctx.beginPath();ctx.moveTo(sh.x1,sh.y1);ctx.lineTo(sh.x2,sh.y2);ctx.stroke();}
-      if(sh.label&&!roomMark){ctx.font='bold 12px Arial';ctx.fillStyle=C.ink;ctx.textAlign='left';const limit=rect?Math.max(16,w-14):210;
+      if(sh.label&&!roomMark){ctx.font='bold 12px "Google Sans", Arial, sans-serif';ctx.fillStyle=C.ink;ctx.textAlign='left';const limit=rect?Math.max(16,w-14):210;
         const tx=rect?x+7:Math.max(10,Math.min(780,x+4)),ty=rect?y+16:Math.min(575,y-5);
         ctx.fillText(wrap(ctx,sh.label,limit)[0],tx,Math.max(38,ty),limit);}
     }
@@ -448,17 +448,17 @@
     // and measured text width instead of horizontally compressing long names.
     for(const sh of styled?[]:marks.filter(roomMark)){
       const x=Math.min(sh.x1,sh.x2),y=Math.min(sh.y1,sh.y2),w=Math.abs(sh.x2-sh.x1),h=Math.abs(sh.y2-sh.y1),limit=w-14;
-      if(limit<18||h<19)continue;ctx.save();ctx.textAlign='left';ctx.font='bold 12px Arial';
+      if(limit<18||h<19)continue;ctx.save();ctx.textAlign='left';ctx.font='bold 12px "Google Sans", Arial, sans-serif';
       let name=sh.label||'Room';if(ctx.measureText(name).width>limit){while(name.length>1&&ctx.measureText(name+'…').width>limit)name=name.slice(0,-1);name+='…';}
       const scaled=key==='visual'&&drawing.scaled,size=scaled?M.roomSize(plan,sh):null,dim=size?(sh.type==='Rectangle'||sh.proposed?'≈ ':'')+size.width.toFixed(2)+' × '+size.depth.toFixed(2)+' m':'';
-      let width=ctx.measureText(name).width;ctx.font='11px Arial';const showDim=!!dim&&h>=39&&ctx.measureText(dim).width<=limit;if(showDim)width=Math.max(width,ctx.measureText(dim).width);
+      let width=ctx.measureText(name).width;ctx.font='11px "Google Sans", Arial, sans-serif';const showDim=!!dim&&h>=39&&ctx.measureText(dim).width<=limit;if(showDim)width=Math.max(width,ctx.measureText(dim).width);
       ctx.fillStyle='rgba(255,253,248,.93)';ctx.fillRect(x+4,y+4,Math.min(w-8,width+6),showDim?31:17);
-      ctx.font='bold 12px Arial';ctx.fillStyle=C.ink;ctx.fillText(name,x+7,y+16,limit);
-      if(showDim){ctx.font='11px Arial';ctx.fillStyle=C.muted;ctx.fillText(dim,x+7,y+29,limit);}ctx.restore();
+      ctx.font='bold 12px "Google Sans", Arial, sans-serif';ctx.fillStyle=C.ink;ctx.fillText(name,x+7,y+16,limit);
+      if(showDim){ctx.font='11px "Google Sans", Arial, sans-serif';ctx.fillStyle=C.muted;ctx.fillText(dim,x+7,y+29,limit);}ctx.restore();
     }
     if(options.grid){ctx.fillStyle='rgba(106,91,63,.28)';for(let x=20;x<W;x+=20)for(let y=40;y<H;y+=20){ctx.beginPath();ctx.arc(x,y,1,0,Math.PI*2);ctx.fill();}}
-    if(key==='visual'&&options.wallCandidates?.length){ctx.lineWidth=3;ctx.setLineDash([7,4]);for(const [i,c] of options.wallCandidates.entries()){ctx.strokeStyle=c.checked?'#27815d':'#a54d0b';ctx.beginPath();if(c.type==='Room')ctx.rect(c.x1,c.y1,c.x2-c.x1,c.y2-c.y1);else{ctx.moveTo(c.x1,c.y1);ctx.lineTo(c.x2,c.y2);}ctx.stroke();const x=(c.x1+c.x2)/2,y=(c.y1+c.y2)/2;ctx.font='bold 12px Arial';ctx.fillStyle='#fffdf8';ctx.fillRect(x-11,y-17,22,16);ctx.fillStyle='#703b15';ctx.textAlign='center';ctx.fillText(String(i+1),x,y-5);ctx.textAlign='left';}ctx.setLineDash([]);}
-    if(key==='visual'&&options.cadPreview?.length){ctx.save();ctx.strokeStyle='#bd6719';ctx.fillStyle='#9c510d';ctx.lineWidth=2.5;ctx.setLineDash([5,3]);ctx.font='11px Arial';for(const sh of options.cadPreview){if(sh.type==='Text'){ctx.fillText(sh.label,sh.x1,sh.y1,200);continue;}ctx.beginPath();if(['Room','Obstacle'].includes(sh.type))ctx.rect(sh.x1,sh.y1,sh.x2-sh.x1,sh.y2-sh.y1);else{ctx.moveTo(sh.x1,sh.y1);ctx.lineTo(sh.x2,sh.y2);}ctx.stroke();}ctx.restore();}
+    if(key==='visual'&&options.wallCandidates?.length){ctx.lineWidth=3;ctx.setLineDash([7,4]);for(const [i,c] of options.wallCandidates.entries()){ctx.strokeStyle=c.checked?'#27815d':'#a54d0b';ctx.beginPath();if(c.type==='Room')ctx.rect(c.x1,c.y1,c.x2-c.x1,c.y2-c.y1);else{ctx.moveTo(c.x1,c.y1);ctx.lineTo(c.x2,c.y2);}ctx.stroke();const x=(c.x1+c.x2)/2,y=(c.y1+c.y2)/2;ctx.font='bold 12px "Google Sans", Arial, sans-serif';ctx.fillStyle='#fffdf8';ctx.fillRect(x-11,y-17,22,16);ctx.fillStyle='#703b15';ctx.textAlign='center';ctx.fillText(String(i+1),x,y-5);ctx.textAlign='left';}ctx.setLineDash([]);}
+    if(key==='visual'&&options.cadPreview?.length){ctx.save();ctx.strokeStyle='#bd6719';ctx.fillStyle='#9c510d';ctx.lineWidth=2.5;ctx.setLineDash([5,3]);ctx.font='11px "Google Sans", Arial, sans-serif';for(const sh of options.cadPreview){if(sh.type==='Text'){ctx.fillText(sh.label,sh.x1,sh.y1,200);continue;}ctx.beginPath();if(['Room','Obstacle'].includes(sh.type))ctx.rect(sh.x1,sh.y1,sh.x2-sh.x1,sh.y2-sh.y1);else{ctx.moveTo(sh.x1,sh.y1);ctx.lineTo(sh.x2,sh.y2);}ctx.stroke();}ctx.restore();}
     const labels=styled?floorLabelLayout(ctx,drawing,marks,plan,selected):null;
     const nodes=new Map(drawing.nodes.map(n=>[n.id,n])),focus=options.glass&&nodes.has(selected),records=[],routeMap=new Map((engineering?.routes||[]).map(r=>[r.index,r]));
     for(const [index,edge] of drawing.links.entries()){
@@ -480,7 +480,7 @@
     const recordMap=new Map(records.map(r=>[r.index,r]));
     for(const l of linkLabelLayout(ctx,key,drawing,records,labels?.occupied||[],selected,labels?.leaders||[])){
       const {incident}=recordMap.get(l.index);ctx.save();ctx.globalAlpha=focus&&!incident ? .33 : styled&&emphasis==='floor'&&!incident ? .58 : 1;
-      round(ctx,l.x,l.y,l.w,l.h,3,'#fffdf8','#d4c2a1',.65);ctx.fillStyle=C.ink;ctx.font='12px Arial';ctx.textAlign='center';ctx.fillText(l.text,l.x+l.w/2,l.y+13);ctx.restore();
+      round(ctx,l.x,l.y,l.w,l.h,3,'#fffdf8','#d4c2a1',.65);ctx.fillStyle=C.ink;ctx.font='12px "Google Sans", Arial, sans-serif';ctx.textAlign='center';ctx.fillText(l.text,l.x+l.w/2,l.y+13);ctx.restore();
     }
     if(styled)for(const label of labels.rooms)drawFloorRoomLabel(ctx,label);
     for(const n of drawing.nodes){
@@ -500,20 +500,20 @@
       ctx.beginPath();ctx.roundRect(x,y,w,h,8);ctx.fill();ctx.stroke();ctx.shadowBlur=0;
       const asset=(drawing.icons||[]).find(a=>a.id===n.iconId),drawIcon=(ix,iy,size)=>{if(!customIcon(ctx,asset,ix,iy,size))icon(ctx,n.type,ix,iy,size,color);};
       if(key==='visual'){
-        drawIcon(n.x,n.y,options.viewport?20:24);ctx.textAlign='center';ctx.font='bold 10px Arial';const label=wrap(ctx,n.label,74).slice(0,2);label.forEach((l,i)=>{const tw=Math.min(76,ctx.measureText(l).width);ctx.fillStyle='rgba(255,253,244,.86)';ctx.fillRect(n.x-tw/2-2,y+h+1+i*11,tw+4,12);ctx.fillStyle=C.ink;ctx.fillText(l,n.x,y+h+10+i*11,76);});
+        drawIcon(n.x,n.y,options.viewport?20:24);ctx.textAlign='center';ctx.font='bold 10px "Google Sans", Arial, sans-serif';const label=wrap(ctx,n.label,74).slice(0,2);label.forEach((l,i)=>{const tw=Math.min(76,ctx.measureText(l).width);ctx.fillStyle='rgba(255,253,244,.86)';ctx.fillRect(n.x-tw/2-2,y+h+1+i*11,tw+4,12);ctx.fillStyle=C.ink;ctx.fillText(l,n.x,y+h+10+i*11,76);});
       }else{
         ctx.fillStyle=color;ctx.globalAlpha=.09;ctx.beginPath();ctx.roundRect(x+7,y+13,39,46,6);ctx.fill();ctx.globalAlpha=1;drawIcon(x+26.5,y+h/2,options.viewport?26:31);
-        ctx.textAlign='left';ctx.fillStyle=color;ctx.font='bold 10px Arial';ctx.fillText((asset?'CUSTOM ICON':n.type.toUpperCase()),x+53,y+18,w-61);
-        ctx.font='bold 12px Arial';ctx.fillStyle=C.ink;const lines=wrap(ctx,n.label,w-61);lines.slice(0,3).forEach((l,i)=>ctx.fillText(i===2&&lines.length>3?l.slice(0,-1)+'…':l,x+53,y+34+i*13,w-61));
+        ctx.textAlign='left';ctx.fillStyle=color;ctx.font='bold 10px "Google Sans", Arial, sans-serif';ctx.fillText((asset?'CUSTOM ICON':n.type.toUpperCase()),x+53,y+18,w-61);
+        ctx.font='bold 12px "Google Sans", Arial, sans-serif';ctx.fillStyle=C.ink;const lines=wrap(ctx,n.label,w-61);lines.slice(0,3).forEach((l,i)=>ctx.fillText(i===2&&lines.length>3?l.slice(0,-1)+'…':l,x+53,y+34+i*13,w-61));
       }
       ctx.textAlign='left';
     }
     if(styled)for(const label of labels.devices)drawFloorDeviceLabel(ctx,label,emphasis);
-    if(!(styled&&options.viewport)){const keyItems=floorRfKey(engineering);if(keyItems.length){ctx.font='11px Arial';let x=24;const y=590;for(const [color,label] of keyItems){ctx.fillStyle=color;ctx.fillRect(x,y-10,10,10);ctx.fillStyle=C.ink;ctx.fillText(label,x+15,y-1);x+=ctx.measureText(label).width+28;}}}
+    if(!(styled&&options.viewport)){const keyItems=floorRfKey(engineering);if(keyItems.length){ctx.font='11px "Google Sans", Arial, sans-serif';let x=24;const y=590;for(const [color,label] of keyItems){ctx.fillStyle=color;ctx.fillRect(x,y-10,10,10);ctx.fillStyle=C.ink;ctx.fillText(label,x+15,y-1);x+=ctx.measureText(label).width+28;}}}
     if(styled&&options.viewport)return;
-    ctx.fillStyle=C.muted;ctx.font='12px Arial';
+    ctx.fillStyle=C.muted;ctx.font='12px "Google Sans", Arial, sans-serif';
     ctx.fillText(key==='visual'?(blueprint?(options.blueprintPlacement&&drawing.scaled?'User-aligned reference · verify measurements':'Reference image not calibrated · manual placement'):drawing.scaled?(drawing.shapes||[]).some(s=>s.proposed)?'Proposed floor programme · verify dimensions and walls':'Scaled geometry from supplied envelope · verify measurements':'Illustrative zones · indicative placement · not to scale'):key==='logical'?'Logical topology · representative site':'Physical inventory and connectivity · representative site',20,20);
-    ctx.textAlign='right';ctx.fillText('Sri Ranga Tech Solutions · preliminary',980,20);ctx.textAlign='left';if(key==='visual'&&drawing.scaled){const f=M.floorGeometry(plan),m=[1,2,5,10,20,50].filter(n=>n*f.scale<=135).at(-1)||.5,len=m*f.scale;ctx.strokeStyle='#8b7751';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(24,560);ctx.lineTo(24+len,560);ctx.moveTo(24,556);ctx.lineTo(24,565);ctx.moveTo(24+len,556);ctx.lineTo(24+len,565);ctx.stroke();ctx.fillStyle=C.ink;ctx.font='11px Arial';ctx.fillText(m+' m',24,551);}
+    ctx.textAlign='right';ctx.fillText('Sri Ranga Tech Solutions · preliminary',980,20);ctx.textAlign='left';if(key==='visual'&&drawing.scaled){const f=M.floorGeometry(plan),m=[1,2,5,10,20,50].filter(n=>n*f.scale<=135).at(-1)||.5,len=m*f.scale;ctx.strokeStyle='#8b7751';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(24,560);ctx.lineTo(24+len,560);ctx.moveTo(24,556);ctx.lineTo(24,565);ctx.moveTo(24+len,556);ctx.lineTo(24+len,565);ctx.stroke();ctx.fillStyle=C.ink;ctx.font='11px "Google Sans", Arial, sans-serif';ctx.fillText(m+' m',24,551);}
   }
   function report(plan,drawings,notes,blueprintPlacement){
     const {r}=plan, relevant=['site',...M.groupMap[plan.mode]];
@@ -934,7 +934,7 @@
       if(sh.type==='Obstacle'){const low=corners(sh.x1,sh.y1,sh.x2,sh.y2,sh.bim?.base??0),high=corners(sh.x1,sh.y1,sh.x2,sh.y2,(sh.bim?.base??0)+h);for(let i=0;i<4;i++)poly([low[i],low[(i+1)%4],high[(i+1)%4],high[i]],'rgba(155,66,45,.16)','#9b422d');poly(high,'rgba(155,66,45,.24)','#9b422d');}}
     for(const r of a?.routes||[])if(r.path3d)poly(r.path3d.map(p=>project(p.x,p.y,p.z)),null,r.style==='Fibre'?'#386d91':'#99700d',2.5);
     for(const n of drawing.nodes){const p=project(n.x,n.y,n.mountHeight??v.deviceHeight);ctx.fillStyle='#fffdf8';ctx.strokeStyle='#a99564';ctx.beginPath();ctx.arc(p.x,p.y,11,0,Math.PI*2);ctx.fill();ctx.stroke();icon(ctx,n.type,p.x,p.y,17,symbolColor(n.type));}
-    ctx.font='bold 14px Arial';ctx.fillStyle=C.ink;ctx.fillText('Sri Ranga · single-floor height and cable review',20,23);ctx.font='12px Arial';ctx.fillText('Read-only projection · proposed walls are not surveyed · not clash-certified',20,42);ctx.fillText('Tray '+v.trayHeight+' m · ceiling '+v.ceilingHeight+' m · gold: copper · blue: fibre',20,588);
+    ctx.font='bold 14px "Google Sans", Arial, sans-serif';ctx.fillStyle=C.ink;ctx.fillText('Sri Ranga · single-floor height and cable review',20,23);ctx.font='12px "Google Sans", Arial, sans-serif';ctx.fillText('Read-only projection · proposed walls are not surveyed · not clash-certified',20,42);ctx.fillText('Tray '+v.trayHeight+' m · ceiling '+v.ceilingHeight+' m · gold: copper · blue: fibre',20,588);
   }
   const distanceLabel=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y).toFixed(2)+' m';
   function building3d(canvas,plan,value,options={}){
@@ -952,20 +952,20 @@
         if(sh.type==='Wall')for(const p of wallPanels(plan,sh,floor.drawing.shapes||[],h)){const [a,b]=metres(p.a.x,p.a.y),[c,d]=metres(p.b.x,p.b.y);poly([project(a,b,z+p.low),project(c,d,z+p.low),project(c,d,z+p.high),project(a,b,z+p.high)],sh.proposed?'rgba(166,141,90,.07)':'rgba(166,141,90,.23)','#b6a67d');}
         if(sh.type==='Obstacle')poly(rect(x1,y1,x2,y2,z+(sh.bim?.base??0)+h),'rgba(155,66,45,.22)','#9b422d');
       }
-      const p=project(0,0,z);ctx.font='bold 12px Arial';ctx.fillStyle=C.ink;ctx.fillText(floor.label.slice(0,28)+' · '+z+' m',Math.max(12,Math.min(800,p.x+8)),p.y-5);
+      const p=project(0,0,z);ctx.font='bold 12px "Google Sans", Arial, sans-serif';ctx.fillStyle=C.ink;ctx.fillText(floor.label.slice(0,28)+' · '+z+' m',Math.max(12,Math.min(800,p.x+8)),p.y-5);
     }
     // Oriented solid envelopes and actual tray cross-section dimensions.
-    for(const p of M.coordinationPrisms(plan,a)){const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>({x:p.x+u*p.w/2*p.cs-v*p.d/2*p.sn,y:p.y+u*p.w/2*p.sn+v*p.d/2*p.cs})),low=corners.map(q=>project(q.x,q.y,p.z1)),high=corners.map(q=>project(q.x,q.y,p.z2)),stroke=p.type==='tray'?'#886819':'#486d79',fill=p.type==='tray'?'rgba(185,145,54,.22)':'rgba(72,109,121,.20)';for(let i=0;i<4;i++)poly([low[i],low[(i+1)%4],high[(i+1)%4],high[i]],fill,stroke);poly(high,fill,stroke);if(options.coordination){const q=project(p.x,p.y,p.z2);ctx.font='10px Arial';ctx.fillStyle=C.ink;ctx.fillText(p.label.slice(0,24),q.x+3,q.y-4);}}
+    for(const p of M.coordinationPrisms(plan,a)){const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>({x:p.x+u*p.w/2*p.cs-v*p.d/2*p.sn,y:p.y+u*p.w/2*p.sn+v*p.d/2*p.cs})),low=corners.map(q=>project(q.x,q.y,p.z1)),high=corners.map(q=>project(q.x,q.y,p.z2)),stroke=p.type==='tray'?'#886819':'#486d79',fill=p.type==='tray'?'rgba(185,145,54,.22)':'rgba(72,109,121,.20)';for(let i=0;i<4;i++)poly([low[i],low[(i+1)%4],high[(i+1)%4],high[i]],fill,stroke);poly(high,fill,stroke);if(options.coordination){const q=project(p.x,p.y,p.z2);ctx.font='10px "Google Sans", Arial, sans-serif';ctx.fillStyle=C.ink;ctx.fillText(p.label.slice(0,24),q.x+3,q.y-4);}}
     if(a.coordination?.fittings?.length)for(const r of M.fittingReview(plan,value,a.routes).rows)for(const path of r.paths)poly(path.map(p=>project(p.x,p.y,p.z)),null,r.valid?'#81570b':'#ac3838',2);
     for(const r of a.routes)if(r.path){ctx.save();if(r.routeMode==='tray')ctx.setLineDash([8,4]);poly(r.path.map(p=>project(p.x,p.y,p.z)),null,r.style==='Fibre'?'#386d91':'#99700d',3);ctx.restore();}
     for(const floor of a.floors)for(const n of floor.drawing.nodes){const [x,y]=metres(n.x,n.y),p=project(x,y,floor.elevation+(n.mountHeight??floor.drawing.engineering.deviceHeight));ctx.fillStyle='#fffdf8';ctx.strokeStyle='#9c895d';ctx.beginPath();ctx.arc(p.x,p.y,6,0,Math.PI*2);ctx.fill();ctx.stroke();}
-    if(options.clashes||options.coordination){const clash=M.buildingClashes(plan,value),findings=options.coordination?clash.findings.concat(M.coordinationAnalysis(plan,value).findings):clash.findings;for(const [i,r] of findings.slice(0,50).entries()){const p=project(r.point.x,r.point.y,r.point.z);ctx.fillStyle='#ac3838';ctx.beginPath();ctx.arc(p.x,p.y,8,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 10px Arial';ctx.fillText(String(i+1),p.x-3,p.y+3);}}
-    ctx.fillStyle=C.ink;ctx.font='bold 16px Arial';ctx.fillText('Sri Ranga · multi-floor cable routing review',20,24);ctx.font='12px Arial';ctx.fillText('Explicit saved levels and approved risers only · preliminary coordination, not clash-certified',20,42);
+    if(options.clashes||options.coordination){const clash=M.buildingClashes(plan,value),findings=options.coordination?clash.findings.concat(M.coordinationAnalysis(plan,value).findings):clash.findings;for(const [i,r] of findings.slice(0,50).entries()){const p=project(r.point.x,r.point.y,r.point.z);ctx.fillStyle='#ac3838';ctx.beginPath();ctx.arc(p.x,p.y,8,0,Math.PI*2);ctx.fill();ctx.fillStyle='#fff';ctx.font='bold 10px "Google Sans", Arial, sans-serif';ctx.fillText(String(i+1),p.x-3,p.y+3);}}
+    ctx.fillStyle=C.ink;ctx.font='bold 16px "Google Sans", Arial, sans-serif';ctx.fillText('Sri Ranga · multi-floor cable routing review',20,24);ctx.font='12px "Google Sans", Arial, sans-serif';ctx.fillText('Explicit saved levels and approved risers only · preliminary coordination, not clash-certified',20,42);
     ctx.fillText('Blue: fibre · gold: copper · dashed: tray network · '+a.routes.filter(r=>r.path).length+'/'+a.routes.length+' estimated links · unresolved links not shown',20,580);
     if(options.interactive){
       const handles=M.modelObjects(plan,a).filter(o=>o.floor===options.floor).map(o=>{const level=a.floors.find(f=>f.id===o.floor),p=project(o.x,o.y,level.elevation+o.z+o.offsetZ);return {key:o.key,label:o.label,x:p.x,y:p.y};});
-      for(const h of handles){const active=h.key===options.selected;ctx.beginPath();ctx.arc(h.x,h.y,active?10:5,0,Math.PI*2);ctx.fillStyle=active?'#dfa632':'#fff9ea';ctx.strokeStyle=active?'#7c5013':'#9f8c60';ctx.lineWidth=active?3:1.5;ctx.fill();ctx.stroke();if(active){ctx.font='bold 12px Arial';ctx.fillStyle=C.ink;ctx.fillText(h.label.slice(0,30),Math.max(12,Math.min(810,h.x+12)),h.y-8);}}
-      const g=options.ghost,original=handles.find(h=>h.key===g?.key);if(original&&[g.x,g.y,g.z].every(Number.isFinite)){const level=a.floors.find(f=>f.id===g.floor),q=project(g.x,g.y,level.elevation+g.z+g.offsetZ);if(Math.hypot(q.x-original.x,q.y-original.y)>1){ctx.save();ctx.setLineDash([4,4]);poly([original,q],null,'#936b18',2);ctx.restore();ctx.beginPath();ctx.arc(q.x,q.y,12,0,Math.PI*2);ctx.strokeStyle='#936b18';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle=C.ink;ctx.font='12px Arial';ctx.fillText('Draft',q.x+14,q.y+3);}}
+      for(const h of handles){const active=h.key===options.selected;ctx.beginPath();ctx.arc(h.x,h.y,active?10:5,0,Math.PI*2);ctx.fillStyle=active?'#dfa632':'#fff9ea';ctx.strokeStyle=active?'#7c5013':'#9f8c60';ctx.lineWidth=active?3:1.5;ctx.fill();ctx.stroke();if(active){ctx.font='bold 12px "Google Sans", Arial, sans-serif';ctx.fillStyle=C.ink;ctx.fillText(h.label.slice(0,30),Math.max(12,Math.min(810,h.x+12)),h.y-8);}}
+      const g=options.ghost,original=handles.find(h=>h.key===g?.key);if(original&&[g.x,g.y,g.z].every(Number.isFinite)){const level=a.floors.find(f=>f.id===g.floor),q=project(g.x,g.y,level.elevation+g.z+g.offsetZ);if(Math.hypot(q.x-original.x,q.y-original.y)>1){ctx.save();ctx.setLineDash([4,4]);poly([original,q],null,'#936b18',2);ctx.restore();ctx.beginPath();ctx.arc(q.x,q.y,12,0,Math.PI*2);ctx.strokeStyle='#936b18';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle=C.ink;ctx.font='12px "Google Sans", Arial, sans-serif';ctx.fillText('Draft',q.x+14,q.y+3);}}
       return {handles,scale,cs,sn};
     }
   }
@@ -976,10 +976,10 @@
     ctx.strokeStyle='#9b875c';ctx.lineWidth=2;ctx.strokeRect(f.x,f.y,f.w,f.h);
     for(const sh of level.drawing.shapes||[]){
       if(sh.type==='Wall'){ctx.strokeStyle=sh.proposed?'#9f8e6d':'#554635';ctx.lineWidth=sh.proposed?1.5:3;ctx.beginPath();ctx.moveTo(sh.x1,sh.y1);ctx.lineTo(sh.x2,sh.y2);ctx.stroke();}
-      if(sh.type==='Room'||sh.type==='Rectangle'&&sh.roomUse){ctx.strokeStyle='#9f8e6d';ctx.lineWidth=.8;ctx.strokeRect(sh.x1,sh.y1,sh.x2-sh.x1,sh.y2-sh.y1);ctx.font='11px Arial';ctx.fillStyle='#342d20';ctx.fillText(sh.label.slice(0,25),Math.min(sh.x1,sh.x2)+4,Math.min(sh.y1,sh.y2)+13);}
+      if(sh.type==='Room'||sh.type==='Rectangle'&&sh.roomUse){ctx.strokeStyle='#9f8e6d';ctx.lineWidth=.8;ctx.strokeRect(sh.x1,sh.y1,sh.x2-sh.x1,sh.y2-sh.y1);ctx.font='11px "Google Sans", Arial, sans-serif';ctx.fillStyle='#342d20';ctx.fillText(sh.label.slice(0,25),Math.min(sh.x1,sh.x2)+4,Math.min(sh.y1,sh.y2)+13);}
     }
     for(const n of level.drawing.nodes.filter(n=>n.type==='Access point')){ctx.fillStyle='#fffdf8';ctx.beginPath();ctx.arc(n.x,n.y,10,0,Math.PI*2);ctx.fill();icon(ctx,n.type,n.x,n.y,16,symbolColor(n.type));}
-    ctx.font='bold 15px Arial';ctx.fillStyle=C.ink;ctx.fillText('Sri Ranga · building RF · '+level.label+' · '+a.band+' GHz',20,24);ctx.font='12px Arial';ctx.fillText('Receiver height '+a.receiverHeight.toFixed(2)+' m · '+(a.method==='paths'?'first-order strongest path estimate':'indicative direct-path wall and slab loss'),20,42);
+    ctx.font='bold 15px "Google Sans", Arial, sans-serif';ctx.fillStyle=C.ink;ctx.fillText('Sri Ranga · building RF · '+level.label+' · '+a.band+' GHz',20,24);ctx.font='12px "Google Sans", Arial, sans-serif';ctx.fillText('Receiver height '+a.receiverHeight.toFixed(2)+' m · '+(a.method==='paths'?'first-order strongest path estimate':'indicative direct-path wall and slab loss'),20,42);
     if(!a.cells.length){ctx.fillText('No eligible AP markers in selected band.',20,565);return;}
     if(view==='path'){ctx.fillText('Green: direct · blue: reflected · amber: diffracted · '+(a.alternativeShare||0).toFixed(1)+'% alternative strongest path',20,565);}
     else if(view==='source'){let x=20;for(const [i,l] of b.floors.entries()){ctx.fillStyle=palette[i];ctx.fillRect(x,555,12,12);ctx.fillStyle=C.ink;ctx.fillText(l.label.slice(0,16),x+16,565);x+=160;}}
@@ -1050,20 +1050,20 @@
   // Scaled fitting detail and front elevations use the same branded document
   // palette as architecture drawings. The accompanying schedules are editable.
   function fittingView(canvas,plan,value,id){
-    const result=M.fittingReview(plan,value),r=result.rows.find(v=>v.id===id),ctx=canvas.getContext('2d');canvas.width=1000;canvas.height=600;ctx.fillStyle='#fffdf8';ctx.fillRect(0,0,1000,600);ctx.fillStyle=C.ink;ctx.font='bold 20px Arial';ctx.fillText((r?.label||'Fitting')+' · '+(r?.kind||''),24,32);
-    if(!r?.point){ctx.font='16px Arial';ctx.fillText('No common measured endpoint. Review tray placement.',24,60);return;}
+    const result=M.fittingReview(plan,value),r=result.rows.find(v=>v.id===id),ctx=canvas.getContext('2d');canvas.width=1000;canvas.height=600;ctx.fillStyle='#fffdf8';ctx.fillRect(0,0,1000,600);ctx.fillStyle=C.ink;ctx.font='bold 20px "Google Sans", Arial, sans-serif';ctx.fillText((r?.label||'Fitting')+' · '+(r?.kind||''),24,32);
+    if(!r?.point){ctx.font='16px "Google Sans", Arial, sans-serif';ctx.fillText('No common measured endpoint. Review tray placement.',24,60);return;}
     const trays=value.coordination.trays.filter(t=>r.trays.includes(t.id)),extent=Math.max(.5,...r.pairs.map(p=>Number.isFinite(p.tangentM)?p.tangentM:0))*1.45+Math.max(...trays.map(t=>t.widthMm))/1000,scale=Math.min(390/extent,240/extent),project=p=>({x:500+(p.x-r.point.x)*scale,y:310+(p.y-r.point.y)*scale});
     const line=(points,width,stroke)=>{if(!points.length)return;ctx.beginPath();const a=project(points[0]);ctx.moveTo(a.x,a.y);for(const p of points.slice(1)){const q=project(p);ctx.lineTo(q.x,q.y);}ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();};
-    for(const t of trays){const p={x:t.x1,y:t.y1},q={x:t.x2,y:t.y2},other=Math.hypot(p.x-r.point.x,p.y-r.point.y)<1e-5?q:p,d=Math.hypot(other.x-r.point.x,other.y-r.point.y),k=Math.min(d,extent)/d,b={x:r.point.x+(other.x-r.point.x)*k,y:r.point.y+(other.y-r.point.y)*k};line([r.point,b],Math.max(2,t.widthMm/1000*scale),'#decda4');line([r.point,b],1,'#9e8650');const P=project(b);ctx.fillStyle=C.ink;ctx.font='14px Arial';ctx.textAlign=P.x>500?'right':'left';ctx.fillText(t.label.slice(0,30),Math.max(20,Math.min(980,P.x)),Math.max(75,Math.min(545,P.y-10)));}ctx.textAlign='left';
-    for(const path of r.paths)line(path,4,r.valid?'#8b650d':'#ac3838');const p=project(r.point);ctx.beginPath();ctx.arc(p.x,p.y,5,0,Math.PI*2);ctx.fillStyle='#9b6a21';ctx.fill();ctx.fillStyle=C.ink;ctx.font='14px Arial';ctx.fillText(r.radiusMm+' mm centre radius · '+r.lengthMm+' mm straight transition · '+(r.valid?'No modeled geometry issue':'Review geometric issues'),24,575);
+    for(const t of trays){const p={x:t.x1,y:t.y1},q={x:t.x2,y:t.y2},other=Math.hypot(p.x-r.point.x,p.y-r.point.y)<1e-5?q:p,d=Math.hypot(other.x-r.point.x,other.y-r.point.y),k=Math.min(d,extent)/d,b={x:r.point.x+(other.x-r.point.x)*k,y:r.point.y+(other.y-r.point.y)*k};line([r.point,b],Math.max(2,t.widthMm/1000*scale),'#decda4');line([r.point,b],1,'#9e8650');const P=project(b);ctx.fillStyle=C.ink;ctx.font='14px "Google Sans", Arial, sans-serif';ctx.textAlign=P.x>500?'right':'left';ctx.fillText(t.label.slice(0,30),Math.max(20,Math.min(980,P.x)),Math.max(75,Math.min(545,P.y-10)));}ctx.textAlign='left';
+    for(const path of r.paths)line(path,4,r.valid?'#8b650d':'#ac3838');const p=project(r.point);ctx.beginPath();ctx.arc(p.x,p.y,5,0,Math.PI*2);ctx.fillStyle='#9b6a21';ctx.fill();ctx.fillStyle=C.ink;ctx.font='14px "Google Sans", Arial, sans-serif';ctx.fillText(r.radiusMm+' mm centre radius · '+r.lengthMm+' mm straight transition · '+(r.valid?'No modeled geometry issue':'Review geometric issues'),24,575);
   }
   function rackElevation(canvas,rack){
-    const r=M.rackReview(rack),ctx=canvas.getContext('2d'),h=Math.max(13,Math.min(32,580/rack.capacityU));canvas.width=760;canvas.height=Math.ceil(110+h*rack.capacityU);ctx.fillStyle='#fffdf8';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle=C.ink;ctx.font='bold 20px Arial';ctx.fillText(rack.label.slice(0,52)+' · '+rack.capacityU+'U',24,30);ctx.font='13px Arial';ctx.fillText('Front elevation · U1 at bottom · conflict positions in red',24,51);
+    const r=M.rackReview(rack),ctx=canvas.getContext('2d'),h=Math.max(13,Math.min(32,580/rack.capacityU));canvas.width=760;canvas.height=Math.ceil(110+h*rack.capacityU);ctx.fillStyle='#fffdf8';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle=C.ink;ctx.font='bold 20px "Google Sans", Arial, sans-serif';ctx.fillText(rack.label.slice(0,52)+' · '+rack.capacityU+'U',24,30);ctx.font='13px "Google Sans", Arial, sans-serif';ctx.fillText('Front elevation · U1 at bottom · conflict positions in red',24,51);
     const left=115,width=530,top=65,y=u=>top+(rack.capacityU-u)*h;
     ctx.fillStyle='#e9dec3';ctx.fillRect(left-13,top-5,width+26,rack.capacityU*h+10);ctx.strokeStyle='#8b7751';ctx.lineWidth=2;ctx.strokeRect(left-13,top-5,width+26,rack.capacityU*h+10);
-    for(let u=1;u<=rack.capacityU;u++){const slot=r.slots[u-1];ctx.fillStyle=slot.length>1?'#e8b3ab':slot.length?'#eee1bf':'#fffdf8';ctx.fillRect(left,y(u),width,h);ctx.strokeStyle='#c8b78b';ctx.lineWidth=.6;ctx.strokeRect(left,y(u),width,h);ctx.fillStyle=C.muted;ctx.font='11px Arial';ctx.textAlign='right';ctx.fillText(String(u),left-18,y(u)+h*.77);}
-    ctx.textAlign='left';for(const i of r.items){const low=Math.max(1,i.startU),high=Math.min(rack.capacityU,i.endU);if(low>high)continue;const a=y(high),height=(high-low+1)*h;ctx.strokeStyle=i.issues.length?'#ac3838':'#8b7751';ctx.lineWidth=2;ctx.strokeRect(left+3,a+1,width-6,height-2);if(!i.issues.some(v=>v.includes('Overlaps'))){ctx.fillStyle=C.ink;ctx.font=(height>=23?'bold 13':'11')+'px Arial';ctx.fillText(i.label.slice(0,61)+' · '+i.units+'U',left+12,a+Math.min(height-2,Math.max(11,height/2+4)));}}
-    ctx.fillStyle=C.ink;ctx.font='13px Arial';ctx.fillText(r.used+' U used · '+r.free+' U free · '+r.kg.toFixed(1)+' kg · '+r.watts+' W',24,canvas.height-17);
+    for(let u=1;u<=rack.capacityU;u++){const slot=r.slots[u-1];ctx.fillStyle=slot.length>1?'#e8b3ab':slot.length?'#eee1bf':'#fffdf8';ctx.fillRect(left,y(u),width,h);ctx.strokeStyle='#c8b78b';ctx.lineWidth=.6;ctx.strokeRect(left,y(u),width,h);ctx.fillStyle=C.muted;ctx.font='11px "Google Sans", Arial, sans-serif';ctx.textAlign='right';ctx.fillText(String(u),left-18,y(u)+h*.77);}
+    ctx.textAlign='left';for(const i of r.items){const low=Math.max(1,i.startU),high=Math.min(rack.capacityU,i.endU);if(low>high)continue;const a=y(high),height=(high-low+1)*h;ctx.strokeStyle=i.issues.length?'#ac3838':'#8b7751';ctx.lineWidth=2;ctx.strokeRect(left+3,a+1,width-6,height-2);if(!i.issues.some(v=>v.includes('Overlaps'))){ctx.fillStyle=C.ink;ctx.font=(height>=23?'bold 13':'11')+'px "Google Sans", Arial, sans-serif';ctx.fillText(i.label.slice(0,61)+' · '+i.units+'U',left+12,a+Math.min(height-2,Math.max(11,height/2+4)));}}
+    ctx.fillStyle=C.ink;ctx.font='13px "Google Sans", Arial, sans-serif';ctx.fillText(r.used+' U used · '+r.free+' U free · '+r.kg.toFixed(1)+' kg · '+r.watts+' W',24,canvas.height-17);
   }
   function layoutRows(plan,drawing){
     const l=M.layoutSummary(plan,drawing);if(!l.rows.length)return [];

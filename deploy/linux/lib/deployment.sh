@@ -54,7 +54,7 @@ run_migrations() {
 
 # First 10 hex chars of the sha256 over the page and the storefront script/style files (same inputs as src/storefront.js buildId).
 storefront_build_id() {
-  local d="$SRS_APP_DIR/assets/store" f; { cat "$SRS_APP_DIR/sri-ranga-emarket.html"; for f in store.css shortlist.css shortlist.js product-details.css store-theme.js product-details.js store.js store-nav.js store-live.js logo.png solution-workspace.css solution-engine.js solution-network.js solution-advanced-network.js solution-advanced-network-ui.js solution-export.js solution-systems-ui.js solution-selection.js solution-ux.js solution-render.js solution-workspace.js scroll-rails.css scroll-rails.js product-specifications-0.json product-specifications-1.json product-specifications-2.json product-specifications-3.json; do cat "$d/$f" 2>/dev/null || printf 'missing:%s' "$f"; done; for f in Carlito-Regular.ttf Carlito-Bold.ttf Caladea-Bold.ttf; do cat "$SRS_APP_DIR/assets/fonts/$f" 2>/dev/null || printf 'missing:%s' "$f"; done; cat "$d/report-logo.png" 2>/dev/null || printf 'missing:report-logo.png'; } | sha256sum | cut -c1-10
+  local d="$SRS_APP_DIR/assets/store" f; { cat "$SRS_APP_DIR/sri-ranga-emarket.html"; for f in store.css shortlist.css shortlist.js product-details.css store-theme.js product-details.js store.js store-nav.js store-live.js logo.png solution-workspace.css solution-engine.js solution-network.js solution-advanced-network.js solution-advanced-network-ui.js solution-export.js solution-systems-ui.js solution-selection.js solution-ux.js solution-render.js solution-workspace.js scroll-rails.css scroll-rails.js google-sans.css product-specifications-0.json product-specifications-1.json product-specifications-2.json product-specifications-3.json; do cat "$d/$f" 2>/dev/null || printf 'missing:%s' "$f"; done; for f in Carlito-Regular.ttf Carlito-Bold.ttf Caladea-Bold.ttf; do cat "$SRS_APP_DIR/assets/fonts/$f" 2>/dev/null || printf 'missing:%s' "$f"; done; cat "$d/report-logo.png" 2>/dev/null || printf 'missing:report-logo.png'; } | sha256sum | cut -c1-10
 }
 
 publish_storefront() {
@@ -62,7 +62,8 @@ publish_storefront() {
   run install -d -m 0755 "$STOREFRONT_DIR"
   local tmp bid; tmp="$(mktemp)"; bid="$(storefront_build_id)"
   # Stamp a build id (hash of page + script/style) into the page and onto the asset links: stale browser caches cannot keep an old stylesheet, and the live build is visible in the page source.
-  sed -e 's#name="emarket-account" content=""#name="emarket-account" content="/account/"#' -e "s#name=\"emarket-build\" content=\"\"#name=\"emarket-build\" content=\"$bid\"#" -e "s#\(/assets/store/[A-Za-z0-9._-]*\)\"#\1?v=$bid\"#g" "$src" >"$tmp"
+  local font_head='<link rel="preload" as="font" type="font/woff2" href="/assets/store/fonts/google-sans/v77/normal-latin.woff2" crossorigin><link rel="stylesheet" href="/assets/store/google-sans.css">'
+  sed -e '/<link rel="preconnect" href="https:\/\/fonts\.googleapis\.com"><link rel="preconnect" href="https:\/\/fonts\.gstatic\.com" crossorigin>/d' -e "s#<link href=\"https://fonts\\.googleapis\\.com/css2?[^\"]*\" rel=\"stylesheet\">#$font_head#" -e 's#name="emarket-account" content=""#name="emarket-account" content="/account/"#' -e "s#name=\"emarket-build\" content=\"\"#name=\"emarket-build\" content=\"$bid\"#" -e "s#\(/assets/store/[A-Za-z0-9._-]*\)\"#\1?v=$bid\"#g" "$src" >"$tmp"
   [[ "$DRY_RUN" == 1 ]] && { log "[dry-run] would publish storefront to $STOREFRONT_DIR/index.html"; rm -f "$tmp"; return 0; }
   if [[ -f "$STOREFRONT_DIR/index.html" ]] && cmp -s "$tmp" "$STOREFRONT_DIR/index.html"; then ok "storefront unchanged"; else install -m 0644 "$tmp" "$STOREFRONT_DIR/index.html"; ok "storefront published to $STOREFRONT_DIR"; fi
   rm -f "$tmp"
@@ -76,6 +77,10 @@ publish_storefront_assets() {
   [[ "$DRY_RUN" == 1 ]] && { log "[dry-run] would publish storefront assets to $STOREFRONT_DIR/assets/store"; return 0; }
   run install -d -m 0755 "$STOREFRONT_DIR/assets/store"
   local f; for f in "$src"/*; do [[ -f "$f" ]] && install -m 0644 "$f" "$STOREFRONT_DIR/assets/store/$(basename "$f")"; done
+  # Versioned local UI webfonts and their licenses; no external font request.
+  run install -d -m 0755 "$STOREFRONT_DIR/assets/store/fonts/google-sans/v77"
+  for f in "$src"/fonts/google-sans/v77/*.woff2; do install -m 0644 "$f" "$STOREFRONT_DIR/assets/store/fonts/google-sans/v77/$(basename "$f")"; done
+  for f in OFL.txt TRADEMARKS.md; do install -m 0644 "$src/fonts/google-sans/$f" "$STOREFRONT_DIR/assets/store/fonts/google-sans/$f"; done
   # Use the exact checked-in quotation/invoice fonts without duplicating repository assets.
   for f in Carlito-Regular.ttf Carlito-Bold.ttf Caladea-Bold.ttf; do install -m 0644 "$SRS_APP_DIR/assets/fonts/$f" "$STOREFRONT_DIR/assets/store/$f"; done
   if [[ -d "$src/product-images" ]]; then   # product photos + manifest.json (flat folder, fixed file names)
@@ -90,7 +95,14 @@ publish_legal_pages() {
   local src="$SRS_APP_DIR/legal"; [[ -d "$src" ]] || { warn "no legal/ folder in $SRS_APP_DIR; policy pages not published"; return 0; }
   [[ "$DRY_RUN" == 1 ]] && { log "[dry-run] would publish policy pages to $STOREFRONT_DIR/legal"; return 0; }
   run install -d -m 0755 "$STOREFRONT_DIR/legal"
-  local f; for f in "$src"/*.html; do [[ -f "$f" ]] && install -m 0644 "$f" "$STOREFRONT_DIR/legal/$(basename "$f")"; done
+  local f tmp font_head='<link rel="preload" as="font" type="font/woff2" href="/assets/store/fonts/google-sans/v77/normal-latin.woff2" crossorigin><link rel="stylesheet" href="/assets/store/google-sans.css">'
+  for f in "$src"/*.html; do
+    [[ -f "$f" ]] || continue
+    tmp="$(mktemp)"
+    if grep -q '/assets/store/google-sans.css' "$f"; then cat "$f" >"$tmp"; else sed "s#</head>#$font_head</head>#" "$f" >"$tmp"; fi
+    install -m 0644 "$tmp" "$STOREFRONT_DIR/legal/$(basename "$f")"
+    rm -f "$tmp"
+  done
   ok "policy pages published to $STOREFRONT_DIR/legal"
 }
 

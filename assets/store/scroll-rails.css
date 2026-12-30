@@ -16,7 +16,7 @@
   align-self:center;display:grid;place-items:center;width:var(--ui-arrow);height:var(--ui-arrow);
   min-width:0;padding:0;border:1px solid var(--lum-edge);border-radius:var(--r-sm);
   background:linear-gradient(180deg,var(--lum-top),transparent),var(--lum-glass-2);
-  color:var(--accent-ink);font:700 .85rem/1 system-ui;cursor:pointer
+  color:var(--accent-ink);font:700 .85rem/1 var(--sans);cursor:pointer
 }
 .sr-rail-arrow:hover:not([aria-disabled=true]){border-color:var(--lum-edge-hi);background:var(--lum-tint)}
 .sr-rail-arrow[aria-disabled=true]{opacity:.42;cursor:default}

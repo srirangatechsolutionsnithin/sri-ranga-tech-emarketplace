@@ -7,7 +7,7 @@
    Look: warm precision-instrument. Solid plates with hairline edges, small radii, luminous saffron edge-light,
    lattice grid atmosphere, technical micro-labels. No glass blur; depth comes from layering and light.
    Brand palette unchanged: saffron #D4811A, gold #E8A040, bronze #9E5C10, cream #F5E6C0, green #4A7C3F / #6AAB5E,
-   browns #1C130A / #241A0E / #2E2010.  Fonts unchanged: Playfair Display (headings) + DM Sans (everything else).
+   browns #1C130A / #241A0E / #2E2010.  Google Sans throughout; the serif token remains a compatibility alias.
    Themes: <html data-theme="light|dark">. Root font size is the user's own browser setting (never viewport-driven).
    ===================================================================== */
 :root{
@@ -18,8 +18,8 @@
   /* ---- the dark "command deck" surface used by hero/CTA bands in BOTH themes ---- */
   --deck:#150E06;--deck-2:#241A0E;--deck-ink:#F5E6C0;--deck-ink-2:#D8C79E;--deck-line:rgba(232,160,64,.30);
   /* ---- typography ---- */
-  --serif:'Playfair Display',Georgia,'Times New Roman',serif;
-  --sans:'Google Sans','DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;
+  --sans:'Google Sans',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;
+  --serif:var(--sans);
   --t-display:clamp(1.9rem,1.4rem + 2vw,3rem);--t-h1:clamp(1.5rem,1.25rem + 1vw,2rem);
   --t-h2:clamp(1.3rem,1.1rem + .75vw,1.75rem);--t-h3:clamp(1.02rem,1rem + .15vw,1.15rem);
   --t-small:.875rem;--t-label:.72rem;
@@ -142,6 +142,7 @@ body{position:relative;min-height:100vh;min-height:100dvh;font-family:var(--sans
 img,svg,video{max-width:100%}
 img{height:auto}
 button,input,select,textarea{font:inherit;color:inherit}
+pre,code,kbd,samp{font-family:var(--sans);font-variant-numeric:tabular-nums}
 button{padding:0}
 [hidden]{display:none!important}
 ::selection{background:rgba(212,129,26,.34)}
@@ -955,7 +956,7 @@ footer .fcta .btn.o:hover{background:rgba(255,255,255,.5);color:var(--cta-ink);t
 
 /* Approved multi-view card photographs: controls stay on the media stage, not the quote actions. */
 .pc-gallery{touch-action:pan-y pinch-zoom}
-.pc-gallery-arrow{position:absolute;z-index:2;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:var(--ui-arrow);height:var(--ui-arrow);padding:0;border:1px solid #b8a788;border-radius:50%;background:#fff;color:#493416;box-shadow:0 2px 8px #38281226;cursor:pointer;font:700 1.2rem/1 system-ui}
+.pc-gallery-arrow{position:absolute;z-index:2;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:var(--ui-arrow);height:var(--ui-arrow);padding:0;border:1px solid #b8a788;border-radius:50%;background:#fff;color:#493416;box-shadow:0 2px 8px #38281226;cursor:pointer;font:700 1.2rem/1 var(--sans)}
 .pc-gallery-arrow[data-gallery-step="-1"]{left:.5rem}
 .pc-gallery-arrow[data-gallery-step="1"]{right:.5rem}
 .pc-gallery-arrow:focus-visible{outline:2px solid #774b10;outline-offset:2px}

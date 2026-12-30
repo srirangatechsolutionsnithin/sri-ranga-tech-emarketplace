@@ -15,8 +15,8 @@ test('no corner-bracket or corner-frame decoration in any stylesheet', () => {
     assert.doesNotMatch(s, /\.(corner|bracket|hud)[\w-]*\s*[{,]/i, f);
   }
 });
-test('brand palette and fonts are unchanged', () => {
-  for (const f of ['sri-ranga-emarket.html', 'account/account.css', 'admin/admin.css']) { const s = read(f).toLowerCase(); for (const c of ['#d4811a', '#e8a040', '#9e5c10', '#f5e6c0', '#4a7c3f', '#6aab5e', '#1c130a']) assert.ok(s.includes(c), f + ' ' + c); assert.match(s, /playfair display/, f); assert.match(s, /dm sans/, f); }
+test('brand palette stays unchanged and Google Sans is used for all UI typography', () => {
+  for (const f of ['sri-ranga-emarket.html', 'account/account.css', 'admin/admin.css']) { const s = read(f).toLowerCase(); for (const c of ['#d4811a', '#e8a040', '#9e5c10', '#f5e6c0', '#4a7c3f', '#6aab5e', '#1c130a']) assert.ok(s.includes(c), f + ' ' + c); assert.match(s, /--sans:'google sans'/, f); assert.match(s, /--serif:var\(--sans\)/, f); assert.doesNotMatch(s, /playfair display|dm sans|ui-monospace/, f); }
 });
 test('every SKU offered by the storefront exists in the catalogue seed (no silent loss between shop and account)', () => {
   const line = read('sri-ranga-emarket.html').split('\n').find(l => l.startsWith('const D=')); assert.ok(line, 'embedded catalogue present'); const D = JSON.parse(line.slice(8, line.indexOf('},P=D.P') + 1)); const shop = D.P.map(x => x.id).concat((D.S || []).map(x => x.id)).filter(Boolean); assert.ok(shop.length > 50);
