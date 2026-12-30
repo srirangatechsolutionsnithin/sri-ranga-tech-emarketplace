@@ -718,12 +718,9 @@ form.card:hover,#audit:hover,.filters:hover,.empty:hover,.seg:hover,.why .card:h
 .card.svc .pc-foot{margin:auto calc(-1 * var(--sp-5)) calc(-1 * var(--sp-5));padding-inline:var(--sp-5);margin-top:auto}
 .empty{align-items:flex-start}
 
-/* brand wall */
-.brands{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12.5rem),1fr));gap:var(--sp-3)}
-.btile{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-3) var(--sp-4);border:1px solid var(--glass-border);border-radius:var(--r-card);background:var(--glass);color:var(--ink);text-align:left;cursor:pointer;box-shadow:var(--sh-1);transition:border-color var(--tr),transform var(--tr)}
-.btile:hover{border-color:var(--saffron);transform:translateY(-2px)}
-.btile-m{display:grid;place-items:center;flex:none;width:2.5rem;height:2.5rem;border-radius:var(--r-sm);background:var(--deck);color:var(--saffron-light);font:900 1.2rem var(--serif)}
-.btile b{display:block;font-size:.95rem}.btile small{display:block;font-size:.78rem;color:var(--ink-3)}
+/* Brand track and cards are sized in scroll-rails.css. */
+.brands{min-width:0}
+.btile{border:1px solid var(--glass-border);border-radius:var(--r-card);background:var(--glass);color:var(--ink);cursor:pointer;box-shadow:var(--sh-1)}
 
 /* why + sentinel */
 .why{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,2fr);gap:var(--sp-6);align-items:start}

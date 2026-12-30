@@ -42,16 +42,16 @@ function fixture() {
     getBoundingClientRect(){if(this.parent?.matches('.sr-rail-track')){const left=this.parent.children.indexOf(this)*160-this.parent.scrollLeft;return {left,right:left+150,width:150};}return {left:0,right:this.clientWidth,width:this.clientWidth};}
     scrollBy({left,behavior}){this.lastBehavior=behavior;this.scrollLeft=Math.max(0,Math.min(this.scrollWidth-this.clientWidth,this.scrollLeft+left));this.fire('scroll');}
   }
-  root=new Element('main');const feat=new Element('div','grid pgrid','feat'),planner=new Element('section','','v-solutions');
-  root.append(feat,planner);for(let i=0;i<4;i++)feat.append(new Element('article','pc'));
+  root=new Element('main');const feat=new Element('div','grid pgrid','feat'),brands=new Element('div','brands','brands'),planner=new Element('section','','v-solutions');
+  root.append(feat,brands,planner);for(let i=0;i<4;i++){feat.append(new Element('article','pc'));brands.append(new Element('button','btile'));}
   const tracks=navs.map(c=>new Element('div',c));for(const t of tracks){planner.append(t);for(let i=0;i<4;i++)t.append(new Element('button'));t.children[0].setAttribute('aria-selected','true');}
-  const document={getElementById:id=>[root,...root.querySelectorAll('.'+navs.join(',.')+',.grid'),planner].find(e=>e.id===id)||null,createElement:t=>new Element(t)};
+  const document={getElementById:id=>[root,...root.querySelectorAll('.'+navs.join(',.')+',.grid,.brands'),planner].find(e=>e.id===id)||null,createElement:t=>new Element(t)};
   const window={addEventListener(){},matchMedia:()=>({matches:true}),MutationObserver:class{},ResizeObserver:class{}};
   class MutationObserver{constructor(fn){observer=fn;}observe(){}}
   class ResizeObserver{constructor(fn){this.fn=fn;resized.push(this);}observe(el){this.el=el;}disconnect(){this.disconnected=true;}}
   vm.runInNewContext(script,{document,window,MutationObserver,ResizeObserver,requestAnimationFrame:fn=>{frame=fn;return ++seq;},getComputedStyle:()=>({columnGap:'16px'})});
   const mutate=(target,record={})=>{observer([{type:'childList',target,addedNodes:[],removedNodes:[],...record}]);if(frame){const fn=frame;frame=null;fn();}};
-  return {root,feat,planner,tracks,Element,mutate,resized};
+  return {root,feat,brands,planner,tracks,Element,mutate,resized};
 }
 
 test('all planner subtabs keep their original nodes and use one independent scroll controller',()=>{
@@ -107,4 +107,18 @@ test('CSS and integration contract: desktop-mode/tablet hero; scoped featured an
   assert.match(ux,/container=anchor\.parentElement;\s*clearTaskGroups\(container\)/);
   assert.match(ux,/anchor\.before\(group\)/);assert.match(ux,/anchor\.after\(guide\)/);
   assert.match(ux,/\.sr-tab-rail > \.sp-ux-task-group/);
+});
+
+
+test('brand rail independently advances one whole card and follows live child changes',()=>{
+ const {brands,feat,mutate,Element}=fixture(),[prev,track,next]=brands.parent.children;
+ assert.equal(track,brands);assert.match(brands.parent.className,/sr-brand-rail/);
+ assert.equal(next.getAttribute('aria-label'),'Scroll catalogue brands right');
+ assert.equal(next.getAttribute('aria-controls'),'brands');assert.equal(track.getAttribute('aria-labelledby'),'h-br');
+ assert.equal(prev.getAttribute('aria-disabled'),'true');next.fire('click');assert.equal(brands.scrollLeft,166);
+ assert.equal(feat.scrollLeft,0);prev.fire('click');assert.equal(brands.scrollLeft,0);
+ brands.scrollWidth=brands.clientWidth;mutate(brands);assert.equal(next.getAttribute('aria-disabled'),'true');
+ brands.append(new Element('button','btile'));brands.scrollWidth=800;mutate(brands);
+ assert.equal(next.getAttribute('aria-disabled'),'false');assert.equal(brands.parent.children.length,3);
+ assert.match(css,/#brands>\.btile\{[\s\S]*?aspect-ratio:1/);
 });
