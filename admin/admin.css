@@ -1370,49 +1370,38 @@ dialog,.panel{scrollbar-gutter:stable}
   #view .tw td:last-child>.btn:only-child,dialog .tw td:last-child>.btn:only-child{display:inline-flex;width:auto;min-width:0}
 }
 
-/* Authentication only: illuminated Sri Ranga command deck. All decoration
-   is static, local and non-interactive; signed-in workspaces are untouched. */
+/* Authentication only: warm metallic glass and a small, slow atomic
+   animation around the existing brand mark. No page-wide orbit lines. */
 :is(#auth,#login).wrapc{
   --auth-focal:50%;
-  --auth-base:#f6eedf;--auth-gold:rgba(218,158,68,.32);--auth-green:rgba(90,143,92,.18);
-  --auth-grid:rgba(151,108,53,.12);--auth-orbit:rgba(164,114,40,.24);
-  --auth-plate-a:#fffdf6;--auth-plate-b:#f7e9cd;--auth-plate-c:#edf1df;
-  --auth-rim:linear-gradient(135deg,#fffdf2 0%,#d9b16a 25%,#b07b31 54%,#d8d9b5 78%,#9fbb8d 100%);
-  --auth-glint:rgba(255,255,255,.98);--auth-card-gold:rgba(238,181,87,.24);--auth-card-green:rgba(125,172,112,.18);
-  --auth-field:#fffdf8;--auth-field-line:rgba(132,91,30,.40);--auth-deep:rgba(87,61,26,.19);
+  --auth-base:#f5ead7;--auth-gold:rgba(215,161,79,.24);--auth-halo:rgba(227,172,90,.28);
+  --auth-plate-a:#fff8e8;--auth-plate-b:#f7ebd4;
+  --auth-rim:linear-gradient(135deg,#fffef8 0%,#e9cf9c 23%,#b48a49 57%,#dcc192 83%,#f3dfb5 100%);
+  --auth-glint:rgba(255,255,255,.98);--auth-card-gold:rgba(226,175,95,.16);
+  --auth-field:#fffdf8;--auth-field-line:rgba(132,91,30,.40);--auth-deep:rgba(87,61,26,.18);
+  --atom-edge:rgba(164,117,49,.46);--atom-edge-hi:rgba(255,250,234,.95);
+  --atom-film:rgba(226,182,101,.15);--atom-shine:rgba(255,255,255,.48);
+  --atom-light:#fff5cf;--atom-spark:#d5a34e;--atom-glow:rgba(196,142,55,.36);
   isolation:isolate;position:relative;
   background:
-    radial-gradient(ellipse 42% 56% at var(--auth-focal) 47%,var(--auth-gold),transparent 80%),
-    radial-gradient(ellipse 56% 58% at 88% 98%,var(--auth-green),transparent 78%),
-    radial-gradient(ellipse 55% 66% at 5% 7%,var(--auth-gold),transparent 75%),
-    linear-gradient(145deg,var(--auth-base),var(--bg) 64%,var(--auth-base));
+    radial-gradient(ellipse 45% 58% at var(--auth-focal) 48%,var(--auth-halo),transparent 77%),
+    radial-gradient(ellipse 66% 48% at 92% 0%,var(--auth-gold),transparent 74%),
+    radial-gradient(ellipse 52% 50% at 8% 100%,var(--auth-gold),transparent 76%),
+    var(--auth-base);
 }
 :root[data-theme=dark] :is(#auth,#login).wrapc{
-  --auth-base:#21180e;--auth-gold:rgba(220,145,44,.34);--auth-green:rgba(83,145,78,.23);
-  --auth-grid:rgba(246,192,98,.10);--auth-orbit:rgba(247,198,111,.23);
-  --auth-plate-a:#523918;--auth-plate-b:#302416;--auth-plate-c:#293522;
-  --auth-rim:linear-gradient(135deg,#fff1c5 0%,#e0a34b 20%,#816033 49%,#e2b675 74%,#92b879 100%);
-  --auth-glint:rgba(255,237,185,.65);--auth-card-gold:rgba(248,193,101,.24);--auth-card-green:rgba(133,184,103,.23);
-  --auth-field:#1e170e;--auth-field-line:rgba(237,186,102,.42);--auth-deep:rgba(0,0,0,.55);
+  --auth-base:#160f09;--auth-gold:rgba(215,145,48,.20);--auth-halo:rgba(229,169,68,.34);
+  --auth-plate-a:#4e371e;--auth-plate-b:#362719;
+  --auth-rim:linear-gradient(135deg,#fce7b4 0%,#d9a453 19%,#806039 55%,#c69b5c 83%,#edca8d 100%);
+  --auth-glint:rgba(255,235,185,.68);--auth-card-gold:rgba(246,193,105,.19);
+  --auth-field:#21170e;--auth-field-line:rgba(237,186,102,.42);--auth-deep:rgba(0,0,0,.56);
+  --atom-edge:rgba(239,193,117,.48);--atom-edge-hi:rgba(255,237,192,.75);
+  --atom-film:rgba(236,185,100,.10);--atom-shine:rgba(255,239,196,.09);
+  --atom-light:#fff8de;--atom-spark:#e9ad58;--atom-glow:rgba(244,188,98,.45);
 }
 :is(#auth,#login).wrapc::before{
   content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;
-  background:
-    linear-gradient(var(--auth-grid) 1px,transparent 1px) 0 0/3rem 3rem,
-    linear-gradient(90deg,var(--auth-grid) 1px,transparent 1px) 0 0/3rem 3rem;
-  mask-image:radial-gradient(ellipse at var(--auth-focal) 48%,#000 10%,transparent 84%);
-}
-/* Fine concentric rings and points of light, not a busy animated wallpaper. */
-:is(#auth,#login).wrapc::after{
-  content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;
-  background:
-    radial-gradient(ellipse 22% 40% at var(--auth-focal) 48%,transparent 98.7%,var(--auth-orbit) 99%,transparent 99.65%),
-    radial-gradient(ellipse 29% 52% at var(--auth-focal) 48%,transparent 98.8%,var(--auth-orbit) 99%,transparent 99.55%),
-    radial-gradient(ellipse 37% 66% at var(--auth-focal) 48%,transparent 98.8%,var(--auth-orbit) 99%,transparent 99.5%),
-    radial-gradient(circle at 22% 34%,var(--auth-glint) 0 2px,transparent 3px),
-    radial-gradient(circle at 79% 68%,var(--auth-glint) 0 2px,transparent 3px),
-    radial-gradient(circle at 73% 17%,var(--auth-glint) 0 1px,transparent 3px);
-  opacity:.8;
+  background:radial-gradient(ellipse 32% 31% at var(--auth-focal) 42%,var(--auth-gold),transparent 85%);
 }
 :is(#auth,#login)>.theme-toggle{
   top:max(var(--sp-5),env(safe-area-inset-top,0px));right:var(--gutter);
@@ -1420,30 +1409,25 @@ dialog,.panel{scrollbar-gutter:stable}
   box-shadow:0 .15rem .8rem var(--auth-deep);
 }
 #auth.auth2{--auth-focal:76%;grid-template-columns:minmax(0,1.04fr) minmax(0,1fr)}
-/* Retain the original signature dark welcome deck in both themes; its
-   luminous network illustration is only present where there's room. */
+/* Keep the signature dark welcome deck, with soft amber atmosphere
+   and a very subtle grid that fades behind the atomic artwork. */
 #auth .auth-art{
+  --atom-edge:rgba(239,193,117,.48);--atom-edge-hi:rgba(255,237,192,.75);
+  --atom-film:rgba(236,185,100,.10);--atom-shine:rgba(255,239,196,.09);
+  --atom-light:#fff8de;--atom-spark:#e9ad58;--atom-glow:rgba(244,188,98,.45);
   isolation:isolate;position:relative;min-width:0;
   padding:clamp(2rem,5.3vw,5.5rem);
   background:
-    radial-gradient(ellipse 86% 66% at 92% 18%,rgba(219,146,47,.36),transparent 74%),
-    radial-gradient(ellipse 82% 66% at 4% 100%,rgba(90,155,82,.36),transparent 74%),
-    radial-gradient(ellipse 60% 48% at 50% 73%,rgba(231,172,73,.18),transparent 82%),
-    linear-gradient(145deg,#352413 0%,#19150d 46%,#1d2618 100%);
-  color:#f8ecd3;border-inline-end:1px solid rgba(240,186,91,.66);
+    radial-gradient(ellipse 95% 68% at 94% 6%,rgba(220,156,63,.30),transparent 76%),
+    radial-gradient(ellipse 70% 62% at 45% 80%,rgba(220,156,63,.17),transparent 78%),
+    linear-gradient(145deg,#342415 0%,#1e150d 58%,#25190f 100%);
+  color:#f8ecd3;border-inline-end:1px solid rgba(240,186,91,.48);
 }
 #auth .auth-art::before{
   background:
-    linear-gradient(rgba(245,198,116,.075) 1px,transparent 1px) 0 0/3rem 3rem,
-    linear-gradient(90deg,rgba(245,198,116,.075) 1px,transparent 1px) 0 0/3rem 3rem;
-  mask-image:linear-gradient(130deg,#000,rgba(0,0,0,.5));
-}
-#auth .auth-art::after{
-  content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;
-  background:
-    radial-gradient(ellipse 82% 59% at 54% 78%,transparent 98.7%,rgba(244,201,125,.16) 99%,transparent 99.7%),
-    radial-gradient(ellipse 67% 47% at 54% 78%,transparent 98.7%,rgba(244,201,125,.12) 99%,transparent 99.7%);
-  mask-image:linear-gradient(180deg,transparent 15%,rgba(0,0,0,.18) 36%,#000 65%);
+    linear-gradient(rgba(245,198,116,.055) 1px,transparent 1px) 0 0/3.25rem 3.25rem,
+    linear-gradient(90deg,rgba(245,198,116,.055) 1px,transparent 1px) 0 0/3.25rem 3.25rem;
+  mask-image:linear-gradient(180deg,#000,rgba(0,0,0,.16) 76%,transparent);
 }
 #auth .art-in{max-width:37rem;width:100%;margin-inline:auto;position:relative}
 #auth .deck-kicker{
@@ -1459,39 +1443,89 @@ dialog,.panel{scrollbar-gutter:stable}
 #auth .art-list li::before{
   background:linear-gradient(135deg,#fce1a6,#d99437);box-shadow:0 0 .6rem rgba(248,190,92,.5);
 }
-#auth .auth-visual{
-  display:grid;place-items:center;position:relative;isolation:isolate;
-  width:min(100%,28rem);aspect-ratio:16/9;margin:var(--sp-5) 0 0;
-  background:radial-gradient(ellipse at center,rgba(247,187,81,.27),rgba(85,140,75,.12) 39%,transparent 72%);
+/* A stationary logo is the nucleus. Three glass discs tilted in
+   different directions carry their own slowly revolving points of light.
+   All moving parts fit inside a reserved square; content never moves. */
+:is(#auth,#login) .auth-atom{
+  position:relative;isolation:isolate;display:grid;place-items:center;
+  aspect-ratio:1;margin-inline:auto;pointer-events:none;
+  background:radial-gradient(ellipse at center,var(--auth-halo),transparent 70%);
 }
-#auth .auth-visual::before{
-  content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;
-  background:
-    radial-gradient(ellipse 46% 47% at center,transparent 98%,rgba(240,189,95,.26) 99%,transparent 100%),
-    radial-gradient(ellipse 38% 40% at center,transparent 98%,rgba(240,189,95,.14) 99%,transparent 100%),
-    linear-gradient(90deg,transparent,rgba(246,203,126,.27),transparent) center/100% 1px no-repeat;
+#auth .auth-atom--hero{
+  width:min(100%,22rem);margin:var(--sp-6) auto 0;
+  --atom-nucleus:clamp(5rem,8vw,6.5rem);--atom-dot:clamp(.48rem,.7vw,.65rem);
 }
-#auth .art-topo{width:100%;height:100%;position:absolute;inset:0;filter:drop-shadow(0 0 .55rem rgba(242,185,81,.26))}
-#auth .art-topo g:first-child{stroke:#cfa85c;opacity:.84}
-#auth .art-topo .nd rect,#auth .art-topo .nd circle{fill:#342817;stroke:#eab969;stroke-width:1.8}
-#auth .art-topo .nd rect:nth-child(2n){fill:#29402c;stroke:#b4d5a0}
-#auth .auth-visual img{
-  display:block;position:relative;width:clamp(3.4rem,7vw,5.75rem);height:auto;aspect-ratio:1;
-  object-fit:contain;border-radius:50%;border:2px solid #f3c578;
-  box-shadow:0 0 0 .45rem rgba(237,180,78,.15),0 0 0 .85rem rgba(237,180,78,.075),0 0 2.5rem rgba(245,195,105,.48);
+:is(#auth,#login) .auth-atom--mark{
+  width:clamp(7.75rem,10vw,9.5rem);
+  --atom-nucleus:clamp(3.9rem,5.5vw,4.8rem);--atom-dot:.39rem;
+  margin:calc(-1 * var(--sp-2)) auto 0;
+}
+:is(#auth,#login) .auth-atomic-orbits{
+  position:absolute;inset:0;display:grid;place-items:center;
+  transform-origin:center;z-index:0;
+}
+:is(#auth,#login) .auth-orbit-plane{
+  position:relative;grid-area:1/1;width:92%;aspect-ratio:1;
+  border:1px solid var(--atom-edge);border-top-color:var(--atom-edge-hi);
+  border-radius:50%;box-sizing:border-box;
+  background:linear-gradient(137deg,var(--atom-shine),transparent 49%,var(--atom-film));
+  box-shadow:inset 0 0 .8rem var(--atom-film),0 0 .8rem var(--atom-film);
+  transform:rotateZ(var(--atom-angle)) rotateX(var(--atom-incline));
+}
+:is(#auth,#login) .auth-orbit-plane:nth-child(1){--atom-angle:-28deg;--atom-incline:64deg;--atom-period:19s;--atom-delay:-3s}
+:is(#auth,#login) .auth-orbit-plane:nth-child(2){--atom-angle:35deg;--atom-incline:65deg;--atom-period:24s;--atom-delay:-11s}
+:is(#auth,#login) .auth-orbit-plane:nth-child(3){--atom-angle:90deg;--atom-incline:70deg;--atom-period:29s;--atom-delay:-18s}
+:is(#auth,#login) .auth-orbit-track{position:absolute;inset:0;transform:rotate(35deg)}
+:is(#auth,#login) .auth-orbit-plane:nth-child(2) .auth-orbit-track{transform:rotate(150deg)}
+:is(#auth,#login) .auth-orbit-plane:nth-child(3) .auth-orbit-track{transform:rotate(260deg)}
+:is(#auth,#login) .auth-orbit-track::after{
+  content:'';position:absolute;top:0;left:50%;width:var(--atom-dot);height:var(--atom-dot);
+  border-radius:50%;transform:translate(-50%,-50%);
+  background:radial-gradient(circle at 38% 35%,var(--atom-light) 10%,var(--atom-spark) 78%);
+  box-shadow:0 0 .48rem .14rem var(--atom-glow);
+}
+:is(#auth,#login) .auth-atom>img{
+  position:relative;z-index:1;display:block;width:var(--atom-nucleus);height:var(--atom-nucleus);
+  margin:0;object-fit:contain;border-radius:50%;border:2px solid #f0be70;
+  box-shadow:0 0 0 .18rem var(--auth-card-gold),0 0 1.55rem var(--atom-glow);
+}
+@keyframes sr-auth-atom-precess{to{transform:rotate(360deg)}}
+@keyframes sr-auth-electron-orbit{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:no-preference){
+  :is(#auth,#login) .auth-atomic-orbits{animation:sr-auth-atom-precess 78s linear infinite}
+  :is(#auth,#login) .auth-orbit-track{animation:sr-auth-electron-orbit var(--atom-period) linear var(--atom-delay) infinite}
+  :is(#auth,#login):has(>.auth-motion input:checked) :is(.auth-atomic-orbits,.auth-orbit-track){animation-play-state:paused}
+}
+:is(#auth,#login)>.auth-motion{
+  position:absolute;top:max(var(--sp-5),env(safe-area-inset-top,0px));
+  right:calc(var(--gutter) + max(2.125rem,var(--ui-control)) + var(--sp-3));z-index:3;
+  display:flex;align-items:center;gap:.35rem;min-height:max(1.75rem,var(--ui-control));
+  padding:.15rem .45rem;border:1px solid var(--auth-field-line);border-radius:var(--r-sm);
+  background:var(--auth-field);color:var(--ink-2);font-size:.78rem;font-weight:600;
+  box-shadow:0 .15rem .6rem var(--auth-deep);white-space:nowrap;cursor:pointer;
+}
+:is(#auth,#login)>.auth-motion input{width:1rem;height:1rem;min-height:0;flex:none;margin:0;accent-color:var(--saffron)}
+:is(#auth,#login)>.auth-motion:focus-within{outline:2px solid var(--focus);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){
+  :is(#auth,#login)>.auth-motion{display:none}
+  :is(#auth,#login) :is(.auth-atomic-orbits,.auth-orbit-track){animation:none}
+}
+@media(min-width:64rem){
+  /* The large customer artwork already moves, so the form's mark stays quiet. */
+  #auth .login>.auth-atom--mark{width:var(--atom-nucleus);background:none;margin:0 auto var(--sp-2)}
+  #auth .login>.auth-atom--mark .auth-atomic-orbits{display:none}
 }
 #auth .login-col{min-width:0;padding:clamp(3rem,5vw,5rem) var(--gutter)}
 #login.wrapc{align-content:center;justify-items:center;gap:var(--sp-6);padding:clamp(3rem,5vw,5rem) var(--gutter)}
-/* Layered, opaque-enough glass with reflective perimeter, warm highlights
-   and a muted green lower corner. Text stays on readable theme surfaces. */
+/* Same-hue metallic glass: a warm reflected highlight, bronze body
+   and gold edge, with no green tint or two-colour division. */
 :is(#auth,#login) .login{
   position:relative;isolation:isolate;min-width:0;width:min(32rem,100%);
   gap:var(--sp-5);padding:clamp(1.25rem,3.15vw,2.5rem);
   border:1px solid transparent;border-radius:calc(var(--r-dialog) + .3rem);
   background:
     radial-gradient(ellipse 110% 55% at 5% 0%,var(--auth-card-gold),transparent 80%) padding-box,
-    radial-gradient(ellipse 82% 42% at 98% 100%,var(--auth-card-green),transparent 86%) padding-box,
-    linear-gradient(145deg,var(--auth-plate-a) 0%,var(--auth-plate-b) 42%,var(--auth-plate-b) 65%,var(--auth-plate-c)) padding-box,
+    linear-gradient(165deg,var(--auth-plate-a),var(--auth-plate-b) 60%,var(--auth-plate-b)) padding-box,
     var(--auth-rim) border-box;
   box-shadow:inset 0 1px 0 var(--auth-glint),0 1.8rem 4.4rem -1.4rem var(--auth-deep),0 0 2.4rem -.9rem var(--auth-gold);
   overflow-wrap:anywhere;
@@ -1500,11 +1534,6 @@ dialog,.panel{scrollbar-gutter:stable}
   content:'';position:absolute;top:0;left:13%;right:13%;height:2px;z-index:-1;pointer-events:none;
   background:linear-gradient(90deg,transparent,var(--auth-glint),transparent);
   box-shadow:0 .25rem 1rem var(--auth-gold);
-}
-:is(#auth,#login) .login>img{
-  width:clamp(4.35rem,6vw,5.4rem);height:clamp(4.35rem,6vw,5.4rem);object-fit:contain;
-  margin:0 auto var(--sp-2);border:2px solid #ecb961;
-  box-shadow:0 0 0 .3rem var(--auth-card-gold),0 0 0 .58rem var(--auth-green),0 0 1.9rem var(--auth-gold);
 }
 :is(#auth,#login) .login h1{
   margin:0;font-size:clamp(1.45rem,1.15rem + 1vw,2.05rem);line-height:1.17;letter-spacing:-.02em;color:var(--ink);
@@ -1553,22 +1582,22 @@ dialog,.panel{scrollbar-gutter:stable}
 #login.wrapc>p.muted{margin:0;text-align:center;line-height:1.55;padding:.46rem .85rem;background:var(--auth-field);border:1px solid var(--auth-field-line);border-radius:var(--r-md)}
 @media(max-width:63.99rem){
   #auth.auth2{--auth-focal:50%;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
-  #auth .auth-art{border-inline-end:0;border-bottom:1px solid rgba(240,186,91,.66);padding:3rem var(--gutter) var(--sp-8)}
+  #auth .auth-art{border-inline-end:0;border-bottom:1px solid rgba(240,186,91,.66);padding:3.75rem var(--gutter) var(--sp-8)}
   #auth .art-in{max-width:32rem}
   #auth .deck-kicker{margin-bottom:var(--sp-3)}
   #auth .auth-art h2{font-size:clamp(1.25rem,3.4vw,1.65rem);margin:0;max-width:100%}
-  #auth .art-list,#auth .auth-visual{display:none}
+  #auth .art-list,#auth .auth-atom--hero{display:none}
   #auth .login-col{padding:var(--sp-8) var(--gutter) var(--sp-12)}
 }
 @media(max-width:420px){
   :is(#auth,#login) .login{padding:var(--sp-8);gap:var(--sp-4);border-radius:var(--r-dialog)}
   #auth .login .tabs button{font-size:.74rem;padding:.3rem .12rem}
-  #auth .auth-art{padding:2.7rem var(--gutter) var(--sp-6)}
+  #auth .auth-art{padding:3.45rem var(--gutter) var(--sp-6)}
   #auth .login-col{padding:var(--sp-6) var(--gutter) var(--sp-8)}
 }
 @media(forced-colors:active){
   :is(#auth,#login) .login{border:1px solid CanvasText;box-shadow:none}
-  :is(#auth,#login) .login::before,:is(#auth,#login).wrapc::after{display:none}
+  :is(#auth,#login) .login::before,:is(#auth,#login) .auth-atomic-orbits{display:none}
 }
 /*@APP:END*/
 
