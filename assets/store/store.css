@@ -597,6 +597,7 @@ main:focus{outline:none}
 #v-home :is(.sec>.sec-hd,.why-lead){position:relative;padding-bottom:clamp(.65rem,1vw,.9rem);margin-bottom:clamp(.65rem,1vw,.9rem)}
 #v-home :is(.sec>.sec-hd,.why-lead)::after{content:'';position:absolute;inset-inline:0;bottom:0;height:2px;background:linear-gradient(90deg,var(--accent-ink),var(--lum-edge-hi));pointer-events:none}
 #v-home .why{grid-template-columns:minmax(0,1fr);gap:0}
+#v-home .why-grid{gap:clamp(.55rem,1vw,.8rem)}
 
 .kicker{display:block;margin-bottom:var(--sp-2)}
 .crumbs{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-bottom:var(--sp-3);font-size:.82rem;color:var(--ink-3)}

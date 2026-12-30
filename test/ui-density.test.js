@@ -47,13 +47,18 @@ test('scrolling comparison has an opaque pinned header/attribute column and alig
  assert.match(css,/\.compare-product-actions\{display:grid;grid-template-columns:minmax\(0,1\.3fr\) minmax\(0,1fr\);width:100%/);
  assert.match(css,/\.compare-footer \.actions \.btn\{flex:none;width:auto/);
 });
-test('notification bands are full bleed and quote panels size to content without changing the original forms',()=>{
+test('notification bands are full bleed and wide quote panels stay equal with independent scrolling lists',()=>{
  const css=read('account/account.css');
  assert.match(css,/#view \.panel\.nt\{padding:0;overflow:hidden;scrollbar-gutter:auto\}/);
  assert.match(css,/#view \.nt-h\{[^}]*background:transparent/);
  assert.match(css,/#view \.nt-f\{[^}]*background:transparent/);
- assert.match(css,/#view \.qwork\{align-items:start\}/);
- assert.match(css,/#view \.qwork>\.panel\{height:auto;min-height:0;overflow:visible\}/);
+ assert.match(css,/#view \.qwork\{align-items:stretch;min-width:0\}/);
+ assert.match(css,/#view \.qwork>\.panel\{height:auto;min-height:0;min-width:0;overflow:visible\}/);
+ assert.match(css,/@media\(min-width:960px\)\{\s*#view \.qwork>\.panel\{display:flex;flex-direction:column;height:clamp\(32rem,calc\(100dvh - 10rem\),38rem\);overflow:auto\}/);
+ assert.match(css,/#view \.qwork #sel\{[^}]*overflow:auto;overscroll-behavior:contain/);
+ assert.match(css,/#view \.qwork>\.qfind #hits\{flex:1 1 auto;min-height:5rem;max-height:none\}/);
+ assert.match(css,/#view \.qwork>\.qlist #sel\{flex:1 1 auto;min-height:5rem;max-height:none;border-bottom:1px solid var\(--line\)/);
+ assert.match(css,/#view \.pro>\.pro-card\{position:static;align-self:stretch;grid-row:1\/span 2;display:flex;flex-direction:column\}/);
 });
 
 test('store and planner navigation use compact shared control sizes, including the rail arrows',()=>{
@@ -71,4 +76,13 @@ test('homepage heading bands have a scoped gold divider and reserved space befor
   assert.match(css,/#v-home :is\(\.sec>\.sec-hd,\.why-lead\)\{position:relative;padding-bottom:clamp\(\.65rem,1vw,\.9rem\);margin-bottom:clamp\(\.65rem,1vw,\.9rem\)\}/);
   assert.match(css,/#v-home :is\(\.sec>\.sec-hd,\.why-lead\)::after\{[^}]*bottom:0;height:2px;background:linear-gradient\(90deg,var\(--accent-ink\),var\(--lum-edge-hi\)\);pointer-events:none\}/);
   assert.match(css,/#v-home \.why\{grid-template-columns:minmax\(0,1fr\);gap:0\}/);
+});
+
+test('home benefits use compact spacing and both authentication pages use the scoped brand surface',()=>{
+ const store=read('assets/store/store.css'),app=read('design/ui-app.css');
+ assert.match(store,/#v-home \.why-grid\{gap:clamp\(\.55rem,1vw,\.8rem\)\}/);
+ assert.match(app,/:is\(#auth,#login\)\.wrapc\{[^}]*radial-gradient/);
+ assert.match(app,/:is\(#auth,#login\) \.login\{[^}]*border-top:3px solid var\(--saffron\)/);
+ assert.match(app,/@media\(max-width:63\.99rem\)\{\s*#auth\.auth2\{grid-template-columns:minmax\(0,1fr\)\}/);
+ assert.match(app,/:is\(#auth,#login\) \.login input:-webkit-autofill\{[^}]*-webkit-text-fill-color:var\(--ink\)/);
 });
