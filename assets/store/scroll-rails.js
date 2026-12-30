@@ -1,4 +1,4 @@
-/* Horizontal rails for the featured catalogue and the solution planner.
+/* Horizontal rails for the featured catalogue, brands and the solution planner.
    Reuse the original DOM, including handlers, IDs, semantics and disabled tabs. */
 (() => {
   'use strict';
@@ -8,6 +8,7 @@
     '.sp-inspector-tabs', '.sp-library-switch', '.sp-precision-tabs'
   ].join(',');
   const feature = document.getElementById('feat');
+  const brands = document.getElementById('brands');
   const planner = document.getElementById('v-solutions');
   const rails = new Map();
   let serial = 0, frame = 0;
@@ -31,16 +32,17 @@
     next.setAttribute('aria-disabled', String(track.scrollLeft >= maxScroll(track) - 1));
   }
 
-  function bind(track, isFeature) {
+  function bind(track, isFeature, isBrand = false) {
     if (rails.has(track)) return;
     const wrapper = document.createElement('div');
-    wrapper.className = 'sr-scroll-rail ' + (isFeature ? 'sr-feature-rail' : 'sr-tab-rail');
+    wrapper.className = 'sr-scroll-rail ' + (isBrand ? 'sr-brand-rail' : isFeature ? 'sr-feature-rail' : 'sr-tab-rail');
     track.classList.add('sr-rail-track');
     if (!track.id) {
       do { serial++; } while (document.getElementById('sr-scroll-track-' + serial));
       track.id = 'sr-scroll-track-' + serial;
     }
-    const label = isFeature ? 'featured products' : (track.getAttribute('aria-label') || 'tabs');
+    const label = isBrand ? 'catalogue brands' : isFeature ? 'featured products' : (track.getAttribute('aria-label') || 'tabs');
+    if (isBrand) { track.setAttribute('role', 'group'); track.setAttribute('aria-labelledby', 'h-br'); }
     const arrow = (direction, name) => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -54,12 +56,12 @@
     const prev = arrow(-1, 'left'), next = arrow(1, 'right');
     track.before(wrapper);
     wrapper.append(prev, track, next);
-    const state = {track, wrapper, prev, next, feature:isFeature, selected:null, width:0};
+    const state = {track, wrapper, prev, next, feature:isFeature || isBrand, selected:null, width:0};
     rails.set(track, state);
     const step = direction => {
       if ((direction < 0 ? prev : next).getAttribute('aria-disabled') === 'true') return;
       const first = track.firstElementChild;
-      const distance = isFeature && first
+      const distance = (isFeature || isBrand) && first
         ? first.getBoundingClientRect().width + (parseFloat(getComputedStyle(track).columnGap) || 0)
         : Math.max(44, track.clientWidth * .8);
       track.scrollBy({left:direction * distance, behavior:reduced() ? 'instant' : 'smooth'});
@@ -80,6 +82,7 @@
       if (!track.isConnected) { state.observer?.disconnect(); rails.delete(track); }
     }
     if (feature?.isConnected) bind(feature, true);
+    if (brands?.isConnected) bind(brands, false, true);
     planner?.querySelectorAll(tabSelector).forEach(track => bind(track, false));
     for (const state of rails.values()) update(state);
   }
@@ -92,7 +95,7 @@
       return target.matches?.(tabSelector) || target.closest?.(tabSelector) ||
         record.attributeName === 'data-sp-nav-mode';
     }
-    if (target === feature || target.closest?.(tabSelector)) return true;
+    if (target === feature || target === brands || target.closest?.(tabSelector)) return true;
     // Diagram drawing/dragging can generate many SVG mutations; don't rescan
     // the whole workspace for each unrelated drawing or form update.
     return [...record.addedNodes, ...record.removedNodes].some(node =>
@@ -103,6 +106,7 @@
   if (window.MutationObserver) {
     const observer = new MutationObserver(records => { if (records.some(relevant)) schedule(); });
     if (feature) observer.observe(feature, {childList:true});
+    if (brands) observer.observe(brands, {childList:true});
     if (planner) observer.observe(planner, {childList:true,subtree:true,attributes:true,
       attributeFilter:['aria-selected','aria-pressed','hidden','data-sp-nav-mode']});
   }

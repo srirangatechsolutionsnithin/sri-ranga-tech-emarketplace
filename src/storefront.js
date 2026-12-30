@@ -44,6 +44,9 @@ export const OCR_ASSETS = Object.freeze({
 // Only the pinned Google Fonts v77 web subsets and their license are public.
 export const UI_FONT_FILES=Object.freeze(['italic-arabic.woff2', 'italic-armenian.woff2', 'italic-bengali.woff2', 'italic-canadian-aboriginal.woff2', 'italic-cyrillic-ext.woff2', 'italic-cyrillic.woff2', 'italic-devanagari.woff2', 'italic-ethiopic.woff2', 'italic-georgian.woff2', 'italic-greek-ext.woff2', 'italic-greek.woff2', 'italic-gujarati.woff2', 'italic-gurmukhi.woff2', 'italic-hebrew.woff2', 'italic-kannada.woff2', 'italic-khmer.woff2', 'italic-lao.woff2', 'italic-latin-ext.woff2', 'italic-latin.woff2', 'italic-malayalam.woff2', 'italic-oriya.woff2', 'italic-sinhala.woff2', 'italic-symbols.woff2', 'italic-tamil.woff2', 'italic-telugu.woff2', 'italic-thai.woff2', 'italic-vietnamese.woff2', 'normal-arabic.woff2', 'normal-armenian.woff2', 'normal-bengali.woff2', 'normal-canadian-aboriginal.woff2', 'normal-cyrillic-ext.woff2', 'normal-cyrillic.woff2', 'normal-devanagari.woff2', 'normal-ethiopic.woff2', 'normal-georgian.woff2', 'normal-greek-ext.woff2', 'normal-greek.woff2', 'normal-gujarati.woff2', 'normal-gurmukhi.woff2', 'normal-hebrew.woff2', 'normal-kannada.woff2', 'normal-khmer.woff2', 'normal-lao.woff2', 'normal-latin-ext.woff2', 'normal-latin.woff2', 'normal-malayalam.woff2', 'normal-oriya.woff2', 'normal-sinhala.woff2', 'normal-symbols.woff2', 'normal-tamil.woff2', 'normal-telugu.woff2', 'normal-thai.woff2', 'normal-vietnamese.woff2']);
 const UI_FONT_NAMES=new Set(UI_FONT_FILES);
+// Public, versioned catalogue brand marks: only the bundled filenames are served.
+export const BRAND_LOGOS=Object.freeze(['aruba','cisco','dell','dlink','fortinet','microsoft','mikrotik','netgear','sonicwall','sophos','teltonika','tplink','ubiquiti'].map(n=>n+'.png'));
+const BRAND_LOGO_NAMES=new Set(BRAND_LOGOS);
 export function mountStoreAssets(app, dir = STORE_ASSET_DIR) {
   app.get('/assets/store/:name', (req, res, next) => {
     const type = Object.hasOwn(STORE_ASSETS, req.params.name) ? STORE_ASSETS[req.params.name] : Object.hasOwn(SPECIFICATION_ASSETS, req.params.name) ? SPECIFICATION_ASSETS[req.params.name] : Object.hasOwn(OCR_ASSETS, req.params.name) ? OCR_ASSETS[req.params.name] : Object.hasOwn(REPORT_FONTS, req.params.name) ? REPORT_FONTS[req.params.name] : Object.hasOwn(REPORT_IMAGES, req.params.name) ? REPORT_IMAGES[req.params.name] : null; if (!type) return next();
@@ -59,6 +62,11 @@ export function mountStoreAssets(app, dir = STORE_ASSET_DIR) {
     if(!['OFL.txt','TRADEMARKS.md'].includes(req.params.name))return next();
     let body;try{body=fs.readFileSync(path.join(dir,'fonts','google-sans',req.params.name));}catch{return next();}
     res.set({'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'}).send(body);
+  });
+  app.get('/assets/store/brand-logos/v1/:name',(req,res,next)=>{
+    if(!BRAND_LOGO_NAMES.has(req.params.name))return next();
+    let body;try{body=fs.readFileSync(path.join(dir,'brand-logos','v1',req.params.name));}catch{return next();}
+    res.set({'Content-Type':'image/png','Cache-Control':'public, max-age=31536000, immutable','X-Content-Type-Options':'nosniff'}).send(body);
   });
 }
 

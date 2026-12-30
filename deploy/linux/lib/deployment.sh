@@ -77,6 +77,9 @@ publish_storefront_assets() {
   [[ "$DRY_RUN" == 1 ]] && { log "[dry-run] would publish storefront assets to $STOREFRONT_DIR/assets/store"; return 0; }
   run install -d -m 0755 "$STOREFRONT_DIR/assets/store"
   local f; for f in "$src"/*; do [[ -f "$f" ]] && install -m 0644 "$f" "$STOREFRONT_DIR/assets/store/$(basename "$f")"; done
+  # Versioned, local catalogue brand marks; separate from product photos.
+  run install -d -m 0755 "$STOREFRONT_DIR/assets/store/brand-logos/v1"
+  for f in "$src"/brand-logos/v1/*.png; do install -m 0644 "$f" "$STOREFRONT_DIR/assets/store/brand-logos/v1/$(basename "$f")"; done
   # Versioned local UI webfonts and their licenses; no external font request.
   run install -d -m 0755 "$STOREFRONT_DIR/assets/store/fonts/google-sans/v77"
   for f in "$src"/fonts/google-sans/v77/*.woff2; do install -m 0644 "$f" "$STOREFRONT_DIR/assets/store/fonts/google-sans/v77/$(basename "$f")"; done
