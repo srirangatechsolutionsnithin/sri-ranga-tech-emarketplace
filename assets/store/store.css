@@ -592,6 +592,12 @@ main:focus{outline:none}
 .sec-hd,.pg-hd{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:var(--sp-3) var(--sp-6);margin-bottom:var(--sp-3)}
 .sec-hd h2,.pg-hd h2{margin:0}
 .sec-hd .lead,.pg-hd .lead{max-width:46ch;font-size:.95rem}
+
+/* Homepage heading bands: reserve space above and below the gold divider. */
+#v-home :is(.sec>.sec-hd,.why-lead){position:relative;padding-bottom:clamp(.65rem,1vw,.9rem);margin-bottom:clamp(.65rem,1vw,.9rem)}
+#v-home :is(.sec>.sec-hd,.why-lead)::after{content:'';position:absolute;inset-inline:0;bottom:0;height:2px;background:linear-gradient(90deg,var(--accent-ink),var(--lum-edge-hi));pointer-events:none}
+#v-home .why{grid-template-columns:minmax(0,1fr);gap:0}
+
 .kicker{display:block;margin-bottom:var(--sp-2)}
 .crumbs{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-bottom:var(--sp-3);font-size:.82rem;color:var(--ink-3)}
 .crumbs a{color:var(--accent-ink);text-decoration:none}.crumbs a:hover{text-decoration:underline}
