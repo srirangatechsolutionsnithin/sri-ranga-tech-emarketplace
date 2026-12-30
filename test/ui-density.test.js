@@ -78,11 +78,18 @@ test('homepage heading bands have a scoped gold divider and reserved space befor
   assert.match(css,/#v-home \.why\{grid-template-columns:minmax\(0,1fr\);gap:0\}/);
 });
 
-test('home benefits use compact spacing and both authentication pages use the scoped brand surface',()=>{
- const store=read('assets/store/store.css'),app=read('design/ui-app.css');
+test('home benefits retain compact spacing and sign-in uses a scoped illuminated brand surface',()=>{
+ const store=read('assets/store/store.css'),app=read('design/ui-app.css'),account=read('account/index.html'),admin=read('admin/index.html');
  assert.match(store,/#v-home \.why-grid\{gap:clamp\(\.55rem,1vw,\.8rem\)\}/);
  assert.match(app,/:is\(#auth,#login\)\.wrapc\{[^}]*radial-gradient/);
- assert.match(app,/:is\(#auth,#login\) \.login\{[^}]*border-top:3px solid var\(--saffron\)/);
- assert.match(app,/@media\(max-width:63\.99rem\)\{\s*#auth\.auth2\{grid-template-columns:minmax\(0,1fr\)\}/);
+ assert.match(app,/:root\[data-theme=dark\] :is\(#auth,#login\)\.wrapc\{[^}]*--auth-plate-a:/);
+ assert.match(app,/:is\(#auth,#login\)\.wrapc::after\{[^}]*pointer-events:none;[^}]*radial-gradient/);
+ assert.match(app,/:is\(#auth,#login\) \.login\{[^}]*var\(--auth-rim\) border-box/);
+ assert.match(app,/#auth \.auth-art\{[^}]*linear-gradient\(145deg,#352413/);
+ assert.match(account,/<div class="auth-visual" aria-hidden="true"><svg class="art-topo"/);
+ assert.match(app,/@media\(max-width:63\.99rem\)\{\s*#auth\.auth2\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
  assert.match(app,/:is\(#auth,#login\) \.login input:-webkit-autofill\{[^}]*-webkit-text-fill-color:var\(--ink\)/);
+ for(const id of ['f-login','f-register','f-forgot','f-reset','amsg']) assert.ok(account.includes('id="'+id+'"'));
+ for(const id of ['lf','lmsg']) assert.ok(admin.includes('id="'+id+'"'));
+ assert.match(admin,/name="totp"[^>]*required[^>]*autocomplete="one-time-code"/);
 });
