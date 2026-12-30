@@ -87,7 +87,7 @@ dialog>h3:first-child{padding-bottom:var(--sp-3);margin-bottom:var(--sp-4);borde
 dialog>.muted{margin-bottom:var(--sp-4)}
 dialog>.row:last-child:not(:first-child){justify-content:flex-end;margin-top:var(--sp-6);padding-top:var(--sp-4);border-top:1px solid var(--line)}
 dialog .form{margin-top:0}
-dialog pre{margin:0;padding:var(--sp-4);overflow:auto;max-height:60vh;border:1px solid var(--line);border-radius:var(--r-md);background:var(--glass-inner);font:.78rem/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink-2);white-space:pre-wrap}
+dialog pre{margin:0;padding:var(--sp-4);overflow:auto;max-height:60vh;border:1px solid var(--line);border-radius:var(--r-md);background:var(--glass-inner);font:.78rem/1.55 var(--sans);color:var(--ink-2);white-space:pre-wrap}
 dialog .panel{background:var(--glass-inner);box-shadow:none}
 dl.kv>div{grid-template-columns:9rem minmax(0,1fr)}
 
@@ -165,7 +165,7 @@ fieldset.chk .muted{margin-top:var(--sp-1)}
 .panel.cls{display:grid;gap:var(--sp-4);padding:var(--sp-4) var(--sp-5)}
 .cls>*{margin:0}
 .cls-hd{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-2) var(--sp-3)}
-.cls-id{font:700 .8rem/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.04em;color:var(--ink-3)}
+.cls-id{font:700 .8rem/1.2 var(--sans);letter-spacing:.04em;color:var(--ink-3)}
 .cls-q{padding:var(--sp-3) var(--sp-4);border-left:3px solid var(--saffron);background:var(--glass);border-radius:0 var(--r-md) var(--r-md) 0;font-size:1rem;line-height:1.5;color:var(--ink)}
 .cls-cols{display:grid;gap:var(--sp-3);grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))}
 .cls-box{padding:var(--sp-3) var(--sp-4);border:1px solid var(--line);border-radius:var(--r-md);background:var(--glass)}

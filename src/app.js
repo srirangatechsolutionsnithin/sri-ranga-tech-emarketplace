@@ -137,12 +137,12 @@ export function createApp() {
 
   // Admin dashboard: static files served same-origin under /admin with a strict, route-specific CSP (no inline scripts).
   app.use('/admin', (_q, res, next) => {
-    res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+    res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
     res.setHeader('Cache-Control', 'no-store'); next();
   }, express.static(ADMIN_DIR, { index: 'index.html', dotfiles: 'deny' }));
 
   app.use('/account', (_q, res, next) => { // customer portal, same CSP rules as the admin
-    res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' https://checkout.razorpay.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://cdn.razorpay.com; connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com; frame-src https://api.razorpay.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"); // Razorpay Checkout needs these hosts
+    res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' https://checkout.razorpay.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://cdn.razorpay.com; connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com; frame-src https://api.razorpay.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"); // Razorpay Checkout needs these hosts
     res.setHeader('Cache-Control', 'no-store'); next();
   }, express.static(path.join(ADMIN_DIR, '..', 'account'), { index: 'index.html', dotfiles: 'deny' }));
 

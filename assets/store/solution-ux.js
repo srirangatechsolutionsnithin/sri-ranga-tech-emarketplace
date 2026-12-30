@@ -87,7 +87,7 @@
       ctx.clearRect(0,0,420,210);
       if(valid()){
         const X=ox+w*k,Y=oy+depth*k;ctx.fillStyle=accent;ctx.globalAlpha=.13;ctx.fillRect(ox,oy,w*k,depth*k);ctx.globalAlpha=1;ctx.strokeStyle=accent;ctx.lineWidth=2;ctx.strokeRect(ox,oy,w*k,depth*k);
-        ctx.fillStyle=ink;ctx.font='12px sans-serif';ctx.textAlign='center';ctx.fillText(w+' m',(ox+X)/2,oy-9);ctx.textAlign='left';ctx.fillText(depth.toFixed(2)+' m',X+9,(oy+Y)/2);
+        ctx.fillStyle=ink;ctx.font='12px "Google Sans", sans-serif';ctx.textAlign='center';ctx.fillText(w+' m',(ox+X)/2,oy-9);ctx.textAlign='left';ctx.fillText(depth.toFixed(2)+' m',X+9,(oy+Y)/2);
         ctx.fillStyle=accent;ctx.fillRect(X-7,Y-7,14,14);ctx.strokeStyle=ink;ctx.strokeRect(X-7,Y-7,14,14);
       }
       const text=valid()?w+' × '+depth.toFixed(2)+' m · '+a+' m²':'Enter a valid floor width and area to begin.';
@@ -440,7 +440,7 @@
     const xy=p=>({x:t.x+p.x*t.scale,y:t.y+p.y*t.scale});
     ctx.save();
     if(wall){const a=xy({x:wall.x1,y:wall.y1}),b=xy({x:wall.x2,y:wall.y2});ctx.strokeStyle='#b77c16';ctx.lineWidth=3;ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();}
-    else if(s.snapGuide&&(drag.preview||drag.resize)){const p=xy(s.snapGuide.point);ctx.strokeStyle='#a56b0d';ctx.lineWidth=2;ctx.setLineDash([]);ctx.beginPath();ctx.arc(p.x,p.y,6,0,Math.PI*2);ctx.stroke();ctx.font='600 11px Arial';ctx.fillStyle='#fff8e5';const w=ctx.measureText(s.snapGuide.label).width+12,x=clamp(p.x+9,0,Math.max(0,t.w-w)),y=clamp(p.y-22,0,t.h-18);ctx.fillRect(x,y,w,18);ctx.fillStyle='#674405';ctx.fillText(s.snapGuide.label,x+6,y+12);}
+    else if(s.snapGuide&&(drag.preview||drag.resize)){const p=xy(s.snapGuide.point);ctx.strokeStyle='#a56b0d';ctx.lineWidth=2;ctx.setLineDash([]);ctx.beginPath();ctx.arc(p.x,p.y,6,0,Math.PI*2);ctx.stroke();ctx.font='600 11px "Google Sans", Arial, sans-serif';ctx.fillStyle='#fff8e5';const w=ctx.measureText(s.snapGuide.label).width+12,x=clamp(p.x+9,0,Math.max(0,t.w-w)),y=clamp(p.y-22,0,t.h-18);ctx.fillRect(x,y,w,18);ctx.fillStyle='#674405';ctx.fillText(s.snapGuide.label,x+6,y+12);}
     ctx.restore();
   }
   function gestureHint(host,s,drag){
@@ -601,7 +601,7 @@
     function line(a,b,color='#b47b19',width=2,dash=[]){
       ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.setLineDash([]);
     }
-    function label(p,text){ctx.font='bold 13px Arial';const w=ctx.measureText(text).width+10;ctx.fillStyle='#fff9ea';ctx.fillRect(p.x-w/2,p.y-11,w,22);ctx.strokeStyle='#c5a56c';ctx.lineWidth=.8;ctx.strokeRect(p.x-w/2,p.y-11,w,22);ctx.fillStyle='#59380c';ctx.textAlign='center';ctx.fillText(text,p.x,p.y+4);}
+    function label(p,text){ctx.font='bold 13px "Google Sans", Arial, sans-serif';const w=ctx.measureText(text).width+10;ctx.fillStyle='#fff9ea';ctx.fillRect(p.x-w/2,p.y-11,w,22);ctx.strokeStyle='#c5a56c';ctx.lineWidth=.8;ctx.strokeRect(p.x-w/2,p.y-11,w,22);ctx.fillStyle='#59380c';ctx.textAlign='center';ctx.fillText(text,p.x,p.y+4);}
     function edge(a,b,closed=false){const p=screen(a),q=screen(b);line(p,q,'#b47b19',3,closed?[7,4]:[]);if(length(p,q)>65)label({x:(p.x+q.x)/2,y:(p.y+q.y)/2-13},length(a,b).toFixed(3)+' m');}
     function doorDraft(){
       const wall=hostWall();if(!wall)throw Error('Select or tap a wall first.');
@@ -802,6 +802,41 @@
       buildMenu.close(true);s.roomFeedback='';callbacks.clear();
     },{signal});
   }
+  // Diagram-only, undirected association graph. Removing individual links
+  // (not endpoint pairs) is important: parallel anchors remain distinct.
+  // No forwarding, physical route, VLAN, power or failover is inferred.
+  function diagramConnectivity(d){
+    const nodes=new Map(d.nodes.map(n=>[n.id,n])),adj=new Map([...nodes.keys()].map(id=>[id,[]]));
+    const links=d.links.filter(l=>nodes.has(l.from)&&nodes.has(l.to)&&l.from!==l.to);
+    links.forEach((l,i)=>{adj.get(l.from).push({to:l.to,i});adj.get(l.to).push({to:l.from,i});});
+    function components(skipNode=null,skipEdge=-1){
+      const seen=new Set(),groups=[];
+      for(const id of nodes.keys()){
+        if(id===skipNode||seen.has(id))continue;
+        const group=[id];seen.add(id);
+        for(let j=0;j<group.length;j++)for(const e of adj.get(group[j])){
+          if(e.i===skipEdge||e.to===skipNode||seen.has(e.to))continue;
+          seen.add(e.to);group.push(e.to);
+        }
+        groups.push(group);
+      }
+      return groups;
+    }
+    const groups=components(),isolated=[...nodes.keys()].filter(id=>!adj.get(id).length);
+    const splitSizes=(original,after)=>after.map(g=>g.filter(id=>original.includes(id)).length).filter(Boolean).sort((a,b)=>b-a);
+    const bridges=[],dependencies=[];
+    links.forEach((link,i)=>{
+      const after=components(null,i);
+      if(after.length>groups.length)bridges.push({link,parts:splitSizes(groups.find(g=>g.includes(link.from)),after)});
+    });
+    for(const id of nodes.keys()){
+      if(adj.get(id).length<2)continue;
+      const after=components(id);
+      if(after.length>groups.length)dependencies.push({id,parts:splitSizes(groups.find(g=>g.includes(id)),after)});
+    }
+    return {nodes:nodes.size,links:links.length,groups,isolated,bridges,dependencies};
+  }
+
   // Consolidate the existing applied engineering reviews, not a new solver.
   // Each section is independently guarded and yielded so the dialog can paint
   // between expensive optional checks. Counts refer to review records, not
@@ -836,6 +871,28 @@
         if(d.outline){const rooms=(d.shapes||[]).filter(isRoom),bad=rooms.filter(sh=>{const [l,t,r,b]=roomBounds(sh),pts=[[l,t],[r,t],[r,b],[l,b]].map(([x,y])=>metrePoint(f,{x,y}));return !pts.every((p,i)=>segmentWithin(d.outline,p,pts[(i+1)%4]));});if(bad.length)add(g,'verify','Spaces extend outside the floor outline',bad.length+' space(s): '+bad.slice(0,8).map(r=>r.label||r.type).join(', ')+'. Check measured room boundaries.',floor);}
         const proposed=(d.shapes||[]).filter(sh=>sh.type==='Wall'&&sh.proposed).length;if(proposed)add(g,'verify','Proposed walls need site confirmation',proposed+' proposed wall(s); confirm dimensions and material. Door/window marks do not authorize cable penetrations.',board);
       });
+      yield g;
+    }
+    {
+      const g=section('architecture','Schematic connectivity','Drawn associations (including wireless and VPN) are undirected links. This screen does not predict service failure, physical independence or VLAN reachability.');
+      for(const [view,name] of [['logical','Logical'],['physical','Physical'],['visual','Floor']]){
+        const drawing=drawings[view],action={view,label:'Open '+name.toLowerCase()+' editor'};
+        check(g,name+' connectivity',action,()=>{
+          const a=diagramConnectivity(drawing),labels=new Map(drawing.nodes.map(n=>[n.id,n.label||n.type||n.id])),caption=id=>{const value=labels.get(id);return [...labels.values()].filter(v=>v===value).length>1?value+' ('+id+')':value;};
+          metric(g,name+' board','Markers: '+a.nodes+' · Links: '+a.links+'\nGroups: '+a.groups.length+' · Isolated: '+a.isolated.length+'\nDependencies: '+a.bridges.length+' links / '+a.dependencies.length+' markers');
+          if(!a.nodes){add(g,'input',name+' diagram has no markers','Add or place markers to review drawn associations.',action);return;}
+          if(a.groups.length>1){
+            const sizes=a.groups.map(x=>x.length).sort((x,y)=>y-x);
+            add(g,'verify',name+' · separately connected groups',a.groups.length+' groups ('+sizes.join(', ')+' markers). Separate networks or unused markers may be intentional.',action);
+          }
+          if(a.isolated.length)add(g,'verify',name+' · isolated markers',a.isolated.map(caption).join(', ')+'. No links are drawn to these markers; confirm intended placement and associations.',action);
+          for(const {link,parts} of a.bridges){
+            const style=link.style||'Cable',endpoints=caption(link.from)+' ↔ '+caption(link.to);
+            add(g,'verify',name+' · link dependency',endpoints+(link.label?' · '+link.label:'')+' · '+style+'. Removing this drawn link splits its group into '+parts.join(' + ')+' markers. Review intended alternate paths; drawn alternatives do not prove actual failover.',action);
+          }
+          for(const {id,parts} of a.dependencies)add(g,'verify',name+' · marker dependency',caption(id)+'. Removing this marker and its incident links splits its group into '+parts.join(' + ')+' remaining markers. Review intended topology and shared equipment.',action);
+        });
+      }
       yield g;
     }
     {
@@ -941,7 +998,8 @@
       // Navigate through the existing guarded controls. A declined draft
       // confirmation leaves the review open; no settings are applied here.
       if(s.step!==2){one(host,'#sp-back-design').click();if(s.step!==2)return;}
-      if(s.key!=='visual'){one(host,'[data-sp-view=visual]').click();if(s.key!=='visual')return;}
+      const view=action.view||'visual';
+      if(s.key!==view){one(host,'[data-sp-view="'+view+'"]').click();if(s.key!==view)return;}
       if(action.view){
         if(!s.editorOpen)one(host,'#sp-editor-toggle').click();
         one(host,'#sp-diagram-workspace').click();if(one(host,'#sp-diagram-workspace').getAttribute('aria-pressed')!=='true')return;
@@ -960,7 +1018,7 @@
       const counts={all:scope.length,attention:0,verify:0,input:0};for(const r of scope)counts[r.level]++;
       for(const b of all(levels,'button')){const k=b.dataset.level;one(b,'strong').textContent=String(counts[k]);b.setAttribute('aria-pressed',String(k===filter));b.setAttribute('aria-label',one(b,'span').textContent+', '+counts[k]);}
       $('scope').textContent=group?group.summary:'Choose a section for its metrics. Multiple findings can refer to the same underlying issue; optional reviews are not mandatory for export.';
-      $('metrics').replaceChildren();if(group)for(const m of group.metrics){const card=make('div','sp-dr-metric');card.append(make('span','',m.label),make('strong','',m.value));$('metrics').append(card);}
+      $('metrics').classList.toggle('sp-dr-architecture',group?.id==='architecture');$('metrics').replaceChildren();if(group)for(const m of group.metrics){const card=make('div','sp-dr-metric');card.append(make('span','',m.label),make('strong','',m.value));$('metrics').append(card);}
       const rank={attention:0,verify:1,input:2},rows=scope.filter(r=>filter==='all'||r.level===filter).sort((a,b)=>rank[a.level]-rank[b.level]);page=Math.max(0,Math.min(page,Math.ceil(rows.length/limit)-1));
       $('findings').replaceChildren();$('list-count').textContent=rows.length?'Showing '+(page*limit+1)+'–'+Math.min(rows.length,(page+1)*limit)+' of '+rows.length+' findings.':'No findings in this selection. This does not certify the design.';
       for(const r of rows.slice(page*limit,(page+1)*limit)){const row=make('article','sp-dr-finding'),info=make('div','sp-dr-info'),tag=make('span','sp-dr-tag sp-dr-'+r.level,reviewLevels[r.level]),section=groups.find(g=>g.id===r.section);
@@ -1554,5 +1612,5 @@
     $('version-delete').addEventListener('click',()=>remove(false));$('project-delete').addEventListener('click',()=>remove(true));update();
   }
   const {beginBatch,pickBatch,batchOverlay,syncBatch,groupBegin,groupFinish,groupOverlay,syncGroup,setupGroup,setupBatch}=root.SriRangaSelectionUI.create({M,E,one,all,make,clamp,openDialog,closeDialog,toolGlyph});
-  root.SriRangaPlannerUX=Object.freeze({hint,toolGlyph,designReview,rememberPick,pickCandidates,objectBaseline,objectDetails,devicePosition,deviceGuides,snapFloor,openingStart,openingDrag,hostedSpec,adjustHosted,snapOverlay,groupBegin,groupFinish,groupOverlay,recoveryWork,projectHeader,unsaved,beginBatch,pickBatch,batchOverlay,syncBatch,requirements,reveal,requirementError,taskTabs,clearTaskUI,setupDesign,syncDesign,constructionPoint,prepareRoom,roomFeedback,clearSuggested,enhanceAdvanced,fitCamera,switchView,fitPending,suggestedPosition,hitShape,roomAt,floorHover,nodePosition,metricInspector,gestureHint,baseline,hasDraft});
+  root.SriRangaPlannerUX=Object.freeze({hint,toolGlyph,designReview,diagramConnectivity,rememberPick,pickCandidates,objectBaseline,objectDetails,devicePosition,deviceGuides,snapFloor,openingStart,openingDrag,hostedSpec,adjustHosted,snapOverlay,groupBegin,groupFinish,groupOverlay,recoveryWork,projectHeader,unsaved,beginBatch,pickBatch,batchOverlay,syncBatch,requirements,reveal,requirementError,taskTabs,clearTaskUI,setupDesign,syncDesign,constructionPoint,prepareRoom,roomFeedback,clearSuggested,enhanceAdvanced,fitCamera,switchView,fitPending,suggestedPosition,hitShape,roomAt,floorHover,nodePosition,metricInspector,gestureHint,baseline,hasDraft});
 })(globalThis);

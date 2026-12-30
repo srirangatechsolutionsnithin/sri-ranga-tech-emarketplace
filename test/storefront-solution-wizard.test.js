@@ -1070,7 +1070,7 @@ test('consolidated design review uses applied model results and remains read-onl
  const a=workspace('growing'),{w}=a;
  try{
   const M=w.SriRangaPlanner,UX=w.SriRangaPlannerUX,review=(p,d)=>Array.from(UX.designReview(p,d)),
-   check=(p,d)=>{const before=JSON.stringify(d),r=review(p,d);assert.equal(JSON.stringify(d),before);assert.deepEqual(Array.from(r,g=>g.id),['layout','wireless','cable','building','installation','power','network']);assert.ok(!r.flatMap(g=>g.findings).some(f=>f.title.endsWith(' unavailable')),JSON.stringify(r));return r;};
+   check=(p,d)=>{const before=JSON.stringify(d),r=review(p,d);assert.equal(JSON.stringify(d),before);assert.deepEqual(Array.from(r,g=>g.id),['layout','architecture','wireless','cable','building','installation','power','network']);assert.ok(!r.flatMap(g=>g.findings).some(f=>f.title.endsWith(' unavailable')),JSON.stringify(r));return r;};
   for(const mode of Object.keys(M.modes)){const p=M.calculate(mode,M.defaults(mode));check(p,M.diagrams(p));}
   const p=M.calculate('growing',M.defaults('growing')),d=M.diagrams(p),v=d.visual,f=M.floorGeometry(p);
   const at=(x,y)=>({x:f.x+x*f.scale,y:f.y+y*f.scale});
@@ -1100,7 +1100,7 @@ test('design review filters, guarded task links and export access preserve appli
  const a=workspace('growing'),{$,w,click,set,submit,doc}=a;
  try{
   submit('#sp-form');click('#sp-to-design');click('#sp-to-export');click('#sp-json');const before=a.downloads.at(-1).drawings;click('#sp-back-design');
-  const open=async(id='#sp-design-review')=>{click(id);await waitFor(()=>!$('#sp-dr-body').hidden);assert.match($('#sp-dr-progress').textContent,/Reviewed 7 sections/);assert.equal($('#sp-dr-category').options.length,8);};
+  const open=async(id='#sp-design-review')=>{click(id);await waitFor(()=>!$('#sp-dr-body').hidden);assert.match($('#sp-dr-progress').textContent,/Reviewed 8 sections/);assert.equal($('#sp-dr-category').options.length,9);};
   const action=label=>[...doc.querySelectorAll('#sp-dr-findings button')].find(b=>b.textContent===label);
   await open();set('#sp-dr-category','wireless');assert.match($('#sp-dr-metrics').textContent,/AP markers/);
   click('[data-level=attention]');assert.match($('#sp-dr-list-count').textContent,/No findings/);
@@ -1325,5 +1325,33 @@ test('connection review filters unused destinations, previews exact changes and 
   set('#sp-batch-source','wan');set('#sp-batch-destination','fw');click('#sp-batch-add');
   assert.match($('#sp-batch-summary').textContent,/No drawing changes/);click('#sp-batch-apply');assert.deepEqual(exportBoard(),edited);
   click('#sp-undo');assert.deepEqual(exportBoard().logical,JSON.parse(JSON.stringify(original)));
+ }finally{a.dom.window.close();}
+});
+
+test('schematic connectivity recognizes parallel links, isolated groups and marker dependencies without editing drawings',()=>{
+ const a=workspace('growing'),{w}=a;
+ try{
+  const UX=w.SriRangaPlannerUX,M=w.SriRangaPlanner,d={nodes:[...'abcde'].map(id=>({id,label:id,type:'Switch'})),links:[{from:'a',to:'b',style:'Cable'},{from:'a',to:'b',style:'Fibre'},{from:'b',to:'c',style:'Wireless'},{from:'c',to:'a',style:'VPN'},{from:'c',to:'d'}]};
+  const raw=JSON.stringify(d),v=UX.diagramConnectivity(d);
+  assert.equal(JSON.stringify(d),raw);assert.equal(v.nodes,5);assert.equal(v.links,5);assert.deepEqual(Array.from(v.groups,g=>Array.from(g).sort()),[['a','b','c','d'],['e']]);
+  assert.deepEqual(Array.from(v.isolated),['e']);assert.deepEqual(Array.from(v.bridges,b=>[b.link.from,b.link.to,Array.from(b.parts)]),[['c','d',[3,1]]]);
+  assert.deepEqual(Array.from(v.dependencies,b=>[b.id,Array.from(b.parts)]),[['c',[2,1]]]);
+  const parallel=UX.diagramConnectivity({nodes:d.nodes.slice(0,2),links:d.links.slice(0,2)});assert.equal(parallel.bridges.length,0);assert.equal(parallel.dependencies.length,0);
+  assert.equal(UX.diagramConnectivity({nodes:[],links:[]}).groups.length,0);
+  const p=M.calculate('growing',M.defaults('growing')),drawings=M.diagrams(p);drawings.logical=d;
+  const review=Array.from(UX.designReview(p,drawings)).find(g=>g.id==='architecture');
+  assert.match(review.metrics.find(x=>x.label==='Logical board').value,/Groups: 2 · Isolated: 1/);assert.ok(review.findings.some(x=>x.title==='Logical · marker dependency'&&x.action.view==='logical'));assert.ok(review.findings.some(x=>x.title==='Logical · isolated markers'));assert.ok(review.findings.every(x=>x.level!=='attention'));assert.equal(JSON.stringify(drawings.logical),raw);
+ }finally{a.dom.window.close();}
+});
+
+test('schematic review navigates to the corresponding architecture editor and preserves applied model and history',async()=>{
+ const a=workspace('growing'),{$,doc,click,set,submit}=a;
+ try{
+  submit('#sp-form');click('#sp-to-design');click('#sp-to-export');click('#sp-json');const before=a.downloads.at(-1).drawings;click('#sp-back-design');
+  click('[data-sp-view=visual]');click('#sp-design-review');await waitFor(()=>!$('#sp-dr-body').hidden);
+  set('#sp-dr-category','architecture');assert.match($('#sp-dr-scope').textContent,/undirected links/);assert.match($('#sp-dr-metrics').textContent,/Logical.*Physical.*Floor/s);
+  const action=[...doc.querySelectorAll('#sp-dr-findings button')].find(b=>b.textContent==='Open logical editor');assert.ok(action);action.click();
+  assert.equal($('#sp-design-review-dialog').open,false);assert.equal($('#sp-view-logical').getAttribute('aria-selected'),'true');assert.equal($('#sp-undo').disabled,true);
+  click('#sp-to-export');click('#sp-json');assert.deepEqual(a.downloads.at(-1).drawings,before);
  }finally{a.dom.window.close();}
 });

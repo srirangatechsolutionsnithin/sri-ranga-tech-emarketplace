@@ -30,6 +30,9 @@
       valid:t=>sameScope(t)&&t.s.step===2&&!!t.scene,
       render:(t,full)=>{if(sameScope(t)&&t.scene){if(full)paint(t.s);else viewport(t.s);}}
     });
+    // Font metrics affect caption placement. Refresh the current scene once
+    // the initial web fonts resolve, without touching geometry or history.
+    root.document?.fonts?.ready?.then(()=>{const s=getCurrent();if(s?.step===2&&getScene())queue.schedule(scope(s),true);});
     function viewport(s){
       const canvas=$('#sp-canvas'),scene=getScene(),drag=getDrag();if(!canvas||!scene)return;
       const t=transform(s),ratio=Math.min(2,globalThis.devicePixelRatio||1),w=Math.max(1,Math.round(t.w*ratio)),h=Math.max(1,Math.round(t.h*ratio));

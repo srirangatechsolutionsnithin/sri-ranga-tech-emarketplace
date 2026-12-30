@@ -28,4 +28,5 @@ test('build id changes when a stylesheet changes and is stable otherwise', () =>
   assert.notEqual(buildId(raw, d), b, 'dialog stylesheet changes invalidate the build');
   const c = buildId(raw, d); fs.writeFileSync(path.join(d, 'scroll-rails.css'), '.sr-rail-track{gap:1rem}'); assert.notEqual(buildId(raw, d), c, 'rail stylesheet changes invalidate the build');
   const e = buildId(raw, d); fs.writeFileSync(path.join(d, 'scroll-rails.js'), '/* changed rail controller */'); assert.notEqual(buildId(raw, d), e, 'rail controller changes invalidate the build');
+  const f = buildId(raw,d);fs.writeFileSync(path.join(d,'google-sans.css'),'/* changed font stylesheet */');assert.notEqual(buildId(raw,d),f,'font stylesheet changes invalidate the build');
 });

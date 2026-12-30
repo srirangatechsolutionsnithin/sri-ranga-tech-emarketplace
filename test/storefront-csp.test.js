@@ -1,6 +1,6 @@
 // F-10: the storefront must not need inline script or style. The page references assets/store/* and its CSP has no 'unsafe-inline'.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { STORE_CSP, STORE_ASSETS, SPECIFICATION_ASSETS, REPORT_IMAGES, OCR_ASSETS, OCR_WORKER, OCR_WORKER_CSP, mountStoreAssets } from '../src/storefront.js';
+import { STORE_CSP, STORE_ASSETS, SPECIFICATION_ASSETS, REPORT_IMAGES, OCR_ASSETS, OCR_WORKER, OCR_WORKER_CSP, UI_FONT_FILES, LEGAL_CSP, mountStoreAssets, withUiFont } from '../src/storefront.js';
 const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const html = read('sri-ranga-emarket.html');
 
@@ -12,7 +12,7 @@ test('the page has no inline <script>, no <style> block, no inline event attribu
   assert.equal(/javascript:/i.test(html), false);
 });
 test('every referenced store asset exists and only the known names are referenced', () => {
-  const refs = [...html.matchAll(/(?:src|href)="\/assets\/store\/([^"]+)"/g)].map(m => m[1]);
+  const refs = [...withUiFont(html).matchAll(/(?:src|href)="\/assets\/store\/([\w.-]+)"/g)].map(m => m[1]);
   assert.deepEqual(refs.sort(), Object.keys(STORE_ASSETS).sort());
   for (const n of refs) assert.ok(read('assets/store/' + n).length > 50, n);
 });
@@ -71,4 +71,23 @@ test('planner PDF reuses only the three commercial-document font binaries via sa
   for(const f of ['deploy/linux/nginx/emarket.conf','deploy/nginx-marketplace.conf'])assert.ok(read(f).includes('location = /assets/store/'+name));
  }
  assert.match(STORE_CSP,/font-src 'self' https:\/\/fonts\.gstatic\.com/);
+});
+
+test('Google Sans v77 serves every pinned subset from the same origin and rejects other names',()=>{
+ const routes=[];mountStoreAssets({get:(p,h)=>routes.push({p,h})});
+ const fontRoute=routes.find(r=>r.p==='/assets/store/fonts/google-sans/v77/:name').h;
+ const noticeRoute=routes.find(r=>r.p==='/assets/store/fonts/google-sans/:name').h;
+ const call=(handler,name)=>{let rejected=false;const res={headers:{},set(o){Object.assign(this.headers,o);return this;},send(b){this.body=b;}};handler({params:{name}},res,()=>{rejected=true;});return {res,rejected};};
+ const css=read('assets/store/google-sans.css'),refs=[...css.matchAll(/url\(\/assets\/store\/fonts\/google-sans\/v77\/([\w.-]+)\)/g)].map(m=>m[1]);
+ assert.equal(UI_FONT_FILES.length,54);assert.deepEqual(refs.sort(),[...UI_FONT_FILES].sort());assert.doesNotMatch(css,/https?:\/\//);
+ let total=0;
+ for(const name of UI_FONT_FILES){const {res,rejected}=call(fontRoute,name);assert.equal(rejected,false,name);assert.equal(res.headers['Content-Type'],'font/woff2');assert.equal(res.headers['X-Content-Type-Options'],'nosniff');assert.match(res.headers['Cache-Control'],/immutable/);assert.equal(res.body.toString('ascii',0,4),'wOF2');assert.equal(res.body.readUInt32BE(8),res.body.length);total+=res.body.length;}
+ assert.ok(total<3*1024*1024);assert.ok(call(fontRoute,'normal-latin.woff2/../../app.js').rejected);assert.ok(call(fontRoute,'constructor').rejected);assert.ok(call(fontRoute,'not-a-font.woff2').rejected);
+ assert.match(call(noticeRoute,'OFL.txt').res.body.toString(),/SIL OPEN FONT LICENSE/i);assert.ok(call(noticeRoute,'../app.js').rejected);
+ for(const f of ['sri-ranga-emarket.html','account/index.html','admin/index.html',...['terms','privacy','shipping','pricing','refund-cancellation','contact'].map(n=>'legal/'+n+'.html'),'src/productPages.js']){
+  const h=f==='sri-ranga-emarket.html'?withUiFont(read(f)):f.startsWith('legal/')?withUiFont(read(f),{policy:true}):read(f);assert.match(h,/\/assets\/store\/google-sans\.css/);assert.match(h,/rel="preload" as="font" type="font\/woff2" href="\/assets\/store\/fonts\/google-sans\/v77\/normal-latin\.woff2" crossorigin/);assert.doesNotMatch(h,/href="https:\/\/fonts\.googleapis\.com/);
+ }
+ assert.match(LEGAL_CSP,/font-src 'self'/);assert.equal((read('src/app.js').match(/font-src 'self' https:\/\/fonts\.gstatic\.com/g)||[]).length,2);
+ for(const f of ['deploy/linux/nginx/emarket.conf','deploy/nginx-marketplace.conf']){assert.match(read(f),/location \^~ \/assets\/store\/fonts\/google-sans\/v77\//);assert.match(read(f),/default_type font\/woff2/);}
+ assert.match(read('deploy/linux/lib/deployment.sh'),/fonts\/google-sans\/v77\/\*\.woff2/);
 });

@@ -1067,6 +1067,12 @@
   #v-solutions .sp-dr-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:360px){#v-solutions .sp-dr-metrics{grid-template-columns:minmax(0,1fr)}}
+/* Architecture summary: one concise overview per board, not nine separate cards. */
+#v-solutions .sp-dr-metrics.sp-dr-architecture{grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))}
+#v-solutions .sp-dr-architecture .sp-dr-metric{gap:.25rem;padding:.5rem .65rem}
+#v-solutions .sp-dr-architecture .sp-dr-metric span{font-weight:700;color:var(--ink)}
+#v-solutions .sp-dr-architecture .sp-dr-metric strong{font-size:.8rem;line-height:1.5;font-weight:500;white-space:pre-line}
+
 
 /* Object locator occupies the existing selection slot, not an extra toolbar
    or expanding inspector. The modal uses the established Sri Ranga surface. */
