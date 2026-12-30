@@ -63,3 +63,12 @@ test('store and planner navigation use compact shared control sizes, including t
  assert.match(rails,/\.sr-tab-rail>\.sr-rail-track>button\{min-height:var\(--ui-nav\);padding:\.1rem \.35rem/);
  assert.match(app,/#view \.subtabs \[role=tab\],dialog \.subtabs \[role=tab\]\{min-height:var\(--ui-nav\);padding:\.1rem \.4rem/);
 });
+
+
+test('homepage heading bands have a scoped gold divider and reserved space before the cards',()=>{
+  const css=read('assets/store/store.css'),html=read('sri-ranga-emarket.html');
+  for(const id of ['h-dom','h-flow','h-feat','h-size','h-br','h-why']) assert.ok(html.includes('aria-labelledby="'+id+'"'),id);
+  assert.match(css,/#v-home :is\(\.sec>\.sec-hd,\.why-lead\)\{position:relative;padding-bottom:clamp\(\.65rem,1vw,\.9rem\);margin-bottom:clamp\(\.65rem,1vw,\.9rem\)\}/);
+  assert.match(css,/#v-home :is\(\.sec>\.sec-hd,\.why-lead\)::after\{[^}]*bottom:0;height:2px;background:linear-gradient\(90deg,var\(--accent-ink\),var\(--lum-edge-hi\)\);pointer-events:none\}/);
+  assert.match(css,/#v-home \.why\{grid-template-columns:minmax\(0,1fr\);gap:0\}/);
+});
