@@ -78,15 +78,27 @@ test('homepage heading bands have a scoped gold divider and reserved space befor
   assert.match(css,/#v-home \.why\{grid-template-columns:minmax\(0,1fr\);gap:0\}/);
 });
 
-test('home benefits retain compact spacing and sign-in uses a scoped illuminated brand surface',()=>{
+test('home benefits retain compact spacing and sign-in uses warm glass with accessible atomic motion',()=>{
  const store=read('assets/store/store.css'),app=read('design/ui-app.css'),account=read('account/index.html'),admin=read('admin/index.html');
  assert.match(store,/#v-home \.why-grid\{gap:clamp\(\.55rem,1vw,\.8rem\)\}/);
  assert.match(app,/:is\(#auth,#login\)\.wrapc\{[^}]*radial-gradient/);
  assert.match(app,/:root\[data-theme=dark\] :is\(#auth,#login\)\.wrapc\{[^}]*--auth-plate-a:/);
- assert.match(app,/:is\(#auth,#login\)\.wrapc::after\{[^}]*pointer-events:none;[^}]*radial-gradient/);
+ assert.match(app,/:is\(#auth,#login\)\.wrapc::before\{[^}]*pointer-events:none;[^}]*radial-gradient/);
+ assert.doesNotMatch(app,/:is\(#auth,#login\)\.wrapc::after\{/);
+ assert.doesNotMatch(app,/--auth-(?:green|card-green|plate-c):/);
  assert.match(app,/:is\(#auth,#login\) \.login\{[^}]*var\(--auth-rim\) border-box/);
- assert.match(app,/#auth \.auth-art\{[^}]*linear-gradient\(145deg,#352413/);
- assert.match(account,/<div class="auth-visual" aria-hidden="true"><svg class="art-topo"/);
+ assert.match(app,/#auth \.auth-art\{[^}]*linear-gradient\(145deg,#342415/);
+ assert.match(account,/<div class="auth-atom auth-atom--hero" aria-hidden="true"><div class="auth-atomic-orbits" aria-hidden="true">/);
+ assert.doesNotMatch(account,/<svg class="art-topo"/);
+ assert.match(app,/\.auth-orbit-plane\{[^}]*rotateZ\(var\(--atom-angle\)\) rotateX\(var\(--atom-incline\)\)/);
+ assert.match(app,/@media\(prefers-reduced-motion:no-preference\)\{\s*:is\(#auth,#login\) \.auth-atomic-orbits\{animation:sr-auth-atom-precess/);
+ assert.match(app,/:is\(#auth,#login\):has\(>\.auth-motion input:checked\) :is\(\.auth-atomic-orbits,\.auth-orbit-track\)\{animation-play-state:paused\}/);
+ assert.match(app,/@media\(prefers-reduced-motion:reduce\)\{\s*:is\(#auth,#login\)>\.auth-motion\{display:none\}\s*:is\(#auth,#login\) :is\(\.auth-atomic-orbits,\.auth-orbit-track\)\{animation:none\}/);
+ for(const html of [account,admin]){
+  assert.match(html,/<label class="auth-motion"><input type="checkbox"><span>Pause motion<\/span><\/label>/);
+  assert.match(html,/<div class="auth-atom auth-atom--mark"><div class="auth-atomic-orbits" aria-hidden="true">/);
+  assert.match(html,/<img src="logo.png" alt="Sri Ranga Tech Solutions" width="84" height="84">/);
+ }
  assert.match(app,/@media\(max-width:63\.99rem\)\{\s*#auth\.auth2\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
  assert.match(app,/:is\(#auth,#login\) \.login input:-webkit-autofill\{[^}]*-webkit-text-fill-color:var\(--ink\)/);
  for(const id of ['f-login','f-register','f-forgot','f-reset','amsg']) assert.ok(account.includes('id="'+id+'"'));
