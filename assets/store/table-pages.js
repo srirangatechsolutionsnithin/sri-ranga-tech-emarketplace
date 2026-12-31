@@ -102,11 +102,41 @@
     table.after(bar); show(bar, { ...info, count: result.items.length });
     bar.hidden = info.number === 1 && !info.has_next;
   };
+  // A stacked record cell has one label and one value, even when the
+  // value contains text, a status, secondary text, or interactive controls.
+  // Moving existing nodes preserves handlers, values and delegated events.
+  // Restore the original DOM when the table switches back to a wide layout.
+  const compactRecords = window.matchMedia?.('(max-width: 700px), (pointer: coarse) and (max-width: 1023px)') || { matches: false };
+  const alignRecordCells = table => {
+    const stacked = compactRecords.matches && table.hasAttribute('data-stack') && !!table.closest('.tw');
+    if (!stacked && !table.querySelector('.sr-cell-value')) return;
+    for (const row of table.rows) {
+      for (const cell of row.cells) {
+        if (cell.tagName !== 'TD' || cell.colSpan !== 1 || cell.rowSpan !== 1) continue;
+        const value = cell.querySelector(':scope > .sr-cell-value');
+        const labelled = !!cell.dataset.label && !cell.classList.contains('act');
+        if (!stacked || !labelled) {
+          if (value) {
+            const focus = value.contains(document.activeElement) ? document.activeElement : null;
+            while (value.firstChild) cell.insertBefore(value.firstChild, value);
+            value.remove(); focus?.focus({ preventScroll: true });
+          }
+          continue;
+        }
+        if (value) continue;
+        const focus = cell.contains(document.activeElement) ? document.activeElement : null;
+        const group = document.createElement('div');
+        group.className = 'sr-cell-value';
+        while (cell.firstChild) group.appendChild(cell.firstChild);
+        cell.appendChild(group); focus?.focus({ preventScroll: true });
+      }
+    }
+  };
   window.SRTSPages = { fetchPage, bindPage };
   let scheduled = false;
   const scan = () => {
     scheduled = false;
-    document.querySelectorAll('table').forEach(enhance);
+    document.querySelectorAll('table').forEach(table => { alignRecordCells(table); enhance(table); });
   };
   const schedule = () => {
     if (scheduled || !window.document?.body) return;
@@ -118,8 +148,9 @@
       if (!window.document?.body) return;
       // Ignore pagination's own text and controls; don't schedule an endless
       // scan when updating the live record count.
-      if (changes.some(c => (c.type === 'attributes' && c.target.matches('tr')) || (!c.target.closest?.('.sr-pages') && [...c.addedNodes, ...c.removedNodes].some(n => n.nodeType === 1 && !n.matches('.sr-pages') && (n.matches('table,tr,tbody,thead,td,th') || n.querySelector('table')))))) schedule();
-    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+      if (changes.some(c => (c.type === 'attributes' && c.target.matches('tr,table,td')) || (!c.target.closest?.('.sr-pages') && [...c.addedNodes, ...c.removedNodes].some(n => n.nodeType === 1 && !n.matches('.sr-pages') && (n.matches('table,tr,tbody,thead,td,th') || n.querySelector('table')))))) schedule();
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'data-stack', 'data-label'] });
+    compactRecords.addEventListener?.("change", schedule);
     schedule();
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true }); else start();
