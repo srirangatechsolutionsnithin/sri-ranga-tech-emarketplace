@@ -20,10 +20,92 @@ bk_open() {
   if [[ -f "$f.gpg" ]]; then have gpg || die "$f.gpg is encrypted and gpg is not installed"; gpg --batch --quiet --decrypt "$f.gpg"
   else cat -- "$f"; fi
 }
-backup_all() {
-  local ts out; ts="$(date +%Y%m%d-%H%M%S)"; out="$BACKUP_DIR/$ts"
-  run install -d -m 0700 "$out.partial"
-  [[ "$DRY_RUN" == 1 ]] && { log "[dry-run] would write database dump, uploads, config to $out and copy to ${BACKUP_REMOTE:-<no remote configured>}"; return 0; }
+# The two systemd photo jobs both write under DATA_DIR/assets. Stop scheduling
+# new jobs while the current jobs finish; never stop a worker in mid-write.
+# Keep the pause scoped to the archive, not the dump or off-site transfer.
+backup_systemd_available() { [[ -d /run/systemd/system ]] && have systemctl; }
+
+backup_archive_data() (
+  local archive="$1" unit state load deadline rc attempt
+  local timers=(sri-ranga-assets-sync.timer sri-ranga-assets-requests.timer)
+  local services=(sri-ranga-assets-sync.service sri-ranga-assets-requests.service)
+  local paused=()
+  resume_timers() {
+    local result=$? timer failed=0
+    trap - EXIT
+    for timer in "${paused[@]}"; do
+      if ! systemctl start "$timer"; then
+        warn "Could not restart $timer; run systemctl start $timer and check its logs."
+        failed=1
+      fi
+    done
+    if (( failed )); then exit 1; fi
+    exit "$result"
+  }
+  trap resume_timers EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  if backup_systemd_available; then
+    for unit in "${timers[@]}"; do
+      load="$(systemctl show "$unit" -p LoadState --value)" || [[ "$load" == not-found ]] || die "Could not inspect $unit; backup not taken."
+      [[ "$load" != not-found ]] || continue
+      state="$(systemctl show "$unit" -p ActiveState --value)" || die "Could not inspect $unit; backup not taken."
+      case "$state" in
+        active|activating|reloading)
+          paused+=("$unit")
+          systemctl stop "$unit" || die "Could not pause $unit; backup not taken."
+          ;;
+        inactive|failed) ;;
+        *) die "Unexpected timer state for $unit: $state. Retry backup after the timer settles." ;;
+      esac
+    done
+    # The sync service has a one-hour start timeout. Wait boundedly for
+    # already-running oneshots rather than interrupting photo processing.
+    deadline=$((SECONDS + 3660))
+    for unit in "${services[@]}"; do
+      load="$(systemctl show "$unit" -p LoadState --value)" || [[ "$load" == not-found ]] || die "Could not inspect $unit; backup not taken."
+      [[ "$load" != not-found ]] || continue
+      while :; do
+        state="$(systemctl show "$unit" -p ActiveState --value)" || die "Could not inspect $unit; backup not taken."
+        case "$state" in
+          inactive|failed) break ;;
+          active|activating|deactivating|reloading)
+            (( SECONDS < deadline )) || die "Timed out waiting for $unit. Retry when photo processing finishes."
+            sleep 5 ;;
+          *) die "Unexpected service state for $unit: $state. Retry after it settles." ;;
+        esac
+      done
+    done
+  fi
+  # Manual worker runs, or live API uploads, can still change files. Retry
+  # only tar's documented 'file changed' status (1). Never accept that
+  # status as success, exclude staging, ignore read failures or publish a
+  # partial archive. Re-create the entire archive on every attempt.
+  for attempt in 1 2 3; do
+    rc=0
+    tar -czf "$archive" -C "$DATA_DIR" . || rc=$?
+    if (( rc == 0 )); then
+      tar -tzf "$archive" >/dev/null || die "Application data archive verification failed. Backup incomplete; last-success unchanged."
+      return 0
+    fi
+    if (( rc != 1 || attempt == 3 )); then
+      die "Application data archive failed (tar exit $rc). Backup incomplete; last-success unchanged."
+    fi
+    warn "Application data changed during archive (attempt $attempt of 3); retrying."
+    sleep $((attempt * 5))
+  done
+)
+
+backup_all() (
+  local ts out lock_fd
+  ts="$(date +%Y%m%d-%H%M%S)"; out="$BACKUP_DIR/$ts"
+  [[ "$DRY_RUN" == 1 ]] && { log "[dry-run] would write database dump, uploads, config to $out, coordinate photo timers and copy to ${BACKUP_REMOTE:-<no remote configured>}"; return 0; }
+  install -d -m 0700 "$BACKUP_DIR"
+  have flock || die "flock is required to prevent overlapping backups."
+  exec {lock_fd}>"$BACKUP_DIR/.backup.lock"
+  flock -n "$lock_fd" || die "Another backup is running. Wait for it to finish."
+  [[ ! -e "$out" && ! -e "$out.partial" ]] || die "Backup destination already exists; retry in a moment."
+  install -d -m 0700 "$out.partial"
   log "Dumping the database ($DB_MODE)"
   if localdb_enabled; then
     localdb_dump | gzip -9 >"$out.partial/database.sql.gz"
@@ -36,8 +118,7 @@ backup_all() {
   [[ $(stat -c %s "$out.partial/database.sql.gz") -gt 2000 ]] || die "Database dump is suspiciously small. Backup discarded."
   ok "database dump verified"
   if [[ -d "$DATA_DIR" ]]; then
-    tar -czf "$out.partial/app-data.tar.gz" -C "$DATA_DIR" . || die "Application data archive failed. Backup incomplete; last-success unchanged."
-    tar -tzf "$out.partial/app-data.tar.gz" >/dev/null || die "Application data archive verification failed. Backup incomplete; last-success unchanged."
+    backup_archive_data "$out.partial/app-data.tar.gz"
     ok "application data archived (uploads, encrypted log exports)"
   fi
   local cfg=(/etc/nginx/conf.d/emarket.conf "$CONFIG_FILE" "$SRS_LINUX_DIR/docker/docker-compose.production.yml"); local f present=()
@@ -60,8 +141,9 @@ backup_all() {
   mv "$out.partial" "$out"
   copy_offsite "$out"
   prune_backups
-  date -u +%FT%TZ >"$BACKUP_DIR/last-success"; ok "backup complete: $out"
-}
+  date -u +%FT%TZ >"$BACKUP_DIR/last-success.tmp"
+  mv -f "$BACKUP_DIR/last-success.tmp" "$BACKUP_DIR/last-success"; ok "backup complete: $out"
+)
 
 copy_offsite() {
   local dir="$1" name; name="$(basename "$dir")"
