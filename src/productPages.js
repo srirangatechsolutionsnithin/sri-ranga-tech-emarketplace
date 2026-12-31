@@ -26,12 +26,14 @@ export function productGallery(sku, file) {
 const STORE_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'store');
 const CSS = path.join(STORE_DIR, 'product-page.css');
 // Share the actual storefront style and its saved light/dark preference. Only the
-// exact theme bootstrap may execute here (CSP hash + SRI); no storefront/cart JS.
+// exact theme and reference helpers may execute here (CSP hash + SRI); no storefront/cart JS.
 const hashFile = (name, encoding) => createHash('sha256').update(fs.readFileSync(path.join(STORE_DIR, name))).digest(encoding);
 const assetVersion = name => hashFile(name, 'hex').slice(0, 12);
 const FONT_VERSION=assetVersion('google-sans.css'), COMMON_VERSION = assetVersion('store.css'), PAGE_VERSION = assetVersion('product-page.css'), LOGO_VERSION = assetVersion('logo.png');
 const THEME_HASH = 'sha256-' + hashFile('store-theme.js', 'base64');
-export const PRODUCT_CSP = `default-src 'none'; script-src '${THEME_HASH}'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'`;
+const REFERENCE_HASH = 'sha256-' + hashFile('table-pages.js', 'base64');
+const REFERENCE_VERSION = assetVersion('table-pages.js'), RECORD_STYLE_VERSION = assetVersion('record-ui.css');
+export const PRODUCT_CSP = `default-src 'none'; script-src '${THEME_HASH}' '${REFERENCE_HASH}'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'`;
 const SKU = /^[A-Za-z0-9._-]{1,60}$/;
 const e = attr;
 const inr = p => '₹' + (Number(p) / 100).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -53,6 +55,8 @@ const shell = ({ title, description, body, robots = '' }) => `<!doctype html>
 <link rel="stylesheet" href="/assets/store/store.css?v=${COMMON_VERSION}">
 <link rel="stylesheet" href="/products/static/page.css?v=${PAGE_VERSION}">
 <script src="/assets/store/store-theme.js" integrity="${THEME_HASH}"></script>
+<link rel="stylesheet" href="/assets/store/record-ui.css?v=${RECORD_STYLE_VERSION}">
+<script defer src="/assets/store/table-pages.js?v=${REFERENCE_VERSION}" integrity="${REFERENCE_HASH}"></script>
 </head><body class="pp-page">
 <a class="skip" href="#main">Skip to main content</a>
 <header class="site pp-site">

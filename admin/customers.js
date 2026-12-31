@@ -30,7 +30,7 @@
         <div class="cd-grid">
         ${list('GST verification', c.verifications, v => `<li><b>${esc(v.gstin)}</b>${tp(v.verification_status)}<span class="when">${esc(v.legal_name || '')}</span></li>`)}
         ${list('Recent RFQs', c.rfqs, r => `<li><b>${esc(r.number)}</b>${tp(r.status)}<span class="when">${when(r.created_at)}</span></li>`)}
-        ${list('Recent orders', c.orders, o => `<li><b>${esc(String(o.id).slice(0, 8))}</b>${tp(o.status)}<span class="when">${inr(o.total_paise)} · ${when(o.created_at)}</span></li>`)}
+        ${list('Recent orders', c.orders, o => `<li><b>${window.SRTSRefs?.html(o.id, String(o.id).slice(0, 8), "order ID") ?? esc(String(o.id).slice(0, 8))}</b>${tp(o.status)}<span class="when">${inr(o.total_paise)} · ${when(o.created_at)}</span></li>`)}
         ${list('Support', c.tickets, t => `<li><b>${esc(t.number)}</b>${tp(t.status)}<span class="when">${esc(t.category)} · ${esc(t.subject)}</span></li>`)}
         </div>`; openDlg(d);
     } catch (er) { toast(er.message === 'forbidden' ? 'Your role cannot view this.' : er.message); } finally { b.disabled = false; }

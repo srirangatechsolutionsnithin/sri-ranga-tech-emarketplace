@@ -74,7 +74,7 @@
 
   // ---------- audit search + log requests ----------
   const CATS = ['application', 'authentication', 'authorization', 'security', 'api_integration', 'gst_verification', 'digilocker', 'document_access', 'esign', 'admin', 'infrastructure', 'deployment', 'business'];
-  const evTable = items => tbl(['Time', 'Category', 'Event', 'Outcome', 'Request id'], items.map(a => `<tr><td>${when(a.at)}</td><td>${esc(a.category)}</td><td>${esc(a.event_type)}${a.error_code ? `<div class="muted">${esc(a.error_code)}</div>` : ''}</td><td>${tp(a.outcome)}</td><td class="muted">${esc(String(a.request_id || '').slice(0, 13))}</td></tr>`), 'No events match.');
+  const evTable = items => tbl(['Time', 'Category', 'Event', 'Outcome', 'Request id'], items.map(a => `<tr><td>${when(a.at)}</td><td>${esc(a.category)}</td><td>${esc(a.event_type)}${a.error_code ? `<div class="muted">${esc(a.error_code)}</div>` : ''}</td><td>${tp(a.outcome)}</td><td class="muted">${window.SRTSRefs?.html(a.request_id || '', String(a.request_id || '').slice(0, 13), "request ID") ?? esc(String(a.request_id || '').slice(0, 13))}</td></tr>`), 'No events match.');
   let lastQuery = 'limit=25', lastVerifyHtml = ''; // kept so the 20-second live refresh does not wipe a search or a chain-check result
   VIEWS.trust_evidence = async () => {
     const [ev, lr] = await Promise.all([soft(api('GET', '/admin/audit/events?' + lastQuery)), soft(api('GET', '/admin/log-requests'))]);

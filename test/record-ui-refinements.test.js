@@ -11,13 +11,13 @@ test('local pager keeps row listeners and nodes, pages overflow, excludes forms 
   const dom = new JSDOM('<main id="view"><h2>Records</h2>' + table(45) + '<form>' + table(45) + '</form></main>', { runScripts: 'outside-only', pretendToBeVisual: true });
   const { window: w } = dom, d = w.document; w.eval(source); await wait();
   const t = d.querySelector('table'), original = t.rows[21];
-  let clicks = 0; original.querySelector('button').addEventListener('click', () => clicks++);
+  let clicks = 0; original.querySelector('td:last-child button').addEventListener('click', () => clicks++);
   assert.equal(d.querySelectorAll('.sr-pages').length, 1);
   assert.equal(t.querySelectorAll('.sr-page-hidden').length, 25);
   assert.equal(t.rows[1].classList.contains('sr-page-hidden'), false);
   d.querySelector('[data-dir="1"]').click();
   assert.equal(t.rows[1].classList.contains('sr-page-hidden'), true);
-  assert.equal(original.classList.contains('sr-page-hidden'), false); original.querySelector('button').click(); assert.equal(clicks, 1);
+  assert.equal(original.classList.contains('sr-page-hidden'), false); original.querySelector('td:last-child button').click(); assert.equal(clicks, 1);
   assert.match(d.querySelector('.sr-pages [role=status]').textContent, /21–40 of 45/);
   d.querySelector('[data-dir="1"]').click(); assert.equal(t.querySelectorAll('.sr-page-hidden').length, 40);
   assert.equal(d.querySelector('[data-dir="1"]').disabled, true);
