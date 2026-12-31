@@ -128,3 +128,8 @@ dialog.product-detail-dialog[open] { display: grid; grid-template-rows: auto aut
 .product-detail-dialog .pd-metrics>div,.product-detail-dialog .pd-docs li{padding:var(--sp-3)}
 .product-detail-dialog :is(.pd-section-head,.pd-actions,.rel) .btn,.pd-search input{min-height:var(--ui-control)}
 .product-detail-dialog .pd-actions{gap:var(--sp-2)}
+
+/* Key facts use the same translucent title/value separation as the portals. */
+.product-detail-dialog .pd-metrics>div{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:1fr auto}
+.product-detail-dialog .pd-metrics dt{padding-bottom:.3rem;border-bottom:1px solid transparent;border-image:var(--sr-glass-rule) 1}
+.product-detail-dialog .pd-metrics dd{min-width:0;overflow-wrap:anywhere;white-space:normal}

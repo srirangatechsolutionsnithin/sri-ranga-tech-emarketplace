@@ -149,3 +149,17 @@ test('paged workflows scale beyond the old 400-photo and 100-diagnostic limits w
   assert.equal(get('requests',{q:'SRTS-P-0000'}).requests.length,1);
   fs.rmSync(t,{recursive:true,force:true});
 });
+
+test('rejected bytes cannot reappear in replacement review; Drive offers the rejected source while a new digest stays reviewable', () => {
+  const { opts } = world(), digest = 'a'.repeat(64), fresh = 'b'.repeat(64);
+  const stale = { name: 'alpha.png', itemId: 'A', status: 'CHECKSUM_MISMATCH', reason: 'replacement_waiting_for_accept', got: digest };
+  w(path.join(opts.stateDir, 'ledger.json'), { items: { A: { status: 'APPROVED' } }, rejectedReplacements: { ['A:' + digest]: { by: 'reviewer', at: '2026-01-01' } }, drive: { rejected_file: stale, new_file: { ...stale, got: fresh } } });
+  let r = assetOverview({ ...opts, view: 'accept' });
+  assert.equal(r.tab_counts.accept, 1);
+  assert.equal(r.items[0].replacement_id, 'new_file');
+  r = assetOverview({ ...opts, view: 'drive', q: 'rejected' });
+  assert.equal(r.uploads.length, 1); assert.equal(r.uploads[0].id, 'rejected_file'); assert.equal(r.uploads[0].status, 'REPLACEMENT_REJECTED');
+  w(path.join(opts.stateDir, 'ledger.json'), { items: { A: { status: 'APPROVED' } }, rejectedReplacements: { ['A:' + digest]: { by: 'reviewer', at: '2026-01-01' } }, drive: { rejected_file: stale } });
+  r = assetOverview({ ...opts, view: 'accept' }); assert.equal(r.tab_counts.accept, 0); assert.equal(r.items.length, 0);
+  r = assetOverview({ ...opts, view: 'catalogue', q: 'Alpha' }); assert.equal(r.items[0].state, 'live'); assert.equal(r.items[0].accept_fp, null);
+});

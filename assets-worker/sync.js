@@ -81,8 +81,12 @@ export async function syncDrive(cfg, drive, { dryRun = false, full = false } = {
       // Trust only an exact previously checked digest, not a filename or Drive ID alone.
       const sameRejectedBytes = prev && (/^[0-9a-f]{64}$/.test(f.sha256Checksum || '') ? f.sha256Checksum === prev.got :
         /^[0-9a-f]{32}$/.test(f.md5Checksum || '') && f.md5Checksum === prev.md5);
-      if (mp.kind !== 'unmapped' && prev?.status === 'REPLACEMENT_REJECTED' && prev.itemId === mp.id && prev.name === f.local && sameRejectedBytes &&
-          ledger.rejectedReplacements?.[replacementRejectionKey(mp.id, prev.got)]) { c.skipped++; continue; }
+      if (mp.kind !== 'unmapped' && (prev?.status === 'REPLACEMENT_REJECTED' || (prev?.status === 'CHECKSUM_MISMATCH' && prev.reason === 'replacement_waiting_for_accept')) && prev.itemId === mp.id && prev.name === f.local && sameRejectedBytes &&
+          ledger.rejectedReplacements?.[replacementRejectionKey(mp.id, prev.got)]) {
+        const rejected = ledger.rejectedReplacements[replacementRejectionKey(mp.id, prev.got)];
+        if (!dryRun) ledger.drive[f.id] = { ...prev, status: 'REPLACEMENT_REJECTED', reason: 'replacement_rejected_by_reviewer', rejected_by: rejected.by, rejected_at: rejected.at };
+        c.skipped++; continue;
+      }
       const unchanged = mp.kind !== 'unmapped' && prev && prev.itemId === mp.id && prev.name === f.local && prev.md5 === f.md5Checksum && DONE.has(prev.status) && (prev.status === 'CHECKSUM_MISMATCH' || prev.status === 'SAME_AS_CURRENT' || exists(dest));
       if (unchanged) { c.skipped++; continue; }                                                          // same bytes as last time: no download
       if (mp.kind === 'unmapped') { c.unmapped++; ledger.drive[f.id] = { name: f.local, md5: f.md5Checksum, modified: f.modifiedTime, by: who, status: 'UNMAPPED', reason: mp.reason }; continue; }   // never published
