@@ -118,3 +118,52 @@ dialog>.compare-head,dialog>.pd-header,dialog>.estimate-head{
   }
   :root #view .stat-strip.org-strip>div{grid-template-columns:minmax(0,30%) minmax(0,1fr)}
 }
+
+/* An ordinary record reference stays compact and readable, with a quiet
+   branded copy affordance. It is not a navigation or payment button. */
+:root button.sr-ref{
+  display:inline-flex;align-items:baseline;gap:.22em;max-width:100%;min-width:0;
+  min-height:0;margin:0;padding:.06em .14em;border:0;border-radius:.25em;
+  background:transparent;box-shadow:none;color:inherit;font:inherit;text-align:inherit;
+  line-height:inherit;white-space:normal;vertical-align:baseline;cursor:copy;
+  text-decoration:underline dotted;text-decoration-color:var(--line-strong);
+  text-underline-offset:.18em;overflow-wrap:anywhere
+}
+:root button.sr-ref>span{min-width:0;overflow-wrap:anywhere;word-break:normal}
+:root button.sr-ref::after{content:"⧉";flex:none;color:var(--link,var(--saffron-light,#d7a54b));font-size:.8em;text-decoration:none;opacity:.85}
+:root button.sr-ref:hover,:root button.sr-ref:focus-visible{
+  background:var(--hover,rgba(232,160,64,.1));text-decoration-color:currentColor
+}
+:root button.sr-ref:focus-visible{outline:2px solid var(--focus,#d7a54b);outline-offset:2px}
+:root button.sr-ref.sr-ref-icon{
+  margin-inline-start:.32em;min-width:1.65em;min-height:1.65em;
+  justify-content:center;align-items:center;border:1px solid var(--line-strong);
+  text-decoration:none;vertical-align:middle
+}
+:root button.sr-ref.sr-ref-icon::after{font-size:1em}
+:root .sr-ref-select{align-self:start;margin-top:.35rem;width:fit-content;font-size:.78rem}
+.sr-ref-clipboard{position:fixed;inset:0 auto auto 0;width:1px;height:1px;opacity:0;padding:0;pointer-events:none}
+.sr-ref-feedback{
+  position:fixed;z-index:10000;inset:auto 1rem 1rem auto;display:flex;flex-wrap:wrap;
+  align-items:center;gap:.55rem;max-width:min(28rem,calc(100vw - 2rem));padding:.75rem 1rem;
+  background:var(--glass-solid,var(--bg));color:var(--ink);border:1px solid var(--line-strong);
+  border-radius:var(--r-md,.75rem);box-shadow:0 5px 24px #0003;font-size:.85rem;
+}
+.sr-ref-feedback>div{flex:1 1 100%;overflow-wrap:anywhere}
+.sr-ref-feedback>input{flex:1 1 100%;min-width:0;max-width:100%;font-size:1rem}
+/* Payment status and its existing review/Pay now control share the same
+   alignment context. No inherited pill-to-button margin can offset them. */
+:root #view .sr-payment-actions{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:.35rem .45rem;min-width:0
+}
+:root #view .sr-payment-actions>.btn,:root #view .sr-payment-actions>.pill{
+  margin:0!important;align-self:center;max-width:100%
+}
+:root #view .sr-payment-actions>.btn{white-space:normal;overflow-wrap:anywhere}
+:root #view .sr-payment-actions>.muted{flex-basis:100%;margin:0}
+@media(max-width:700px),(pointer:coarse) and (max-width:1023px){
+  :root #view .tw table[data-stack] .sr-payment-actions{flex-direction:column;align-items:flex-start}
+  :root #view .tw table[data-stack] .sr-payment-actions>.pill{align-self:flex-start}
+  :root #view .tw table[data-stack] .sr-payment-actions>.btn{align-self:stretch;width:100%;min-width:0;justify-content:center}
+}
+.sr-ref-field{display:flex;flex-direction:column;min-width:0}
