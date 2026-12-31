@@ -40,3 +40,81 @@ dialog>.compare-head,dialog>.pd-header,dialog>.estimate-head{
 @media(hover:hover){:root .telemetry .stat:hover{background:linear-gradient(150deg,rgba(232,160,64,.17),transparent 80%);border-color:var(--deck-line)}}
 @media(max-width:420px){:root .telemetry .stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 :root :is(.pc-flag,.compare-status,.status-pill){white-space:nowrap;font-size:max(.67rem,11px);overflow-wrap:normal}
+
+/* One label / one value column in mobile record cards. The value group
+   keeps badges, names, secondary text and controls together without
+   changing record data or the original desktop table layout. */
+.sr-cell-value{display:contents}
+@media(max-width:700px),(pointer:coarse) and (max-width:1023px){
+  :root .tw table[data-stack] tr:has(.sr-cell-value){grid-template-columns:minmax(0,1fr)}
+  :root :is(#view,dialog,.view,body) .tw table[data-stack] td:has(>.sr-cell-value){
+    display:grid!important;grid-template-columns:minmax(0,34%) minmax(0,1fr);
+    align-items:start;justify-items:stretch;gap:.4rem .55rem;
+    text-align:left;min-width:0;grid-column:1/-1
+  }
+  :root :is(#view,dialog,.view,body) .tw table[data-stack] td:has(>.sr-cell-value)::before{
+    display:block!important;grid-column:1;grid-row:1;margin:0;
+    align-self:start;padding-top:.15rem;white-space:normal;overflow-wrap:anywhere;
+    line-height:1.35
+  }
+  :root .tw table[data-stack] .sr-cell-value{
+    display:flow-root;grid-column:2;grid-row:1;align-self:start;
+    min-width:0;max-width:100%;overflow-wrap:anywhere;text-align:left
+  }
+  :root :is(#view,dialog,.view,body) .tw table[data-stack] .sr-cell-value .pill{
+    display:inline-flex;vertical-align:middle;max-width:100%;
+    font-size:max(.65rem,10.5px);padding:.12rem .32rem;white-space:nowrap
+  }
+  :root .tw table[data-stack] .sr-cell-value>.muted{
+    margin:.22rem 0 0;min-width:0;font-size:.82em;font-weight:400;overflow-wrap:anywhere
+  }
+  :root .tw table[data-stack] .sr-cell-value>.pill+.btn,
+  :root .tw table[data-stack] .sr-cell-value>.pill+.row,
+  :root .tw table[data-stack] .sr-cell-value>.pill+select{
+    margin:.4rem 0 0;display:flex
+  }
+  :root .tw table[data-stack] .sr-cell-value>.row{
+    min-width:0;width:100%;flex-wrap:wrap
+  }
+  :root .tw table[data-stack] .sr-cell-value>.btn,
+  :root .tw table[data-stack] .sr-cell-value>select,
+  :root .tw table[data-stack] .sr-cell-value>.row>.btn{
+    max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere
+  }
+  :root .tw table[data-stack] .sr-cell-value>.btn,
+  :root .tw table[data-stack] .sr-cell-value>select{width:100%;justify-content:center}
+  /* Organisation summary is a labelled record, not a collection of KPIs. */
+  :root #view .stat-strip.org-strip{grid-template-columns:minmax(0,1fr)}
+  :root #view .stat-strip.org-strip>div{
+    display:grid;grid-template-columns:minmax(0,34%) minmax(0,1fr);
+    gap:.55rem;align-items:start;padding:.55rem .75rem;border-left:0
+  }
+  :root #view .stat-strip.org-strip dd{
+    border:0;padding:0;width:auto;min-width:0;text-align:left;
+    font-size:.88rem;line-height:1.4;overflow-wrap:anywhere
+  }
+  :root #view .stat-strip.org-strip dt{line-height:1.4;padding-top:.12rem}
+  /* Customer activity: a consistent title/status row, with information
+     aligned beneath, independent of the length of the record identifier. */
+  :root dialog .cd-grid:not(.as-view){grid-template-columns:minmax(0,1fr);grid-auto-rows:auto}
+  :root dialog .cd-sec{padding:.65rem}
+  :root dialog .cd-sec>.cd-list{max-height:14rem;padding-inline-end:.25rem;scrollbar-width:thin}
+  :root dialog .cd-list li{
+    display:grid;grid-template-columns:minmax(0,1fr) max-content;
+    align-items:start;gap:.3rem .4rem;padding:.55rem 0;line-height:1.35
+  }
+  :root dialog .cd-list li>b{min-width:0;font-size:.78rem;overflow-wrap:anywhere}
+  :root dialog .cd-list li>.pill{justify-self:end;font-size:max(.62rem,10px);padding:.12rem .3rem}
+  :root dialog .cd-list li>.when{
+    grid-column:1/-1;min-width:0;margin:0;text-align:left;
+    font-size:.75rem;line-height:1.4;overflow-wrap:anywhere
+  }
+}
+
+@media(max-width:360px){
+  :root :is(#view,dialog,.view,body) .tw table[data-stack] td:has(>.sr-cell-value){
+    grid-template-columns:minmax(0,30%) minmax(0,1fr);column-gap:.35rem;
+    padding-inline:.6rem!important
+  }
+  :root #view .stat-strip.org-strip>div{grid-template-columns:minmax(0,30%) minmax(0,1fr)}
+}
