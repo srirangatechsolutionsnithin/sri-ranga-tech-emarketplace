@@ -23,11 +23,12 @@
   const rows = items => items.map(m => `<tr><td>${when(m.created_at)}</td><td>${esc(m.quotation_number)}<div class="muted">${esc(m.order_id.slice(0, 8))}</div></td><td>${esc(m.organisation || m.email)}</td><td>${esc(M[m.method] || m.method)}</td><td><code>${esc(m.reference)}</code><div class="muted">paid ${esc(m.paid_on)}</div></td><td class="num">${inr(m.amount_paise)}</td><td>${spill(m.status)}${m.status !== 'submitted' && m.review_note ? `<div class="muted">${esc(m.review_note)}</div>` : ''}${m.invoice_number ? `<div class="muted">${esc(m.invoice_number)}</div>` : ''}</td><td>${m.status === 'submitted' ? `<div class="row"><button class="btn s" data-pm="approve" data-id="${esc(m.id)}">Check &amp; approve</button><button class="btn s o" data-pm="reject" data-id="${esc(m.id)}">Reject</button></div>` : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">Nothing here.</td></tr>';
 
   VIEWS.payments = async () => {
-    const [d, s] = await Promise.all([api('GET', '/admin/payments?status=' + encodeURIComponent(filter)), api('GET', '/admin/payment-settings')]); all = d.items;
+    const [d, s] = await Promise.all([paged('/admin/payments?status=' + encodeURIComponent(filter), 'admin-payments'), api('GET', '/admin/payment-settings')]); all = d.items;
     $('#view').innerHTML = `<h2>Payments</h2><p class="muted">Customers pay by UPI or bank transfer and submit the bank reference. Compare each one with your bank statement before approving. ${d.open ? `<b>${d.open} waiting for your check.</b>` : 'Nothing is waiting.'}</p>
       ${d.configured ? '' : '<div class="glass panel" role="alert"><p class="err">No receiving details are set, so customers cannot pay yet. Add them below.</p></div>'}
       <div class="glass panel mt-16"><div class="form"><label>Show<select id="pm-f">${[['submitted', 'Awaiting check'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['all', 'All']].map(([v, t]) => `<option value="${v}"${v === filter ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div></div>
       <div class="glass panel tw mt-16"><table><tr><th>Submitted</th><th>Order</th><th>Customer</th><th>Method</th><th>Bank reference</th><th>Amount</th><th>Status</th><th></th></tr>${rows(d.items)}</table></div>${settingsForm(s)}`;
+    bindPaged(d, () => refreshPage('payments'));
   };
   const dlg = html => { const d = $('#dlg'); d.innerHTML = html; if (!d.open) openDlg(d); else { const h = d.querySelector('h3'); if (h) h.id = 'dlgt'; } };
   const approveDialog = m => dlg(`<h3>Approve payment</h3><p class="muted">Open your bank statement and find this credit before you approve.</p>

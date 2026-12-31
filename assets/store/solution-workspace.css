@@ -1302,3 +1302,9 @@
 @media(max-width:360px){
   #v-solutions .sp-selection-filter{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Planning figures can expand for larger projects instead of clipping. */
+#v-solutions .sp-metrics{grid-auto-rows:auto;align-items:stretch}
+#v-solutions .sp-metric{min-width:0;justify-content:stretch}
+#v-solutions .sp-metric span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;padding-bottom:.4rem;border-bottom:1px solid transparent;border-image:var(--sr-glass-rule) 1}
+#v-solutions .sp-metric strong{min-width:0;white-space:normal;overflow-wrap:anywhere}

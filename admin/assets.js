@@ -15,7 +15,7 @@
   const priority = i => i.accept_fp ? 0 : i.approve_fp ? 1 : i.review_state ? 2 : 3;
   const SAY = { already_queued: 'That is already waiting for the photo worker.', queue_full: 'Too many requests are waiting; try again in a few minutes.', not_configured: 'Approving from the portal is not switched on for this server yet (docs/assets/ADMIN_APPROVALS.md).', not_writable: 'The server cannot write to the requests folder (docs/assets/ADMIN_APPROVALS.md).', rate_limited: 'Slow down a little and try again.', forbidden: 'Your role cannot approve photos.' };
   const send = async (b, ok) => { if (sending) return; sending = true; const version = requestVersion; try { await api('POST', '/admin/assets/requests', b); toast(ok); if (active() && version === requestVersion) await loadPage(); } catch (e) { toast(SAY[e.message] || 'Error: ' + e.message); } finally { sending = false; } };
-  let Q = new Set(), poll = 0;   // products with a request waiting for the worker; refresh timer
+  let Q = new Set(), poll = 0, renderedKey = '', renderedData = '';   // products with a request waiting for the worker; refresh timer
   const chip = (k, t) => `<span class="as-chip ${k}"><i aria-hidden="true"></i>${t}</span>`;
   const ago = ms => ms < 90e3 ? `${Math.max(1, Math.round(ms / 1e3))} s ago` : ms < 5400e3 ? `${Math.round(ms / 60e3)} min ago` : `${Math.round(ms / 3600e3)} h ago`;
   // Is the worker alive? It writes a heartbeat every time it looks at the queue (every few seconds when the timer is installed).
@@ -47,8 +47,8 @@
     if (!dialog.open) dialog.showModal(); dialog.querySelector('[data-as-modal-close]').focus();
   };
   const problemText = reason => ({ processor_crashed: 'Image processing stopped unexpectedly. Retry after updating the worker; high-resolution sources may exceed its memory.', processor_killed: 'The processor was killed by the system; check worker memory and logs.', processor_timeout: 'Image processing timed out. Retry with the updated worker.', processor_unavailable: 'Image processor is not installed or unavailable; rebuild the worker.' })[reason] || String(reason || '').replace(/_/g, ' ');
-  const uploadLabel = u => u.needs_resync ? 'Waiting for resync' : ({ DUPLICATE_NAME: 'Duplicate name', CHECKSUM_MISMATCH: 'Replacement pending', UNMAPPED: 'Unmapped', QUARANTINED: 'Quarantined', FAILED: 'Problem', SOURCE_MISSING: 'Source missing' })[u.status] || String(u.status || '').replace(/_/g, ' ');
-  const uploadDetail = u => u.needs_resync ? 'Valid service ID — waiting for full worker resync' : u.status === 'DUPLICATE_NAME' ? 'Different or unverified files share this name. Keep the correct file and rename or move the other outside the sync folder.' : u.reason === 'replacement_waiting_for_accept' ? 'A different file was uploaded for an existing image. Review it and accept or reject the replacement; the previous image remains live until publication.' : problemText(u.reason);
+  const uploadLabel = u => u.needs_resync ? 'Waiting for resync' : ({ DUPLICATE_NAME: 'Duplicate name', CHECKSUM_MISMATCH: 'Replacement pending', UNMAPPED: 'Unmapped', QUARANTINED: 'Quarantined', FAILED: 'Problem', SOURCE_MISSING: 'Source missing', REPLACEMENT_REJECTED: 'Rejected replacement' })[u.status] || String(u.status || '').replace(/_/g, ' ');
+  const uploadDetail = u => u.status === 'REPLACEMENT_REJECTED' ? 'Rejected replacement. The current published photo is unchanged. Open this file in Drive, verify that it is still the rejected upload, and move it to Trash if no longer needed.' : u.needs_resync ? 'Valid service ID — waiting for full worker resync' : u.status === 'DUPLICATE_NAME' ? 'Different or unverified files share this name. Keep the correct file and rename or move the other outside the sync folder.' : u.reason === 'replacement_waiting_for_accept' ? 'A different file was uploaded for an existing image. Review it and accept or reject the replacement; the previous image remains live until publication.' : problemText(u.reason);
   const btn = (kind, i, label, extra = '') => `<button type="button" class="btn s${extra}" data-as="${kind}" data-sku="${esc(i.sku)}"${['accept', 'reject_replacement'].includes(kind) ? ` data-fp="${esc(i.accept_fp)}"` : kind === 'approve' ? ` data-fp="${esc(i.approve_fp)}"` : ''}>${label}</button>`;
   const actions = i => Q.has(i.sku) ? chip('q', 'Queued') : i.accept_fp
     ? btn('accept', i, 'Accept replacement') + btn('reject_replacement', i, 'Reject replacement', ' o')
@@ -150,41 +150,51 @@
     $('#as-f')?.addEventListener('change', e => { filter = e.target.value; page = 1; find = $('#as-q').value.trim(); loadPage(); });
   };
   const switchSection = next => { if (section !== next) { section = next; find = ''; filter = 'all'; page = 1; summary = null; return loadPage(); } };
+  const interacting = () => document.hidden || !!document.querySelector('dialog[open]') || document.activeElement === $('#as-q') || !!document.querySelector('.sel-pop') || sending;
   const schedulePoll = (r, version) => {
     clearTimeout(poll);
-    if (!r.queue.enabled || !r.queue.pending_count) return;
     poll = setTimeout(async () => {
       if (!active() || version !== requestVersion) return;
-      if (document.hidden || document.getElementById('as-photo-modal')?.open || document.activeElement === $('#as-q') || sending) { schedulePoll(r, version); return; }
+      if (interacting()) { schedulePoll(r, version); return; }
       try {
-        const latest = await api('GET', '/admin/assets/queue?' + scope());
-        if (!active() || version !== requestVersion) return;
-        if (latest.kind === section && latest.token !== r.queue.token) {
-          // Do not replace a screen while a user is reading an enlarged image or typing.
-          if (document.getElementById('as-photo-modal')?.open || document.activeElement === $('#as-q') || sending) { schedulePoll(r, version); return; }
-          await loadPage(); return;
-        }
-        if (latest.kind === section && $('#as-worker-status')) $('#as-worker-status').innerHTML = workerLine(latest);
-      } catch { /* transient queue-check failure; manual Refresh remains available */ }
+        if (r.queue.enabled && r.queue.pending_count) {
+          const latest = await api('GET', '/admin/assets/queue?' + scope());
+          if (!active() || version !== requestVersion) return;
+          if (latest.kind === section && latest.token !== r.queue.token && !interacting()) { await loadPage(true); return; }
+          if (latest.kind === section && $('#as-worker-status')) $('#as-worker-status').innerHTML = workerLine(latest);
+        } else { await loadPage(true); return; }
+      } catch { /* transient error; retain the current workflow */ }
       if (active() && version === requestVersion) schedulePoll(r, version);
-    }, 4000);
+    }, r.queue.enabled && r.queue.pending_count ? 4000 : 15000);
   };
-  async function loadPage() {
+  async function loadPage(background = false) {
     if (!active()) return;
     const version = ++requestVersion, kind = section, selected = view;
+    const key = JSON.stringify([kind, selected, page, find, filter]);
+    const retain = renderedKey === key && !!$('#as-screen');
     clearTimeout(poll);
-    shell(summary, '<p class="muted as-loading" role="status" aria-live="polite">Loading this workflow…</p>');
+    if (!retain) shell(summary, '<p class="muted as-loading" role="status" aria-live="polite">Loading this workflow…</p>');
     let r;
     try {
       r = await api('GET', '/admin/assets?' + scope() + '&view=' + encodeURIComponent(selected) + '&page=' + page + '&q=' + encodeURIComponent(find) + '&filter=' + encodeURIComponent(filter));
     } catch (e) {
-      if (active() && version === requestVersion) shell(summary, `<p class="err" role="alert">Could not load this workflow: ${esc(e.message)}. Use Refresh to try again.</p>`);
+      if (active() && version === requestVersion) {
+        if (retain && summary) { if (!background) toast('Could not refresh Photos. Please try again.'); schedulePoll(summary, version); }
+        else shell(summary, `<p class="err" role="alert">Could not load this workflow: ${esc(e.message)}. Use Refresh to try again.</p>`);
+      }
       return;
     }
     if (!active() || version !== requestVersion) return;
     if (r.kind !== kind || r.view !== selected || !r.page_info || !r.tab_counts || !r.queue) {
       shell(null, '<p role="alert" class="muted">The website API is running an older or mismatched image approval version. Update the website API, then reload. No approval actions are available until both match.</p>');
       return;
+    }
+    if (background && interacting()) { schedulePoll(summary || r, version); return; }
+    const signature = JSON.stringify({ ...r, queue: { ...r.queue, now: null, worker_at: null } });
+    if (retain && renderedData === signature) {
+      summary = r;
+      if ($('#as-worker-status')) $('#as-worker-status').innerHTML = workerLine(r.queue);
+      schedulePoll(r, version); return;
     }
     summary = r;
     const info = r.page_info;
@@ -199,7 +209,7 @@
     if (view === 'drive') content = uploads.length ? `<section class="as-upload-list" aria-label="Drive upload issues">${uploads.map(u => {
       const action = u.reason === 'replacement_waiting_for_accept' && u.item
         ? `<button class="btn s o" type="button" data-as-review="${esc(u.item)}">Review replacement</button>`
-        : u.id ? `<a class="btn s o" href="https://drive.google.com/file/d/${encodeURIComponent(u.id)}/view" target="_blank" rel="noopener noreferrer">Open in Drive</a>` : '';
+        : u.id ? `<a class="btn s o" href="https://drive.google.com/file/d/${encodeURIComponent(u.id)}/view" target="_blank" rel="noopener noreferrer">${u.status === 'REPLACEMENT_REJECTED' ? 'Open rejected image in Drive' : 'Open in Drive'}</a>` : '';
       return `<article class="glass as-upload-card"><header><h4>${esc(u.name)}</h4><span class="pill as-status ${u.needs_resync || u.status === 'CHECKSUM_MISMATCH' ? 'pending' : 'overdue'}">${esc(uploadLabel(u))}</span></header><div class="as-upload-body"><p>${esc(uploadDetail(u))}</p>${u.item ? `<p class="as-sku">${esc(u.item)}</p>` : ''}${u.by || u.modified ? `<p class="muted as-upload-meta">${esc(u.by || '')}${u.by && u.modified ? ' · ' : ''}${u.modified ? esc(when(u.modified)) : ''}</p>` : ''}</div>${action ? `<div class="as-upload-actions">${action}</div>` : ''}</article>`;
     }).join('')}</section>` : '';
     else if (view === 'requests') content = requests.length ? `<div class="tw"><table class="as-q"><thead><tr><th scope="col">Request</th><th scope="col">Photo</th><th scope="col">By</th><th scope="col">Status</th><th scope="col">Details</th></tr></thead><tbody>${requests.map(x => `<tr><td>${esc(KIND[x.type] || x.type || '')}</td><td>${esc(x.sku || (x.count ? x.count + ' photos' : ''))}</td><td>${esc(x.by || '')}</td><td>${x.pending ? chip('q', 'Queued') : x.ok ? chip('ok', 'Done') : chip('no', 'Refused')}</td><td class="muted">${x.pending ? 'Waiting for the photo worker' : esc(x.message || '')}${x.at ? ' · ' + esc(when(x.at)) : ''}</td></tr>`).join('')}</tbody></table></div>` : '';
@@ -238,6 +248,7 @@
       const cl = $('#as-clean'); if (cl) cl.addEventListener('click', () => bulk(clean, false));
       $('#as-pub')?.addEventListener('click', () => { if (confirm('Publish a new release with every approved photo? Customers see the change within a minute.')) send({ type: 'publish' }, 'Publish request sent to the photo worker.'); });
     }
+    renderedKey = JSON.stringify([kind, selected, page, find, filter]); renderedData = signature;
     schedulePoll(r, version);
   }
   VIEWS.assets = () => loadPage();

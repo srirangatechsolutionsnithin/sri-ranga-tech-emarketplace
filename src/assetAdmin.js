@@ -41,8 +41,14 @@ export function assetOverview({ kind = 'product', stateDir = process.env.ASSET_S
   for (const id of Object.keys(manifest.i || {}).filter(inSection)) { const m = /^(.+)\.g[2-6]$/.exec(id); if (m) { galleryLive[m[1]] = (galleryLive[m[1]] || 0) + 1; extraLive++; } }
   // Keep product totals separate from gallery rows, which are independent reviewable photos.
   const galleryItems = [], reviewCounts = { approve: 0, accept: 0, processing: 0, approved_not_live: 0, flagged: 0 };
+  // A rejection is tied to exact bytes, not the filename or the Drive file ID.
+  // Old ledgers may still contain a waiting entry for the rejected digest.
+  const driveRows = Object.entries(led?.drive || {}).map(([driveId, d]) => {
+    const rejected = waitingReplacement(d) && /^[0-9a-f]{64}$/.test(d.got || '') && led?.rejectedReplacements?.[`${d.itemId}:${d.got}`];
+    return { ...d, driveId, ...(rejected ? { status: 'REPLACEMENT_REJECTED', reason: 'replacement_rejected_by_reviewer' } : {}) };
+  });
   const waitingById = new Map();
-  for (const [driveId, d] of Object.entries(led?.drive || {})) if (waitingReplacement(d) && !waitingById.has(d.itemId)) waitingById.set(d.itemId, { ...d, driveId });
+  for (const d of driveRows) if (waitingReplacement(d) && !waitingById.has(d.itemId)) waitingById.set(d.itemId, d);
   const galleryCounts = {};
   for (const id of Object.keys(extras)) { const m = GALLERY.exec(id); if (m && cat[m[1]] && !cat[m[1]].no_upload) galleryCounts[m[1]] = (galleryCounts[m[1]] || 0) + 1; }
   const row = (sku, c, parent = null, slot = null) => {
@@ -91,7 +97,7 @@ export function assetOverview({ kind = 'product', stateDir = process.env.ASSET_S
   items.sort((x, y) => (order[x.state] - order[y.state]) || (y.flags.length - x.flags.length) || x.sku.localeCompare(y.sku));
   galleryItems.sort((x, y) => x.sku.localeCompare(y.sku));
   const jobs = (led?.jobs || []).slice(-6).reverse().map(j => ({ type: j.type, mode: j.mode || null, finished: j.finished, failed: j.failed ?? 0, downloaded: j.downloaded ?? null, published: j.published ?? null }));
-  const uploads = Object.entries(led?.drive || {}).map(([driveId, d]) => ({ ...d, driveId })).filter(d => service === (isServicePhoto(d.itemId) || isServicePhoto(d.name))).filter(d => ['UNMAPPED', 'CHECKSUM_MISMATCH', 'QUARANTINED', 'FAILED', 'DUPLICATE_NAME', 'SOURCE_MISSING'].includes(d.status))
+  const uploads = driveRows.filter(d => service === (isServicePhoto(d.itemId) || isServicePhoto(d.name))).filter(d => ['UNMAPPED', 'CHECKSUM_MISMATCH', 'QUARANTINED', 'FAILED', 'DUPLICATE_NAME', 'SOURCE_MISSING', 'REPLACEMENT_REJECTED'].includes(d.status))
     .map(d => {
       const id = photoIdFromName(d.name)?.id;
       const needs_resync = service && services.has(id) && d.status === 'UNMAPPED' && ['name_is_not_a_product_id', 'name_is_not_a_service_id'].includes(d.reason);

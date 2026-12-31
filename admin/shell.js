@@ -178,14 +178,16 @@
   const QF = l => /^Pending RFQ/i.test(l) ? 'status=pending' : /^Unpaid order/i.test(l) ? 'status=unpaid' : /^AMC renewal/i.test(l) ? 'filter=due_30d' : '';
   const QDEF = { rfqs: { 'status=pending': ['New RFQs waiting for a quotation', tr => /submitted/i.test(tr.cells[2]?.textContent || '')] }, service: { 'filter=due_30d': ['AMC contracts ending within 30 days', tr => { const m = (tr.cells[3]?.textContent || '').match(/to\s+(\d{4}-\d{2}-\d{2})/); if (!m) return false; const end = Date.parse(m[1]), now = Date.now(); return end >= now - 864e5 && end <= now + 30 * 864e5 && !/renewed|cancelled|lapsed/i.test(tr.cells[5]?.textContent || ''); }, 'AMC contracts'] }, orders: { 'status=unpaid': ['Unpaid orders', tr => /unpaid/i.test(tr.cells[4]?.textContent || '') && !/cancelled/i.test(tr.cells[3]?.textContent || '')] } };
   let want = ''; // the filter asked for by the last link, applied once that screen has drawn
+  window.SRTSRecordFilter = key => QDEF[key]?.[want] ? want : '';
   const applyQf = () => {
     const tab = (act() || {}).dataset?.tab, def = want && QDEF[tab] && QDEF[tab][want]; kids('.fchip')[0]?.remove(); if (!def) return;
     if (def[2]) { const tabBtn = [...view.querySelectorAll('.subtabs [role=tab]')].find(b => /^AMC/i.test(b.textContent.trim())); if (tabBtn && tabBtn.getAttribute('aria-selected') !== 'true') tabBtn.click(); } const hd = def[2] && [...view.querySelectorAll('h3')].find(h => h.textContent.trim() === def[2]), t = hd ? hd.parentElement.querySelector('table') : view.querySelector('.tw table'); if (!t) return; let n = 0, all = 0;
-    t.querySelectorAll('tr').forEach(tr => { if (tr.querySelector('th') || tr.cells.length < 3) return; all++; const ok = def[1](tr); tr.hidden = !ok; if (ok) n++; });
-    const chip = document.createElement('div'); chip.className = 'fchip'; chip.innerHTML = `<span>Showing: <strong>${esc(def[0])}</strong> · ${n} of ${all}</span><button type="button" class="btn s o" data-fclear>Show all</button>`;
+    const server = t.hasAttribute('data-sr-server-page');
+    t.querySelectorAll('tr').forEach(tr => { if (tr.querySelector('th') || tr.cells.length < 3) return; all++; const ok = def[1](tr); if (!server) tr.hidden = !ok; if (ok) n++; });
+    const chip = document.createElement('div'); chip.className = 'fchip'; chip.innerHTML = `<span>Showing: <strong>${esc(def[0])}</strong>${server ? '' : ` · ${n} of ${all}`}</span><button type="button" class="btn s o" data-fclear>Show all</button>`;
     (view.querySelector('.pg-hd') || view.querySelector('h2'))?.after(chip);
   };
-  view.addEventListener('click', e => { if (!e.target.closest('[data-fclear]')) return; want = ''; view.querySelectorAll('tr[hidden]').forEach(tr => { tr.hidden = false; }); kids('.fchip')[0]?.remove(); });
+  view.addEventListener('click', e => { if (!e.target.closest('[data-fclear]')) return; want = ''; if (view.querySelector('table[data-sr-server-page]')) { go((act() || {}).dataset?.tab); return; } view.querySelectorAll('tr[hidden]').forEach(tr => { tr.hidden = false; }); kids('.fchip')[0]?.remove(); });
   document.addEventListener('click', e => { const a = e.target.closest('a[data-go]'); want = a && a.dataset.q ? a.dataset.q : ''; }, true);
   nav.addEventListener('click', e => { if (e.target.closest('button[data-tab]')) want = want && e.target.closest('button[data-tab]').dataset.tab in QDEF ? want : ''; }, true);
   new MutationObserver(() => { queueMicrotask(applyQf); }).observe(view, { childList: true });

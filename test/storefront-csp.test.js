@@ -1,6 +1,6 @@
 // F-10: the storefront must not need inline script or style. The page references assets/store/* and its CSP has no 'unsafe-inline'.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { STORE_CSP, STORE_ASSETS, SPECIFICATION_ASSETS, REPORT_IMAGES, OCR_ASSETS, OCR_WORKER, OCR_WORKER_CSP, UI_FONT_FILES, LEGAL_CSP, mountStoreAssets, withUiFont } from '../src/storefront.js';
+import { STORE_CSP, STORE_ASSETS, SPECIFICATION_ASSETS, REPORT_IMAGES, OCR_ASSETS, OCR_WORKER, OCR_WORKER_CSP, UI_FONT_FILES, LEGAL_CSP, mountStoreAssets, withUiFont, stampBuild } from '../src/storefront.js';
 const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const html = read('sri-ranga-emarket.html');
 
@@ -12,12 +12,12 @@ test('the page has no inline <script>, no <style> block, no inline event attribu
   assert.equal(/javascript:/i.test(html), false);
 });
 test('every referenced store asset exists and only the known names are referenced', () => {
-  const refs = [...withUiFont(html).matchAll(/(?:src|href)="\/assets\/store\/([\w.-]+)"/g)].map(m => m[1]);
+  const refs = [...stampBuild(html, "test-build").matchAll(/(?:src|href)="\/assets\/store\/([\w.-]+)\?v=test-build"/g)].map(m => m[1]);
   assert.deepEqual(refs.sort(), Object.keys(STORE_ASSETS).sort());
   for (const n of refs) assert.ok(read('assets/store/' + n).length > 50, n);
 });
 test('script and style code no longer assign inline style attributes or use eval', () => {
-  const js = ['store-theme.js', 'product-details.js', 'shortlist.js', 'store.js', 'store-live.js', 'store-nav.js', 'solution-engine.js', 'solution-network.js', 'solution-advanced-network.js', 'solution-advanced-network-ui.js', 'solution-export.js', 'solution-systems-ui.js', 'solution-selection.js', 'solution-ux.js', 'solution-render.js', 'solution-workspace.js', 'scroll-rails.js'].map(n => read('assets/store/' + n)).join('\n');
+  const js = ['store-theme.js', 'product-details.js', 'shortlist.js', 'store.js', 'store-live.js', 'store-nav.js', 'solution-engine.js', 'solution-network.js', 'solution-advanced-network.js', 'solution-advanced-network-ui.js', 'solution-export.js', 'solution-systems-ui.js', 'solution-selection.js', 'solution-ux.js', 'solution-render.js', 'solution-workspace.js', 'scroll-rails.js', 'table-pages.js'].map(n => read('assets/store/' + n)).join('\n');
   assert.equal(/setAttribute\(\s*['"]style['"]/.test(js), false);
   assert.equal(/\beval\(|new Function\(/.test(js), false);
   assert.equal(/\sstyle\s*=\s*\\?["']/.test(js), false, 'markup built in script must not carry style attributes');

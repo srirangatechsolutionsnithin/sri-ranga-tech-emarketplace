@@ -755,3 +755,65 @@ dialog,.panel{scrollbar-gutter:stable}
   :is(#auth,#login) .login::before{display:none}
   #auth .auth-network,#auth>.auth-motion{display:none}
 }
+
+/* Record labels fit their text, even in narrow stacked tables. Never clip
+   a status or split it into two lines; long neighbouring text may wrap. */
+:root :is(.pill,.as-chip,.as-status),:root #view .pill,:root dialog .pill,
+:root #view .tw td .pill,:root dialog .tw td .pill,:root #view .hit .pill,
+:root .tw table[data-stack] td .pill{
+  display:inline-flex;flex:0 0 auto;width:max-content;max-width:none;
+  min-width:0;min-height:0;white-space:nowrap;overflow-wrap:normal;word-break:normal;
+  font-size:max(.68rem,11px);line-height:1.25;padding:.14rem .4rem;gap:.28rem;
+  align-items:center;vertical-align:middle
+}
+:root .pill::before,:root .as-chip i{flex:0 0 auto}
+:root .tw table[data-stack] td:has(>.pill){grid-template-columns:minmax(0,1fr);justify-items:start}
+:root .tw table[data-stack] td:has(>.pill)::before{grid-column:1}
+:root .tw td:has(>.pill+.btn)>.pill{min-width:0;width:max-content}
+:root .tw td:has(.pill){overflow-wrap:anywhere}
+
+/* Responsive metrics: wider tracks for currency, full-width separator,
+   natural row height for arbitrary values, no clipped currency digits. */
+#view>.grid.ov:has(>.tile),#view .grid:has(>.tile){
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,11.5rem),1fr));
+  gap:var(--sp-3);align-items:stretch
+}
+#view .grid:has(>.tile)>.tile,#view>.grid.ov>.tile,dialog .grid:has(>.tile)>.tile{
+  display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:1fr auto auto;
+  justify-items:stretch;align-items:start;gap:.38rem;min-height:0;min-width:0;
+  padding:.7rem .8rem;overflow:visible
+}
+#view .tile>span,#view>.grid.ov .tile>span,dialog .tile>span{
+  grid-row:1;min-width:0;width:100%;align-self:stretch;text-wrap:wrap;overflow-wrap:anywhere
+}
+#view .tile>b,#view>.grid.ov .tile>b,dialog .tile>b{
+  grid-row:2;align-self:start;justify-self:stretch;width:100%;min-width:0;
+  border-top:1px solid transparent;border-image:var(--sr-glass-rule) 1;
+  padding-top:.42rem;white-space:normal;overflow-wrap:anywhere;overflow:visible;
+  text-overflow:unset;font-size:clamp(1rem,10cqi,1.6rem);line-height:1.2
+}
+#view .tile>.sub{grid-row:3;min-width:0;overflow-wrap:anywhere}
+#view .tile-link>span{padding-inline-end:.85rem}
+@media(max-width:420px){#view>.grid.ov:has(>.tile),#view .grid:has(>.tile){grid-template-columns:repeat(auto-fit,minmax(min(100%,9.25rem),1fr))}}
+/* Header separation on the native application dialogs including customer
+   profile, document viewer and photo viewer. */
+:root dialog>h3:first-child,:root dialog>.cd-hd:first-child,:root dialog>header:first-child{
+  border-bottom:1px solid transparent;border-image:var(--sr-glass-rule) 1;
+  padding-bottom:var(--sp-3);margin-bottom:var(--sp-3)
+}
+/* A record card never makes an adjacent card indefinitely tall. The
+   customer summary keeps four equal cards with separately scrollable lists. */
+dialog .cd-grid:not(.as-view){display:grid;columns:auto;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-3);align-items:stretch;grid-auto-rows:1fr}
+dialog .cd-grid>.cd-sec{margin:0;min-width:0;display:flex;flex-direction:column;min-height:6.5rem}
+dialog .cd-sec>h4{border-bottom:1px solid transparent;border-image:var(--sr-glass-rule) 1}
+dialog .cd-sec>.cd-list{max-height:12.5rem;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;min-width:0}
+dialog .cd-sec .when,dialog .cd-sec li>b{min-width:0;overflow-wrap:anywhere}
+dialog :is(.grid,.mp-grid):has(> .dl-sec){align-items:stretch}
+dialog :is(.grid,.mp-grid)> .dl-sec{min-width:0;max-height:min(55dvh,27rem);overflow:auto;overscroll-behavior:contain}
+@media(max-width:640px){dialog .cd-grid:not(.as-view){grid-template-columns:minmax(0,1fr);grid-auto-rows:auto}dialog .cd-grid>.cd-sec{min-height:0}}
+/* Keep the compact label unbroken even inside the stacked mobile table layout. */
+:root #view .tw table[data-stack] td:not([data-label=""])>.pill,
+:root dialog .tw table[data-stack] td:not([data-label=""])>.pill{
+  width:max-content;max-width:none;white-space:nowrap;justify-self:start
+}
+.stat-strip>div>dd{border-top:1px solid transparent;border-image:var(--sr-glass-rule) 1;padding-top:.35rem;width:100%}

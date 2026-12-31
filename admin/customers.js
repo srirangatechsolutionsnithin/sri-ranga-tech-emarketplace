@@ -6,14 +6,14 @@
   Object.assign(TABS, { customers: 'Customers' });
   for (const r of ['super_admin', 'sales_manager', 'quotation_manager', 'support_engineer', 'auditor']) ROLE_TABS[r] = [...new Set([...(ROLE_TABS[r] || ['overview']), 'customers'])];
   if (typeof me !== 'undefined' && me) { const nv = $('#nav'); if (nv && (ROLE_TABS[me.role] || []).includes('customers') && !nv.querySelector('[data-tab="customers"]')) nv.insertAdjacentHTML('beforeend', '<button data-tab="customers">Customers</button>'); }
-  const PAGE = 50;
+  const PAGE = 20;
   const rows = items => items.map(c => `<tr><td>${esc(c.organisation || '—')}<div class="muted">${esc(c.full_name || '')}</div></td><td>${esc(c.email)}${c.email_verified ? '' : ' <span class="pill pending">unverified</span>'}<div class="muted">${esc(c.phone || '')}</div></td><td>${esc(c.gstin || '—')}${c.gst_status ? `<div>${tp(c.gst_status)}</div>` : ''}</td><td>${c.rfq_count}</td><td>${c.order_count}</td><td>${when(c.created_at)}</td><td><button class="btn s o" data-cx="open" data-id="${esc(c.id)}">Open</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">No customers found.</td></tr>';
   VIEWS.customers = async () => {
     const q = window.__cQ || '', off = window.__cOff || 0;
-    const { items } = await api('GET', `/admin/customers?q=${encodeURIComponent(q)}&limit=${PAGE}&offset=${off}`);
+    const result = await api('GET', `/admin/customers?q=${encodeURIComponent(q)}&limit=${PAGE + 1}&offset=${off}`), items = result.items.slice(0, PAGE), hasNext = result.items.length > PAGE;
     $('#view').innerHTML = `<h2>Customers</h2><div class="glass panel"><label>Search<input id="cq" placeholder="name, organisation, email or phone" value="${esc(q)}" maxlength="100"></label></div>
-      <div class="glass panel tw"><table><tr><th>Organisation</th><th>Contact</th><th>GSTIN (masked)</th><th>RFQs</th><th>Orders</th><th>Joined</th><th></th></tr>${rows(items)}</table></div>
-      <div class="row mt-12">${off ? '<button class="btn o s" data-cx="prev">Previous</button>' : ''}${items.length === PAGE ? '<button class="btn o s" data-cx="next">Next</button>' : ''}</div>`;
+      <div class="glass panel tw"><table data-sr-server-page><tr><th>Organisation</th><th>Contact</th><th>GSTIN (masked)</th><th>RFQs</th><th>Orders</th><th>Joined</th><th></th></tr>${rows(items)}</table></div>
+      <div class="sr-pages" aria-label="Customer pagination"><span role="status">${items.length ? (off + 1) + "–" + (off + items.length) : "No records"} · Page ${Math.floor(off / PAGE) + 1}</span><div class="sr-pages-controls">${off ? '<button class="btn o s" data-cx="prev">Previous</button>' : ''}${hasNext ? '<button class="btn o s" data-cx="next">Next</button>' : ''}</div></div>`;
     const i = $('#cq'); if (window.__cFocus) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
   };
   let h; document.addEventListener('input', e => { if (e.target.id !== 'cq') return; clearTimeout(h); const v = e.target.value.trim(); h = setTimeout(() => { window.__cQ = v; window.__cOff = 0; window.__cFocus = true; go('customers'); }, 350); });
@@ -32,8 +32,7 @@
         ${list('Recent RFQs', c.rfqs, r => `<li><b>${esc(r.number)}</b>${tp(r.status)}<span class="when">${when(r.created_at)}</span></li>`)}
         ${list('Recent orders', c.orders, o => `<li><b>${esc(String(o.id).slice(0, 8))}</b>${tp(o.status)}<span class="when">${inr(o.total_paise)} · ${when(o.created_at)}</span></li>`)}
         ${list('Support', c.tickets, t => `<li><b>${esc(t.number)}</b>${tp(t.status)}<span class="when">${esc(t.category)} · ${esc(t.subject)}</span></li>`)}
-        </div>
-        <div class="row mt-16"><button class="btn o" data-close>Close</button></div>`; openDlg(d);
+        </div>`; openDlg(d);
     } catch (er) { toast(er.message === 'forbidden' ? 'Your role cannot view this.' : er.message); } finally { b.disabled = false; }
   });
 })();

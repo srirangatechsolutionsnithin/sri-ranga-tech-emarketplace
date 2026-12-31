@@ -1,0 +1,42 @@
+/* Shared record, metric and dialog refinements. A translucent warm rule,
+   not a solid stripe, separates title and value in either theme. */
+:root{--sr-glass-rule:linear-gradient(90deg,rgba(232,160,64,.63),var(--line-strong) 45%,rgba(232,160,64,.19))}
+:where(dialog)>:is(header,h2,h3,.cd-hd,.sp-form-head):first-child{
+  border-bottom:1px solid transparent;
+  border-image:var(--sr-glass-rule) 1;
+  padding-bottom:var(--sp-3);
+  margin-bottom:var(--sp-3)
+}
+dialog>.compare-head,dialog>.pd-header,dialog>.estimate-head{
+  border-bottom:1px solid transparent;border-image:var(--sr-glass-rule) 1
+}
+.sr-page-hidden{display:none!important}
+.sr-pages{
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  gap:var(--sp-3);padding:var(--sp-3);min-width:0;max-width:100%;
+  border-top:1px solid transparent;border-image:var(--sr-glass-rule) 1;
+  background:linear-gradient(180deg,var(--plate-hi),transparent),var(--glass-solid);
+  color:var(--ink-2);font-size:.78rem;font-variant-numeric:tabular-nums;
+  position:sticky;left:0
+}
+.sr-pages>span{min-width:0;overflow-wrap:anywhere}
+.sr-pages-controls{display:flex;align-items:center;flex-wrap:wrap;gap:var(--sp-2)}
+.sr-pages .btn{min-height:max(24px,var(--ui-control));min-width:0;padding:.2rem .55rem;font-size:.76rem;white-space:nowrap}
+.sr-pages .btn:disabled{opacity:.45;cursor:not-allowed}
+.sr-pages select{font:inherit;min-height:max(24px,var(--ui-control));width:auto;max-width:100%}
+@media(max-width:420px){.sr-pages{gap:.4rem}.sr-pages-controls{flex:1 1 100%}.sr-pages .btn{flex:1 1 auto}}
+@media print{.sr-pages{display:none!important}tr.sr-page-hidden{display:table-row!important}}
+
+/* Catalogue telemetry: a padded hover surface and a full-width translucent
+   divider between label and figure without changing the catalogue links. */
+:root .telemetry .stats{grid-template-columns:repeat(auto-fit,minmax(min(100%,7.4rem),1fr));gap:var(--sp-2);align-items:stretch}
+:root .telemetry .stat{
+  display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:1fr auto;gap:.3rem;
+  min-width:0;padding:.5rem .55rem;border:1px solid transparent;border-radius:var(--r-sm);
+  background:transparent;box-shadow:none
+}
+:root .telemetry .stat span{grid-row:1;margin:0;min-width:0;overflow-wrap:anywhere}
+:root .telemetry .stat b{grid-row:2;min-width:0;width:100%;padding-top:.35rem;border-top:1px solid transparent;border-image:var(--sr-glass-rule) 1;white-space:normal;overflow-wrap:anywhere}
+@media(hover:hover){:root .telemetry .stat:hover{background:linear-gradient(150deg,rgba(232,160,64,.17),transparent 80%);border-color:var(--deck-line)}}
+@media(max-width:420px){:root .telemetry .stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+:root :is(.pc-flag,.compare-status,.status-pill){white-space:nowrap;font-size:max(.67rem,11px);overflow-wrap:normal}
