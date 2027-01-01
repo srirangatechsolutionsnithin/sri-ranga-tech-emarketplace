@@ -68,7 +68,7 @@ export function mountManualPaymentRoutes(app, { auth, need, fail, parse, ah, z, 
     FROM manual_payments m JOIN orders o ON o.id=m.order_id JOIN quotations q ON q.id=o.quotation_id JOIN users u ON u.id=m.user_id LEFT JOIN invoices i ON i.order_id=o.id LEFT JOIN users rv ON rv.id=m.reviewed_by`;
   app.get(`${V}/admin/payments`, need('payment:read'), ah(async (req, res) => {
     const st = ['submitted', 'approved', 'rejected', 'all'].includes(req.query.status) ? req.query.status : 'submitted';
-    const page = listPage(req.query.page); if (page === false) return fail(res, 400, 'invalid_page');
+    const page = listPage(req.query.page, req.query.page_size); if (page === false) return fail(res, 400, 'invalid_page');
     const listing = await readList(pool, `${LIST} WHERE ($1='all' OR m.status=$1) ORDER BY (m.status='submitted') DESC, m.created_at DESC, m.id DESC`, [st], page, 200);
     const open = Number((await pool.query(`SELECT count(*) n FROM manual_payments WHERE status='submitted'`)).rows[0].n);
     res.json({ ...listing, open, configured: manualEnabled(await getSettings(pool)) });
