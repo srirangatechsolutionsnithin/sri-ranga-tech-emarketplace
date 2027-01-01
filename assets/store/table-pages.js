@@ -4,21 +4,25 @@
    Large API lists use the same controls and fetch the requested page on demand. */
 (() => {
   'use strict';
-  const PAGE_SIZE = 20, local = new WeakMap(), remembered = new Map(), remote = new Map();
+  const DEFAULT_SIZE = 10, PAGE_SIZES = [10, 20, 50], local = new WeakMap(), remembered = new Map(), remote = new Map(), owners = new WeakMap();
   const excluded = '[data-sr-no-page], [data-sr-server-page], #as-screen, .compare-table, .sp-data-pages, .pd-spec-group';
   const show = (bar, { number, size, total, count, has_next }) => {
     const first = count ? (number - 1) * size + 1 : 0, last = count ? first + count - 1 : 0;
     bar.querySelector('[role=status]').textContent = total != null ? (total ? first + '–' + last + ' of ' + total + ' · Page ' + number + ' of ' + Math.max(1, Math.ceil(total / size)) : '0 records') : (count ? first + '–' + last + ' · Page ' + number : 'No records · Page ' + number);
     bar.querySelector('[data-dir="-1"]').disabled = number <= 1;
     bar.querySelector('[data-dir="1"]').disabled = !has_next;
+    bar.querySelector('[data-page-size]').value = String(size);
   };
-  const controls = onPage => {
+  const controls = (onPage, onSize) => {
     const bar = document.createElement('nav');
     bar.className = 'sr-pages'; bar.setAttribute('aria-label', 'Table pagination');
-    bar.innerHTML = '<span role="status" aria-live="polite" aria-atomic="true"></span><div class="sr-pages-controls"><button type="button" class="btn s o" data-dir="-1">‹ Previous</button><button type="button" class="btn s o" data-dir="1">Next ›</button></div>';
+    bar.innerHTML = '<span role="status" aria-live="polite" aria-atomic="true"></span><div class="sr-pages-controls"><label class="sr-page-size">Rows per page <select data-page-size data-ui="native" aria-label="Rows per page">' + PAGE_SIZES.map(n => '<option value="' + n + '">' + n + '</option>').join('') + '</select></label><button type="button" class="btn s o" data-dir="-1">‹ Previous</button><button type="button" class="btn s o" data-dir="1">Next ›</button></div>';
     bar.addEventListener('click', e => {
       const b = e.target.closest('button[data-dir]');
       if (b && !b.disabled) onPage(Number(b.dataset.dir));
+    });
+    bar.addEventListener('change', e => {
+      if (e.target.matches('[data-page-size]') && PAGE_SIZES.includes(Number(e.target.value))) onSize(Number(e.target.value));
     });
     return bar;
   };
@@ -44,23 +48,22 @@
     return rows.filter(r => !r.hidden);
   };
   const apply = (table, state) => {
-    const rows = records(table), total = rows.length, pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    const rows = records(table), total = rows.length, pages = Math.max(1, Math.ceil(total / state.size));
     state.number = Math.max(1, Math.min(state.number, pages));
-    const start = (state.number - 1) * PAGE_SIZE;
+    const start = (state.number - 1) * state.size;
     rows.forEach((row, i) => {
-      row.classList.toggle('sr-page-hidden', i < start || i >= start + PAGE_SIZE);
+      row.classList.toggle('sr-page-hidden', i < start || i >= start + state.size);
       row.querySelectorAll('img:not([loading])').forEach(img => img.loading = 'lazy');
     });
-    show(state.bar, { number: state.number, size: PAGE_SIZE, total, count: Math.min(PAGE_SIZE, total - start), has_next: state.number < pages });
-    state.bar.hidden = total <= PAGE_SIZE;
+    show(state.bar, { number: state.number, size: state.size, total, count: Math.min(state.size, total - start), has_next: state.number < pages });
     if (state.key) {
       if (remembered.size >= 200 && !remembered.has(state.key)) remembered.delete(remembered.keys().next().value);
-      remembered.set(state.key, state.number);
+      remembered.set(state.key, { number: state.number, size: state.size });
     }
   };
   const enhance = table => {
     const rows = records(table), old = local.get(table);
-    if (rows.length <= PAGE_SIZE) {
+    if (!rows.length) {
       if (old) { table.querySelectorAll('.sr-page-hidden').forEach(r => r.classList.remove('sr-page-hidden')); old.bar.remove(); local.delete(table); }
       return;
     }
@@ -68,39 +71,62 @@
       if (!old.bar.isConnected) table.after(old.bar);
       apply(table, old); return;
     }
-    const key = keyFor(table), state = { number: remembered.get(key) || 1, key, bar: null };
-    state.bar = controls(delta => { state.number += delta; apply(table, state); });
-    local.set(table, state); table.after(state.bar); apply(table, state);
+    const key = keyFor(table), state = { number: 1, size: DEFAULT_SIZE, ...remembered.get(key), key, bar: null };
+    state.bar = controls(delta => { state.number += delta; apply(table, state); },
+      size => { state.size = size; state.number = 1; apply(table, state); });
+    local.set(table, state); owners.set(state.bar, table); table.after(state.bar); apply(table, state);
   };
   // Optional, backwards-compatible API pagination. No speculative downloads.
+  const pageUrl = (path, number, size) => path + (path.includes('?') ? '&' : '?') + 'page=' + number + '&page_size=' + size;
   const fetchPage = async (api, path, key = path) => {
     let state = remote.get(key);
-    if (!state || state.path !== path) { state = { path, number: 1 }; remote.set(key, state); }
-    const number = state.number;
-    let result = await api('GET', path + (path.includes('?') ? '&' : '?') + 'page=' + number);
-    // A deletion on the final page must not strand the user on an empty page.
+    if (!state || state.path !== path) { state = { path, number: 1, size: state?.size ?? DEFAULT_SIZE }; remote.set(key, state); }
+    const { number, size } = state;
+    let result = await api('GET', pageUrl(path, number, size));
+    // If records disappeared, try the preceding page; if that also vanished,
+    // return to page one instead of issuing a request for each missing page.
     if (result.page_info && !result.items.length && number > 1) {
       state.number = number - 1;
-      result = await api('GET', path + (path.includes('?') ? '&' : '?') + 'page=' + state.number);
+      result = await api('GET', pageUrl(path, state.number, size));
+      if (!result.items.length && state.number > 1) {
+        state.number = 1;
+        result = await api('GET', pageUrl(path, 1, size));
+      }
     }
-    return { ...result, srPageKey: key };
+    return { ...result, srPageKey: key, srPagePath: path };
   };
   const bindPage = (table, result, refresh, canLeave = () => true) => {
     if (!table || !result?.page_info) return;
     const info = result.page_info, state = remote.get(result.srPageKey);
-    if (!state) return;
+    if (!state || state.path !== result.srPagePath) return;
     table.dataset.srServerPage = '';
+    // Rebinding the same table is safe (for example, a partial list refresh).
+    local.get(table)?.bar.remove(); local.delete(table);
+    table.querySelectorAll('.sr-page-hidden').forEach(r => r.classList.remove('sr-page-hidden'));
+    if (table.nextElementSibling?.matches('.sr-pages')) table.nextElementSibling.remove();
     let busy = false;
-    const bar = controls(async delta => {
-      if (busy || !canLeave()) return;
-      busy = true; state.number = Math.max(1, info.number + delta);
-      bar.querySelectorAll('button').forEach(b => b.disabled = true);
+    const change = async (number, size) => {
+      const selector = bar.querySelector('[data-page-size]');
+      if (busy || !canLeave()) { selector.value = String(info.size); return; }
+      busy = true; state.number = number; state.size = size;
+      bar.querySelectorAll('button,select').forEach(b => b.disabled = true);
       try { await refresh(); }
-      catch { state.number = info.number; if (bar.isConnected) { bar.querySelector('[role=status]').textContent = 'Could not load this page. Please try again.'; } }
-      finally { busy = false; if (bar.isConnected) { bar.querySelector('[data-dir="-1"]').disabled = info.number <= 1; bar.querySelector('[data-dir="1"]').disabled = !info.has_next; } }
-    });
-    table.after(bar); show(bar, { ...info, count: result.items.length });
-    bar.hidden = info.number === 1 && !info.has_next;
+      catch {
+        state.number = info.number; state.size = info.size;
+        if (bar.isConnected) { show(bar, { ...info, count: result.items.length }); bar.querySelector('[role=status]').textContent = 'Could not load this page. Please try again.'; }
+      }
+      finally {
+        busy = false;
+        if (bar.isConnected) {
+          selector.disabled = false;
+          bar.querySelector('[data-dir="-1"]').disabled = info.number <= 1;
+          bar.querySelector('[data-dir="1"]').disabled = !info.has_next;
+        }
+      }
+    };
+    const bar = controls(delta => change(Math.max(1, info.number + delta), info.size),
+      size => { if (size !== info.size) void change(1, size); });
+    owners.set(bar, table); table.after(bar); show(bar, { ...info, count: result.items.length });
   };
   // A stacked record cell has one label and one value, even when the
   // value contains text, a status, secondary text, or interactive controls.
@@ -136,6 +162,13 @@
   let scheduled = false;
   const scan = () => {
     scheduled = false;
+    // A table can be removed/replaced independently of its footer. Dispose of
+    // detached owners without touching specialised controls (e.g. Photos).
+    document.querySelectorAll('.sr-pages').forEach(bar => {
+      const owner = owners.get(bar);
+      if (owner && !owner.isConnected) bar.remove();
+      else if (owner && owner.nextElementSibling !== bar) owner.after(bar);
+    });
     document.querySelectorAll('table').forEach(table => { alignRecordCells(table); enhance(table); });
   };
   const schedule = () => {
