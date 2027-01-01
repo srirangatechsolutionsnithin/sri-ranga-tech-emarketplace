@@ -187,7 +187,11 @@
     status.textContent = ok ? 'Full reference copied to clipboard.' : 'Clipboard unavailable. Select and copy the full reference below.';
     el.append(status); scope.append(el);
     const entry = { el, timer: 0 }; feedback.set(scope, entry);
-    if (ok) { entry.timer = setTimeout(() => el.remove(), 2200); return; }
+    if (ok) {
+      const value = document.createElement('div'); value.className = 'sr-ref-value';
+      value.textContent = full; el.append(value);
+      entry.timer = setTimeout(() => el.remove(), 4200); return;
+    }
     const field = document.createElement('input'); field.type = 'text'; field.value = full; field.readOnly = true;
     field.setAttribute('aria-label', 'Full reference to copy'); el.append(field);
     const close = document.createElement('button'); close.type = 'button'; close.className = 'btn s o'; close.textContent = 'Close';
@@ -207,7 +211,7 @@
     let ok = false;
     try { if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(full); ok = true; } } catch { /* use the local fallback */ }
     if (!ok) ok = legacyCopy(full, source);
-    if (source.isConnected) tell(source, ok, full);
+    hidePreview(); if (source.isConnected) tell(source, ok, full);
   };
   // A select remains a select: the companion button copies exactly the selected
   // order's full value, never changes the selection or triggers a form action.
@@ -219,12 +223,37 @@
       select.title = select.value || '';
     }
   };
+  // The browser's title is retained, but a real visible preview also works
+  // with keyboard focus and cannot be clipped by the table's scroll container.
+  const refControl = el => el?.closest?.('button[data-sr-ref],button[data-sr-ref-select]');
+  const fullRef = b => b.dataset.srRef ?? document.getElementById(b.dataset.srRefSelect)?.value;
+  let preview = null;
+  const hidePreview = () => { preview?.el.remove(); preview = null; };
+  const showPreview = b => {
+    if (!b || b.disabled) return;
+    const full = fullRef(b); if (!full) return;
+    if (preview?.button === b && preview.el.isConnected) return;
+    hidePreview();
+    const el = document.createElement('div'); el.className = 'sr-ref-preview';
+    el.setAttribute('role', 'tooltip'); el.textContent = full;
+    (b.closest('dialog[open]') || document.body).append(el);
+    preview = { button: b, el };
+  };
+  document.addEventListener('pointerover', e => { if (e.pointerType !== 'touch') showPreview(refControl(e.target)); });
+  document.addEventListener('pointerout', e => { if (preview && !preview.button.contains(e.relatedTarget)) hidePreview(); });
+  document.addEventListener('focusin', e => showPreview(refControl(e.target)));
+  document.addEventListener('focusout', e => { if (preview && !preview.button.contains(e.relatedTarget)) hidePreview(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') hidePreview(); });
+  // On a refresh/tab change the original control can be replaced without a
+  // pointerout event. Never leave a previous record's preview on the new view.
+  const clearRemovedPreview = () => { if (preview && !preview.button.isConnected) hidePreview(); };
   document.addEventListener('change', e => { if (e.target.matches('select[id]')) syncSelect(e.target); });
   document.addEventListener('click', e => {
-    const b = e.target.closest?.('button[data-sr-ref],button[data-sr-ref-select]');
+    const b = refControl(e.target);
     if (!b || b.disabled) return;
-    const full = b.dataset.srRef ?? document.getElementById(b.dataset.srRefSelect)?.value;
+    const full = fullRef(b);
     if (!full) return;
+    hidePreview();
     // Prevent a clickable record/card, row action or form handler from also
     // running. Other controls continue to receive their original events.
     e.preventDefault(); e.stopPropagation(); void copy(b, full);
@@ -234,7 +263,7 @@
   // comparison rows and product metadata. Enhance these visible text nodes,
   // not arbitrary application state, attributes, URLs, form values or messages.
   const candidates = '#view td, #view dd, #view h2, #view h3, #view h4, #view .hit, dialog td, dialog dd, dialog h2, dialog h3, dialog h4, dialog li, .pc-meta, .pd-identity, .qt-i, .as-sku, #view .nt p, .pp-page .facts dd, [data-sr-visible-ref]';
-  const skip = 'button,a,input,textarea,select,option,label,form,script,style,svg,pre,[contenteditable], [role="button"], .sr-ref-feedback, .sr-ref-clipboard';
+  const skip = 'button,a,input,textarea,select,option,label,form,script,style,svg,pre,[contenteditable], [role="button"], .sr-ref-feedback, .sr-ref-clipboard, .sr-ref-preview';
   const token = /\b(?:SRTS-[A-Za-z0-9]+(?:[-_.]+[A-Za-z0-9]+)+|SRE_REQ_[A-Za-z0-9]+(?:_[A-Za-z0-9]+)*|SV-[A-Za-z0-9]+(?:[-_.]+[A-Za-z0-9]+)+)\b/g;
   const fullLabel = /^(?:(?:order|invoice|credit note|against invoice|rfq|quotation|quote|request|ticket|requirement|tracking|supplier tracking|contract|amc|amc contract|receipt|goods receipt|lead|purchase order|po|supplier sku|sku|sku \/ item|serial|serial number|bank reference|payment reference|transaction|utr|reference|ref|number|id)(?: (?:id|no\.?|number|ref\.?|reference))?)$/i;
   const cleanLabel = value => String(value ?? '').replace(/\s+/g, ' ').trim();
@@ -312,10 +341,12 @@
       for (const select of el.querySelectorAll('select[id]')) syncSelect(select);
     }
     found.forEach(enhance);
+    clearRemovedPreview();
   }
   const start = () => {
     queue(document.body);
     new MutationObserver(changes => {
+      clearRemovedPreview();
       for (const change of changes) {
         if (change.type === 'characterData') { queue(change.target); continue; }
         for (const n of change.addedNodes) queue(n);

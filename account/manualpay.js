@@ -9,7 +9,7 @@
   const row = (k, v, copy) => `<div><dt>${esc(k)}</dt><dd><span>${esc(v)}</span>${copy ? `<button type="button" class="btn s o mp-copy" data-mp-copy="${esc(copy)}" aria-label="Copy ${esc(k)}">Copy</button>` : ''}</dd></div>`;
   window.manualPay = async id => {
     const g = await api('GET', `/orders/${encodeURIComponent(id)}/pay/manual`), d = $('#dlg'), open = g.submissions.find(s => s.status === 'submitted');
-    d.innerHTML = `<h3>Pay for order ${window.SRTSRefs?.html(id, g.order_ref.replace('Order ', ''), "order ID") ?? esc(g.order_ref.replace('Order ', ''))}</h3>
+    d.innerHTML = `<h3>Pay for order ${window.SRTSRefs?.html(id, g.order_ref.replace('Order ', ''), "order ID") ?? esc(id)}</h3>
       <div class="mp-amt"><span>Amount to pay</span><b>${inr(g.amount_paise)}</b><small>Please pay exactly this amount, including GST.</small></div>
       ${g.instructions ? `<p class="dlg-msg">${esc(g.instructions)}</p>` : ''}
       <div class="mp-grid">

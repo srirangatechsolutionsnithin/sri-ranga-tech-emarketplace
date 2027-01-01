@@ -167,3 +167,17 @@ dialog>.compare-head,dialog>.pd-header,dialog>.estimate-head{
   :root #view .tw table[data-stack] .sr-payment-actions>.btn{align-self:stretch;width:100%;min-width:0;justify-content:center}
 }
 .sr-ref-field{display:flex;flex-direction:column;min-width:0}
+
+/* Full IDs stay legible outside the scrolled table (including inside a modal).
+   Native title is a fallback; the preview is not another interactive control. */
+.sr-ref-preview{
+  position:fixed;z-index:10001;inset:auto 1rem 1rem auto;
+  max-width:min(28rem,calc(100vw - 2rem));padding:.6rem .85rem;
+  background:var(--glass-solid,var(--bg));color:var(--ink);border:1px solid var(--line-strong);
+  border-radius:var(--r-md,.75rem);box-shadow:0 5px 24px #0003;
+  font-size:.85rem;line-height:1.4;overflow-wrap:anywhere;pointer-events:none
+}
+.sr-ref-value{font-weight:600;user-select:text}
+:root body[data-portal="account"] button.sr-ref:not(.sr-ref-icon)::after{
+  opacity:1;border:1px solid var(--line-strong);border-radius:.25em;padding:.05em .26em;line-height:1.15
+}

@@ -29,7 +29,7 @@ test('storefront keeps unknown SKUs in sr_cart instead of deleting them, and quo
 });
 test('account: server basket, visible unavailable-item notice, search errors are not shown as empty results, success only with an RFQ number', () => {
   const a = read('account/account.js'); assert.match(a, /'\/basket'/); assert.match(a, /data-dismiss-lost/); assert.match(a, /This is not an empty result/); assert.match(a, /if \(!r \|\| !r\.number\) throw/); assert.match(a, /removeSubmitted/); assert.match(a, /if \(sending\) return/);
-  assert.match(read('account/index.html'), /<script src="basket\.js"><\/script><script src="account\.js">/); assert.ok(!/<script>[^<]/.test(read('account/index.html')));
+  assert.match(read('account/index.html'), /<script src="basket\.js"><\/script><script src="account\.js(?:\?v=[A-Za-z0-9._-]+)?">/); assert.ok(!/<script>[^<]/.test(read('account/index.html')));
 });
 test('planning tools layout, phone list reflow and admin overview rules are present', () => {
   const s = read('sri-ranga-emarket.html'); assert.match(s, /\.grid-tools>#audit \.fg\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}/); assert.match(s, /\.grid-tools>\[data-t=cctv\]\{order:5\}/);
