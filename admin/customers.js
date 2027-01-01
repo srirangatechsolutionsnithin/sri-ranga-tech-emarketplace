@@ -6,21 +6,28 @@
   Object.assign(TABS, { customers: 'Customers' });
   for (const r of ['super_admin', 'sales_manager', 'quotation_manager', 'support_engineer', 'auditor']) ROLE_TABS[r] = [...new Set([...(ROLE_TABS[r] || ['overview']), 'customers'])];
   if (typeof me !== 'undefined' && me) { const nv = $('#nav'); if (nv && (ROLE_TABS[me.role] || []).includes('customers') && !nv.querySelector('[data-tab="customers"]')) nv.insertAdjacentHTML('beforeend', '<button data-tab="customers">Customers</button>'); }
-  const PAGE = 20;
+  const SIZES = [10, 20, 50];
+  let pageSize = 10;
   const rows = items => items.map(c => `<tr><td>${esc(c.organisation || '—')}<div class="muted">${esc(c.full_name || '')}</div></td><td>${esc(c.email)}${c.email_verified ? '' : ' <span class="pill pending">unverified</span>'}<div class="muted">${esc(c.phone || '')}</div></td><td>${esc(c.gstin || '—')}${c.gst_status ? `<div>${tp(c.gst_status)}</div>` : ''}</td><td>${c.rfq_count}</td><td>${c.order_count}</td><td>${when(c.created_at)}</td><td><button class="btn s o" data-cx="open" data-id="${esc(c.id)}">Open</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">No customers found.</td></tr>';
   VIEWS.customers = async () => {
-    const q = window.__cQ || '', off = window.__cOff || 0;
-    const result = await api('GET', `/admin/customers?q=${encodeURIComponent(q)}&limit=${PAGE + 1}&offset=${off}`), items = result.items.slice(0, PAGE), hasNext = result.items.length > PAGE;
+    const q = window.__cQ || '', off = window.__cOff || 0, size = pageSize;
+    const result = await api('GET', `/admin/customers?q=${encodeURIComponent(q)}&limit=${size + 1}&offset=${off}`), items = result.items.slice(0, size), hasNext = result.items.length > size;
     $('#view').innerHTML = `<h2>Customers</h2><div class="glass panel"><label>Search<input id="cq" placeholder="name, organisation, email or phone" value="${esc(q)}" maxlength="100"></label></div>
       <div class="glass panel tw"><table data-sr-server-page><tr><th>Organisation</th><th>Contact</th><th>GSTIN (masked)</th><th>RFQs</th><th>Orders</th><th>Joined</th><th></th></tr>${rows(items)}</table></div>
-      <div class="sr-pages" aria-label="Customer pagination"><span role="status">${items.length ? (off + 1) + "–" + (off + items.length) : "No records"} · Page ${Math.floor(off / PAGE) + 1}</span><div class="sr-pages-controls">${off ? '<button class="btn o s" data-cx="prev">Previous</button>' : ''}${hasNext ? '<button class="btn o s" data-cx="next">Next</button>' : ''}</div></div>`;
+      <div class="sr-pages" aria-label="Customer pagination"><span role="status">${items.length ? (off + 1) + "–" + (off + items.length) : "No records"} · Page ${Math.floor(off / size) + 1}</span><div class="sr-pages-controls"><label class="sr-page-size">Rows per page <select id="cx-size" data-page-size data-ui="native" aria-label="Rows per page">${SIZES.map(n => `<option value="${n}"${n === size ? ' selected' : ''}>${n}</option>`).join('')}</select></label><button class="btn o s" type="button" data-cx="prev"${off ? '' : ' disabled'}>Previous</button><button class="btn o s" type="button" data-cx="next"${hasNext ? '' : ' disabled'}>Next</button></div></div>`;
     const i = $('#cq'); if (window.__cFocus) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
   };
   let h; document.addEventListener('input', e => { if (e.target.id !== 'cq') return; clearTimeout(h); const v = e.target.value.trim(); h = setTimeout(() => { window.__cQ = v; window.__cOff = 0; window.__cFocus = true; go('customers'); }, 350); });
+  document.addEventListener('change', e => {
+    if (e.target.id !== 'cx-size') return;
+    const size = Number(e.target.value);
+    if (!SIZES.includes(size) || size === pageSize) return;
+    pageSize = size; window.__cOff = 0; window.__cFocus = false; go('customers');
+  });
   const list = (title, arr, f) => `<section class="cd-sec"><h4>${title}<span class="cd-n">${arr.length}</span></h4>${arr.length ? `<ul class="cd-list">${arr.map(f).join('')}</ul>` : '<p class="muted">None yet.</p>'}</section>`;
   document.addEventListener('click', async e => {
-    const b = e.target.closest('button[data-cx]'); if (!b) return; const x = b.dataset.cx;
-    if (x === 'prev' || x === 'next') { window.__cOff = Math.max(0, (window.__cOff || 0) + (x === 'next' ? PAGE : -PAGE)); window.__cFocus = false; return go('customers'); }
+    const b = e.target.closest('button[data-cx]'); if (!b || b.disabled) return; const x = b.dataset.cx;
+    if (x === 'prev' || x === 'next') { b.disabled = true; window.__cOff = Math.max(0, (window.__cOff || 0) + (x === 'next' ? pageSize : -pageSize)); window.__cFocus = false; return go('customers'); }
     if (x !== 'open') return; b.disabled = true;
     try {
       const c = await api('GET', '/admin/customers/' + encodeURIComponent(b.dataset.id)), d = $('#dlg');
