@@ -79,7 +79,7 @@
 #v-solutions .sp-drop-ready{outline:2px solid var(--saffron);outline-offset:-2px}
 #v-solutions #sp-grid-note{flex:none;margin:0;padding:.55rem .75rem;font-size:.8rem;border-top:1px solid var(--line)}
 #v-solutions .sp-editor{padding:.8rem;display:flex;flex-direction:column;height:var(--sp-editor-height);align-self:start;overflow:hidden;min-height:0}
-#v-solutions #sp-edit-controls{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:0 .15rem .25rem;scrollbar-gutter:stable}
+#v-solutions #sp-edit-controls{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:0 .15rem .25rem;scrollbar-gutter:auto}
 #v-solutions .sp-connection-live{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 #v-solutions .sp-editor h4{font-size:.98rem;margin:.8rem 0 .5rem}
 #v-solutions .sp-inspector-tabs{margin:0 0 .65rem;padding:.3rem;flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -179,7 +179,7 @@
 
 /* Reuse store.css golden glass scrollbar (including Firefox fallback) instead of
    setting scrollbar-width/color on the inspector, which suppresses WebKit styling. */
-#v-solutions .sp-cad-layers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.65rem;margin:.75rem 0;max-height:20rem;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+#v-solutions .sp-cad-layers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.65rem;margin:.75rem 0;max-height:20rem;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:auto}
 #v-solutions .sp-cad-layer{padding:.65rem;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--glass-inner);min-width:0;display:grid;gap:.45rem}
 #v-solutions .sp-cad-check,#v-solutions .sp-fields .sp-cad-check{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:.55rem;min-height:2.5rem;overflow-wrap:anywhere}
 #v-solutions .sp-cad-check input{width:1.15rem;height:1.15rem;min-height:1.15rem;flex:none;margin:0;accent-color:var(--accent)}
@@ -302,7 +302,7 @@
   #v-solutions .sp-advanced-workspace .sp-reference-actions{display:grid;grid-template-columns:minmax(0,1fr)}
   #v-solutions .sp-advanced-workspace .sp-group{padding:.65rem}
 }
-#v-solutions .sp-data-pages{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.65rem 0;font-size:.83rem;min-width:0}
+#v-solutions .sp-data-pages{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;padding:.65rem 0;font-size:.83rem;min-width:0}
 #v-solutions .sp-data-pages span{font-variant-numeric:tabular-nums;text-align:center}
 #v-solutions .sp-data-pages .btn{min-width:0;padding:.4rem .6rem}
 #v-solutions .sp-eng-task-panel .sp-eng-settings{border:0;background:none;padding:0;margin:0}

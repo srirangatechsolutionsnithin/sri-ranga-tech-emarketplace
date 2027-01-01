@@ -134,6 +134,11 @@ test('paged workflows scale beyond the old 400-photo and 100-diagnostic limits w
   const first=get('approve');
   assert.equal(first.items.length,24);assert.equal(first.page_info.total,600);assert.equal(first.tab_counts.accept,1);assert.equal(first.tab_counts.problems,1);
   assert.equal(first.tab_counts.catalogue,602);assert.equal(first.queue.pending_count,130);assert.ok(first.queued_skus.includes('SRTS-P-0000'));assert.equal(first.requests.length,0);assert.equal(first.uploads.length,0);
+  const chosen = get('approve',{page:2,pageSize:'10'});
+  assert.deepEqual(chosen.page_info,{number:2,size:10,total:600,pages:60});
+  assert.equal(chosen.items.length,10); assert.equal(chosen.items[0].sku,first.items[10].sku);
+  assert.equal(get('approve',{page:12,pageSize:'50'}).items.length,50);
+  assert.equal(get('requests',{kind:'service',page:2,pageSize:'10'}).requests.length,10);
   const seen=new Set();
   for(let page=1;page<=first.page_info.pages;page++){const r=get('approve',{page});for(const i of r.items){assert.ok(!seen.has(i.sku));seen.add(i.sku);}}
   assert.equal(seen.size,600);

@@ -352,8 +352,8 @@ export function createApp() {
   // ---------- Catalogue ----------
   const pub = 'sku,kind,section,brand,model,name,description,hsn_sac,gst_bps,list_price_paise,price_type,price_verified_on::text AS price_verified_on,availability,warranty,min_order_qty,(datasheet_file_id IS NOT NULL) AS has_datasheet';
   app.get(`${V}/catalogue`, ah(async (req, res) => {
-    const q = parse(z.object({ q: z.string().max(100).optional(), section: z.string().max(80).optional(), brand: z.string().max(80).optional(), kind: z.enum(['product', 'service']).optional(), price_type: z.enum(['indicative', 'quote_required', 'contact_availability']).optional(), price_min: z.coerce.number().int().min(0).optional(), price_max: z.coerce.number().int().min(0).optional(), sort: z.enum(['relevance', 'name', 'price_asc', 'price_desc']).default('relevance'), page: z.string().optional(), limit: z.coerce.number().int().min(1).max(50).default(24), offset: z.coerce.number().int().min(0).max(10000).default(0) }), req.query, res); if (!q) return;
-    const page = listPage(q.page); if (page === false || (page && page.offset > 10000)) return fail(res, 400, 'invalid_page'); if (page) { q.limit = page.size + 1; q.offset = page.offset; }
+    const q = parse(z.object({ q: z.string().max(100).optional(), section: z.string().max(80).optional(), brand: z.string().max(80).optional(), kind: z.enum(['product', 'service']).optional(), price_type: z.enum(['indicative', 'quote_required', 'contact_availability']).optional(), price_min: z.coerce.number().int().min(0).optional(), price_max: z.coerce.number().int().min(0).optional(), sort: z.enum(['relevance', 'name', 'price_asc', 'price_desc']).default('relevance'), page: z.string().optional(), page_size: z.string().optional(), limit: z.coerce.number().int().min(1).max(50).default(24), offset: z.coerce.number().int().min(0).max(10000).default(0) }), req.query, res); if (!q) return;
+    const page = listPage(q.page, q.page_size); if (page === false || (page && page.offset > 10000)) return fail(res, 400, 'invalid_page'); if (page) { q.limit = page.size + 1; q.offset = page.offset; }
     const p = [], w = ['active']; const add = v => (p.push(v), '$' + p.length);
     let order = 'name, sku';
     for (const k of ['section', 'brand', 'kind']) if (q[k]) w.push(`${k}=${add(q[k])}`); // filters first: the typo fallback below reuses them
@@ -529,7 +529,7 @@ export function createApp() {
     res.json({ items: view.filter(i => i.available), rejected: view.filter(i => !i.available).map(({ sku, qty, reason }) => ({ sku, qty, reason })) });
   }));
   const rfqFull = async (where, p) => { const r = (await pool.query(`SELECT * FROM rfqs WHERE ${where}`, p)).rows[0]; if (r) r.items = (await pool.query('SELECT i.sku,i.qty,p.name,p.list_price_paise FROM rfq_items i JOIN products p USING(sku) WHERE rfq_id=$1', [r.id])).rows; return r; };
-  app.get(`${V}/rfqs`, auth, ah(async (req, res) => { const page = listPage(req.query.page); if (page === false) return fail(res, 400, 'invalid_page'); res.json(await readList(pool, 'SELECT id,number,status,created_at FROM rfqs WHERE user_id = ANY($1::uuid[]) AND org_row_visible(user_id, created_at, $1::uuid[]) ORDER BY created_at DESC, id DESC', [await scoped(req, 'rfq:read')], page, 100)); }));
+  app.get(`${V}/rfqs`, auth, ah(async (req, res) => { const page = listPage(req.query.page, req.query.page_size); if (page === false) return fail(res, 400, 'invalid_page'); res.json(await readList(pool, 'SELECT id,number,status,created_at FROM rfqs WHERE user_id = ANY($1::uuid[]) AND org_row_visible(user_id, created_at, $1::uuid[]) ORDER BY created_at DESC, id DESC', [await scoped(req, 'rfq:read')], page, 100)); }));
   app.get(`${V}/rfqs/:id`, auth, ah(async (req, res) => { // object-level authorisation: owner or permitted staff; otherwise indistinguishable 404
     if (!z.string().uuid().safeParse(req.params.id).success) return fail(res, 404, 'not_found');
     const staff = can(req.user.role, 'rfq:read');
@@ -550,7 +550,7 @@ export function createApp() {
     });
     out.code === 200 ? res.json(out.body) : fail(res, out.code, out.error ?? 'not_found');
   }));
-  app.get(`${V}/admin/rfqs`, need('rfq:read'), ah(async (req, res) => { const page = listPage(req.query.page); if (page === false) return fail(res, 400, 'invalid_page'); res.json(await readList(pool, `SELECT r.id,r.number,r.status,r.created_at,u.organisation,u.email FROM rfqs r JOIN users u ON u.id=r.user_id ${req.query.status === 'pending' ? "WHERE r.status='submitted'" : ''} ORDER BY r.created_at DESC, r.id DESC`, [], page, 200)); }));
+  app.get(`${V}/admin/rfqs`, need('rfq:read'), ah(async (req, res) => { const page = listPage(req.query.page, req.query.page_size); if (page === false) return fail(res, 400, 'invalid_page'); res.json(await readList(pool, `SELECT r.id,r.number,r.status,r.created_at,u.organisation,u.email FROM rfqs r JOIN users u ON u.id=r.user_id ${req.query.status === 'pending' ? "WHERE r.status='submitted'" : ''} ORDER BY r.created_at DESC, r.id DESC`, [], page, 200)); }));
 
   // ---------- Quotations ----------
   const quoteZ = z.object({ lines: z.array(z.object({ sku: z.string().max(40), qty: z.number().int().min(1).max(10000), unit_price_paise: z.number().int().min(0).max(1e11) }).strict()).min(1).max(200), discount_paise: z.number().int().min(0).default(0), delivery_charge_paise: z.number().int().min(0).default(0), installation_charge_paise: z.number().int().min(0).default(0), valid_days: z.number().int().min(1).max(90).default(15), payment_terms: z.string().max(500).default('50% advance with order  •  40% on delivery / installation  •  10% on handover.'), subject: z.string().max(300).optional(), attention: z.string().max(120).optional(), hardware_days: z.number().int().min(0).max(365).optional(), install_days: z.number().int().min(0).max(365).optional(), workmanship_months: z.number().int().min(0).max(120).optional(), change_note: z.string().trim().max(500).optional(), notes: z.string().trim().max(1000).optional() }).strict();
@@ -609,12 +609,12 @@ export function createApp() {
     r.code === 200 ? res.json(r.body) : fail(res, r.code, r.error ?? 'not_found');
   }));
 
-  app.get(`${V}/quotations`, auth, ah(async (req, res) => { const page = listPage(req.query.page); if (page === false) return fail(res, 400, 'invalid_page'); res.json(await readList(pool, `SELECT q.id,q.number,q.status,q.total_paise,q.valid_until,r.number rfq_number FROM quotations q JOIN rfqs r ON r.id=q.rfq_id WHERE r.user_id = ANY($1::uuid[]) AND org_row_visible(r.user_id, r.created_at, $1::uuid[]) AND q.status<>'draft' ORDER BY q.created_at DESC, q.id DESC`, [await scoped(req, 'quotation:read')], page, 100)); }));
+  app.get(`${V}/quotations`, auth, ah(async (req, res) => { const page = listPage(req.query.page, req.query.page_size); if (page === false) return fail(res, 400, 'invalid_page'); res.json(await readList(pool, `SELECT q.id,q.number,q.status,q.total_paise,q.valid_until,r.number rfq_number FROM quotations q JOIN rfqs r ON r.id=q.rfq_id WHERE r.user_id = ANY($1::uuid[]) AND org_row_visible(r.user_id, r.created_at, $1::uuid[]) AND q.status<>'draft' ORDER BY q.created_at DESC, q.id DESC`, [await scoped(req, 'quotation:read')], page, 100)); }));
 
   // ---------- Orders ----------
-  app.get(`${V}/orders`, auth, ah(async (req, res) => { const page = listPage(req.query.page); if (page === false) return fail(res, 400, 'invalid_page'); res.json(await readList(pool, 'SELECT o.id,o.status,o.payment_status,o.total_paise,o.created_at,o.carrier,o.tracking_number,o.expected_dispatch_date::text expected_dispatch_date,o.expected_delivery_date::text expected_delivery_date,i.id invoice_id,i.number invoice_number,po.file_id po_file_id,po.po_number,(SELECT m.status FROM manual_payments m WHERE m.order_id=o.id ORDER BY m.created_at DESC LIMIT 1) pay_review FROM orders o LEFT JOIN invoices i ON i.order_id=o.id LEFT JOIN LATERAL (SELECT d.file_id,d.po_number FROM order_documents d WHERE d.order_id=o.id ORDER BY d.created_at DESC LIMIT 1) po ON true WHERE o.user_id = ANY($1::uuid[]) AND org_row_visible(o.user_id, o.created_at, $1::uuid[]) ORDER BY o.created_at DESC, o.id DESC', [await scoped(req, 'order:read')], page, 100)); }));
+  app.get(`${V}/orders`, auth, ah(async (req, res) => { const page = listPage(req.query.page, req.query.page_size); if (page === false) return fail(res, 400, 'invalid_page'); res.json(await readList(pool, 'SELECT o.id,o.status,o.payment_status,o.total_paise,o.created_at,o.carrier,o.tracking_number,o.expected_dispatch_date::text expected_dispatch_date,o.expected_delivery_date::text expected_delivery_date,i.id invoice_id,i.number invoice_number,po.file_id po_file_id,po.po_number,(SELECT m.status FROM manual_payments m WHERE m.order_id=o.id ORDER BY m.created_at DESC LIMIT 1) pay_review FROM orders o LEFT JOIN invoices i ON i.order_id=o.id LEFT JOIN LATERAL (SELECT d.file_id,d.po_number FROM order_documents d WHERE d.order_id=o.id ORDER BY d.created_at DESC LIMIT 1) po ON true WHERE o.user_id = ANY($1::uuid[]) AND org_row_visible(o.user_id, o.created_at, $1::uuid[]) ORDER BY o.created_at DESC, o.id DESC', [await scoped(req, 'order:read')], page, 100)); }));
   app.get(`${V}/admin/orders`, need('order:read'), ah(async (req, res) => {
-    const page = req.query.format === 'csv' ? null : listPage(req.query.page); if (page === false) return fail(res, 400, 'invalid_page');
+    const page = req.query.format === 'csv' ? null : listPage(req.query.page, req.query.page_size); if (page === false) return fail(res, 400, 'invalid_page');
     const listing = await readList(pool, 'SELECT o.*,u.organisation,i.id invoice_id,i.number invoice_number,po.file_id po_file_id,po.po_number FROM orders o JOIN users u ON u.id=o.user_id LEFT JOIN invoices i ON i.order_id=o.id LEFT JOIN LATERAL (SELECT d.file_id,d.po_number FROM order_documents d WHERE d.order_id=o.id ORDER BY d.created_at DESC LIMIT 1) po ON true' + (page && req.query.status === 'unpaid' ? " WHERE o.payment_status='unpaid' AND o.status<>'cancelled'" : '') + ' ORDER BY o.created_at DESC, o.id DESC', [], page, 200), rows = listing.items;
     if (req.query.format === 'csv') { // register of orders for accounts; the same rows and fields the screen has (no supplier cost or margin)
       await audit(pool, req.user.id, 'orders.export', 'order', null, { format: 'csv', rows: rows.length });
@@ -712,7 +712,7 @@ export function createApp() {
     }); res.status(201).json(r);
   }));
   app.get(`${V}/tickets`, auth, ah(async (req, res) => {
-    const page = listPage(req.query.page); if (page === false) return fail(res, 400, 'invalid_page');
+    const page = listPage(req.query.page, req.query.page_size); if (page === false) return fail(res, 400, 'invalid_page');
     const result = await readList(pool, 'SELECT id,number,subject,category,status,priority,created_at,updated_at' + (page ? ', count(*) OVER()::int AS page_total' : '') + ' FROM tickets WHERE user_id = ANY($1::uuid[]) AND org_row_visible(user_id, created_at, $1::uuid[]) ORDER BY updated_at DESC, id DESC', [await scoped(req, 'ticket:read')], page, 100);
     if (page) { result.page_info.total = result.items[0]?.page_total || 0; result.items = result.items.map(({ page_total, ...row }) => row); }
     res.json(result);
@@ -724,7 +724,7 @@ export function createApp() {
     (SELECT min(m.created_at) FROM ticket_messages m WHERE m.ticket_id=t.id AND m.staff) first_reply_at`;
   const slaOf = r => { const due = new Date(r.due_at), fr = r.first_reply_at ? new Date(r.first_reply_at) : null; return fr ? (fr <= due ? 'met' : 'late') : ['resolved', 'closed'].includes(r.status) ? 'na' : (Date.now() > due ? 'overdue' : 'due'); };
   app.get(`${V}/admin/tickets`, need('ticket:read'), ah(async (req, res) => {
-    const q = parse(z.object({ status: z.enum(TK_STATUS).optional(), assigned: z.enum(['me', 'none']).optional(), page: z.string().optional() }).strict(), req.query, res); if (!q) return; const page = listPage(q.page); if (page === false) return fail(res, 400, 'invalid_page');
+    const q = parse(z.object({ status: z.enum(TK_STATUS).optional(), assigned: z.enum(['me', 'none']).optional(), page: z.string().optional(), page_size: z.string().optional() }).strict(), req.query, res); if (!q) return; const page = listPage(q.page, q.page_size); if (page === false) return fail(res, 400, 'invalid_page');
     const w = [], p = []; if (q.status) { p.push(q.status); w.push(`t.status=$${p.length}`); } if (q.assigned === 'me') { p.push(req.user.id); w.push(`a.staff_id=$${p.length}`); } if (q.assigned === 'none') w.push('a.staff_id IS NULL');
     const listing = await readList(pool, `SELECT t.id,t.number,t.subject,t.category,t.status,t.priority,t.created_at,t.updated_at,${SLA_SQL},u.organisation,u.email,a.staff_id assigned_to,s.email assigned_email FROM tickets t JOIN users u ON u.id=t.user_id LEFT JOIN ticket_assignments a ON a.ticket_id=t.id LEFT JOIN users s ON s.id=a.staff_id ${w.length ? 'WHERE ' + w.join(' AND ') : ''} ORDER BY (t.status IN ('open','assigned','in_progress')) DESC, t.updated_at DESC, t.id DESC`, p, page, 200); res.json({ ...listing, items: listing.items.map(r => ({ ...r, sla: slaOf(r) })) });
   }));
@@ -809,7 +809,7 @@ export function createApp() {
     }
   }));
   const ownCn = async (id, user, ids) => (await pool.query(`SELECT n.*, i.number inv_number FROM credit_notes n JOIN invoices i ON i.id=n.invoice_id WHERE n.id=$1 ${can(user.role, 'credit_note:read') ? '' : 'AND i.user_id = ANY($2::uuid[]) AND org_row_visible(i.user_id, i.created_at, $2::uuid[])'}`, can(user.role, 'credit_note:read') ? [id] : [id, ids])).rows[0];
-  app.get(`${V}/credit-notes`, auth, ah(async (req, res) => { const page = listPage(req.query.page); if (page === false) return fail(res, 400, 'invalid_page'); res.json(await readList(pool, 'SELECT n.id,n.number,n.issued_on,n.total_paise,i.number invoice_number FROM credit_notes n JOIN invoices i ON i.id=n.invoice_id WHERE i.user_id = ANY($1::uuid[]) AND org_row_visible(i.user_id, i.created_at, $1::uuid[]) ORDER BY n.created_at DESC, n.id DESC', [await scoped(req, 'invoice:read', false)], page, 100)); }));
+  app.get(`${V}/credit-notes`, auth, ah(async (req, res) => { const page = listPage(req.query.page, req.query.page_size); if (page === false) return fail(res, 400, 'invalid_page'); res.json(await readList(pool, 'SELECT n.id,n.number,n.issued_on,n.total_paise,i.number invoice_number FROM credit_notes n JOIN invoices i ON i.id=n.invoice_id WHERE i.user_id = ANY($1::uuid[]) AND org_row_visible(i.user_id, i.created_at, $1::uuid[]) ORDER BY n.created_at DESC, n.id DESC', [await scoped(req, 'invoice:read', false)], page, 100)); }));
   app.get(`${V}/credit-notes/:id/pdf`, auth, ah(async (req, res) => {
     if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const cn = await ownCn(req.params.id, req.user, await scoped(req, 'invoice:read', false)); if (!cn) return fail(res, 404, 'not_found');
     const [lines, inv] = await Promise.all([pool.query('SELECT * FROM credit_note_lines WHERE credit_note_id=$1 ORDER BY line_no', [cn.id]), invFull(cn.invoice_id, null)]);
@@ -1016,7 +1016,7 @@ export function createApp() {
   // ---------- Stock levels (staff only; informational: it never blocks a quotation or an order) ----------
   const skuP = z.string().min(1).max(40);
   app.get(`${V}/admin/stock`, need('procurement:read'), ah(async (req, res) => {
-    const q = parse(z.object({ low: z.enum(['1']).optional(), page: z.string().optional() }).strict(), req.query, res); if (!q) return; const page = listPage(q.page); if (page === false) return fail(res, 400, 'invalid_page');
+    const q = parse(z.object({ low: z.enum(['1']).optional(), page: z.string().optional(), page_size: z.string().optional() }).strict(), req.query, res); if (!q) return; const page = listPage(q.page, q.page_size); if (page === false) return fail(res, 400, 'invalid_page');
     // "Committed" is derived, never stored, so it cannot drift: units on open orders (not cancelled, not yet dispatched) that have no stock issue recorded against that order and product.
     const stockSql = `SELECT p.sku,p.name,p.brand,p.model,coalesce(s.on_hand,0)::int on_hand,coalesce(s.reorder_level,0)::int reorder_level,(coalesce(s.reorder_level,0) > 0 AND coalesce(s.on_hand,0) <= s.reorder_level) low,s.updated_at,
       coalesce(cm.committed,0)::int committed,(coalesce(s.on_hand,0) - coalesce(cm.committed,0))::int available,(coalesce(cm.committed,0) > coalesce(s.on_hand,0)) short
@@ -1311,7 +1311,7 @@ export function createApp() {
     res.json(o);
   }));
 
-  app.get(`${V}/admin/audit`, need('audit:read'), ah(async (req, res) => { const page = listPage(req.query.page); if (page === false) return fail(res, 400, 'invalid_page'); res.json(await readList(pool, 'SELECT * FROM audit_log ORDER BY id DESC', [], page, 200)); }));
+  app.get(`${V}/admin/audit`, need('audit:read'), ah(async (req, res) => { const page = listPage(req.query.page, req.query.page_size); if (page === false) return fail(res, 400, 'invalid_page'); res.json(await readList(pool, 'SELECT * FROM audit_log ORDER BY id DESC', [], page, 200)); }));
 
   // ---------- Admin dashboard data ----------
   const staff = (req, res, next) => !req.user ? fail(res, 401, 'unauthenticated') : req.user.role === 'customer' ? (deny(req), fail(res, 403, 'forbidden')) : next();
@@ -1356,7 +1356,7 @@ export function createApp() {
     r.code === 201 ? res.status(201).json(r.body) : fail(res, r.code, r.error ?? 'not_found');
   }));
   const invFull = async (id, userId) => { const i = (await pool.query(`SELECT * FROM invoices WHERE id=$1 ${userId ? 'AND user_id = ANY($2::uuid[]) AND org_row_visible(user_id, created_at, $2::uuid[])' : ''}`, userId ? [id, userId] : [id])).rows[0]; if (i) i.lines = (await pool.query('SELECT * FROM invoice_lines WHERE invoice_id=$1 ORDER BY line_no', [id])).rows; return i; };
-  app.get(`${V}/invoices`, auth, ah(async (req, res) => { const page = listPage(req.query.page); if (page === false) return fail(res, 400, 'invalid_page'); res.json(await readList(pool, 'SELECT id,number,issued_on,total_paise FROM invoices WHERE user_id = ANY($1::uuid[]) AND org_row_visible(user_id, created_at, $1::uuid[]) ORDER BY created_at DESC, id DESC', [await scoped(req, 'invoice:read', false)], page, 100)); }));
+  app.get(`${V}/invoices`, auth, ah(async (req, res) => { const page = listPage(req.query.page, req.query.page_size); if (page === false) return fail(res, 400, 'invalid_page'); res.json(await readList(pool, 'SELECT id,number,issued_on,total_paise FROM invoices WHERE user_id = ANY($1::uuid[]) AND org_row_visible(user_id, created_at, $1::uuid[]) ORDER BY created_at DESC, id DESC', [await scoped(req, 'invoice:read', false)], page, 100)); }));
   app.get(`${V}/invoices/:id`, auth, ah(async (req, res) => { if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const i = await invFull(req.params.id, can(req.user.role, 'invoice:read') ? null : await scoped(req, 'invoice:read', false)); i ? res.json(i) : fail(res, 404, 'not_found'); }));
   app.get(`${V}/invoices/:id/pdf`, auth, ah(async (req, res) => { if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const i = await invFull(req.params.id, can(req.user.role, 'invoice:read') ? null : await scoped(req, 'invoice:read', false)); if (!i) return fail(res, 404, 'not_found'); sendPdf(res, await invoicePdf({ inv: i, lines: i.lines }), i.number); }));
 

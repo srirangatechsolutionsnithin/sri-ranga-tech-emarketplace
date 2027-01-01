@@ -30,7 +30,7 @@ dialog.product-detail-dialog[open] { display: grid; grid-template-rows: auto aut
 .product-detail-dialog .pd-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; margin: 0; overflow: visible; }
 .product-detail-dialog .pd-tabs [role=tab] { justify-content: center; min-height: var(--ui-nav); min-width: 0; padding: .1rem .35rem; font-size: .94rem; }
 .pd-tab-short { display: none; }
-.pd-body { min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding: clamp(.85rem, 2.5vw, 1.6rem) clamp(.8rem, 3vw, 2rem); scrollbar-gutter: stable; }
+.pd-body { min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding: clamp(.85rem, 2.5vw, 1.6rem) clamp(.8rem, 3vw, 2rem); scrollbar-gutter: auto; }
 .pd-panel { display: grid; gap: var(--sp-4); min-width: 0; }
 .pd-panel:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
 .pd-panel[hidden], .pd-search[hidden] { display: none !important; }

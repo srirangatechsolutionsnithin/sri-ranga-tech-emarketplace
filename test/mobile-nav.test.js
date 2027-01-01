@@ -75,11 +75,12 @@ test('account header: a Notifications bell with the unread count next to a compa
   const dom2 = new JSDOM(read('account/index.html')); const who = dom2.window.document.querySelector('.who'); assert.ok(who.querySelector('[data-goto=support]'), 'in the header'); assert.deepEqual([...who.querySelectorAll('[data-goto]')].map(x => x.dataset.goto), ['new', 'support', 'inbox', 'profile'].filter(x => who.querySelector(`[data-goto=${x}]`)));
 });
 
-test('phone layout rules: headings in the menu, vertical sub-tabs under the page heading, spaced bars, scroll bars not glued to content', () => {
+test('phone layout rules: headings in the menu, vertical sub-tabs under the page heading, spaced bars and no reserved scrollbar strip', () => {
   for (const f of ['admin/admin.css', 'account/account.css']) {
     const css = read(f);
-    for (const re of [/\.side \.subnav nav \.ng\{display:block/, /#view:has\(>\.subtabs\)>\.subtabs\{order:2\}/, /\.subtabs\{flex-direction:column/, /\.subtabs\{margin:var\(--sp-5\) 0 var\(--sp-5\)\}/, /\.tw\{padding-bottom:\.65rem\}/, /\.um\{position:absolute/, /\.um-wrap\{position:relative/, /\.who \.idc\{width:auto/])
+    for (const re of [/\.side \.subnav nav \.ng\{display:block/, /#view:has\(>\.subtabs\)>\.subtabs\{order:2\}/, /\.subtabs\{flex-direction:column/, /\.subtabs\{margin:var\(--sp-5\) 0 var\(--sp-5\)\}/, /dialog,\.panel\{scrollbar-gutter:auto\}/, /\.um\{position:absolute/, /\.um-wrap\{position:relative/, /\.who \.idc\{width:auto/])
       assert.match(css, re, f + ' ' + re);
+    assert.doesNotMatch(css, /scrollbar-gutter:\s*stable/, f + ' must not reserve a hidden scrollbar');
   }
   assert.match(read('admin/admin.css'), /\.top\.moved\{display:none\}/); assert.match(read('account/account.css'), /\.who \.btn\.cta\{flex:1 1 100%;width:100%;min-height:2\.375rem/);
 });

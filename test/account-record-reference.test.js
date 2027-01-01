@@ -7,10 +7,10 @@ import { mountStoreAssets } from '../src/storefront.js';
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const routes = new Map();
 mountStoreAssets({ get: (path, handler) => routes.set(path, handler) });
-const alias = (name) => {
+const alias = (name, portal = 'account') => {
   const res = { headers: {}, set(headers) { Object.assign(this.headers, headers); return this; }, send(body) { this.body = body; } };
   let next = false;
-  routes.get('/account/_record-ui/:name')({ params: { name } }, res, () => { next = true; });
+  routes.get('/' + portal + '/_record-ui/:name')({ params: { name } }, res, () => { next = true; });
   return { res, next };
 };
 const accountHtml = read('account/index.html');
@@ -38,6 +38,15 @@ test('Account loads record CSS and JS from its own no-store application route wi
   assert.doesNotMatch(accountHtml, /(?:src|href)="\/assets\/store\/(?:table-pages\.js|record-ui\.css)/);
   assert.ok(accountHtml.indexOf('/account/_record-ui/table-pages.js') < accountHtml.indexOf('src="account.js?'));
   for (const name of ['../src/config.js', 'store.js', '__proto__', 'nope.js']) assert.equal(alias(name).next, true);
+  const admin = read('admin/index.html');
+  assert.match(admin, /\/admin\/_record-ui\/table-pages\.js\?v=/);
+  assert.match(admin, /\/admin\/_record-ui\/record-ui\.css\?v=/);
+  for (const name of ['table-pages.js', 'record-ui.css']) {
+    const {res,next} = alias(name, 'admin'); assert.equal(next,false);
+    assert.equal(res.headers['Cache-Control'],'no-store'); assert.equal(String(res.body),read('assets/store/' + name));
+  }
+  for (const name of ['../src/config.js','__proto__','store.js']) assert.equal(alias(name,'admin').next,true);
+
 });
 
 async function waitFor(fn, message) {
@@ -48,7 +57,7 @@ async function waitFor(fn, message) {
   }
   assert.fail(message);
 }
-function account({ oldHelper = false } = {}) {
+function account({ oldHelper = false, initialView = "orders" } = {}) {
   const errors = [], copied = [], calls = [];
   // Exercise the actual Account HTML script order and its real boot/view/click
   // handlers, with only transport and clipboard mocked. No customer data.
@@ -62,17 +71,21 @@ function account({ oldHelper = false } = {}) {
     return code ? '<script>' + code.replace(/<\/script/gi, '<\\/script') + '</script>' : '';
   });
   const vc = new VirtualConsole(); vc.on('jsdomError', err => errors.push(err.message));
-  const dom = new JSDOM(html, { url: 'https://fixture.invalid/account/#orders', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc, beforeParse(w) {
+  const dom = new JSDOM(html, { url: 'https://fixture.invalid/account/#' + initialView, runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc, beforeParse(w) {
     w.fetch = async (input, init) => {
       const url = new URL(input, w.location.origin);
       const route = url.pathname.replace(/^\/api\/v1/, ''); calls.push([init.method, route, url.search]);
       const response = {
         '/me': { role: 'customer', organisation: 'Fixture organisation', email: 'fixture@example.invalid', csrfToken: 'fixture-only' },
-        '/orders': { items: [order], page_info: { number: 1, size: 20, has_next: false, total: 1 } },
+        '/orders': { items: [order], page_info: { number: 1, size: 10, has_next: false, total: 1 } },
         '/payments/config': { enabled: false, manual: true },
         ['/orders/' + ORDER]: order,
         ['/orders/' + ORDER + '/pay/manual']: { order_ref: 'Order ' + ORDER.slice(0, 8), amount_paise: order.total_paise, submissions: [{ reference: 'FIXTURE-UTR-001', status: 'submitted' }] }
       };
+      // Eleven synthetic requests reproduce the desktop screenshot's list size.
+      const size = Number(url.searchParams.get('page_size') || 20), page = Number(url.searchParams.get('page') || 1);
+      const requests = Array.from({length:11},(_, i) => ({id:'fixture-' + i, number:'SRTS-RFQ-FIXTURE-' + (i+1), status:'submitted', created_at:'2026-01-01T00:00:00Z'}));
+      if (route === '/rfqs') response[route] = {items:requests.slice((page-1)*size,page*size), page_info:{number:page,size,total:requests.length,has_next:page*size<requests.length}};
       const result = response[route];
       return { ok: !!result, status: result ? 200 : 404, json: async () => result || { error: 'not_found' } };
     };
@@ -88,6 +101,8 @@ test('real Account Orders view copies and previews the full ID and keeps Track, 
   try {
     const ref = await waitFor(() => d.querySelector('#view button[data-sr-ref="' + ORDER + '"]'), 'Orders should render an explicit copy control');
     assert.equal(ref.textContent, ORDER.slice(0, 8));
+    assert.ok(calls.some(c => c[1] === '/orders' && new URLSearchParams(c[2]).get('page_size') === '10'));
+    assert.equal(d.querySelector('#view .sr-pages select').value, '10');
     assert.equal(ref.title, ORDER);
     ref.dispatchEvent(new w.MouseEvent('pointerover', { bubbles: true }));
     assert.equal(d.querySelector('.sr-ref-preview').textContent, ORDER);
@@ -128,6 +143,25 @@ test('an old paginator-only helper cannot conceal the order ID or break tracking
     track.click();
     await waitFor(() => d.querySelector('#dlg[open] h3'), 'tracking still works');
     assert.match(d.querySelector('#dlg h3').textContent, new RegExp(ORDER));
+    assert.deepEqual(errors, []);
+  } finally { dom.window.close(); }
+});
+
+test('Account My requests shows ten of eleven by default and retrieves the chosen next page or size', async () => {
+  const { dom, w, d, calls, errors } = account({initialView:'rfqs'});
+  try {
+    await waitFor(() => d.querySelector('#view .sr-pages select'), 'My requests should render its paginator');
+    assert.equal(d.querySelectorAll('#view table tr').length, 11);
+    assert.match(d.querySelector('#view .sr-pages [role=status]').textContent, /1–10 of 11/);
+    d.querySelector('#view [data-dir="1"]').click();
+    await waitFor(() => /11–11 of 11/.test(d.querySelector('#view .sr-pages [role=status]')?.textContent || ''), 'second page');
+    assert.equal(d.querySelectorAll('#view table tr').length, 2);
+    assert.ok(d.querySelector('#view [data-dir="1"]').disabled);
+    const select=d.querySelector('#view .sr-pages select'); select.value='20'; select.dispatchEvent(new w.Event('change',{bubbles:true}));
+    await waitFor(() => /^1–11 of 11/.test(d.querySelector('#view .sr-pages [role=status]')?.textContent || ''), 'larger page starts again at one');
+    assert.equal(d.querySelectorAll('#view table tr').length, 12);
+    assert.equal(d.querySelector('#view .sr-pages select').value,'20');
+    assert.deepEqual(calls.filter(c => c[1]==='/rfqs').map(c => c[2]), ['?page=1&page_size=10','?page=2&page_size=10','?page=1&page_size=20']);
     assert.deepEqual(errors, []);
   } finally { dom.window.close(); }
 });

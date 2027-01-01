@@ -725,14 +725,17 @@
     const containers=host.querySelectorAll('#sp-advanced-workspace .sp-route-list,#sp-advanced-workspace .sp-office-summary,#sp-eng-panel-schedule .sp-advanced-section,#sp-coord-results,#sp-coord-route-results,#sp-fitting-results,#sp-segregation-results,#sp-rack-results,#sp-pull-results,#sp-profile-results,#sp-port-results,#sp-poe-results,#sp-feed-results,#sp-ups-results,#sp-thermal-results,#sp-building-results,#sp-building-clash-results,#sp-channel-preview,#sp-ap-proposal,#sp-coord-suggestions,#sp-building-ifc-preview,#sp-advanced-workspace .sp-cad-layers,#sp-advanced-workspace .sp-ocr-list,#sp-advanced-workspace .sp-candidate-list,#sp-advanced-workspace .sp-network-results');
     for(const container of containers){
       const items=[...container.children].filter(e=>e.matches('li:not(.sp-data-pages),.sp-programme-row,.sp-cad-layer,.sp-candidate-list > label'));
-      const prior=pageRecords.get(container),size=8;if(prior?.bar.isConnected&&prior.items.length===items.length&&prior.items.every((e,i)=>e===items[i]))continue;
+      const prior=pageRecords.get(container);if(prior?.bar.isConnected&&prior.items.length===items.length&&prior.items.every((e,i)=>e===items[i]))continue;
       if(prior?.bar.isConnected)prior.bar.remove();
-      if(items.length<=size){for(const item of items)item.hidden=false;continue;}
-      let page=0;const bar=container.ownerDocument.createElement(container.tagName==='UL'?'li':'div');bar.className='sp-data-pages';bar.innerHTML='<button type="button" class="btn o s">Previous</button><span role="status" aria-live="polite"></span><button type="button" class="btn o s">Next</button>';
-      const [prev,next]=bar.querySelectorAll('button'),label=bar.querySelector('span'),count=Math.ceil(items.length/size);
-      const refresh=()=>{items.forEach((item,i)=>item.hidden=Math.floor(i/size)!==page);prev.disabled=page===0;next.disabled=page===count-1;label.textContent=(page*size+1)+'–'+Math.min((page+1)*size,items.length)+' of '+items.length;};
-      prev.addEventListener('click',()=>{if(page>0){page--;refresh();}});next.addEventListener('click',()=>{if(page<count-1){page++;refresh();}});
-      items.at(-1).after(bar);pageRecords.set(container,{items,bar});refresh();
+      const sizes=[10,20,50],state={size:prior?.size??10,page:0,items,bar:null};
+      if(!items.length||(!prior&&items.length<=10)){for(const item of items)item.hidden=false;continue;}
+      const bar=container.ownerDocument.createElement(container.tagName==='UL'?'li':'div');state.bar=bar;bar.className='sp-data-pages sr-pages';bar.setAttribute('aria-label','Review list pagination');
+      bar.innerHTML='<button type="button" class="btn o s">Previous</button><span role="status" aria-live="polite"></span><label class="sr-page-size">Rows per page <select data-page-size data-ui="native" aria-label="Rows per page">'+sizes.map(n=>'<option value="'+n+'">'+n+'</option>').join('')+'</select></label><button type="button" class="btn o s">Next</button>';
+      const [prev,next]=bar.querySelectorAll('button'),label=bar.querySelector('[role=status]'),selector=bar.querySelector('select');
+      const refresh=()=>{const {size,page}=state,count=Math.ceil(items.length/size);items.forEach((item,i)=>item.hidden=Math.floor(i/size)!==page);prev.disabled=page===0;next.disabled=page>=count-1;label.textContent=(page*size+1)+'–'+Math.min((page+1)*size,items.length)+' of '+items.length;selector.value=String(size);};
+      prev.addEventListener('click',()=>{if(state.page>0){state.page--;refresh();}});next.addEventListener('click',()=>{if(state.page<Math.ceil(items.length/state.size)-1){state.page++;refresh();}});
+      selector.addEventListener('change',()=>{const size=Number(selector.value);if(sizes.includes(size)){state.size=size;state.page=0;refresh();}});
+      items.at(-1).after(bar);pageRecords.set(container,state);refresh();
     }
   }
   function taskTabs(s,tasks,onSelect){UX.taskTabs(s,tasks,onSelect,$);}
