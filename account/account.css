@@ -2003,3 +2003,31 @@ dialog.dv{max-width:min(54rem,calc(100% - 2rem))}
   .auth-secondary{flex-direction:column;align-items:flex-start}
   :is(#auth,#login) .login input:not([type=checkbox]){font-size:max(16px,.95rem)}
 }
+
+/* Authenticator enrollment: one readable scan/manual pair and a separated
+   verification action. QR stays black on white regardless of the theme. */
+dialog:has(>.mfa-setup){max-width:min(42rem,calc(100% - 2rem))}
+dialog .mfa-setup{display:grid;gap:var(--sp-4);min-width:0}
+dialog .mfa-setup p{margin:0;font-size:.85rem;line-height:1.5}
+dialog .mfa-setup-grid{display:grid;gap:var(--sp-3);grid-template-columns:minmax(0,1fr);align-items:stretch}
+dialog .mfa-setup-grid>section{display:grid;min-width:0;align-content:start;gap:var(--sp-3);padding:var(--sp-3);border:1px solid var(--line);border-radius:var(--r-md);background:var(--glass-inner)}
+dialog .mfa-setup-grid h4{font-size:.98rem;margin:0;padding-bottom:var(--sp-2);border-bottom:1px solid transparent;border-image:var(--sr-glass-rule) 1}
+dialog .mfa-scan{justify-items:center;text-align:center}
+dialog .mfa-scan h4{justify-self:stretch;text-align:left}
+dialog .mfa-qr-frame{width:min(100%,16.5rem);aspect-ratio:1;background:#fff;border:1px solid #e4d8bc;border-radius:var(--r-sm);padding:0;overflow:hidden}
+dialog .mfa-qr-frame img{display:block;width:100%;height:100%;object-fit:contain;filter:none;mix-blend-mode:normal;image-rendering:pixelated}
+dialog .mfa-account{display:grid;gap:var(--sp-1);padding:var(--sp-2) var(--sp-3);border-radius:var(--r-sm);background:var(--glass);border:1px solid var(--line);font-size:.82rem;overflow-wrap:anywhere}
+dialog .mfa-manual label{margin:0}
+dialog #mfa-setup-key{width:100%;min-width:0;min-height:2.9rem;margin:0;resize:none;overflow-wrap:anywhere;word-break:break-all;font-family:monospace;font-size:.88rem;line-height:1.45;letter-spacing:.025em}
+dialog .mfa-verify{display:grid;gap:var(--sp-3);align-items:end;padding-top:var(--sp-3);border-top:1px solid transparent;border-image:var(--sr-glass-rule) 1;min-width:0}
+dialog .mfa-verify input{margin-top:var(--sp-2);min-height:var(--ui-field);font-variant-numeric:tabular-nums;letter-spacing:.2em}
+dialog .mfa-verify .btn{min-height:var(--ui-field);justify-self:start;max-width:100%}
+dialog:has(>.mfa-setup)>.row{margin-top:var(--sp-4);padding-top:var(--sp-3);border-top:1px solid var(--line);justify-content:flex-end}
+@media(min-width:600px){
+  dialog .mfa-setup-grid.has-qr{grid-template-columns:minmax(0,1fr) minmax(0,1.18fr)}
+  dialog .mfa-verify{grid-template-columns:minmax(0,1fr) auto}
+}
+@media(max-width:599px){
+  dialog .mfa-qr-frame{width:min(100%,12.5rem)}
+  dialog .mfa-verify .btn{justify-self:stretch}
+}

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { JSDOM, VirtualConsole } from 'jsdom';
+import { randomBytes } from 'node:crypto';
+import { authenticatorQrImage } from '../src/mfaQr.js';
 const read = p => fs.readFileSync(new URL('../' + p, import.meta.url),'utf8');
 const sleep = ms => new Promise(resolve => setTimeout(resolve,ms));
 async function until(fn) { for(let i=0;i<120;i++){const r=fn();if(r)return r;await sleep(15);} assert.fail('Timed out waiting for UI'); }
@@ -26,13 +28,16 @@ for (const portal of ['account','admin']) {
     } finally {dom.window.close();}
   });
 }
-function account({signedIn=false,available=true,requested=false,enabled=false}={}) {
+function account({signedIn=false,available=true,requested=false,enabled=false,qrMode='valid'}={}) {
   const calls=[], errors=[], vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e.message));
   const scripts=new Set(['basket.js','account.js','enhancements.js']);
   const html=read('account/index.html').replace(/<script\b[^>]*\bsrc="([^"]+)"[^>]*><\/script>/g,(_,src)=>{
     const p=src.split('?')[0];return scripts.has(p)?'<script>'+read('account/'+p).replace(/<\/script/gi,'<\\/script')+'</script>':'';
   });
   const user={id:'00000000-0000-4000-8000-000000000001',role:'customer',email:'fixture@example.invalid',organisation:'Fixture',csrfToken:'fixture-only',mfa_enabled:enabled,mfa_setup_requested:requested};
+  const setup = { issuer:'Fixture issuer', account:user.email, setup_key:Array.from(randomBytes(32),b=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'[b%32]).join('') };
+  if(qrMode==='valid')setup.qr_image=authenticatorQrImage(setup);
+  else if(qrMode==='external')setup.qr_image='https://example.invalid/qr';
   const dom=new JSDOM(html,{url:'https://fixture.invalid/account/#profile',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){
     w.SRTS_REFRESH_MS=60000;
     w.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};
@@ -45,7 +50,7 @@ function account({signedIn=false,available=true,requested=false,enabled=false}={
       if(route==='/auth/login'){if(enabled&&!body.totp&&!body.backup_code)return res(401,{error:'customer_mfa_required'});if(enabled&&body.totp!=='123456'&&body.backup_code!=='ABCD-EFGH-IJKL-MNOP')return res(401,{error:'invalid_credentials'});signedIn=true;return res(200,{});}
       if(route==='/me/workspace')return res(200,{});
       if(route==='/me/mfa')return res(200,{enabled:user.mfa_enabled,enrollment_available:available});
-      if(route==='/me/mfa/start')return res(200,{issuer:'Fixture issuer',account:user.email,setup_key:'TEST-ONLY-KEY'});
+      if(route==='/me/mfa/start')return res(200,setup);
       if(route==='/me/mfa/confirm'){user.mfa_enabled=true;return res(200,{backup_codes:['TEST-ONLY-CODE']});}
       if(route==='/me/mfa/defer'){user.mfa_setup_requested=false;return res(200,{setup_requested:false});}
       return res(404,{error:'not_found'});
@@ -53,7 +58,7 @@ function account({signedIn=false,available=true,requested=false,enabled=false}={
   }});
   const w=dom.window,d=w.document;
   const submit=f=>f.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
-  return {w,d,calls,errors,submit,close:()=>w.close()};
+  return {w,d,calls,errors,submit,setup,close:()=>w.close()};
 }
 test('customer MFA lives inside Security & privacy; unavailable setup explains configuration without changing sign-in',async()=>{
   const a=account({signedIn:true,available:false});
@@ -74,8 +79,10 @@ test('login and registration expose optional enrollment without sending UI contr
     await until(()=>a.calls.find(c=>c.route==='/auth/register')&&!a.d.querySelector('[data-a=login]').disabled);assert.equal(a.calls.find(c=>c.route==='/auth/register').body.mfa_setup_requested,true);
     a.d.querySelector('[data-a=login]').click();login.elements.email.value='fixture@example.invalid';login.elements.password.value='test-only-password';a.d.querySelector('#customer-mfa-after-login').checked=true;a.submit(login);
     await until(()=>a.d.querySelector('#dlg[open] form'));assert.deepEqual(a.calls.find(c=>c.route==='/auth/login').body,{email:'fixture@example.invalid',password:'test-only-password'});
-    const f=a.d.querySelector('#dlg form');f.elements.password.value='test-only-password';a.submit(f);await until(()=>a.d.querySelector('#dlg input[readonly]'));assert.match(a.d.querySelector('#dlg').textContent,/time-based/i);
-    const confirm=a.d.querySelector('#dlg form');confirm.elements.totp.value='123456';a.submit(confirm);await until(()=>a.d.querySelector('#dlg textarea'));assert.match(a.d.querySelector('#customer-mfa-status').textContent,/^Enabled/);
+    const f=a.d.querySelector('#dlg form');f.elements.password.value='test-only-password';a.submit(f);await until(()=>a.d.querySelector('#mfa-setup-key'));assert.match(a.d.querySelector('#dlg').textContent,/time-based/i);
+    assert.equal(a.d.querySelector('#mfa-setup-key').value,a.setup.setup_key);assert.equal(a.d.querySelector('#mfa-qr-image').getAttribute('src'),a.setup.qr_image);
+    const confirm=a.d.querySelector('#dlg form');confirm.elements.totp.value='123456';a.submit(confirm);await until(()=>a.d.querySelector('#dlg textarea:not(#mfa-setup-key)'));assert.match(a.d.querySelector('#customer-mfa-status').textContent,/^Enabled/);
+    assert.equal(a.d.querySelector('#mfa-setup-key'),null);assert.equal(a.d.querySelector('#mfa-qr-image'),null);
   }finally{a.close();}
 });
 test('existing MFA login still prompts for a factor and does not create a password-only session',async()=>{
@@ -140,4 +147,31 @@ test('staff verification is a separate step, with retry, back and recovery suppo
     assert.deepEqual(calls.filter(c=>c.route==='/auth/login').at(-1).body,{email:'staff@example.invalid',password:'test-only-password',backup_code:'ABCDE-FGHIJ'});
     assert.equal(f.elements.password.value,'');assert.equal(f.elements.backup_code.value,'');
   }finally{w.close();}
+});
+
+test('setup QR is private to enrollment, copy requires a click, and verification remains unchanged',async()=>{
+  const a=account({signedIn:true});
+  try {
+    const b=await until(()=>a.d.querySelector('#customer-mfa-manage'));b.click();
+    const f=await until(()=>a.d.querySelector('#dlg form'));f.elements.password.value='test-only-password';a.submit(f);
+    const key=await until(()=>a.d.querySelector('#mfa-setup-key'));
+    const img=a.d.querySelector('#mfa-qr-image');assert.ok(img);assert.equal(key.readOnly,true);
+    let copied;Object.defineProperty(a.w.navigator,'clipboard',{value:{writeText:async text=>{copied=text;}},configurable:true});
+    assert.equal(copied,undefined);a.d.querySelector('#mfa-copy-key').click();await until(()=>copied);assert.equal(copied,a.setup.setup_key);
+    img.dispatchEvent(new a.w.Event('error'));assert.equal(a.d.querySelector('#mfa-qr-image'),null);assert.equal(key.isConnected,true);
+    const confirm=a.d.querySelector('#dlg form');confirm.elements.totp.value='123456';a.submit(confirm);
+    await until(()=>a.d.querySelector('#dlg textarea:not(#mfa-setup-key)'));
+    assert.deepEqual(a.calls.find(x=>x.route==='/me/mfa/confirm').body,{totp:'123456'});
+    assert.equal(a.d.querySelector('#mfa-setup-key'),null);assert.equal(a.d.querySelector('#mfa-qr-image'),null);
+  }finally{a.close();}
+});
+for(const mode of ['missing','external'])test('manual enrollment remains available when QR is '+mode,async()=>{
+  const a=account({signedIn:true,qrMode:mode});
+  try {
+    const b=await until(()=>a.d.querySelector('#customer-mfa-manage'));b.click();
+    const f=await until(()=>a.d.querySelector('#dlg form'));f.elements.password.value='test-only-password';a.submit(f);
+    const key=await until(()=>a.d.querySelector('#mfa-setup-key'));assert.equal(key.value,a.setup.setup_key);
+    assert.equal(a.d.querySelector('#mfa-qr-image'),null);
+    a.d.querySelector('#dlg').close();assert.equal(a.d.querySelector('#mfa-setup-key'),null);
+  }finally{a.close();}
 });
