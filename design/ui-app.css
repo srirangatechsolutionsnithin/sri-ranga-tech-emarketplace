@@ -513,9 +513,8 @@ label.chk>input[type=checkbox]{flex:0 0 auto;margin:.2rem 0 0;width:1.05rem;heig
 dialog>.row:last-child>.muted:first-child{margin-right:auto;flex:1 1 12rem}
 
 
-/* breathing room between scrolling content and its scrollbar */
-.tw{padding-bottom:.55rem}
-dialog,.panel{scrollbar-gutter:stable}
+/* Native auto-overflow reserves scrollbar space only while needed. */
+dialog,.panel{scrollbar-gutter:auto}
 
 /* Compact application surfaces: shared customer/staff rules. Preserve the
    panels, table stack semantics, scroll regions, status colours and focus. */
@@ -546,7 +545,7 @@ dialog,.panel{scrollbar-gutter:stable}
 #view .tw td .pill,dialog .tw td .pill,#view .hit .pill{min-width:0;min-height:0;padding:.16rem .45rem;font-size:max(.76rem,12px);white-space:normal}
 #view .hit{gap:var(--sp-2);padding-block:var(--sp-2)}
 #view .stat-strip>div{gap:.18rem;padding:.5rem .75rem}
-#view .tw,dialog .tw{padding-bottom:.25rem}
+#view .tw,dialog .tw{padding-bottom:0}
 #view .kv>div,dialog .kv>div{padding-block:.38rem}
 .side nav button{min-height:var(--ui-nav);padding:.12rem var(--sp-2);gap:var(--sp-2);font-size:.86rem}
 .side nav .ni{width:var(--ui-icon);height:var(--ui-icon)}
@@ -806,7 +805,7 @@ dialog,.panel{scrollbar-gutter:stable}
 dialog .cd-grid:not(.as-view){display:grid;columns:auto;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-3);align-items:stretch;grid-auto-rows:1fr}
 dialog .cd-grid>.cd-sec{margin:0;min-width:0;display:flex;flex-direction:column;min-height:6.5rem}
 dialog .cd-sec>h4{border-bottom:1px solid transparent;border-image:var(--sr-glass-rule) 1}
-dialog .cd-sec>.cd-list{max-height:12.5rem;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;min-width:0}
+dialog .cd-sec>.cd-list{max-height:12.5rem;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:auto;min-width:0}
 dialog .cd-sec .when,dialog .cd-sec li>b{min-width:0;overflow-wrap:anywhere}
 dialog :is(.grid,.mp-grid):has(> .dl-sec){align-items:stretch}
 dialog :is(.grid,.mp-grid)> .dl-sec{min-width:0;max-height:min(55dvh,27rem);overflow:auto;overscroll-behavior:contain}
