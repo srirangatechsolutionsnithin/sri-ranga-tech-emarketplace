@@ -1,0 +1,33 @@
+/* Branded loading screen and inline spinner — shared by the storefront, account and admin.
+   Golden glass card over a soft luminous field; the Sri Ranga logo sits inside a slowly turning gold ring.
+   Motion is transform/opacity only and is calmed by the global prefers-reduced-motion rule. */
+.sr-boot{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:1rem;
+  background:radial-gradient(ellipse 62% 56% at 50% 42%,rgba(255,213,128,.62),rgba(255,213,128,0) 72%),radial-gradient(ellipse 90% 60% at 50% 112%,rgba(232,160,64,.34),rgba(232,160,64,0) 70%),var(--bg,#FFF9EF);
+  transition:opacity .6s ease,visibility .6s;animation:srBootHide .01s 8s forwards}
+:root[data-theme=dark] .sr-boot{background:radial-gradient(ellipse 58% 52% at 50% 42%,rgba(240,176,70,.34),rgba(240,176,70,0) 72%),radial-gradient(ellipse 90% 60% at 50% 112%,rgba(232,160,64,.22),rgba(232,160,64,0) 70%),var(--bg,#1C130A)}
+.sr-boot.hidden{opacity:0;visibility:hidden;pointer-events:none}
+#auth:not([hidden])~.sr-boot,#app:not([hidden])~.sr-boot{display:none}
+.sr-boot-card{position:relative;display:grid;justify-items:center;gap:.55rem;min-width:min(17rem,100%);padding:1.4rem 2rem 1.2rem;border-radius:1.25rem;text-align:center;
+  background:linear-gradient(160deg,rgba(255,255,255,.62),rgba(255,226,160,.26));border:1px solid rgba(255,206,120,.75);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.85),inset 0 0 28px rgba(255,214,130,.35),0 0 64px 4px rgba(244,184,72,.38),0 26px 60px -26px rgba(158,92,16,.55)}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.sr-boot-card{-webkit-backdrop-filter:blur(16px) saturate(1.35);backdrop-filter:blur(16px) saturate(1.35)}}
+:root[data-theme=dark] .sr-boot-card{background:linear-gradient(160deg,rgba(255,226,160,.14),rgba(255,226,160,.04));border-color:rgba(232,170,70,.5);
+  box-shadow:inset 0 1px 0 rgba(255,240,210,.22),inset 0 0 28px rgba(240,176,70,.14),0 0 72px 6px rgba(240,176,70,.28),0 26px 60px -26px rgba(0,0,0,.8)}
+.sr-boot-logo{position:relative;display:grid;place-items:center;width:5.75rem;height:5.75rem;border-radius:50%}
+.sr-boot-mark{position:relative;display:block;width:4.5rem;height:4.5rem;border-radius:50%;background:url(logo.png) center/cover no-repeat;filter:drop-shadow(0 0 .7rem rgba(244,184,72,.75));animation:srBootBreathe 2.8s ease-in-out infinite}
+.sr-boot-logo::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,rgba(244,184,72,0),#F6C560 45%,#FFE9A8 70%,rgba(244,184,72,0));
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));animation:srspin 2.4s linear infinite}
+.sr-boot-logo::after{content:"";position:absolute;inset:-.55rem;border-radius:50%;background:radial-gradient(circle,rgba(255,214,130,.55),rgba(255,214,130,0) 68%);animation:srBootHalo 2.8s ease-in-out infinite}
+.sr-boot-name{font:700 1rem/1.2 var(--serif,Georgia,serif);color:var(--ink,#3A2208);letter-spacing:.01em}
+:root[data-theme=dark] .sr-boot-name{color:#FFE9BF}
+.sr-boot-msg{font-size:.8rem;color:var(--muted,#7A5A30)}
+:root[data-theme=dark] .sr-boot-msg{color:#D9BE8A}
+.sr-boot-bar{position:relative;display:block;width:9rem;height:3px;margin-top:.2rem;border-radius:3px;overflow:hidden;background:rgba(212,129,26,.22)}
+.sr-boot-bar::after{content:"";position:absolute;inset:0 auto 0 0;width:40%;border-radius:3px;background:linear-gradient(90deg,rgba(244,184,72,0),#F6C560,#FFE9A8,rgba(244,184,72,0));animation:srBootBar 1.6s ease-in-out infinite}
+@keyframes srBootBreathe{50%{transform:scale(1.04)}}
+@keyframes srBootHalo{0%,100%{opacity:.55;transform:scale(.94)}50%{opacity:1;transform:scale(1.08)}}
+@keyframes srBootBar{from{transform:translateX(-110%)}to{transform:translateX(260%)}}
+@keyframes srBootHide{to{opacity:0;visibility:hidden;pointer-events:none}}
+/* inline "Loading…" markers use the same golden ring */
+.loading::before{border:2px solid rgba(232,160,64,.28);border-top-color:#F0B040;box-shadow:0 0 .55em rgba(244,184,72,.55);animation:srspin .9s linear infinite}
+@media print{.sr-boot{display:none!important}}
