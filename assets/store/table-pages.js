@@ -144,6 +144,7 @@
     (window.requestAnimationFrame || (fn => setTimeout(fn, 0)))(scan);
   };
   const start = () => {
+    if (document.body.classList.contains('pp-page')) return;
     new MutationObserver(changes => {
       if (!window.document?.body) return;
       // Ignore pagination's own text and controls; don't schedule an endless
@@ -152,6 +153,174 @@
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'data-stack', 'data-label'] });
     compactRecords.addEventListener?.("change", schedule);
     schedule();
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true }); else start();
+})();
+
+/* Reference copying is independent of pagination. Only IDs that a view already
+   displays (or explicitly supplies alongside its abbreviated display) are
+   eligible. Never derive a full ID from an action URL, a hidden field, a token,
+   a masked identifier, or a guessed prefix. */
+(() => {
+  'use strict';
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
+  const html = (full, display = full, kind = 'reference') => {
+    const value = String(full ?? '');
+    if (!value.trim()) return esc(display);
+    return `<button type="button" class="sr-ref" data-sr-ref="${esc(value)}" title="${esc(value)}" aria-label="Copy ${esc(kind)}: ${esc(value)}"><span>${esc(display)}</span></button>`;
+  };
+  window.SRTSRefs = { html };
+
+  const button = (value, kind, iconOnly = false) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'sr-ref' + (iconOnly ? ' sr-ref-icon' : '');
+    b.dataset.srRef = value; b.title = value; b.setAttribute('aria-label', 'Copy ' + kind + ': ' + value);
+    if (!iconOnly) { const span = document.createElement('span'); span.textContent = value; b.append(span); }
+    return b;
+  };
+  const feedback = new WeakMap();
+  const tell = (source, ok, full) => {
+    const scope = source.closest('dialog[open]') || document.body;
+    const old = feedback.get(scope); if (old) { clearTimeout(old.timer); old.el.remove(); }
+    const el = document.createElement('div'); el.className = 'sr-ref-feedback';
+    const status = document.createElement('div'); status.setAttribute('role', 'status');
+    status.textContent = ok ? 'Full reference copied to clipboard.' : 'Clipboard unavailable. Select and copy the full reference below.';
+    el.append(status); scope.append(el);
+    const entry = { el, timer: 0 }; feedback.set(scope, entry);
+    if (ok) { entry.timer = setTimeout(() => el.remove(), 2200); return; }
+    const field = document.createElement('input'); field.type = 'text'; field.value = full; field.readOnly = true;
+    field.setAttribute('aria-label', 'Full reference to copy'); el.append(field);
+    const close = document.createElement('button'); close.type = 'button'; close.className = 'btn s o'; close.textContent = 'Close';
+    close.addEventListener('click', () => { el.remove(); if (source.isConnected) source.focus({ preventScroll: true }); });
+    el.append(close); field.focus({ preventScroll: true }); field.select();
+  };
+  const legacyCopy = (full, source) => {
+    const input = document.createElement('textarea'); const focus = document.activeElement;
+    input.className = 'sr-ref-clipboard'; input.readOnly = true; input.value = full;
+    input.setAttribute('aria-label', 'Copy full reference');
+    (source.closest('dialog[open]') || document.body).append(input);
+    try { input.focus({ preventScroll: true }); input.select(); return document.execCommand?.('copy') === true; }
+    catch { return false; }
+    finally { input.remove(); if (focus?.isConnected) focus.focus({ preventScroll: true }); }
+  };
+  const copy = async (source, full) => {
+    let ok = false;
+    try { if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(full); ok = true; } } catch { /* use the local fallback */ }
+    if (!ok) ok = legacyCopy(full, source);
+    if (source.isConnected) tell(source, ok, full);
+  };
+  // A select remains a select: the companion button copies exactly the selected
+  // order's full value, never changes the selection or triggers a form action.
+  const syncSelect = select => {
+    const id = select.id; if (!id) return;
+    for (const b of document.querySelectorAll('[data-sr-ref-select]')) {
+      if (b.dataset.srRefSelect !== id) continue;
+      b.disabled = !select.value; b.title = select.value || 'Select an order first';
+      select.title = select.value || '';
+    }
+  };
+  document.addEventListener('change', e => { if (e.target.matches('select[id]')) syncSelect(e.target); });
+  document.addEventListener('click', e => {
+    const b = e.target.closest?.('button[data-sr-ref],button[data-sr-ref-select]');
+    if (!b || b.disabled) return;
+    const full = b.dataset.srRef ?? document.getElementById(b.dataset.srRefSelect)?.value;
+    if (!full) return;
+    // Prevent a clickable record/card, row action or form handler from also
+    // running. Other controls continue to receive their original events.
+    e.preventDefault(); e.stopPropagation(); void copy(b, full);
+  }, true);
+
+  // Full business references are often plain text in table cells, summaries,
+  // comparison rows and product metadata. Enhance these visible text nodes,
+  // not arbitrary application state, attributes, URLs, form values or messages.
+  const candidates = '#view td, #view dd, #view h2, #view h3, #view h4, #view .hit, dialog td, dialog dd, dialog h2, dialog h3, dialog h4, dialog li, .pc-meta, .pd-identity, .qt-i, .as-sku, #view .nt p, .pp-page .facts dd, [data-sr-visible-ref]';
+  const skip = 'button,a,input,textarea,select,option,label,form,script,style,svg,pre,[contenteditable], [role="button"], .sr-ref-feedback, .sr-ref-clipboard';
+  const token = /\b(?:SRTS-[A-Za-z0-9]+(?:[-_.]+[A-Za-z0-9]+)+|SRE_REQ_[A-Za-z0-9]+(?:_[A-Za-z0-9]+)*|SV-[A-Za-z0-9]+(?:[-_.]+[A-Za-z0-9]+)+)\b/g;
+  const fullLabel = /^(?:(?:order|invoice|credit note|against invoice|rfq|quotation|quote|request|ticket|requirement|tracking|supplier tracking|contract|amc|amc contract|receipt|goods receipt|lead|purchase order|po|supplier sku|sku|sku \/ item|serial|serial number|bank reference|payment reference|transaction|utr|reference|ref|number|id)(?: (?:id|no\.?|number|ref\.?|reference))?)$/i;
+  const cleanLabel = value => String(value ?? '').replace(/\s+/g, ' ').trim();
+  const labelOf = el => {
+    if (el.hasAttribute('data-sr-visible-ref')) return el.dataset.srVisibleRef;
+    if (el.matches('.as-sku')) return 'SKU';
+    if (el.matches('dd')) return cleanLabel(el.previousElementSibling?.matches('dt') ? el.previousElementSibling.textContent : '');
+    if (!el.matches('td')) return '';
+    if (el.dataset.label) return cleanLabel(el.dataset.label);
+    const row = el.parentElement, th = row?.querySelector('th[scope=row]');
+    if (th) return cleanLabel(th.textContent);
+    const head = [...(el.closest('table')?.rows || [])].find(r => [...r.cells].every(c => c.tagName === 'TH'));
+    return cleanLabel(head?.cells[el.cellIndex]?.textContent);
+  };
+  const exact = (v, label) => {
+    if (!fullLabel.test(label) || !/^[A-Za-z0-9][A-Za-z0-9._/-]{0,119}$/.test(v)) return false;
+    // Do not claim that an eight-character order preview is a full ID.
+    if (/^order(?: id| number)?$/i.test(label) && /^[0-9a-f]{8}$/i.test(v)) return false;
+    return (/\d|[-_./]/.test(v) || (/sku/i.test(label) && /^[A-Z]{2,}$/.test(v))) && !/^(?:n\/a|not-added|not-recorded)$/i.test(v);
+  };
+  const enhance = el => {
+    if (el.closest(skip)) return;
+    const label = labelOf(el), kind = fullLabel.test(label) ? label : 'reference';
+    // Existing document links must still open their original PDF/PO. Add a
+    // separate copy affordance only for a displayed reference, never the href.
+    if (fullLabel.test(label)) for (const link of el.querySelectorAll('a.btn:not([data-sr-copy-attached])')) {
+      const value = link.textContent.trim();
+      if (!exact(value, label)) continue;
+      link.dataset.srCopyAttached = ''; link.after(button(value, kind, true));
+    }
+    const walker = document.createTreeWalker(el, 4 /* SHOW_TEXT */);
+    const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      if (!node.parentElement || node.parentElement.closest(skip)) continue;
+      const text = node.nodeValue, value = text.trim();
+      if (!value) continue;
+      // Only standalone values in labelled cells qualify for non-standard
+      // reference formats (tracking numbers, serials, UTRs and the like).
+      const parent = node.parentElement;
+      const standalone = parent === el || parent.classList.contains('sr-cell-value') || parent.matches('b,strong,code');
+      let visibleSku = '';
+      if (el.matches('.pc-meta') && node === el.lastChild) visibleSku = value;
+      else if (el.matches('.pd-identity') && parent.matches('span')) visibleSku = value.replace(/^·\s*/, '');
+      else if (el.matches('.qt-i') && parent.matches('small') && value.includes(' · HSN/SAC ')) visibleSku = value.split(' · HSN/SAC ')[0];
+      const matches = visibleSku && exact(visibleSku, 'SKU')
+        ? [{ index: text.indexOf(visibleSku), value: visibleSku }]
+        : standalone && exact(value, label)
+          ? [{ index: text.indexOf(value), value }]
+          : [...text.matchAll(token)].map(m => ({ index: m.index, value: m[0] }));
+      if (!matches.length) continue;
+      const fragment = document.createDocumentFragment(); let start = 0;
+      for (const m of matches) {
+        fragment.append(document.createTextNode(text.slice(start, m.index)), button(m.value, kind));
+        start = m.index + m.value.length;
+      }
+      fragment.append(document.createTextNode(text.slice(start))); node.replaceWith(fragment);
+    }
+  };
+  let scheduled = false; const pending = new Set();
+  const queue = node => {
+    const el = node.nodeType === 1 ? node : node.parentElement;
+    if (!el || el.closest(skip)) return;
+    pending.add(el.closest(candidates) || el);
+    if (!scheduled) { scheduled = true; (window.requestAnimationFrame || (fn => setTimeout(fn, 0)))(flush); }
+  };
+  function flush() {
+    scheduled = false;
+    const roots = [...pending]; pending.clear();
+    const found = new Set();
+    for (const el of roots) {
+      if (!el.isConnected) continue;
+      if (el.matches(candidates)) found.add(el);
+      for (const candidate of el.querySelectorAll(candidates)) found.add(candidate);
+      if (el.matches('select[id]')) syncSelect(el);
+      for (const select of el.querySelectorAll('select[id]')) syncSelect(select);
+    }
+    found.forEach(enhance);
+  }
+  const start = () => {
+    queue(document.body);
+    new MutationObserver(changes => {
+      for (const change of changes) {
+        if (change.type === 'characterData') { queue(change.target); continue; }
+        for (const n of change.addedNodes) queue(n);
+      }
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true }); else start();
 })();

@@ -63,7 +63,10 @@ publish_storefront() {
   local tmp bid; tmp="$(mktemp)"; bid="$(storefront_build_id)"
   # Stamp a build id (hash of page + script/style) into the page and onto the asset links: stale browser caches cannot keep an old stylesheet, and the live build is visible in the page source.
   local font_head='<link rel="preload" as="font" type="font/woff2" href="/assets/store/fonts/google-sans/v77/normal-latin.woff2" crossorigin><link rel="stylesheet" href="/assets/store/google-sans.css">'
-  sed -e '/<link rel="preconnect" href="https:\/\/fonts\.googleapis\.com"><link rel="preconnect" href="https:\/\/fonts\.gstatic\.com" crossorigin>/d' -e "s#<link href=\"https://fonts\\.googleapis\\.com/css2?[^\"]*\" rel=\"stylesheet\">#$font_head#" -e 's#name="emarket-account" content=""#name="emarket-account" content="/account/"#' -e "s#name=\"emarket-build\" content=\"\"#name=\"emarket-build\" content=\"$bid\"#" -e "s#\(/assets/store/[A-Za-z0-9._-]*\)\"#\1?v=$bid\"#g" "$src" >"$tmp"
+  local record_head=""
+  if ! grep -Fq '/assets/store/record-ui.css' "$src"; then record_head+='<link rel="stylesheet" href="/assets/store/record-ui.css">'; fi
+  if ! grep -Fq '/assets/store/table-pages.js' "$src"; then record_head+='<script src="/assets/store/table-pages.js"></script>'; fi
+  sed -e "s#</head>#$record_head</head>#" -e '/<link rel="preconnect" href="https:\/\/fonts\.googleapis\.com"><link rel="preconnect" href="https:\/\/fonts\.gstatic\.com" crossorigin>/d' -e "s#<link href=\"https://fonts\\.googleapis\\.com/css2?[^\"]*\" rel=\"stylesheet\">#$font_head#" -e 's#name="emarket-account" content=""#name="emarket-account" content="/account/"#' -e "s#name=\"emarket-build\" content=\"\"#name=\"emarket-build\" content=\"$bid\"#" -e "s#\(/assets/store/[A-Za-z0-9._-]*\)\"#\1?v=$bid\"#g" "$src" >"$tmp"
   [[ "$DRY_RUN" == 1 ]] && { log "[dry-run] would publish storefront to $STOREFRONT_DIR/index.html"; rm -f "$tmp"; return 0; }
   if [[ -f "$STOREFRONT_DIR/index.html" ]] && cmp -s "$tmp" "$STOREFRONT_DIR/index.html"; then ok "storefront unchanged"; else install -m 0644 "$tmp" "$STOREFRONT_DIR/index.html"; ok "storefront published to $STOREFRONT_DIR"; fi
   rm -f "$tmp"
