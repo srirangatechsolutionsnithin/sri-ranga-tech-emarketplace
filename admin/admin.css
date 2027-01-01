@@ -173,7 +173,7 @@ a{color:var(--link);text-underline-offset:.2em}
   *::-webkit-scrollbar-track:hover{border-color:rgba(232,170,70,.45);box-shadow:inset 0 0 10px rgba(232,170,70,.16)}
   *::-webkit-scrollbar-thumb{min-height:2.75rem;min-width:2.75rem;border:3px solid transparent;border-radius:6px;background:linear-gradient(180deg,rgba(255,220,150,.34),rgba(214,150,44,.18));background-clip:padding-box;box-shadow:inset 0 0 0 1px rgba(255,228,170,.5),inset 0 1px 0 rgba(255,255,255,.35)}
   *::-webkit-scrollbar-thumb:horizontal{background:linear-gradient(90deg,rgba(255,220,150,.34),rgba(214,150,44,.18));background-clip:padding-box}
-  *::-webkit-scrollbar-thumb:hover,*::-webkit-scrollbar-thumb:active{background-color:rgba(255,200,100,.35);box-shadow:inset 0 0 0 1px rgba(255,236,190,.95),inset 0 1px 0 rgba(255,255,255,.55),0 0 12px 3px rgba(240,176,64,.85),0 0 24px rgba(240,176,64,.45)}
+  *::-webkit-scrollbar-thumb:hover,*::-webkit-scrollbar-thumb:active{background:rgba(255,200,100,.38);background-clip:padding-box;box-shadow:inset 0 0 0 1px rgba(255,236,190,.95),inset 0 0 8px 1px rgba(255,218,148,.48),0 0 10px 2px rgba(240,176,64,.65)}
   *::-webkit-scrollbar-button:single-button{display:block;width:1.15rem;height:1.15rem;background-color:rgba(232,170,70,.03);background-repeat:no-repeat;background-position:center;background-size:.62rem;border:1px solid rgba(232,170,70,.22);border-radius:5px}
   *::-webkit-scrollbar-button:single-button:hover{background-color:rgba(240,176,64,.28);border-color:rgba(255,226,160,.85);box-shadow:0 0 10px 2px rgba(240,176,64,.75)}
   *::-webkit-scrollbar-button:single-button:vertical:decrement{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.5 7 5 3l3.5 4z' fill='rgb(214,150,44)'/%3E%3C/svg%3E")}
@@ -1320,9 +1320,8 @@ label.chk>input[type=checkbox]{flex:0 0 auto;margin:.2rem 0 0;width:1.05rem;heig
 dialog>.row:last-child>.muted:first-child{margin-right:auto;flex:1 1 12rem}
 
 
-/* breathing room between scrolling content and its scrollbar */
-.tw{padding-bottom:.55rem}
-dialog,.panel{scrollbar-gutter:stable}
+/* Native auto-overflow reserves scrollbar space only while needed. */
+dialog,.panel{scrollbar-gutter:auto}
 
 /* Compact application surfaces: shared customer/staff rules. Preserve the
    panels, table stack semantics, scroll regions, status colours and focus. */
@@ -1353,7 +1352,7 @@ dialog,.panel{scrollbar-gutter:stable}
 #view .tw td .pill,dialog .tw td .pill,#view .hit .pill{min-width:0;min-height:0;padding:.16rem .45rem;font-size:max(.76rem,12px);white-space:normal}
 #view .hit{gap:var(--sp-2);padding-block:var(--sp-2)}
 #view .stat-strip>div{gap:.18rem;padding:.5rem .75rem}
-#view .tw,dialog .tw{padding-bottom:.25rem}
+#view .tw,dialog .tw{padding-bottom:0}
 #view .kv>div,dialog .kv>div{padding-block:.38rem}
 .side nav button{min-height:var(--ui-nav);padding:.12rem var(--sp-2);gap:var(--sp-2);font-size:.86rem}
 .side nav .ni{width:var(--ui-icon);height:var(--ui-icon)}
@@ -1613,7 +1612,7 @@ dialog,.panel{scrollbar-gutter:stable}
 dialog .cd-grid:not(.as-view){display:grid;columns:auto;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-3);align-items:stretch;grid-auto-rows:1fr}
 dialog .cd-grid>.cd-sec{margin:0;min-width:0;display:flex;flex-direction:column;min-height:6.5rem}
 dialog .cd-sec>h4{border-bottom:1px solid transparent;border-image:var(--sr-glass-rule) 1}
-dialog .cd-sec>.cd-list{max-height:12.5rem;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;min-width:0}
+dialog .cd-sec>.cd-list{max-height:12.5rem;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:auto;min-width:0}
 dialog .cd-sec .when,dialog .cd-sec li>b{min-width:0;overflow-wrap:anywhere}
 dialog :is(.grid,.mp-grid):has(> .dl-sec){align-items:stretch}
 dialog :is(.grid,.mp-grid)> .dl-sec{min-width:0;max-height:min(55dvh,27rem);overflow:auto;overscroll-behavior:contain}
@@ -1713,11 +1712,9 @@ a.tile-link:focus-visible{outline:3px solid var(--saffron-light);outline-offset:
 .pg-hd+.subtabs,.pg-hd + * + .subtabs{margin-top:var(--sp-4)}
 .subtabs+.st-panel,.subtabs+*{margin-top:0}
 
-/* a scrolling table never has its scroll bar glued to the last row, and scrolling lists keep a gutter */
-.tw{padding-bottom:.65rem}
+/* A native scrollbar takes space only when the content actually overflows. */
 .tw table[data-stack]{margin-bottom:0}
-.panel>.tw,.panel>div>.tw{padding-bottom:.65rem}
-fieldset.chk,dialog pre,.qwork #hits,.qlist{padding-right:.85rem;scrollbar-gutter:stable}
+fieldset.chk,dialog pre,.qwork #hits,.qlist{scrollbar-gutter:auto}
 
 @media (max-width:47.99rem), (pointer:coarse) and (max-width:63.99rem){
   /* section headings show again inside the slide-over menu, as on desktop */
