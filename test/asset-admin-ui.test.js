@@ -46,7 +46,7 @@ function screen({ can_write = true, adapt = r=>r, extra = [], pending = [], rece
       gallery_items:sv?[serviceApproval]:[approval],uploads:sv?[svFile]:[file]};
     return adapt(paginateAssetOverview(r,{view:p.view,page:p.page,q:p.q,filter:p.filter}),path);
   };
-  vm.runInNewContext(code,{VIEWS:views,go(){},TABS:{},ROLE_TABS:{},$:elem, api,esc,when:String,toast(){}, document:{hidden:false,activeElement:null,getElementById:()=>null}, get tab(){return tab;},clearTimeout:id=>timers.delete(id),setTimeout:fn=>{timers.set(++nextTimer,fn);return nextTimer;},confirm:msg=>{prompts.push(msg);return allow;}});
+  vm.runInNewContext(code,{VIEWS:views,go(){},TABS:{},ROLE_TABS:{},$:elem, api,esc,when:String,toast(){}, document:{hidden:false,activeElement:null,getElementById:()=>null,querySelector:()=>null}, get tab(){return tab;},clearTimeout:id=>timers.delete(id),setTimeout:fn=>{timers.set(++nextTimer,fn);return nextTimer;},confirm:msg=>{prompts.push(msg);return allow;}});
   const settle=()=>new Promise(resolve=>setImmediate(resolve));
   return {views,elem,buttons,tabs,reviews,posts,calls,prompts,settle,timers,get html(){return html;},get renders(){return renders;}, allow:v=>{allow=v;},leave:()=>{tab='overview';}, async select(v){tabs[v].click();await settle();}, async section(v){elem(v==='service'?'#as-services':'#as-products').click();await settle();}};
 }
@@ -100,7 +100,7 @@ test('page navigation, search and bulk approval use only the selected page',asyn
   await s.section('service');assert.match(s.calls.at(-1),/kind=service.*page=1&q=&filter=all/);
 });
 test('unchanged queue poll does not redraw cards; changed queue reloads just the current workflow; leaving stops polling',async()=>{
-  let token;const s=screen({pending:[{id:'pending1',type:'accept',sku:'SKU-A'}],adapt:(r,p)=>{if(p.includes('/queue?'))return {...r,token};token??=r.queue.token;return r;}});
+  let token='fixed';const s=screen({pending:[{id:'pending1',type:'accept',sku:'SKU-A'}],adapt:(r,p)=>p.includes('/queue?')?{...r,token}:{...r,queue:{...r.queue,token}}});
   await s.views.assets();const count=s.renders, timer=[...s.timers.values()].at(-1);await timer();assert.equal(s.renders,count);assert.match(s.calls.at(-1),/\/queue\?/);
   token='changed';await [...s.timers.values()].at(-1)();assert.ok(s.renders>count);assert.match(s.calls.at(-1),/view=accept/);
   s.leave();const n=s.calls.length;await [...s.timers.values()].at(-1)();assert.equal(s.calls.length,n);

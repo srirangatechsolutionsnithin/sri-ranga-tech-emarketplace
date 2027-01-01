@@ -272,7 +272,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('a[data-cat]');if
 // ---- accessibility & layout helpers ----
 {const h=document.querySelector('header'),set=()=>document.documentElement.style.setProperty('--hdr-h',h.offsetHeight+'px');set();if(window.ResizeObserver)new ResizeObserver(set).observe(h);else addEventListener('resize',set)}
 document.querySelector('[data-skip]').addEventListener('click',e=>{e.preventDefault();const m=$('#content');m.focus({preventScroll:true});m.scrollIntoView()});
-$('#scroll-top').addEventListener('click',()=>scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'}));
+$('#scroll-top').addEventListener('click',()=>scrollTo({top:0,behavior:typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'}));
 $('#dlg').addEventListener('click',e=>{const d=e.currentTarget,r=d.getBoundingClientRect();if(e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))d.close()});
 // search suggestions: combobox keyboard support (arrows, Enter, Escape) and screen-reader roles
 {const opts=()=>[...sug.querySelectorAll('button:not(:disabled)')];let ai=-1;
@@ -280,4 +280,4 @@ const mark=()=>{const o=opts();o.forEach((b,i)=>b.setAttribute('aria-selected',S
 new MutationObserver(()=>{qi.setAttribute('aria-expanded',String(!sug.hidden));ai=-1;qi.removeAttribute('aria-activedescendant');sug.querySelectorAll('button').forEach((b,i)=>{b.setAttribute('role','option');b.id='sug-'+i;b.setAttribute('aria-selected','false')})}).observe(sug,{attributes:true,attributeFilter:['hidden'],childList:true});
 qi.addEventListener('keydown',e=>{const o=opts();if(e.key==='Escape'&&!sug.hidden){sug.hidden=true;e.preventDefault()}else if(e.key==='ArrowDown'&&o.length){e.preventDefault();sug.hidden=false;ai=(ai+1)%o.length;mark()}else if(e.key==='ArrowUp'&&o.length){e.preventDefault();ai=(ai-1+o.length)%o.length;mark()}else if(e.key==='Enter'&&ai>=0&&o[ai]){e.preventDefault();o[ai].click()}});
 sug.addEventListener('click',e=>{if(e.target.closest('button[data-det]'))sug.hidden=true})}
-{const min=matchMedia("(prefers-reduced-motion:reduce)").matches?600:1800;setTimeout(()=>$("#preloader").classList.add("hidden"),Math.max(300,min-performance.now()))}addEventListener("scroll",()=>$("#scroll-top").classList.toggle("visible",scrollY>380),{passive:true});
+{const min=typeof matchMedia==="function"&&matchMedia("(prefers-reduced-motion:reduce)").matches?600:1800;setTimeout(()=>$("#preloader").classList.add("hidden"),Math.max(300,min-performance.now()))}addEventListener("scroll",()=>$("#scroll-top").classList.toggle("visible",scrollY>380),{passive:true});

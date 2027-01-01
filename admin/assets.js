@@ -150,7 +150,7 @@
     $('#as-f')?.addEventListener('change', e => { filter = e.target.value; page = 1; find = $('#as-q').value.trim(); loadPage(); });
   };
   const switchSection = next => { if (section !== next) { section = next; find = ''; filter = 'all'; page = 1; summary = null; return loadPage(); } };
-  const interacting = () => document.hidden || !!document.querySelector('dialog[open]') || document.activeElement === $('#as-q') || !!document.querySelector('.sel-pop') || sending;
+  const interacting = () => document.hidden || !!document.querySelector('dialog[open]') || (!!$('#as-q') && document.activeElement === $('#as-q')) || !!document.querySelector('.sel-pop') || sending;
   const schedulePoll = (r, version) => {
     clearTimeout(poll);
     poll = setTimeout(async () => {
