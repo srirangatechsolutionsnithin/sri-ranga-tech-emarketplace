@@ -9,7 +9,7 @@
   for (const r of ['super_admin', 'product_manager', 'sales_manager', 'auditor']) ROLE_TABS[r] = [...new Set([...(ROLE_TABS[r] || ['overview']), 'assets'])];
   if (typeof me !== 'undefined' && me) { const nv = $('#nav'); if (nv && (ROLE_TABS[me.role] || []).includes('assets') && !nv.querySelector('[data-tab="assets"]')) nv.insertAdjacentHTML('beforeend', '<button data-tab="assets">Photos</button>'); }
   const LABEL = { live: ['On the website', 'paid'], pending: ['Waiting for approval', 'pending'], approved_not_live: ['Approved, not live', 'pending'], problem: ['Problem', 'overdue'], rejected: ['Rejected', 'overdue'], no_photo: ['No photo', ''], held: ['Held back', ''] };
-  let filter = 'all', find = '', section = 'product', view = 'accept', page = 1, requestVersion = 0;
+  let filter = 'all', find = '', section = 'product', view = 'accept', page = 1, pageSize = 10, requestVersion = 0;
   const REVIEW = { accept: ['Accept replacement first', 'pending'], approve: ['Waiting for approval', 'pending'], processing: ['Waiting for processing', 'pending'], approved_not_live: ['Approved, not published', 'pending'], problem: ['Problem', 'overdue'] };
   const displaySku = i => i.parent_sku ? `${i.parent_sku}__${i.gallery_slot}` : i.sku;
   const priority = i => i.accept_fp ? 0 : i.approve_fp ? 1 : i.review_state ? 2 : 3;
@@ -150,7 +150,7 @@
     $('#as-f')?.addEventListener('change', e => { filter = e.target.value; page = 1; find = $('#as-q').value.trim(); loadPage(); });
   };
   const switchSection = next => { if (section !== next) { section = next; find = ''; filter = 'all'; page = 1; summary = null; return loadPage(); } };
-  const interacting = () => document.hidden || !!document.querySelector('dialog[open]') || (!!$('#as-q') && document.activeElement === $('#as-q')) || !!document.querySelector('.sel-pop') || sending;
+  const interacting = () => document.activeElement?.matches?.('[data-as-page-size]') || document.hidden || !!document.querySelector('dialog[open]') || (!!$('#as-q') && document.activeElement === $('#as-q')) || !!document.querySelector('.sel-pop') || sending;
   const schedulePoll = (r, version) => {
     clearTimeout(poll);
     poll = setTimeout(async () => {
@@ -170,13 +170,13 @@
   async function loadPage(background = false) {
     if (!active()) return;
     const version = ++requestVersion, kind = section, selected = view;
-    const key = JSON.stringify([kind, selected, page, find, filter]);
+    const key = JSON.stringify([kind, selected, page, pageSize, find, filter]);
     const retain = renderedKey === key && !!$('#as-screen');
     clearTimeout(poll);
     if (!retain) shell(summary, '<p class="muted as-loading" role="status" aria-live="polite">Loading this workflow…</p>');
     let r;
     try {
-      r = await api('GET', '/admin/assets?' + scope() + '&view=' + encodeURIComponent(selected) + '&page=' + page + '&q=' + encodeURIComponent(find) + '&filter=' + encodeURIComponent(filter));
+      r = await api('GET', '/admin/assets?' + scope() + '&view=' + encodeURIComponent(selected) + '&page=' + page + '&q=' + encodeURIComponent(find) + '&filter=' + encodeURIComponent(filter) + '&page_size=' + pageSize);
     } catch (e) {
       if (active() && version === requestVersion) {
         if (retain && summary) { if (!background) toast('Could not refresh Photos. Please try again.'); schedulePoll(summary, version); }
@@ -185,7 +185,7 @@
       return;
     }
     if (!active() || version !== requestVersion) return;
-    if (r.kind !== kind || r.view !== selected || !r.page_info || !r.tab_counts || !r.queue) {
+    if (r.kind !== kind || r.view !== selected || !r.page_info || !Number.isInteger(r.page_info.size) || r.page_info.size < 1 || r.page_info.size > 50 || !r.tab_counts || !r.queue) {
       shell(null, '<p role="alert" class="muted">The website API is running an older or mismatched image approval version. Update the website API, then reload. No approval actions are available until both match.</p>');
       return;
     }
@@ -200,9 +200,9 @@
     const info = r.page_info;
     page = info.number;
     Q = new Set((r.queued_skus || []).filter(inSection));
-    const canAct = !!(r.can_write && r.queue.enabled), rows = [...(r.items || []), ...(r.gallery_items || [])].filter(belongs).sort((a,b) => priority(a) - priority(b) || a.sku.localeCompare(b.sku)).slice(0, 24);
-    const uploads = view === 'drive' ? (r.uploads || []).filter(u => (kind === 'service') === (/^SV-/i.test(String(u.item || '').trim()) || /^SV-/i.test(String(u.name || '').trim()))).slice(0, 24) : [];
-    const requests = view === 'requests' ? (r.requests || []).map(scopeRequest).filter(Boolean).slice(0, 24) : [];
+    const canAct = !!(r.can_write && r.queue.enabled), rows = [...(r.items || []), ...(r.gallery_items || [])].filter(belongs).sort((a,b) => priority(a) - priority(b) || a.sku.localeCompare(b.sku)).slice(0, info.size);
+    const uploads = view === 'drive' ? (r.uploads || []).filter(u => (kind === 'service') === (/^SV-/i.test(String(u.item || '').trim()) || /^SV-/i.test(String(u.name || '').trim()))).slice(0, info.size) : [];
+    const requests = view === 'requests' ? (r.requests || []).map(scopeRequest).filter(Boolean).slice(0, info.size) : [];
     const todo = rows.filter(i => i.approve_fp && !i.accept_fp && i.review_state !== 'accept' && !Q.has(i.sku)), clean = todo.filter(i => !i.flags.length);
     const bulk = canAct ? `<div class="as-bulk-actions">${todo.length ? `<button class="btn s" type="button" id="as-all">Approve this page (${todo.length})</button>${todo.length !== clean.length ? `<button class="btn s o" type="button" id="as-clean"${clean.length ? '' : ' disabled'}>Approve unflagged only (${clean.length})</button>` : ''}` : ''}<button class="btn s o" type="button" id="as-pub">Publish approved images (both sections)</button></div>` : '<p class="muted">Read-only: approval requires write access and a configured photo queue.</p>';
     let content;
@@ -223,10 +223,19 @@
           <div class="as-review-media">${preview(i)}</div>
           <div class="as-review-bottom">${reason || i.approved_by ? `<dl class="as-review-meta">${reason ? `<div><dt>Flags / reason</dt><dd>${esc(reason)}</dd></div>` : ''}${i.approved_by ? `<div><dt>${i.state === 'live' && i.review_state ? 'Previous approval' : 'Approved by'}</dt><dd>${esc(i.approved_by)}${i.approved_at ? ' · ' + esc(when(i.approved_at)) : ''}</dd></div>` : ''}</dl>` : ''}${driveLink || reviewActions ? `<div class="as-review-actions" role="group" aria-label="Image review actions">${driveLink}${reviewActions}</div>` : ''}</div></article>`;
       }).join('')}</section>` : '';
-    const pagination = `<div class="as-pagination" aria-label="Results pagination"><span role="status" aria-live="polite">${info.total ? `${(info.number - 1) * info.size + 1}–${Math.min(info.number * info.size, info.total)} of ${info.total}` : '0 results'} · Page ${info.number} of ${info.pages}</span><div><button class="btn s o" type="button" id="as-prev"${info.number <= 1 ? ' disabled' : ''}>Previous</button><button class="btn s o" type="button" id="as-next"${info.number >= info.pages ? ' disabled' : ''}>Next</button></div></div>`;
-    shell(r, pagination + (content || '<p class="muted as-empty">No matching records in this workflow.</p>') + (info.pages > 1 ? pagination.replace('id="as-prev"', 'id="as-prev-bottom"').replace('id="as-next"', 'id="as-next-bottom"') : ''), bulk);
+    const sizes = [10, 20, 50];
+    const sizeOptions = (sizes.includes(info.size) ? sizes : [...sizes, info.size]).map(n => `<option value="${n}"${n === info.size ? ' selected' : ''}${sizes.includes(n) ? '' : ' disabled'}>${n}</option>`).join('');
+    const pagination = `<div class="as-pagination sr-pages" aria-label="Results pagination"><span role="status" aria-live="polite">${info.total ? `${(info.number - 1) * info.size + 1}–${Math.min(info.number * info.size, info.total)} of ${info.total}` : '0 results'} · Page ${info.number} of ${info.pages}</span><div class="sr-pages-controls"><label class="sr-page-size">Rows per page <select id="as-size" data-as-page-size data-ui="native" aria-label="Rows per page">${sizeOptions}</select></label><button class="btn s o" type="button" id="as-prev"${info.number <= 1 ? ' disabled' : ''}>Previous</button><button class="btn s o" type="button" id="as-next"${info.number >= info.pages ? ' disabled' : ''}>Next</button></div></div>`;
+    shell(r, pagination + (content || '<p class="muted as-empty">No matching records in this workflow.</p>') + (info.pages > 1 ? pagination.replace('id="as-prev"', 'id="as-prev-bottom"').replace('id="as-next"', 'id="as-next-bottom"').replace('id="as-size"', 'id="as-size-bottom"') : ''), bulk);
     for (const [id, delta] of [['#as-prev', -1], ['#as-next', 1], ['#as-prev-bottom', -1], ['#as-next-bottom', 1]]) {
       $(id)?.addEventListener('click', () => { const next = info.number + delta; if (next >= 1 && next <= info.pages) { page = next; loadPage(); } });
+    }
+    for (const id of ['#as-size', '#as-size-bottom']) {
+      $(id)?.addEventListener('change', e => {
+        const size = Number(e.target.value);
+        if (!sizes.includes(size) || size === pageSize) return;
+        pageSize = size; page = 1; loadPage();
+      });
     }
     $('#view').querySelectorAll('[data-as-photo]').forEach(b => b.addEventListener('click', () => photoModal(b)));
     $('#view').querySelectorAll('[data-as-review]').forEach(b => b.addEventListener('click', async () => { view = 'accept'; filter = 'all'; find = b.dataset.asReview; page = 1; await loadPage(); }));
@@ -248,7 +257,7 @@
       const cl = $('#as-clean'); if (cl) cl.addEventListener('click', () => bulk(clean, false));
       $('#as-pub')?.addEventListener('click', () => { if (confirm('Publish a new release with every approved photo? Customers see the change within a minute.')) send({ type: 'publish' }, 'Publish request sent to the photo worker.'); });
     }
-    renderedKey = JSON.stringify([kind, selected, page, find, filter]); renderedData = signature;
+    renderedKey = JSON.stringify([kind, selected, page, pageSize, find, filter]); renderedData = signature;
     schedulePoll(r, version);
   }
   VIEWS.assets = () => loadPage();
