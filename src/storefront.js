@@ -53,6 +53,16 @@ export function mountStoreAssets(app, dir = STORE_ASSET_DIR) {
     let body; try { body = fs.readFileSync(path.join(Object.hasOwn(REPORT_FONTS, req.params.name) ? path.join(dir, '..', 'fonts') : dir, req.params.name)); } catch { return next(); }
     res.set({ 'Content-Type': type, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', ...(req.params.name === OCR_WORKER ? { 'Content-Security-Policy': OCR_WORKER_CSP } : {}) }); res.send(body);
   });
+  // Account is served by Node while nginx publishes /assets/store from a separate
+  // directory. Serve its record controls from this application release so a stale
+  // storefront copy cannot silently remove the full-ID interaction.
+  app.get('/account/_record-ui/:name', (req, res, next) => {
+    const name = req.params.name;
+    if (!['table-pages.js', 'record-ui.css'].includes(name)) return next();
+    let body; try { body = fs.readFileSync(path.join(dir, name)); } catch { return next(); }
+    res.set({ 'Content-Type': STORE_ASSETS[name], 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    res.send(body);
+  });
   app.get('/assets/store/fonts/google-sans/v77/:name', (req,res,next)=>{
     if(!UI_FONT_NAMES.has(req.params.name))return next();
     let body;try{body=fs.readFileSync(path.join(dir,'fonts','google-sans','v77',req.params.name));}catch{return next();}
