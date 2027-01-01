@@ -218,7 +218,7 @@ test('reject replacement is fingerprint-bound, audited and distinct from revokin
   assert.equal(fs.existsSync(cfg.overridesFile),false);
   const overview=assetOverview({stateDir:cfg.stateDir,publishedDir:cfg.publishedDir,catalogueFile:cfg.catalogueFile,requestsDir:cfg.requestsDir});
   assert.equal(overview.items.find(i=>i.sku===sku).state,'live'); assert.equal(overview.items.find(i=>i.sku===sku).accept_fp,null);
-  assert.ok(!overview.uploads.some(u=>u.item===sku)); assert.equal(overview.queue.recent[0].type,'reject_replacement'); assert.match(overview.queue.recent[0].message,/current photo and approval unchanged/);
+  { const kept=overview.uploads.filter(u=>u.item===sku); assert.ok(kept.length>0&&kept.every(u=>u.status==='REPLACEMENT_REJECTED'),'a rejected replacement stays visible in the Drive list as history only, never as a pending upload'); } assert.equal(overview.queue.recent[0].type,'reject_replacement'); assert.match(overview.queue.recent[0].message,/current photo and approval unchanged/);
   put(cfg,{type:'accept',sku,fp}); assert.equal((await applyRequests(cfg)).refused,1);
   assert.deepEqual(fs.readFileSync(cfg.approvalsFile),approvalBytes);
 });

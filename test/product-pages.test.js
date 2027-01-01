@@ -9,7 +9,7 @@ const mk = (sku, o = {}) => pool.query(`INSERT INTO products(sku,kind,section,br
 
 test('product page: real data, one h1, canonical, valid JSON-LD without Offer, indicative price wording, no stock claims', async () => {
   await mk('PP-1', { verified: '2026-11-20' }); await mk('PP-2', { price: null }); await mk('PP-3'); await pool.query(`UPDATE products SET price_type='contact_availability', list_price_paise=NULL WHERE sku='PP-3'`);
-  const r = await get('/products/PP-1'); assert.equal(r.status, 200); assert.match(r.headers.get('content-type'), /text\/html/); assert.match(r.headers.get('content-security-policy'), /default-src 'none'/); assert.doesNotMatch(r.headers.get('content-security-policy'), /unsafe-inline|unsafe-eval/); assert.match(r.headers.get('content-security-policy'), /script-src 'sha256-[A-Za-z0-9+/=]+';/, 'only the exact theme bootstrap is allowed');
+  const r = await get('/products/PP-1'); assert.equal(r.status, 200); assert.match(r.headers.get('content-type'), /text\/html/); assert.match(r.headers.get('content-security-policy'), /default-src 'none'/); assert.doesNotMatch(r.headers.get('content-security-policy'), /unsafe-inline|unsafe-eval/); assert.match(r.headers.get('content-security-policy'), /script-src 'sha256-[A-Za-z0-9+/=]+' 'sha256-[A-Za-z0-9+/=]+';/, 'only the exact theme bootstrap and reference helper are allowed');
   const html = await r.text(), d = dom(html);
   assert.equal(d.documentElement.lang, 'en'); assert.equal(d.querySelectorAll('h1').length, 1); assert.equal(d.querySelector('h1').textContent, 'PP Test Switch PP-1'); assert.ok(d.querySelector('main#main') && d.querySelector('a.skip'));
   assert.equal(d.querySelector('link[rel=canonical]').href, `${config.publicUrl}/products/PP-1`); assert.ok(d.querySelector('title').textContent.length <= 70); const desc = d.querySelector('meta[name=description]').content; assert.ok(desc.length > 40 && desc.length <= 160, desc.length);
@@ -30,7 +30,7 @@ test('service pages use Service structured data; names and descriptions are esca
   await mk('PP-SVC', { kind: 'service', name: 'PP Support Plan', brand: null, model: null });
   const sv = ld(dom(await (await get('/products/PP-SVC')).text())).find(x => x['@type'] === 'Service'); assert.ok(sv && sv.provider.name && !('sku' in sv) && !('offers' in sv));
   const evil = '<script>alert(1)</script>"><img src=x onerror=alert(2)>'; await mk('PP-XSS', { name: evil, description: evil, brand: evil, section: evil });
-  for (const p of ['/products/PP-XSS', '/products']) { const html = await (await get(p)).text(); assert.ok(!html.includes('<script>alert(1)</script>') && !html.includes('<img src=x'), p + ' escapes markup'); const d = dom(html); assert.equal(d.querySelectorAll('img[onerror],script:not([type="application/ld+json"]):not([src="/assets/store/store-theme.js"][integrity])').length, 0, p); for (const j of ld(d)) assert.ok(typeof j === 'object'); }
+  for (const p of ['/products/PP-XSS', '/products']) { const html = await (await get(p)).text(); assert.ok(!html.includes('<script>alert(1)</script>') && !html.includes('<img src=x'), p + ' escapes markup'); const d = dom(html); assert.equal(d.querySelectorAll('img[onerror],script:not([type="application/ld+json"]):not([src="/assets/store/store-theme.js"][integrity]):not([src^="/assets/store/table-pages.js?v="][integrity])').length, 0, p); for (const j of ld(d)) assert.ok(typeof j === 'object'); }
   const raw = await (await get('/products/PP-XSS')).text(); assert.ok(raw.includes('\\u003cscript>alert(1)'), 'JSON-LD escapes <');
 });
 

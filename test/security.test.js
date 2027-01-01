@@ -7,7 +7,7 @@ const PUBLIC = new Set(['POST /api/v1/public/enquiry', 'POST /api/v1/public/webs
   // government-API integrations: intentionally public, each authenticated by something other than a session (HMAC signature, single-use state + PKCE) or reveals only on/off
   'POST /api/v1/esign/callback', 'GET /api/v1/digilocker/callback', 'POST /api/v1/digilocker/login/start', 'GET /api/v1/digilocker/availability',
   // static public pages served by src/storefront.js (no data, no session): the storefront and the six policy pages
-  'GET /', 'GET /marketplace', 'GET /marketplace/', 'GET /legal/:name', 'GET /robots.txt', 'GET /.well-known/security.txt', 'GET /sitemap.xml', 'GET /assets/logo.png', 'GET /assets/store/:name', 'GET /assets/store/product-images/:name', 'GET /products', 'GET /products/:sku', 'GET /products/static/page.css']); /* product pages: public catalogue data only */ // // the storefront's own css/js (four whitelisted names, no session data)
+  'GET /', 'GET /marketplace', 'GET /marketplace/', 'GET /legal/:name', 'GET /robots.txt', 'GET /.well-known/security.txt', 'GET /sitemap.xml', 'GET /assets/logo.png', 'GET /assets/store/:name', 'GET /assets/store/product-images/:name', 'GET /assets/store/fonts/google-sans/v77/:name', 'GET /assets/store/fonts/google-sans/:name', 'GET /assets/store/brand-logos/v1/:name', 'GET /products', 'GET /products/:sku', 'GET /products/static/page.css']); /* product pages: public catalogue data only */ // // the storefront's own css/js (four whitelisted names, no session data)
 const routes = createApp()._router.stack.filter(l => l.route).flatMap(l => Object.keys(l.route.methods).flatMap(m => [l.route.path].flat().map(path => ({ method: m.toUpperCase(), path }))));
 const url = p => app.base + p.replace(/:\w+/g, crypto.randomUUID());
 const call = (r, headers = {}) => fetch(url(r.path), { method: r.method, headers: { 'content-type': 'application/json', ...headers }, body: r.method === 'GET' ? undefined : '{}' });
@@ -19,6 +19,11 @@ test('authorization matrix: every route that is not on the public list refuses a
   // Both previously added public endpoints have narrow safeguards, not session auth.
   assert.equal((await fetch(app.base + '/assets/store/product-images/manifest.json')).status, 200);
   assert.equal((await fetch(app.base + '/assets/store/product-images/unapproved-file.png')).status, 404);
+  // Self-hosted typography and brand marks: fixed allow-lists of names, no session data.
+  assert.equal((await fetch(app.base + '/assets/store/fonts/google-sans/v77/normal-latin.woff2')).status, 200);
+  assert.equal((await fetch(app.base + '/assets/store/fonts/google-sans/v77/not-listed.woff2')).status, 404);
+  assert.equal((await fetch(app.base + '/assets/store/brand-logos/v1/cisco.png')).status, 200);
+  assert.equal((await fetch(app.base + '/assets/store/brand-logos/v1/not-listed.png')).status, 404);
   const website = { method: 'POST', path: '/api/v1/public/website-enquiry' };
   assert.equal((await call(website)).status, 403, 'no origin is refused');
   assert.equal((await call(website, { origin: 'https://elsewhere.example' })).status, 403, 'unapproved origin is refused');

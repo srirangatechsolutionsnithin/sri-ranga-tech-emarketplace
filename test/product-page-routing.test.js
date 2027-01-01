@@ -75,9 +75,11 @@ test('standalone product shell reuses the official logo, shared typography, secu
     assert.equal(d.querySelector('header .brand').getAttribute('href'), '/');
     for (const href of ['/products','/#products','/#solutions','/#services','/#tools','/account/','/#quote']) assert.ok(d.querySelector('header a[href="'+href+'"]'), href);
     const scripts = [...d.querySelectorAll('script:not([type="application/ld+json"])')];
-    assert.equal(scripts.length, 1); assert.equal(scripts[0].getAttribute('src'), '/assets/store/store-theme.js');
+    const helper = 'sha256-' + createHash('sha256').update(read('assets/store/table-pages.js')).digest('base64');
+    assert.equal(scripts.length, 2); assert.equal(scripts[0].getAttribute('src'), '/assets/store/store-theme.js');
     assert.equal(scripts[0].getAttribute('integrity'), expected);
-    assert.ok(PRODUCT_CSP.includes("script-src '"+expected+"';")); assert.doesNotMatch(PRODUCT_CSP, /unsafe-inline|unsafe-eval|script-src 'self'/);
+    assert.match(scripts[1].getAttribute('src'), /^\/assets\/store\/table-pages\.js\?v=[0-9a-f]{12}$/); assert.equal(scripts[1].getAttribute('integrity'), helper);
+    assert.ok(PRODUCT_CSP.includes("script-src '"+expected+"' '"+helper+"';")); assert.doesNotMatch(PRODUCT_CSP, /unsafe-inline|unsafe-eval|script-src 'self'/);
     for (const a of d.querySelectorAll('.pp-jumps a, .sections a')) assert.ok(d.getElementById(a.hash.slice(1)), a.hash);
     if (d.querySelector('.pp-product')) {
       assert.ok(d.querySelector('.pp-photos .shot img'));

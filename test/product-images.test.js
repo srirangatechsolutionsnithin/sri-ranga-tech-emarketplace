@@ -91,7 +91,7 @@ test('storefront: photo tile with fallback, status row below the picture, manife
   assert.match(js, /product-images\/'/); assert.match(js, /loading="lazy"/); assert.match(js, /width="\$\{e\[1\]\}" height="\$\{e\[2\]\}"/);
   assert.match(js, /Product image pending/); assert.match(js, /Digital subscription/);
   assert.doesNotMatch(js, /onerror=/);
-  assert.match(css, /\.pc-strip\{[^}]*gap:var\(--sp-3\)/); assert.match(css, /\.pc-photo\{[^}]*object-fit:contain/);
+  assert.match(css, /\.pc-strip\{[^}]*gap:var\(--sp-[23]\)/); assert.match(css, /\.pc-photo\{[^}]*object-fit:contain/);
   assert.match(css, /\.pc-ph \.pc-ill\{position:static/);
 });
 

@@ -64,6 +64,7 @@ test('Linux nginx: legal pages retain their original restrictive CSP', () => {
   assert.deepEqual(policyAt(read('deploy/linux/nginx/emarket.conf'), '/legal/'), {
     'default-src': ["'none'"],
     'style-src': ["'self'", "'unsafe-inline'"],
+    'font-src': ["'self'"], // policy pages load the same self-hosted Google Sans as the rest of the site
     'img-src': ["'self'", 'data:'],
     'base-uri': ["'none'"],
     'form-action': ["'none'"],

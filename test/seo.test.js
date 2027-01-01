@@ -2,7 +2,7 @@
 import test, { before, after } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 process.env.AUTH_RATE_MAX = '1000';
 const { boot } = await import('./helpers.js'); const { config } = await import('../src/config.js');
-const { seoTags, withSeo, organizationLd, BUSINESS } = await import('../src/seo.js'); const { LEGAL_PAGES, stampBuild, buildId } = await import('../src/storefront.js');
+const { seoTags, withSeo, organizationLd, BUSINESS } = await import('../src/seo.js'); const { LEGAL_PAGES, stampBuild, buildId, withUiFont } = await import('../src/storefront.js');
 let app; before(async () => { app = await boot(); }); after(async () => { await app.close(); });
 const base = config.publicUrl, read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const get = p => fetch(app.base + p);
@@ -44,7 +44,7 @@ test('robots.txt points to the sitemap; every sitemap URL exists, is on this hos
 test('policy pages get a canonical URL and nothing else changes in them', async () => {
   for (const n of LEGAL_PAGES) {
     const file = read(`legal/${n}.html`), html = await (await get(`/legal/${n}`)).text();
-    assert.ok(html.includes(`<link rel="canonical" href="${base}/legal/${n}">`), n); assert.equal(html.replace(seoTags(file, { base, path: `/legal/${n}` }), ''), file, `${n}: content unchanged (placeholders stay as the owner left them)`);
+    assert.ok(html.includes(`<link rel="canonical" href="${base}/legal/${n}">`), n); assert.equal(html.replace(seoTags(file, { base, path: `/legal/${n}` }), ''), withUiFont(file, { policy: true }), `${n}: content unchanged apart from the shared typography link (placeholders stay as the owner left them)`);
   }
 });
 
