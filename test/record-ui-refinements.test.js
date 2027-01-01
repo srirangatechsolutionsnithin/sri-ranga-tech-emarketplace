@@ -115,3 +115,30 @@ test('only actual overflow reserves a scrollbar and hover lighting is directiona
     assert.match(hover, /inset 0 0 8px/);
   }
 });
+
+test('Admin Customers uses ten records by default, requests selected sizes, and preserves search and Open', async () => {
+  const dom = new JSDOM('<main id="view"></main><nav id="nav"></nav><dialog id="dlg"></dialog>', {runScripts:'outside-only',pretendToBeVisual:true});
+  const w=dom.window,d=w.document,calls=[];
+  const customers=Array.from({length:11},(_,i)=>({id:'fixture-'+i,organisation:'Fixture '+i,email:'fixture'+i+'@example.invalid',rfq_count:0,order_count:0,created_at:'2026-01-01T00:00:00Z',email_verified:true}));
+  w.VIEWS={};w.TABS={};w.ROLE_TABS={};w.$=s=>d.querySelector(s);w.when=x=>x;w.esc=x=>String(x??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');w.inr=x=>String(x);w.toast=()=>{};
+  w.go=()=>w.VIEWS.customers();w.openDlg=x=>x.setAttribute('open','');
+  w.api=async(method,path)=>{
+    calls.push([method,path]);const url=new URL(path,'https://fixture.invalid');
+    if(url.pathname!=='/admin/customers')return {...customers[0],verifications:[],rfqs:[],orders:[],tickets:[]};
+    const q=url.searchParams.get('q'),limit=Number(url.searchParams.get('limit')),offset=Number(url.searchParams.get('offset'));
+    return {items:customers.filter(c=>!q||c.organisation.includes(q)).slice(offset,offset+limit)};
+  };
+  try {
+    w.eval(fs.readFileSync(new URL('../admin/customers.js',import.meta.url),'utf8'));
+    await w.VIEWS.customers();
+    assert.equal(d.querySelectorAll('#view table tr').length,11);assert.match(calls.at(-1)[1],/limit=11&offset=0$/);assert.equal(d.querySelector('#cx-size').value,'10');
+    d.querySelector('[data-cx=next]').click();await wait();
+    assert.equal(d.querySelectorAll('#view table tr').length,2);assert.match(calls.at(-1)[1],/limit=11&offset=10$/);
+    selectSize(w,d.querySelector('#cx-size'),20);await wait();
+    assert.equal(d.querySelectorAll('#view table tr').length,12);assert.match(calls.at(-1)[1],/limit=21&offset=0$/);assert.equal(d.querySelector('#cx-size').value,'20');
+    d.querySelector('#cq').value='Fixture 0';d.querySelector('#cq').dispatchEvent(new w.Event('input',{bubbles:true}));await new Promise(r=>setTimeout(r,420));
+    assert.match(calls.at(-1)[1],/q=Fixture%200&limit=21&offset=0$/);assert.equal(d.querySelector('#cx-size').value,'20');
+    d.querySelector('[data-cx=open]').click();await wait();assert.ok(d.querySelector('#dlg[open]'));assert.match(d.querySelector('#dlg h3').textContent,/Fixture 0/);
+    assert.ok(calls.every(c=>c[0]==='GET'));
+  } finally { w.close(); }
+});
