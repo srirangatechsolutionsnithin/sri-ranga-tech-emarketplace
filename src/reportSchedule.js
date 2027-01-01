@@ -1,5 +1,6 @@
 import { rupees, csv, reportRows } from './csv.js';
 import { can } from './security.js';
+import { downloadFilename } from './documents/filename.js';
 
 // Scheduled report emails. A schedule sends the previous COMPLETE calendar period (India time) on the first run boundary after it ends:
 //   weekly: Monday 08:00 for the previous Monday-Sunday;  monthly: the 1st for the previous month;  quarterly: 1 Jan/Apr/Jul/Oct;
@@ -56,7 +57,7 @@ const queue = (c, { to, subject, body, link, key, file }) => c.query(`INSERT INT
 export async function sendReport(c, { build, from, to, recipients, label, link, key, attach = false, name = null }) {
   const r = await build(from, to, null); // null role: no margin, no supplier spend
   const subject = `Sri Ranga eMarket ${label.toLowerCase()} report: ${from} to ${to}${name ? ' (' + name + ')' : ''}`, body = reportMail(r, label, name);
-  const file = attach ? { name: `srts-report-${from}-to-${to}.csv`, text: '\ufeff' + csv(reportRows(r)) } : null; // the same summary rows as the Reports screen's CSV, built for the same no-margin view
+  const file = attach ? { name: downloadFilename('Management-Report', [from, 'to', to], 'csv'), text: '\ufeff' + csv(reportRows(r)) } : null; // the same summary rows as the Reports screen's CSV, built for the same no-margin view
   for (const e of recipients) await queue(c, { to: e, subject, body, link, key: key ? `${key}:${e}` : null, file });
   return recipients.length;
 }

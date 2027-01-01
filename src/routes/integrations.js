@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { downloadFilename } from '../documents/filename.js';
 import path from 'node:path';
 import { readManifest } from '../logging/exportManifest.js';
 import { CATEGORIES } from '../logging/audit.js';
@@ -90,7 +91,7 @@ export function mountIntegrationRoutes(app, { ia, express, auth, need, fail, par
   app.get(`${V}/agreements/:id/document`, auth, guard(async (req, res) => {
     if (!idOk(req, res)) return; const which = ['signed', 'review'].includes(req.query.which) ? req.query.which : 'original';
     const d = await ia.esign.getDocument({ agreementId: req.params.id, which, actor: { id: uid(req), role: req.user.role }, staffAllowed: can(req.user.role, 'agreement:read') });
-    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${d.name}"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }).send(d.buf);
+    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${downloadFilename(which === 'signed' ? 'Signed-Agreement' : which === 'review' ? 'Agreement-Review-Copy' : 'Agreement', [String(d.name || '').replace(/\.pdf$/i, ''), req.params.id], 'pdf')}"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }).send(d.buf);
   }));
   app.post(`${V}/agreements/:id/sign`, auth, guard(async (req, res) => {
     if (!idOk(req, res)) return; const b = parse(z.object({ consent: z.literal(true), signerName: z.string().trim().max(120).optional() }).strict(), req.body, res); if (!b) return;

@@ -8,7 +8,7 @@ const P = '/api/v1', out = to => pool.query(`SELECT * FROM outbox WHERE to_email
 test('on-demand email: CSV attached by default, summary only; attach_csv=false sends none', async () => {
   const f = new Client(app.base); await f.loginStaff('ec-f@sri.in', 'finance_manager');
   assert.equal((await f.req('POST', `${P}/admin/reports/email`, { from: '2026-11-01', to: '2026-11-30', recipients: ['ec-a@sri.in'] })).status, 200);
-  const [a] = await out('ec-a@sri.in'); assert.equal(a.attachment_name, 'srts-report-2026-11-01-to-2026-11-30.csv'); assert.equal(a.attachment_text.charCodeAt(0), 0xfeff);
+  const [a] = await out('ec-a@sri.in'); assert.equal(a.attachment_name, 'Sri-Ranga-Tech-Emarket_Management-Report_2026-11-01_to_2026-11-30.csv'); assert.equal(a.attachment_text.charCodeAt(0), 0xfeff);
   for (const h of ['Sri Ranga eMarket report', 'Summary', 'Orders (not cancelled)']) assert.ok(a.attachment_text.includes(h), h);
   assert.ok(!/margin|Purchase total/i.test(a.attachment_text), 'no margin or supplier spend in the attachment');
   assert.equal((await f.req('POST', `${P}/admin/reports/email`, { from: '2026-11-01', to: '2026-11-30', recipients: ['ec-b@sri.in'], attach_csv: false })).status, 200);
@@ -26,7 +26,7 @@ test('schedules: new ones attach by default, existing ones stay off, it can be s
   const s = (await f.req('GET', `${P}/admin/report-schedules`)).body.items; assert.equal(s.find(x => x.id === on).attach_csv, false); assert.equal(s.find(x => x.id === off).attach_csv, true);
   await pool.query(`UPDATE report_schedules SET next_run_at='2026-12-01T02:30:00Z' WHERE id = ANY($1)`, [[on, off]]); await pool.query(`UPDATE report_schedules SET next_run_at=now()+interval '1 year' WHERE recipients=ARRAY['ec-old@sri.in']`);
   assert.equal(await svc.locals.runReportSchedules(new Date('2026-12-01T02:40:00Z')), 2);
-  assert.equal((await out('ec-off@sri.in'))[0].attachment_name, 'srts-report-2026-11-01-to-2026-11-30.csv'); assert.equal((await out('ec-on@sri.in'))[0].attachment_name, null);
+  assert.equal((await out('ec-off@sri.in'))[0].attachment_name, 'Sri-Ranga-Tech-Emarket_Management-Report_2026-11-01_to_2026-11-30.csv'); assert.equal((await out('ec-on@sri.in'))[0].attachment_name, null);
   const sn = await f.req('POST', `${P}/admin/report-schedules/${off}/send`, {}); assert.equal(sn.status, 200); assert.ok((await out('ec-off@sri.in'))[0].attachment_text, 'send now attaches too');
 });
 
@@ -36,7 +36,7 @@ test('mail sender: delivers the CSV as an attachment, keeps the template images,
   await pool.query(`INSERT INTO outbox(to_email,subject,body) VALUES('ec-plain@sri.in','Plain note','hello')`);
   const sent = []; const r = await sendPending({ sendMail: async o => { sent.push(o); } }, { limit: 500 }); assert.ok(r.sent >= 2);
   const rep = sent.find(o => o.to === 'ec-send@sri.in'), plain = sent.find(o => o.to === 'ec-plain@sri.in');
-  const csvAtt = rep.attachments.find(a => /\.csv$/.test(a.filename)); assert.equal(csvAtt.filename, 'srts-report-2026-11-01-to-2026-11-30.csv'); assert.match(csvAtt.contentType, /text\/csv/); assert.ok(Buffer.isBuffer(csvAtt.content)); assert.ok(csvAtt.content.toString('utf8').includes('Orders (not cancelled)'));
+  const csvAtt = rep.attachments.find(a => /\.csv$/.test(a.filename)); assert.equal(csvAtt.filename, 'Sri-Ranga-Tech-Emarket_Management-Report_2026-11-01_to_2026-11-30.csv'); assert.match(csvAtt.contentType, /text\/csv/); assert.ok(Buffer.isBuffer(csvAtt.content)); assert.ok(csvAtt.content.toString('utf8').includes('Orders (not cancelled)'));
   assert.ok(rep.attachments.some(a => a.cid), 'the template logo still goes inline'); assert.ok(!plain.attachments.some(a => /\.csv$/.test(a.filename)), 'ordinary mail has no CSV');
 });
 

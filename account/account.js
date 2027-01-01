@@ -30,17 +30,35 @@
 
   const labelOf = sel => {
     const a = sel.getAttribute('aria-label'); if (a) return a;
-    const l = sel.closest('label');
-    return l ? [...l.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(' ').trim() : '';
+    const labelled = (sel.getAttribute('aria-labelledby') || '').split(/\s+/).map(id => document.getElementById(id)?.textContent.trim()).filter(Boolean).join(' ');
+    if (labelled) return labelled;
+    const l = sel.labels?.[0] || sel.closest('label');
+    if (!l) return '';
+    return [...l.childNodes].filter(n => n.nodeType === 3 || n.nodeType === 1 && !n.matches('select,.sel,input,button,a,textarea')).map(n => n.textContent.trim()).filter(Boolean).join(' ');
   };
+  const unavailable = o => o.disabled || o.hidden || !!o.closest('optgroup[disabled]');
+  // Do not create an actual option or change a value: optional fields and filters
+  // may legitimately use empty-string values ("All", "None", "New review").
+  const emptyOptions = sel => ![...sel.options].some(o => !unavailable(o) && (o.value !== '' || (o.textContent.trim() !== '' && !/^(?:choose|select|loading)(?:\s|$)/i.test(o.textContent.trim()))));
+  const emptyText = sel => { const label = labelOf(sel); return label ? 'No options for ' + label : 'Nothing to display'; };
   const refresh = sel => {
     const st = sel._sr; if (!st) return;
     const o = sel.options[sel.selectedIndex];
-    st.val.textContent = o ? o.textContent.trim() : '';
-    st.trig.classList.toggle('is-empty', !sel.value);
+    const empty = emptyOptions(sel);
+    st.val.textContent = empty ? emptyText(sel) : o?.textContent.trim() || 'Select an option';
+    st.trig.title = st.val.textContent;
+    st.trig.parentElement.hidden = sel.hidden;
+    st.trig.classList.toggle('is-empty', empty || !sel.value);
     st.trig.setAttribute('aria-disabled', String(sel.disabled));
     st.trig.tabIndex = sel.disabled ? -1 : 0;
   };
+  // Keep the platform's normal property descriptors. A select is a legacy
+  // indexed/named platform object: adding per-instance accessors can break
+  // assignments in DOM implementations and in form-driven editors.
+  Object.defineProperties(SP, {
+    value: { ...vDesc, set(v) { vDesc.set.call(this, v); refresh(this); } },
+    selectedIndex: { ...iDesc, set(v) { iDesc.set.call(this, v); refresh(this); } }
+  });
   const closePop = (refocus) => {
     if (!cur) return;
     const { sel, pop } = cur, st = sel._sr;
@@ -48,7 +66,7 @@
     window.removeEventListener('resize', onMove); window.removeEventListener('scroll', onMove, true);
     if (hasPopover) { try { pop.hidePopover(); } catch (e) { /* already hidden */ } }
     pop.remove(); cur = null;
-    if (st) { st.trig.setAttribute('aria-expanded', 'false'); st.trig.removeAttribute('aria-activedescendant'); if (refocus) st.trig.focus(); }
+    if (st) { st.trig.setAttribute('aria-expanded', 'false'); st.trig.removeAttribute('aria-activedescendant'); if (refocus && st.trig.isConnected) st.trig.focus(); }
   };
   const onDoc = e => { if (cur && !cur.pop.contains(e.target) && !cur.sel._sr.trig.contains(e.target)) closePop(); };
   let raf = 0;
@@ -77,36 +95,38 @@
     cur.act = i;
     cur.opts.forEach((o, k) => o.el.classList.toggle('act', k === i));
     const el = cur.opts[i] && cur.opts[i].el, trig = cur.sel._sr.trig;
-    if (el) { trig.setAttribute('aria-activedescendant', el.id); if (scroll) el.scrollIntoView({ block: 'nearest' }); }
+    if (el) { trig.setAttribute('aria-activedescendant', el.id); if (scroll) el.scrollIntoView?.({ block: 'nearest' }); }
   };
   const step = d => {
     const n = cur.opts.length; if (!n) return;
     let i = cur.act;
-    for (let k = 0; k < n; k++) { i = (i + d + n) % n; if (!cur.opts[i].opt.disabled) break; }
+    for (let k = 0; k < n; k++) { i = (i + d + n) % n; if (!unavailable(cur.opts[i].opt)) break; }
     setActive(i, true);
   };
   const choose = i => {
     if (!cur) return;
     const { sel } = cur, o = cur.opts[i] && cur.opts[i].opt;
-    if (!o || o.disabled) return;
+    if (!o || unavailable(o)) return;
     const changed = sel.selectedIndex !== o.index;
     iDesc.set.call(sel, o.index); refresh(sel); closePop(true);
     if (changed) { sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); }
   };
   const openPop = sel => {
-    const st = sel._sr; if (!st || sel.disabled) return;
+    const st = sel._sr; if (!st || sel.disabled || sel.closest('[hidden]')) return;
     if (cur) closePop();
     const pop = document.createElement('ul'); pop.className = 'sel-pop'; pop.id = 'sel-pop-' + (++seq);
     pop.setAttribute('role', 'listbox'); pop.setAttribute('aria-label', labelOf(sel) || 'Options');
     const opts = [];
     const add = (o, parent) => {
       const li = document.createElement('li'); li.className = 'sel-opt'; li.id = pop.id + '-' + opts.length; li.setAttribute('role', 'option');
-      li.setAttribute('aria-selected', String(o.selected)); if (o.disabled) li.setAttribute('aria-disabled', 'true');
+      li.setAttribute('aria-selected', String(o.selected)); if (unavailable(o)) li.setAttribute('aria-disabled', 'true');
       li.textContent = o.textContent.trim(); li.dataset.i = String(opts.length); parent.appendChild(li); opts.push({ opt: o, el: li });
     };
-    [...sel.children].forEach(c => {
-      if (c.tagName === 'OPTGROUP') { const g = document.createElement('li'); g.className = 'sel-grp'; g.setAttribute('role', 'presentation'); g.textContent = c.label; pop.appendChild(g); [...c.children].forEach(o => add(o, pop)); }
-      else if (c.tagName === 'OPTION') add(c, pop);
+    if (emptyOptions(sel)) {
+      const li = document.createElement('li'); li.className = 'sel-opt'; li.setAttribute('role', 'option'); li.setAttribute('aria-disabled', 'true'); li.textContent = emptyText(sel); pop.appendChild(li);
+    } else [...sel.children].forEach(c => {
+      if (c.tagName === 'OPTGROUP') { const g = document.createElement('li'); g.className = 'sel-grp'; g.setAttribute('role', 'presentation'); g.textContent = c.label; pop.appendChild(g); [...c.children].filter(o => !o.hidden).forEach(o => add(o, pop)); }
+      else if (c.tagName === 'OPTION' && !c.hidden) add(c, pop);
     });
     pop.addEventListener('mousedown', e => { if (e.target.closest('.sel-opt')) e.preventDefault(); });           // keep focus on the control
     pop.addEventListener('click', e => { const li = e.target.closest('.sel-opt'); if (li) choose(+li.dataset.i); });
@@ -123,11 +143,11 @@
   const typeahead = ch => {
     const now = Date.now(); typed = now - typedAt > 700 ? ch : typed + ch; typedAt = now;
     const n = cur.opts.length, q = typed.toLowerCase();
-    for (let k = 1; k <= n; k++) { const i = (cur.act + (typed.length > 1 ? 0 : k)) % n; if (!cur.opts[i].opt.disabled && cur.opts[i].el.textContent.toLowerCase().startsWith(q)) { setActive(i, true); return; } }
+    for (let k = 1; k <= n; k++) { const i = (cur.act + (typed.length > 1 ? 0 : k)) % n; if (!unavailable(cur.opts[i].opt) && cur.opts[i].el.textContent.toLowerCase().startsWith(q)) { setActive(i, true); return; } }
   };
 
   const build = sel => {
-    if (sel.dataset.ui || sel.multiple || sel.size > 1 || !sel.parentNode) return;
+    if ((sel.dataset.ui && !(sel.dataset.ui === 'native' && sel.hasAttribute('data-page-size'))) || sel.multiple || sel.size > 1 || !sel.parentNode) return;
     try {
       sel.dataset.ui = '1';
       const wrap = document.createElement('div'); wrap.className = 'sel';
@@ -139,13 +159,14 @@
       const val = document.createElement('span'); val.className = 'sel-val'; trig.appendChild(val); trig.insertAdjacentHTML('beforeend', CHEV);
       wrap.appendChild(trig);
       sel._sr = { trig, val };
-      // programmatic changes (el.value = x, el.selectedIndex = n) must update the custom control too
-      Object.defineProperty(sel, 'value', { configurable: true, get() { return vDesc.get.call(this); }, set(v) { vDesc.set.call(this, v); refresh(this); } });
-      Object.defineProperty(sel, 'selectedIndex', { configurable: true, get() { return iDesc.get.call(this); }, set(v) { iDesc.set.call(this, v); refresh(this); } });
-      new MutationObserver(() => { refresh(sel); if (cur && cur.sel === sel) closePop(); }).observe(sel, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+      new MutationObserver(() => { refresh(sel); if (cur && cur.sel === sel) closePop(); }).observe(sel, { childList: true, subtree: true, attributes: true, characterData: true, attributeFilter: ['disabled', 'selected', 'hidden', 'label', 'value'] });
+      sel.addEventListener('focus', () => { if (!sel.disabled) trig.focus(); });
+      sel.addEventListener('change', () => refresh(sel));
+      sel.addEventListener('input', () => refresh(sel));
       trig.addEventListener('click', () => { if (cur && cur.sel === sel) closePop(); else openPop(sel); });
       trig.addEventListener('keydown', e => {
         const k = e.key, open = cur && cur.sel === sel;
+        if (open && ['ArrowDown','ArrowUp','Home','End','Enter',' ','Escape'].includes(k)) e.stopPropagation();
         if (!open) { if (k === 'ArrowDown' || k === 'ArrowUp' || k === 'Enter' || k === ' ') { e.preventDefault(); openPop(sel); } return; }
         if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); closePop(true); }
         else if (k === 'ArrowDown') { e.preventDefault(); step(1); }
@@ -156,13 +177,23 @@
         else if (k === 'Tab') closePop();
         else if (k.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) typeahead(k);
       });
-      const l = sel.closest('label');
-      if (l && !l._srl) { l._srl = 1; l.addEventListener('click', e => { if (l.querySelector('.sel-trig')) { e.preventDefault(); if (!e.target.closest('.sel')) l.querySelector('.sel-trig').focus(); } }); }
+      const l = sel.labels?.[0] || sel.closest('label');
+      if (l && !l._srl) {
+        l._srl = 1;
+        l.addEventListener('click', e => {
+          const proxy = l.querySelector('.sel-trig');
+          if (!proxy || e.target.closest('button,a,input,textarea,select')) return;
+          e.preventDefault(); if (!e.target.closest('.sel')) proxy.focus();
+        });
+      }
       refresh(sel);
     } catch (err) { /* never break the page: fall back to the native select */ }
   };
   const scan = n => { if (n.nodeType !== 1) return; if (n.tagName === 'SELECT') build(n); if (n.querySelectorAll) n.querySelectorAll('select').forEach(build); };
-  new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(scan))).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver(ms => {
+    ms.forEach(m => m.addedNodes.forEach(scan));
+    if (cur && !cur.sel.isConnected) closePop();
+  }).observe(document.body, { childList: true, subtree: true });
   document.addEventListener('reset', e => setTimeout(() => { if (e.target.querySelectorAll) e.target.querySelectorAll('select').forEach(refresh); }, 0), true);
   document.addEventListener('close', () => closePop(), true);   // a dialog closing takes its open dropdown with it
   scan(document.body);

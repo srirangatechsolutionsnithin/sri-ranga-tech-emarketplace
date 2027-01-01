@@ -1308,3 +1308,18 @@
 #v-solutions .sp-metric{min-width:0;justify-content:stretch}
 #v-solutions .sp-metric span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;padding-bottom:.4rem;border-bottom:1px solid transparent;border-image:var(--sr-glass-rule) 1}
 #v-solutions .sp-metric strong{min-width:0;white-space:normal;overflow-wrap:anywhere}
+
+/* Use the shared Sri Ranga glass combobox in every planner task and dialog.
+   The actual select remains in its original form for validation and FormData. */
+#v-solutions .sel{min-width:0;max-width:100%}
+#v-solutions label>.sel{width:100%;margin:0}
+#v-solutions .sel-trig{width:100%;min-width:0;min-height:var(--ui-field);margin:0;font-weight:400}
+#v-solutions .sp-ux-floor-actions>.sel{flex:1 1 0;min-width:0}
+#v-solutions .sp-ux-view-options>.sel{max-width:16rem}
+#v-solutions .sp-project-name{display:flex;flex-direction:column;gap:var(--sp-2);min-width:0;margin:var(--sp-3) 0}
+#v-solutions .sp-project-name input{width:100%;margin:0}
+#v-solutions .sp-project-name small{font-size:.8rem;font-weight:400}
+@media(max-width:600px){
+  #v-solutions .sel-trig{font-size:1rem}
+  #v-solutions .sp-ux-view-options>.sel{width:100%;max-width:100%}
+}
