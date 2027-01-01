@@ -203,12 +203,23 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const inr = p => '₹' + (p / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const when = d => new Date(d).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
 const day = d => new Date(d).toLocaleDateString('en-IN', { dateStyle: 'medium' });
-// Company logo for the profile picture: stored in this browser only (no upload to the server), scaled down to 256px first.
+// Signed-in profile and planning state is private to the authenticated account.
+let accountWorkspace = {}, workspaceOwner = null;
+async function loadWorkspace() {
+  const owner = me?.id; if (!owner) return;
+  try { const w = await api('GET', '/me/workspace'); if (me?.id === owner) { accountWorkspace = w; workspaceOwner = owner; window.dispatchEvent(new Event('srts-logo')); } }
+  catch { if (workspaceOwner !== owner) accountWorkspace = {}; }
+}
+async function saveWorkspace(kind, value) {
+  const owner = me?.id; if (!owner || workspaceOwner !== owner) throw Error('workspace_unavailable');
+  const r = await api('PUT', '/me/workspace/' + kind, { value, revision: accountWorkspace[kind]?.revision ?? 0 });
+  if (owner !== me?.id) throw Error('account_changed');
+  accountWorkspace[kind] = r; return r;
+}
 window.srtsLogo = {
-  key() { return 'srts-logo:' + ((typeof me !== 'undefined' && me && me.email) || ''); },
-  get() { try { return (typeof me !== 'undefined' && me && me.email) ? localStorage.getItem(this.key()) : null; } catch { return null; } },
-  set(v) { try { localStorage.setItem(this.key(), v); } catch { return false; } window.dispatchEvent(new Event('srts-logo')); return true; },
-  clear() { try { localStorage.removeItem(this.key()); } catch { /* storage unavailable */ } window.dispatchEvent(new Event('srts-logo')); }
+  get() { return me?.id && workspaceOwner === me.id ? accountWorkspace.logo?.value || null : null; },
+  async set(v) { await saveWorkspace('logo', v); window.dispatchEvent(new Event('srts-logo')); return true; },
+  async clear() { await saveWorkspace('logo', null); window.dispatchEvent(new Event('srts-logo')); }
 };
 // The page's Content-Security-Policy allows data: images but not blob: ones, so the file is read as a data URL (never an object URL) before it is drawn.
 const readDataUrl = file => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(new Error('That file could not be read.')); r.readAsDataURL(file); });
@@ -226,9 +237,11 @@ const CAT = { general: 'General', installation: 'Installation', amc: 'AMC', warr
 const TABS = { home: 'Home', new: 'Request a quote', rfqs: 'My requests', quotes: 'Quotations', orders: 'Orders', invoices: 'Invoices', support: 'Support', profile: 'Profile' };
 let csrf = '', me = null, tab = 'home', items = [];
 async function api(method, path, body) {
-  const r = await fetch('/api/v1' + path, { method, credentials: 'same-origin', headers: { 'content-type': 'application/json', ...(csrf ? { 'x-csrf-token': csrf } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const owner = me?.id;
+  const r = await fetch('/api/v1' + path, { method, credentials: 'same-origin', headers: { 'content-type': 'application/json', ...(csrf ? { 'x-csrf-token': csrf } : {}), ...(me?.id ? { 'x-workspace-account': me.id } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
   let j = null; try { j = await r.json(); } catch { /* empty */ }
-  if (!r.ok) { if (r.status === 401 && !path.startsWith('/auth') && path !== '/me') { showAuth(); amsg('Your session has expired. Please sign in again.'); } throw Object.assign(new Error(j?.error || 'error_' + r.status), { detail: j?.detail }); }
+  if (!r.ok) { if ((r.status === 401 && (j?.error === 'unauthenticated' || j?.error === 'unauthorized') || j?.error === 'account_changed') && !path.startsWith('/auth') && path !== '/me') { showAuth(); amsg('Your session has expired. Please sign in again.'); } throw Object.assign(new Error(j?.error || 'error_' + r.status), { detail: j?.detail }); }
+  if (owner && owner !== me?.id) throw Error('account_changed');
   return j;
 }
 const openDlg = d => { const h = d.querySelector('h3'); if (h) { h.id = 'dlgt'; d.setAttribute('aria-labelledby', 'dlgt'); } if (!d.open) d.showModal(); };
@@ -236,14 +249,26 @@ const openDlg = d => { const h = d.querySelector('h3'); if (h) { h.id = 'dlgt'; 
 const dlgMsg = (dlg, m) => { let n = dlg.querySelector('.dlg-msg'); if (!n) { n = document.createElement('p'); n.className = 'dlg-msg'; n.setAttribute('role', 'alert'); dlg.insertBefore(n, dlg.firstChild); } n.textContent = m; n.hidden = false; if (n.scrollIntoView) n.scrollIntoView({ block: 'nearest' }); clearTimeout(n.h); n.h = setTimeout(() => { n.hidden = true; }, 8000); };
 const toast = m => { const dlg = document.querySelector('dialog[open]'); if (dlg) return dlgMsg(dlg, m); const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2800); };
 const isNet = e => !!e && e.name === 'TypeError'; // fetch rejects with a TypeError when the network is down
-const fail = e => toast(isNet(e) ? 'Network problem. Check your connection and try again. Your list is saved.' : (ERR[e.message] || 'Error: ' + e.message) + (e.detail ? ' (' + [].concat(e.detail).map(x => x && typeof x === 'object' && x.min_order_qty ? x.sku + ': minimum ' + x.min_order_qty : x).join('; ') + ')' : ''));
+const fail = e => toast(isNet(e) ? 'Network problem. Check your connection and try again.' : (ERR[e.message] || 'Error: ' + e.message) + (e.detail ? ' (' + [].concat(e.detail).map(x => x && typeof x === 'object' && x.min_order_qty ? x.sku + ': minimum ' + x.min_order_qty : x).join('; ') + ')' : ''));
 const TKL = { pending_customer: 'waiting for customer', waiting_supplier: 'waiting for supplier', in_progress: 'in progress' }, tpill = s => `<span class="pill ${esc(s)}">${esc(TKL[s] || String(s).replace(/_/g, ' '))}</span>`;
 const pill = s => `<span class="pill ${esc(s)}">${esc(String(s).replace(/_/g, ' '))}</span>`;
 const amsg = (m, ok) => { const e = $('#amsg'); e.textContent = m; e.className = 'msg ' + (ok ? 'ok' : 'err'); };
-function showAuth(which = 'login') { $('#app').hidden = true; $('#auth').hidden = false; csrf = ''; me = null; document.querySelectorAll('[data-form]').forEach(f => { f.hidden = f.dataset.form !== which; }); document.querySelectorAll('.tabs button').forEach(b => { const on = b.dataset.a === which; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }); }
+function setLoginMfa(on, recovery = false) {
+  const box = $('#customer-mfa-login'), code = $('#f-login [name=totp]'), backup = $('#f-login [name=backup_code]');
+  if (!box || !code || !backup) return;
+  box.hidden = !on; $('#customer-totp-label').hidden = recovery; $('#customer-backup-label').hidden = !recovery;
+  code.disabled = !on || recovery; backup.disabled = !on || !recovery;
+  code.required = !code.disabled; backup.required = !backup.disabled;
+  if (code.disabled) code.value = ''; if (backup.disabled) backup.value = '';
+  $('#customer-mfa-switch').textContent = recovery ? 'Use authenticator code instead' : 'Use a recovery code instead';
+}
+$('#customer-mfa-switch')?.addEventListener('click', () => { setLoginMfa(true, !$('#f-login [name=totp]').disabled); $('#customer-mfa-login input:not([disabled])')?.focus(); });
+function showAuth(which = 'login') { 
+  setLoginMfa(false); accountWorkspace = {}; workspaceOwner = null; items = []; lost = []; basketRevision = null; basketDirty = false; basketChain = Promise.resolve(); ++navSeq; 
+  const dialog = $('#dlg'); if (dialog?.open) dialog.close(); if (dialog) dialog.textContent = ''; $('#view').textContent = ''; $('#app').hidden = true; $('#auth').hidden = false; csrf = ''; me = null; document.querySelectorAll('[data-form]').forEach(f => { f.hidden = f.dataset.form !== which; }); document.querySelectorAll('.tabs button').forEach(b => { const on = b.dataset.a === which; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }); }
 document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { amsg(''); showAuth(b.dataset.a); } });
 const ERR = { invalid_credentials: 'Email or password is incorrect, or the email is not verified yet.', account_locked: 'Too many attempts. Try again in 15 minutes.', rate_limited: 'Too many attempts. Please wait a few minutes.', weak_password: 'That password is too weak.', mfa_required: 'This is a staff account. Taking you to the Admin sign-in…', mfa_not_enrolled: 'This is a staff account. Taking you to the Admin sign-in…', invalid_token: 'This link is invalid or has expired.' };
-Object.assign(ERR, { below_min_qty: 'Some items are below their minimum order quantity. Raise the quantity and try again.', unknown_sku: 'One or more items are no longer available. Please review your list.', csrf: 'Your session changed. Please refresh the page and try again.', invalid_request: 'Please check the details you entered.', error_500: 'The server could not complete that. Please try again.' });
+Object.assign(ERR, { below_min_qty: 'Some items are below their minimum order quantity. Raise the quantity and try again.', unknown_sku: 'One or more items are no longer available. Please review your list.', csrf: 'Your session changed. Please refresh the page and try again.', invalid_request: 'Please check the details you entered.', error_500: 'The server could not complete that. Please try again.', customer_mfa_required: 'Enter the code from your authenticator app or a recovery code.', invalid_mfa_code: 'That code is invalid or already used. Try a fresh code.', mfa_setup_expired: 'Setup expired. Close this dialog and start again.', mfa_encryption_unavailable: 'Authenticator setup is not available yet. Contact support.', workspace_conflict: 'Your account was updated on another device. Reload the latest saved state before editing.', workspace_unavailable: 'Your account workspace could not be loaded. Refresh and try again.', account_changed: 'Your signed-in account changed. Refresh and sign in again.' });
 document.querySelectorAll('[data-form]').forEach(f => f.addEventListener('submit', async e => {
   e.preventDefault(); const v = Object.fromEntries([...new FormData(f)].filter(([, x]) => x)), k = f.dataset.form; amsg('');
   try {
@@ -251,13 +276,13 @@ document.querySelectorAll('[data-form]').forEach(f => f.addEventListener('submit
     else if (k === 'register') { if (v.gstin) v.gstin = v.gstin.toUpperCase(); await api('POST', '/auth/register', v); f.reset(); amsg('Thanks. If this email can be registered, we have sent a verification link. Please open it, then sign in.', true); }
     else if (k === 'forgot') { await api('POST', '/auth/password-reset/request', v); amsg('If that email is registered, a reset link is on its way.', true); }
     else if (k === 'reset') { await api('POST', '/auth/password-reset/confirm', { token: location.hash.split('=')[1], password: v.password }); history.replaceState(null, '', location.pathname); showAuth('login'); amsg('Password updated. Please sign in.', true); }
-  } catch (er) { if (k === 'login' && (er.message === 'mfa_required' || er.message === 'mfa_not_enrolled')) setTimeout(() => location.assign('/admin/'), 1500); amsg(ERR[er.message] || (er.detail ? [].concat(er.detail).join('; ') : 'Something went wrong. Please check your details.')); }
+  } catch (er) { if (k === 'login' && (er.message === 'customer_mfa_required' || er.message === 'invalid_mfa_code') && $('#customer-mfa-login')?.hidden) { setLoginMfa(true); $('#f-login [name=totp]')?.focus(); } if (k === 'login' && (er.message === 'mfa_required' || er.message === 'mfa_not_enrolled')) setTimeout(() => location.assign('/admin/'), 1500); amsg(ERR[er.message] || (er.detail ? [].concat(er.detail).join('; ') : 'Something went wrong. Please check your details.')); }
 }));
 async function boot() {
   try {
     me = await api('GET', '/me');
     if (me.role !== 'customer') { location.replace('/admin/'); return; } // staff belong in the admin dashboard (same session, same origin)
-    csrf = me.csrfToken; $('#auth').hidden = true; $('#app').hidden = false; $('#who').textContent = me.organisation || me.email;
+    csrf = me.csrfToken; setLoginMfa(false); await loadWorkspace(); if (!me) return; $('#auth').hidden = true; $('#app').hidden = false; $('#who').textContent = me.organisation || me.email;
     $('#nav').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-tab="${k}">${v}</button>`).join(''); if (sessionStorage.getItem('sr_next') === 'new') { sessionStorage.removeItem('sr_next'); tab = 'new'; }
     const fromLink = decodeURIComponent(location.hash.slice(1)); if (fromLink && Object.hasOwn(TABS, fromLink)) { tab = fromLink; history.replaceState(null, '', location.pathname); } // a link such as /account/#orders (from an email or a notification) opens that tab once signed in
     go(tab); window.askJoin?.();
@@ -265,6 +290,7 @@ async function boot() {
 }
 async function start() {
   const h = location.hash;
+  if (h === '#digilocker=mfa_required') { history.replaceState(null, '', location.pathname); showAuth(); amsg('Two-factor authentication is enabled. Sign in with your password and authenticator or recovery code.'); return; }
   if (h.startsWith('#verify=')) { try { await api('POST', '/auth/verify-email', { token: h.slice(8) }); showAuth(); amsg('Email verified. You can sign in now.', true); } catch { showAuth(); amsg(ERR.invalid_token); } history.replaceState(null, '', location.pathname); return; }
   if (h.startsWith('#reset=')) { showAuth('reset'); return; }
   if (h.startsWith('#join=')) { const tok = h.slice(6); if (window.showJoin) await window.showJoin(tok); else await boot(); return; } // team.js has loaded before start()
@@ -272,7 +298,7 @@ async function start() {
   await boot();
 }
 $('#dlg').addEventListener('click', e => { const d = e.currentTarget, r = d.getBoundingClientRect(); if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close(); }); // click on the dim backdrop closes the dialog
-$('#out').onclick = async () => { try { await api('POST', '/auth/logout'); } catch { /* signed out */ } showAuth(); };
+$('#out').onclick = async () => { await basketChain; if (basketDirty && !confirm('Your latest quote basket changes were not saved. Sign out anyway?')) return; try { await api('POST', '/auth/logout'); } catch (err) { if (err.message!=='unauthenticated') return toast('Could not sign out. Please retry.'); } showAuth(); };
 $('#nav').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
 let navSeq = 0, navChain = Promise.resolve(); // screens are drawn one after another, so a slower, older tab can never overwrite a newer one (and a tab clicked past before it started is skipped)
 function go(t) { tab = t; const mine = ++navSeq; document.querySelectorAll('#nav button').forEach(b => { const on = b.dataset.tab === t; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); }); $('#view').innerHTML = '<p class="muted loading" role="status">Loading…</p>'; navChain = navChain.then(() => mine === navSeq ? VIEWS[t]() : null).catch(e => { if (mine === navSeq) $('#view').innerHTML = `<p class="err">Could not load: ${esc(e.message)}</p>`; }); }
@@ -303,10 +329,17 @@ const refreshPage = key => {
 };
 const paged = (path, key) => window.SRTSPages.fetchPage(api, path, key);
 const bindPaged = (result, refresh, table = $('#view').querySelector('table')) => window.SRTSPages.bindPage(table, result, refresh);
+window.addEventListener('pageshow', e => { if (e.persisted && me) checkAccountIdentity(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && me) checkAccountIdentity(); });
+async function checkAccountIdentity() {
+  const owner=me?.id;if(!owner)return;
+  try { const current=await api('GET','/me'); if (me?.id===owner&&current.id!==owner) { showAuth(); amsg('Your account changed. Please sign in again.'); } }
+  catch(err) { if (me?.id===owner && ['unauthenticated','unauthorized','account_changed'].includes(err.message)) { showAuth(); amsg('Your session changed. Please sign in again.'); } }
+}
 const VIEWS = {
   async home() {
     const [r, q, o, i, t] = await Promise.all([api('GET', '/rfqs'), api('GET', '/quotations'), api('GET', '/orders'), api('GET', '/invoices'), api('GET', '/tickets')]);
-    const wait = q.items.filter(x => x.status === 'sent'), openTk = t.items.filter(x => !['resolved', 'closed'].includes(x.status)).length, saved = Object.keys(SRBasket.read(localStorage)).length;
+    const wait = q.items.filter(x => x.status === 'sent'), openTk = t.items.filter(x => !['resolved', 'closed'].includes(x.status)).length, saved = (await api('GET', '/basket').catch(() => ({ items: [] }))).items.filter(x => x.available !== false).length;
     const line = (main, sub, right, btn) => `<div class="hit"><span>${main}<div class="muted">${sub}</div></span><span class="row">${right}${btn}</span></div>`;
     $('#view').innerHTML = `<h2>Welcome${me.full_name ? ', ' + esc(me.full_name) : ''}</h2><p class="muted">${esc(me.organisation || me.email)}</p>
     <div class="grid">${[['Quote requests', r.items.length], ['Quotations awaiting your decision', wait.length], ['Orders', o.items.length], ['Invoices', i.items.length], ['Open support tickets', openTk]].map(([a, b]) => `<div class="glass tile"><b>${b}</b><span>${a}</span></div>`).join('')}</div>
@@ -321,7 +354,7 @@ const VIEWS = {
     $('#view').innerHTML = `<h2>Request a quote</h2><div class="qwork"><section class="glass panel qfind" aria-label="Find products and services"><h3>Find products and services</h3><div class="form"><label>Search<input id="sq" maxlength="100" placeholder="e.g. 48-port switch, UniFi, firewall, AMC" autocomplete="off"></label><label>Show<select id="sk"><option value="">Products and services</option><option value="product">Products only</option><option value="service">Services only</option></select></label></div><div id="hits" aria-live="polite"></div></section><section class="glass panel qlist" id="lp" aria-label="Your list"><h3>Your list <span class="count" id="lc"></span></h3><div id="bnote" aria-live="polite"></div><div id="sel"></div>
     <div class="form"><label>Delivery location<input id="dl" required placeholder="Office address or area" value="${esc(me.billing_address || '')}"></label><label>Place of supply<select id="ps">${stateOpts(me.billing_state || '29')}</select></label><label>GSTIN (optional)<input id="gs" maxlength="15" value="${esc(me.gstin || '')}"></label><label><input id="in" type="checkbox"> Include installation</label></div>
     <label class="mt-12">Notes<textarea id="nt" rows="3" placeholder="Users, floors, existing equipment, deadlines"></textarea></label><div class="row mt-16"><button class="btn" id="send">Send request</button></div></section></div>`;
-    const plan = readPlan(); if (plan) { $('#nt').value = plan; $('#bnote').insertAdjacentHTML('beforeend', '<p class="muted" role="status">We added your planning estimate to the notes. It is preliminary. Please review and edit it before sending.</p>'); }
+    await loadWorkspace(); if (!me || tab!=='new') return; const plan = readPlan(); if (plan) { $('#nt').value = plan; $('#bnote').insertAdjacentHTML('beforeend', '<p class="muted" role="status">We added your planning estimate to the notes. It is preliminary. Please review and edit it before sending.</p>'); }
     drawSel(); await loadBasket(); let h; $('#sq').addEventListener('input', () => { clearTimeout(h); h = setTimeout(search, 300); }); $('#sk').addEventListener('change', search); search();
   },
   async rfqs() { const result = await paged('/rfqs', 'account-rfqs'), { items: l } = result; $('#view').innerHTML = `<h2>My requests</h2>` + table(['Request', 'Status', 'Date', ''], l.map(r => `<tr><td>${esc(r.number)}</td><td>${pill(r.status)}</td><td>${day(r.created_at)}</td><td><button class="btn s o" data-rfq="${esc(r.id)}">View</button></td></tr>`), 'No requests yet.'); bindPaged(result, () => refreshPage('rfqs')); },
@@ -340,17 +373,59 @@ const VIEWS = {
   },
   async profile() {
     me = await api('GET', '/me'); const v = k => esc(me[k] || ''), val = k => me[k] ? esc(me[k]) : '<span class="none">Not added</span>';
-    const logoSrc = window.srtsLogo.get(), initials = ((me.full_name || me.organisation || me.email || '?').split(/[^A-Za-z0-9]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('') || '?').toUpperCase();
+    await loadWorkspace(); if (!me) return; const logoSrc = window.srtsLogo.get(), initials = ((me.full_name || me.organisation || me.email || '?').split(/[^A-Za-z0-9]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('') || '?').toUpperCase();
     $('#view').innerHTML = `<h2>Profile</h2><p class="muted">These details appear on your quotations and invoices.</p>
     <div class="pro"><aside class="panel pro-card" aria-label="Saved profile"><div class="pro-hd"><input type="file" id="logo-in" class="logo-in" accept="image/png,image/jpeg,image/webp"><label for="logo-in" class="pro-edit" title="${logoSrc ? 'Change company logo' : 'Upload company logo'}"><span class="vh">${logoSrc ? 'Change company logo' : 'Upload company logo'}</span>${logoSrc ? `<span class="pro-av has-logo"><img src="${esc(logoSrc)}" alt="Company logo"></span>` : `<span class="pro-av">${esc(initials)}</span>`}<span class="pro-pen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/><path d="m15 5 4 4"/></svg></span></label><div><b>${esc(me.full_name || me.organisation || me.email)}</b><span>${esc(me.organisation && me.full_name ? me.organisation : me.email)}</span><small class="pro-hint" id="logo-msg" role="status">${logoSrc ? 'Click the logo to change it' : 'Click the picture to add your company logo'}${logoSrc ? ' · <button type="button" class="lnk" id="logo-rm">Remove</button>' : ''}</small></div></div>
       <div class="pro-chips"><span class="chip">${me.gstin ? 'GSTIN ' + esc(me.gstin) : 'No GSTIN added'}</span><span class="chip">${esc(STATES[me.billing_state] || STATES['29'])}</span></div>
       <dl class="kv"><div><dt>Contact name</dt><dd>${val('full_name')}</dd></div><div><dt>Organisation</dt><dd>${val('organisation')}</dd></div><div><dt>Email</dt><dd>${val('email')}</dd></div><div><dt>Phone</dt><dd>${val('phone')}</dd></div><div><dt>GSTIN</dt><dd>${val('gstin')}</dd></div><div><dt>Billing address</dt><dd>${val('billing_address')}${me.billing_pincode ? ', ' + esc(me.billing_pincode) : ''}</dd></div></dl></aside>
     <form id="pf" class="panel"><h3>Edit details</h3><div class="form"><label>Contact name<input name="full_name" value="${v('full_name')}"></label><label>Organisation<input name="organisation" value="${v('organisation')}"></label><label>Phone<input name="phone" value="${v('phone')}"></label><label>GSTIN<input name="gstin" maxlength="15" value="${v('gstin')}"></label><label>Billing state<select name="billing_state">${stateOpts(me.billing_state || '29')}</select></label><label>PIN code<input name="billing_pincode" pattern="\\d{6}" maxlength="6" value="${v('billing_pincode')}"></label></div><label class="mt-12">Billing address<textarea name="billing_address" rows="3">${v('billing_address')}</textarea></label><div class="row mt-12"><button class="btn">Save profile</button><span id="pfmsg" class="pf-ok" role="status" aria-live="polite"></span></div></form></div>`;
+    $('#view').insertAdjacentHTML('beforeend', `<section class="glass panel mt-12"><h3>Two-factor authentication</h3><p class="muted">${me.mfa_enabled ? 'Enabled. Your password and an authenticator code protect your account.' : 'Protect your account with an authenticator app and one-time recovery codes.'}</p><button type="button" class="btn o" id="customer-mfa-manage">${me.mfa_enabled ? 'Manage two-factor authentication' : 'Set up authenticator'}</button></section>`);
+    $('#customer-mfa-manage').onclick = () => showCustomerMfa().catch(fail);
     const li = $('#logo-in'), lm = $('#logo-msg');
-    if (li) li.addEventListener('change', async () => { const f = li.files && li.files[0]; if (!f) return; try { const d = await logoFromFile(f); if (!window.srtsLogo.set(d)) throw new Error('Your browser would not store the logo (private mode or storage full).'); await VIEWS.profile(); const m = $('#logo-msg'); if (m) m.textContent = 'Logo updated'; } catch (er) { lm.textContent = er.message; lm.classList.add('bad'); } });
-    const lr = $('#logo-rm'); if (lr) lr.addEventListener('click', async () => { window.srtsLogo.clear(); await VIEWS.profile(); });
+    // Offer the existing device logo as an explicit import, not an automatic upload.
+    if (!logoSrc) try {
+      const key='srts-logo:'+me.email, prior=localStorage.getItem(key);
+      if(prior&&/^data:image\/(png|jpeg);base64,/.test(prior)) {
+        const importer=document.createElement('button');importer.type='button';importer.className='btn s o';importer.textContent='Import device logo';lm.after(importer);
+        importer.onclick=async()=>{if(!confirm('Import the company logo previously saved on this device?'))return;try{await window.srtsLogo.set(prior);localStorage.removeItem(key);await VIEWS.profile();}catch(err){fail(err);}};
+      }
+    } catch {}
+    if (li) li.addEventListener('change', async () => { const f = li.files && li.files[0]; if (!f) return; try { const d = await logoFromFile(f); await window.srtsLogo.set(d); await VIEWS.profile(); const m = $('#logo-msg'); if (m) m.textContent = 'Logo updated'; } catch (er) { lm.textContent = er.message; lm.classList.add('bad'); } });
+    const lr = $('#logo-rm'); if (lr) lr.addEventListener('click', async () => { try { await window.srtsLogo.clear(); await VIEWS.profile(); } catch (er) { fail(er); } });
   },
 };
+async function showCustomerMfa() {
+  const owner = me?.id, state = await api('GET', '/me/mfa'), d = $('#dlg');
+  if (!owner || owner !== me?.id) return;
+  const footer = '<div class="row mt-12"><button class="btn o" type="button" data-close>Close</button></div>';
+  const draw = (content) => { d.innerHTML = '<h3>Two-factor authentication</h3>' + content + footer; openDlg(d); };
+  const current = () => d.open && me?.id === owner;
+  d.addEventListener('close', () => { d.textContent = ''; }, { once:true });
+  const handle = (fn) => {
+    const form = d.querySelector('form'); form.onsubmit = async e => {
+      e.preventDefault(); const v = Object.fromEntries([...new FormData(form)].filter(([,x]) => x)), btn = form.querySelector('[type=submit]');
+      btn.disabled = true; try { await fn(v); } catch (err) { if (current()) dlgMsg(d, ERR[err.message] || 'Could not complete this security change. Try again.'); } finally { btn.disabled = false; }
+    };
+  };
+  if (state.enabled) {
+    draw('<p class="muted">Two-factor authentication is enabled. To disable it, confirm your password and a fresh authenticator or unused recovery code. Other sessions will be signed out.</p><form><label>Current password<input name="password" type="password" autocomplete="current-password" required></label><label>Authenticator code<input name="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label><label hidden>Recovery code<input name="backup_code" autocomplete="off" maxlength="19" disabled></label><button type="button" class="btn o s" id="mfa-use-backup">Use recovery code instead</button><div class="row mt-12"><button type="submit" class="btn o">Disable two-factor authentication</button></div></form>');
+    const form = d.querySelector('form'), totp = form.elements.totp, backup = form.elements.backup_code;
+    $('#mfa-use-backup').onclick = e => { const use = backup.disabled; totp.disabled = use; totp.required = !use; totp.closest('label').hidden = use; backup.disabled = !use; backup.required = use; backup.closest('label').hidden = !use; totp.value = backup.value = ''; e.target.textContent = use ? 'Use authenticator code instead' : 'Use recovery code instead'; };
+    handle(async v => { if (!confirm('Disable two-factor authentication?')) return; await api('POST', '/me/mfa/disable', v); if (current()) { d.close(); toast('Two-factor authentication disabled.'); go('profile'); } });
+    return;
+  }
+  if (!state.enrollment_available) { draw('<p class="muted">Authenticator setup is currently unavailable. Contact support. Your existing sign-in is unchanged.</p>'); return; }
+  draw('<p class="muted">Confirm your password to create a private authenticator setup key.</p><form><label>Current password<input type="password" name="password" autocomplete="current-password" required></label><div class="row mt-12"><button class="btn" type="submit">Generate setup key</button></div></form>');
+  handle(async v => {
+    const setup = await api('POST', '/me/mfa/start', v); if (!current()) return;
+    draw(`<p>In your authenticator app, add a time-based account using a setup key. Use the account name <b>${esc(setup.issuer)} · ${esc(setup.account)}</b>.</p><label>Private setup key<input readonly autocomplete="off" value="${esc(setup.setup_key)}" aria-label="Private authenticator setup key"></label><p class="muted">Choose time-based (6 digits, 30 seconds). Keep the key private. This setup expires in 10 minutes.</p><form><label>Authenticator code<input name="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label><div class="row mt-12"><button class="btn" type="submit">Verify and enable</button></div></form>`);
+    handle(async code => {
+      const result = await api('POST','/me/mfa/confirm', code); if (!current()) return;
+      draw('<p><b>Two-factor authentication enabled.</b> Store these one-time recovery codes securely, separately from your password. They are displayed only once. Other sessions have been signed out.</p><label>Recovery codes<textarea readonly rows="8" autocomplete="off">' + esc(result.backup_codes.join('\n')) + '</textarea></label>');
+      d.addEventListener('close', () => { if (owner === me?.id) go('profile'); }, { once:true });
+    });
+  });
+}
 // The storefront keeps its quote list in localStorage (key sr_cart). When both live on one domain, carry it over once.
 // Uploads send the raw file bytes; the server checks the real file type, size and (optionally) scans for malware.
 async function upload(path, file) {
@@ -376,27 +451,41 @@ async function pay(id) {
     handler: async r => { try { await api('POST', `/orders/${id}/pay/verify`, r); ok(); } catch (e) { no(e); } }, modal: { ondismiss: () => no(new Error('payment_cancelled')) } }).open());
   toast('Payment received. Thank you!'); go('orders');
 }
-let lost = [], sending = false, serverMerged = false, sseq = 0;
+let lost = [], sending = false, sseq = 0, basketRevision = null, basketChain = Promise.resolve(), basketDirty = false;
+window.addEventListener('beforeunload',e=>{if(basketDirty&&me){e.preventDefault();e.returnValue='';}});
 const LOST_WHY = { retired: 'is no longer sold', unknown_sku: 'is not in our catalogue' };
-// The browser copy (sr_cart) is the shared truth between pages and tabs; the server copy follows the account.
-// Lines that cannot be resolved are kept visible in a notice (never silently dropped) until the customer removes them.
-const localMap = () => SRBasket.merge(SRBasket.fromList(items), SRBasket.fromList(lost));
-function persist() { SRBasket.write(localStorage, localMap()); clearTimeout(persist.h); persist.h = setTimeout(pushBasket, 300); }
-async function pushBasket() { try { await api('PUT', '/basket', { items: SRBasket.toList(SRBasket.fromList(items)) }); } catch { /* the browser copy still holds the list */ } }
-function readPlan() { try { const p = JSON.parse(localStorage.getItem(SRBasket.PLAN_KEY)); return p && typeof p.text === 'string' && p.text ? ('Preliminary planning estimate (not a confirmed specification): ' + p.text).slice(0, 2000) : ''; } catch { return ''; } }
+function persist() { return pushBasket(); }
+function pushBasket() {
+  const owner = me?.id, next = SRBasket.toList(SRBasket.fromList(items)); basketDirty = true;
+  const task = basketChain.then(async () => {
+    if (!owner || me?.id !== owner || basketRevision === null) throw Error('workspace_unavailable');
+    const r = await api('PUT', '/basket', { items: next, revision: basketRevision });
+    if (me?.id !== owner) throw Error('account_changed');
+    basketRevision = r.revision ?? 0;
+    if (r.rejected?.length) { lost = r.rejected; drawNote(); throw Error('unknown_sku'); }
+    if (JSON.stringify(next) === JSON.stringify(SRBasket.toList(SRBasket.fromList(items)))) { basketDirty = false; drawNote(); }
+    return true;
+  });
+  basketChain = task.catch(err => { if (me?.id === owner) { drawNote(ERR[err.message] || 'Your latest changes were not saved. Retry or reload the account basket.'); toast(ERR[err.message] || 'Quote basket not saved. Please retry.'); } return false; });
+  return basketChain;
+}
+function readPlan() { const p = accountWorkspace.plan_note?.value; return typeof p === 'string' && p ? ('Preliminary planning estimate (not a confirmed specification): ' + p).slice(0, 2000) : ''; }
 function drawNote(err) {
   const n = $('#bnote'); if (!n) return; n.querySelectorAll('[data-bn]').forEach(x => x.remove());
-  if (err) n.insertAdjacentHTML('afterbegin', `<div class="glass panel" data-bn role="alert"><p class="err">${esc(err)}</p><div class="row"><button class="btn s o" data-reload-basket>Try again</button></div></div>`);
-  if (lost.length) n.insertAdjacentHTML('afterbegin', `<div class="glass panel" data-bn role="alert"><h3>Some items could not be kept</h3><ul>${lost.map(x => `<li>${esc(x.sku)} ${esc(LOST_WHY[x.reason] || 'could not be verified')}</li>`).join('')}</ul><p class="muted">They were not added to your request. Remove them, or search for a replacement above.</p><div class="row"><button class="btn s o" data-dismiss-lost>Remove these from my list</button></div></div>`);
+  if (err) n.insertAdjacentHTML('afterbegin', `<div class="glass panel" data-bn role="alert"><p class="err">${esc(err)}</p><div class="row"><button class="btn s o" data-retry-basket>Retry save</button><button class="btn s o" data-reload-basket>Reload saved list</button></div></div>`);
+  if (Object.keys(SRBasket.read(localStorage)).length) n.insertAdjacentHTML('beforeend','<div class="glass panel" data-bn><p class="muted">This device also has a guest quote basket. Import it only if it is yours.</p><button class="btn s o" data-import-basket>Import device basket</button></div>');
+  try { if (JSON.parse(localStorage.getItem(SRBasket.PLAN_KEY))?.text && !accountWorkspace.plan_note?.value) n.insertAdjacentHTML('beforeend','<div data-bn class="glass panel"><p class="muted">A guest planning note is available on this device.</p><button class="btn s o" data-import-plan>Import device planning note</button></div>'); } catch {}
+  if (lost.length) n.insertAdjacentHTML('afterbegin', `<div class="glass panel" data-bn role="alert"><h3>Some items could not be kept</h3><ul>${lost.map(x => `<li>${esc(x.sku)} ${esc(LOST_WHY[x.reason] || 'could not be verified')}</li>`).join('')}</ul><p class="muted">Remove unavailable items or search for replacements.</p><button class="btn s o" data-dismiss-lost>Remove unavailable items</button></div>`);
 }
-async function loadBasket() {
-  let map = SRBasket.read(localStorage), warn = '';
-  if (!serverMerged) { try { map = SRBasket.merge(map, SRBasket.fromList((await api('GET', '/basket')).items)); serverMerged = true; } catch (er) { if (!(isNet(er)) && er.message !== 'error_500') throw er; warn = 'We could not load your saved list from your account. Showing what is saved on this device.'; } }
+async function loadBasket(discard = false) {
+  await basketChain;
+  if (basketDirty && !discard) { drawSel(); drawNote('Unsaved changes. Retry saving, or reload the account basket.'); return; }
+  const owner = me?.id;
   try {
-    const r = await api('PUT', '/basket', { items: SRBasket.toList(map) });
-    items = r.items.map(i => ({ sku: i.sku, qty: i.qty, name: i.name })); lost = r.rejected || []; SRBasket.write(localStorage, localMap());
-  } catch (er) { if (er.message === 'unauthorized') throw er; warn = 'We could not check your list right now, so it is shown unverified. Your items are safe. ' + (ERR[er.message] || ''); if (!items.length) items = SRBasket.toList(map).map(i => ({ sku: i.sku, qty: i.qty, name: i.sku })); }
-  drawSel(); drawNote(warn);
+    const r = await api('GET', '/basket'); if (owner !== me?.id) return;
+    items = r.items.filter(i => i.available !== false).map(i => ({ sku:i.sku,qty:i.qty,name:i.name || i.sku }));
+    lost = r.items.filter(i => i.available === false); basketRevision = r.revision ?? 0; basketDirty = false; drawSel(); drawNote();
+  } catch (err) { if (me?.id === owner) drawNote('We could not load your account basket. Reload the saved list before making changes.'); }
 }
 async function search() {
   const n = ++sseq, box = $('#hits'); if (!box) return; const q = $('#sq').value.trim().slice(0, 100), kind = $('#sk')?.value || '';
@@ -406,7 +495,6 @@ async function search() {
     box.innerHTML = l.map(p => `<div class="hit"><span>${esc(p.name)}<div class="muted">${esc(p.brand || p.kind)} · ${esc(p.sku)}${p.price_type === 'contact_availability' ? ' · contact us for availability' : p.quote_only ? ' · price on quotation' : ''}</div></span><button class="btn s o" data-add="${esc(p.sku)}" data-n="${esc(p.name)}">Add</button></div>`).join('') || (!q && !kind ? '<p class="muted" role="status">Our catalogue is not available to browse right now. Please describe what you need in the notes below and we will quote it, or contact us.</p>' : `<p class="muted">No products or services match “${esc(q)}”. Try fewer letters, a brand or model, or describe it in the notes.</p><div class="row"><button class="btn s o" data-browse-all>Show all items</button></div>`);
   } catch (er) { if (n !== sseq || !$('#hits')) return; box.innerHTML = `<p class="err" role="alert">Search is unavailable right now (${esc(isNet(er) ? 'network problem' : ERR[er.message] || er.message)}). This is not an empty result.</p><div class="row"><button class="btn s o" data-retry-search>Try again</button></div>`; }
 }
-window.addEventListener('storage', e => { if (e.key === SRBasket.KEY && tab === 'new' && $('#sel') && !sending) { clearTimeout(window.__bs); window.__bs = setTimeout(() => loadBasket().catch(() => {}), 200); } }); // another tab changed the list
 function drawSel() { const lc = $('#lc'); if (lc) lc.textContent = items.length ? '(' + items.length + (items.length === 1 ? ' item)' : ' items)') : ''; $('#sel').innerHTML = items.length ? `<table class="sel-table"><tr><th>Item</th><th>Qty</th><th></th></tr>${items.map((x, i) => `<tr><td>${esc(x.name)}<div class="muted">${esc(x.sku)}</div></td><td><input type="number" min="1" max="10000" value="${x.qty}" data-qty="${i}"></td><td><button class="btn s o" data-del="${i}">Remove</button></td></tr>`).join('')}</table>` : '<p class="muted">Nothing added yet. Search above and press Add.</p>'; }
 const rows = (l, k) => l.map(x => `<tr><td>${esc(x.description)}<div class="muted">HSN/SAC ${esc(x.hsn_sac || '')}</div></td><td>${x.qty}</td><td class="right">${inr(x.unit_paise)}</td><td>${x.gst_bps / 100}%</td><td class="right">${inr(x.qty * x.unit_paise)}</td></tr>`).join('');
 async function showQuote(id) {
@@ -427,10 +515,23 @@ document.addEventListener('click', async e => {
   try {
     if (d.close !== undefined) $('#dlg').close();
     else if (d.tab) go(d.tab);
-    else if (d.add) { const x = items.find(i => i.sku === d.add); x ? x.qty++ : items.push({ sku: d.add, name: d.n, qty: 1 }); persist(); drawSel(); toast('Added'); }
+    else if (d.add) { if (basketRevision === null) return toast('Load your saved list first.'); const x = items.find(i => i.sku === d.add); x ? x.qty++ : items.push({ sku: d.add, name: d.n, qty: 1 }); persist(); drawSel(); }
     else if (d.del !== undefined && b.hasAttribute('data-del')) { items.splice(+d.del, 1); persist(); drawSel(); }
-    else if (d.dismissLost !== undefined) { lost = []; persist(); drawNote(); }
-    else if (d.reloadBasket !== undefined) await loadBasket();
+    else if (d.dismissLost !== undefined) { const invalid = new Set(lost.map(x=>x.sku)); items = items.filter(x=>!invalid.has(x.sku)); lost = []; persist(); drawSel(); drawNote(); }
+    else if (d.reloadBasket !== undefined) { if (!basketDirty || confirm('Discard unsaved basket changes and load the saved list?')) await loadBasket(true); }
+    else if (d.retryBasket !== undefined) await pushBasket();
+    else if (d.importBasket !== undefined) {
+      if (basketRevision === null || basketDirty || !confirm('Import the quote basket saved on this device into your account?')) return;
+      const map = SRBasket.merge(SRBasket.fromList(items), SRBasket.read(localStorage));
+      const names = new Map(items.map(i=>[i.sku,i.name])); items = SRBasket.toList(map).map(i=>({...i,name:names.get(i.sku)||i.sku})); drawSel();
+      if (await pushBasket()) { try { localStorage.removeItem(SRBasket.KEY); } catch {} await loadBasket(); }
+    }
+    else if (d.importPlan !== undefined) {
+      if (!confirm('Import this device’s planning note into your account?')) return;
+      const note=JSON.parse(localStorage.getItem(SRBasket.PLAN_KEY)); if (!note?.text) return;
+      await saveWorkspace('plan_note', String(note.text).slice(0,2000)); try { localStorage.removeItem(SRBasket.PLAN_KEY); } catch {}
+      const field=$('#nt'); if(field&&!field.value) field.value=readPlan(); drawNote();
+    }
     else if (d.retrySearch !== undefined) await search();
     else if (d.browseAll !== undefined) { $('#sq').value = ''; if ($('#sk')) $('#sk').value = ''; await search(); }
     else if (d.po) poDialog(d.po);
@@ -445,15 +546,15 @@ document.addEventListener('click', async e => {
     else if (d.decide === 'revise' && !b.dataset.note) { b.parentElement.insertAdjacentHTML('beforebegin', '<label class="mt-12">What should we change?<textarea id="rvn" rows="3" maxlength="1000"></textarea></label>'); b.textContent = 'Send change request'; b.dataset.note = '1'; $('#rvn').focus(); }
     else if (d.decide) { const note = d.decide === 'revise' ? $('#rvn').value.trim() : ''; if (d.decide === 'revise' && note.length < 3) return toast('Please describe the changes you need.'); b.disabled = true; const r = await api('POST', `/quotations/${d.id}/respond`, { decision: d.decide, ...(note ? { note } : {}) }); $('#dlg').close(); toast(r.status === 'accepted' ? 'Quotation accepted. We will be in touch about payment.' : r.status === 'revision_requested' ? 'Change request sent. We will send a revised quotation.' : 'Quotation declined'); go(d.decide === 'accept' ? 'orders' : 'quotes'); }
     else if (b.id === 'send') {
-      if (sending) return; if (!items.length) return toast('Add at least one item first.');
+      if (sending) return; if (basketRevision===null) return toast('Load your account basket first.'); if (basketDirty) return toast('Wait for your basket to save, or retry before sending the request.'); if (!items.length) return toast('Add at least one item first.');
       const body = { items: items.map(({ sku, qty }) => ({ sku, qty })), delivery_location: $('#dl').value.trim(), place_of_supply: $('#ps').value, installation: $('#in').checked };
       if ($('#gs').value.trim()) body.gstin = $('#gs').value.trim().toUpperCase(); if ($('#nt').value.trim()) body.notes = $('#nt').value.trim();
       if (body.delivery_location.length < 3) return toast('Please enter the delivery location.');
       sending = true; b.disabled = true; const label = b.textContent; b.textContent = 'Sending…';
       try {
         const r = await api('POST', '/rfqs', body); if (!r || !r.number) throw new Error('error_500'); // success is shown only once the server has returned an RFQ number
-        const rest = SRBasket.removeSubmitted(SRBasket.read(localStorage), body.items); items = SRBasket.toList(rest).map(i => ({ sku: i.sku, qty: i.qty, name: i.sku }));
-        SRBasket.write(localStorage, rest); try { localStorage.removeItem(SRBasket.PLAN_KEY); } catch { /* none */ } await pushBasket();
+        const rest = SRBasket.removeSubmitted(SRBasket.fromList(items), body.items); items = SRBasket.toList(rest).map(i => ({ sku: i.sku, qty: i.qty, name: i.sku }));
+        const cleared=await pushBasket(); if (!cleared) toast('Request sent. Your basket changed on another device; reload before requesting again.'); if (accountWorkspace.plan_note?.value) try { await saveWorkspace('plan_note', null); } catch { toast('Request sent; planning note could not be cleared.'); }
         toast(`Request ${r.number} sent. We will reply with a quotation.`); go('rfqs');
       } finally { sending = false; b.textContent = label; }
     }

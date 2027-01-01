@@ -7,7 +7,7 @@ let savedFilter='all';
 function paintSavedButtons(){ $$('[data-wish]').forEach(b=>{const on=wish.includes(b.dataset.wish);b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',on?'Remove from saved items':'Save for later');b.textContent=on?'Saved':'Save'});const count=$('#saved-count');if(count)count.textContent=wish.length; }
 function drawSaved(){const list=$('#saved-list');if(!list)return;const live=new Set([...P,...S].map(x=>x.id));const rows=wish.filter(id=>savedFilter==='all'||(savedFilter==='service')===id.startsWith('SV-'));$('#saved-summary').textContent=rows.length+' saved '+(rows.length===1?'item':'items');$$('[data-saved-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.savedFilter===savedFilter)));list.innerHTML=rows.map(id=>{const x=live.has(id)?byId[id]:null;return x?(id.startsWith('SV-')?scard(x):pcard(x)):`<article class="card"><h3>Item unavailable</h3><p>${esc(id)}</p><p class="note">This item is not currently in the catalogue.</p><button type="button" class="btn s o" data-wish="${esc(id)}" aria-pressed="true">Remove saved item</button></article>`}).join('')||'<div class="card empty col-all"><h3>No saved items</h3><p>Save products and services to revisit or request a quote later.</p><div class="actions"><a class="btn s" href="#products">Browse products</a><a class="btn s o" href="#services">Browse services</a></div></div>';paintSavedButtons()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-saved-filter]');if(b){savedFilter=b.dataset.savedFilter;drawSaved()}});
-addEventListener('storage',e=>{if(e.key==='sr_wish'){wish=validWish(ls.g('sr_wish',[]));paintSavedButtons();if(location.hash==='#saved')drawSaved()}});
+addEventListener('storage',e=>{if(window.SRAccountWorkspace?.status==='guest'&&e.key==='sr_wish'){wish=validWish(ls.g('sr_wish',[]));paintSavedButtons();if(location.hash==='#saved')drawSaved()}});
 const isComparedService=x=>x.id.startsWith('SV-');
 function comparisonKind(items){return items.every(isComparedService)?'services':items.some(isComparedService)?'items':'products'}
 let comparisonVersion=0;
@@ -39,7 +39,7 @@ if(!dialog.open)dialog.showModal();
 const scroll=dialog.querySelector('.compare-scroll'),diffToggle=$('#compare-differences');
 diffToggle.checked=differences;dialog.classList.toggle('compare-only-differences',differences);
 diffToggle.onchange=e=>{dialog.classList.toggle('compare-only-differences',e.target.checked);scroll.scrollTop=0};
-scroll.scrollLeft=scrollLeft;scroll.scrollTop=scrollTop;$('#compare-clear').onclick=()=>{cmp=[];upd();$$('[data-cmp]').forEach(b=>{b.setAttribute('aria-pressed','false');if(!b.closest('.comparison-dialog'))b.textContent='Compare'});dialog.close()};$('#shr').onclick=async()=>{try{await navigator.clipboard.writeText(L.map(x=>x.n+' ('+x.id+')').join('\n'));$('#shr').textContent='Copied';$('#shr').setAttribute('aria-label','List copied')}catch{toast('Clipboard unavailable. You can select and copy the item names.')}};
+scroll.scrollLeft=scrollLeft;scroll.scrollTop=scrollTop;$('#compare-clear').onclick=()=>{if(!canEditWorkspace())return;cmp=[];upd();$$('[data-cmp]').forEach(b=>{b.setAttribute('aria-pressed','false');if(!b.closest('.comparison-dialog'))b.textContent='Compare'});dialog.close()};$('#shr').onclick=async()=>{try{await navigator.clipboard.writeText(L.map(x=>x.n+' ('+x.id+')').join('\n'));$('#shr').textContent='Copied';$('#shr').setAttribute('aria-label','List copied')}catch{toast('Clipboard unavailable. You can select and copy the item names.')}};
 if(!hasProducts)return;
 Promise.all(L.map(x=>isComparedService(x)?null:window.SRProductDetails?.comparisonTechnical(x).catch(()=>null))).then(records=>{if(version!==comparisonVersion||!dialog.open||!dialog.classList.contains('comparison-dialog'))return;const groups=new Map();records.forEach((record,i)=>{for(const f of record?.specifications||[]){if(typeof f.label!=='string'||typeof f.value!=='string')continue;const g=f.group||'Technical specifications';if(!groups.has(g))groups.set(g,new Map());const rows=groups.get(g),key=f.label; if(!rows.has(key))rows.set(key,L.map(x=>isComparedService(x)?NA:null));rows.get(key)[i]=f.value}});const unchanged=scroll.scrollLeft===Math.min(scrollLeft,Math.max(0,scroll.scrollWidth-scroll.clientWidth))&&scroll.scrollTop===Math.min(scrollTop,Math.max(0,scroll.scrollHeight-scroll.clientHeight));$('#compare-tech').innerHTML=groups.size?[...groups].map(([name,rows])=>group(name,[...rows].map(([label,values])=>cellRow(label,values)))).join(''):messageRow('Manufacturer specifications unavailable for this selection. Open individual product details for documents.');if(continuing&&unchanged){scroll.scrollLeft=scrollLeft;scroll.scrollTop=scrollTop}});
 }
@@ -68,10 +68,10 @@ $$('[data-t]').forEach(f=>f.onsubmit=e=>{
   currentEstimate={title,txt};$('#estimate-title').textContent=title;$('#estimate-result').textContent=txt;
   if(!estimateDialog.open)estimateDialog.showModal();
 });
-$('#estimate-add').onclick=()=>{
+$('#estimate-add').onclick=async()=>{
   if(!currentEstimate)return;
   const note=(currentEstimate.title+': '+currentEstimate.txt).slice(0,1500);
-  ls.s('sr_plan',{text:note,t:Date.now()});const n=document.querySelector('#rf [name=notes]');
+  try{if(window.SRAccountWorkspace&&window.SRAccountWorkspace.status!=='guest')await window.SRAccountWorkspace.setPlanNote(note);else ls.s('sr_plan',{text:note,t:Date.now()});}catch{toast('Planning note could not be saved. Reload and retry.');return;}const n=document.querySelector('#rf [name=notes]');
   if(n&&!n.value)n.value='Preliminary planning estimate (not a confirmed specification): '+note;
   closeEstimate();toast('Added to your quote notes. Review them before sending.');location.hash='#quote';
 };

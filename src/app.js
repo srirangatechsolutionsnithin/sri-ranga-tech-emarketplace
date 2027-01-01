@@ -46,6 +46,8 @@ import { csv, rupees, reportRows } from './csv.js';
 import { buildGstr1, gstr1Csv, gstr1Pdf } from './gstr1.js';
 import { INVOICE_ISSUER } from './documents/issuer.js';
 import { mountSolutionRoutes } from './routes/solution.js';
+import { mountCustomerMfa, consumeCustomerRecovery } from './routes/customer-mfa.js';
+import { mountCustomerWorkspace } from './routes/customer-workspace.js';
 import { orgAccess } from './orgs.js';
 import { openMfaSecret } from './mfaSecret.js';
 import { createAlerter } from './securityAlerts.js';
@@ -191,7 +193,6 @@ export function createApp() {
   }));
 
   mountPublicCallbacks(app, { ia, express, fail, ah, V: '/api/v1' }); // raw-body, signature-authenticated; must precede express.json
-  app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
   app.use(ah(async (req, _res, next) => { // session lookup (opaque token, only its hash is stored)
     const sid = req.cookies?.[SID()];
@@ -204,6 +205,11 @@ export function createApp() {
   app.use((req, res, next) => { // CSRF: authenticated unsafe requests must echo the per-session token
     if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || !req.user) return next();
     if (!safeEq(req.get('x-csrf-token') || '', req.user.csrf)) return fail(res, 403, 'csrf');
+    next();
+  });
+  app.use((req,res,next)=>{
+    const expected=req.get('x-workspace-account');
+    if(req.user&&expected&&expected!==req.user.id)return fail(res,409,'account_changed');
     next();
   });
   const auth = (req, res, next) => req.user ? next() : fail(res, 401, 'unauthenticated');
@@ -221,6 +227,19 @@ export function createApp() {
   const apiLimit = rateLimit({ windowMs: 60_000, limit: config.apiRateMax, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } });
   app.use('/api/', apiLimit);
   const V = '/api/v1';
+  // Only private project/logo writes may exceed the existing 100 KB limit.
+  // Authenticate, apply CSRF and rate limits before parsing the larger body.
+  const regularJson=express.json({limit:'100kb'}), workspaceJson=express.json({limit:'2300kb'});
+  app.use((req,res,next)=>{
+    const large=(req.method==='POST' && req.path===V+'/me/planner-projects') || (req.method==='PUT' && req.path===V+'/me/workspace/logo');
+    if(!large)return regularJson(req,res,next);
+    if(!req.user)return fail(res,401,'unauthenticated');
+    if(req.user.role!=='customer')return fail(res,403,'forbidden');
+    return workspaceJson(req,res,next);
+  });
+  mountCustomerMfa(app,{auth,fail,parse,ah,z,V,pool,tx,audit,config,limiter:reauthLimit,sessionId:req=>sha256(req.cookies[SID()]||''),email});
+  mountCustomerWorkspace(app,{auth,fail,parse,ah,z,V,pool,tx,audit});
+
 
   // ---------- Auth ----------
   const gstinZ = z.string().trim().toUpperCase().regex(GSTIN_RE, 'invalid GSTIN');
@@ -246,7 +265,7 @@ export function createApp() {
     res.json({ verified: true });
   }));
   app.post(`${V}/auth/login`, loginLimit, ah(async (req, res) => {
-    const b = parse(z.object({ email: z.string().email().max(200), password: z.string().max(128), totp: z.string().regex(/^\d{6}$/).optional(), backup_code: z.string().regex(/^[A-Za-z2-7]{5}-?[A-Za-z2-7]{5}$/).optional(), next: z.string().max(300).optional() }).strict(), req.body, res); if (!b) return;
+    const b = parse(z.object({ email: z.string().email().max(200), password: z.string().max(128), totp: z.string().regex(/^\d{6}$/).optional(), backup_code: z.string().regex(/^(?:[A-Za-z2-7]{5}-?[A-Za-z2-7]{5}|(?:[A-Za-z2-7]{4}-?){3}[A-Za-z2-7]{4})$/).optional(), next: z.string().max(300).optional() }).strict(), req.body, res); if (!b) return;
     const { rows } = await pool.query('SELECT * FROM users WHERE lower(email)=lower($1)', [b.email]);
     const u = rows[0];
     const ok = await verifyPassword(u?.password_hash ?? DUMMY_HASH, b.password);
@@ -254,10 +273,10 @@ export function createApp() {
     if (!u || u.is_active === false) return bad(); // a deactivated account looks exactly like a wrong password
     if (u.locked_until && u.locked_until > new Date()) return ok ? fail(res, 423, 'account_locked') : bad(); // only someone who knows the password learns the account is locked, so a locked state cannot be used to find out which emails are registered
     let pass = ok && u.email_verified;
-    if (pass && STAFF(u.role)) {
-      if (!u.mfa_secret) return fail(res, 403, 'mfa_not_enrolled'); if (!b.totp && !b.backup_code) return fail(res, 401, 'mfa_required');
-      if (b.totp) { const step = totpStep(openMfaSecret(u.mfa_secret, config.mfaKeys), b.totp); pass = !!step && (await pool.query('UPDATE users SET mfa_last_step=$1 WHERE id=$2 AND mfa_last_step<$1', [step, u.id])).rowCount === 1; } // each code works once
-      else { pass = (await pool.query('UPDATE mfa_backup_codes SET used_at=now() WHERE user_id=$1 AND code_hash=$2 AND used_at IS NULL', [u.id, hashBackup(b.backup_code)])).rowCount === 1; if (pass) await audit(pool, u.id, 'auth.backup_code_used', 'user', u.id); }
+    if (pass && (STAFF(u.role) || u.mfa_secret)) {
+      if (!u.mfa_secret) return fail(res, 403, 'mfa_not_enrolled'); if (!b.totp && !b.backup_code) return fail(res, 401, STAFF(u.role) ? 'mfa_required' : 'customer_mfa_required');
+      if (b.totp) { const step = totpStep(openMfaSecret(u.mfa_secret, config.mfaKeys), b.totp); pass = !!step && (await pool.query('UPDATE users SET mfa_last_step=$1 WHERE id=$2 AND mfa_last_step<$1 AND mfa_secret=$3', [step, u.id, u.mfa_secret])).rowCount === 1; } // each code works once
+      else { pass = STAFF(u.role) ? (await pool.query('UPDATE mfa_backup_codes SET used_at=now() WHERE user_id=$1 AND code_hash=$2 AND used_at IS NULL', [u.id, hashBackup(b.backup_code)])).rowCount === 1 : await consumeCustomerRecovery(pool,u.id,b.backup_code); if (pass) await audit(pool, u.id, 'auth.backup_code_used', 'user', u.id); }
     }
     if (!pass) {
       const up = (await pool.query(`UPDATE users SET failed_logins=failed_logins+1, locked_until=CASE WHEN failed_logins+1>=5 THEN now()+interval '15 minutes' ELSE locked_until END WHERE id=$1 RETURNING (failed_logins>=5 AND locked_until>now()) AS locked`, [u.id])).rows[0];
@@ -269,9 +288,16 @@ export function createApp() {
       return bad();
     }
     const sid = randomToken(), csrf = randomToken();
-    await pool.query(`UPDATE users SET failed_logins=0, locked_until=NULL WHERE id=$1`, [u.id]);
-    await pool.query(`INSERT INTO sessions(id,user_id,csrf,expires_at) VALUES($1,$2,$3,now()+interval '8 hours')`, [sha256(sid), u.id, csrf]);
-    await audit(pool, u.id, 'auth.login', 'user', u.id);
+    // Serialise with factor changes/password reset. A password-only login
+    // already in flight cannot create a session after MFA is enabled.
+    const logged=await tx(async c=>{
+      const current=(await c.query('SELECT password_hash,mfa_secret,role,is_active,email_verified FROM users WHERE id=$1 FOR UPDATE',[u.id])).rows[0];
+      if(!current||!current.is_active||!current.email_verified||current.role!==u.role||current.password_hash!==u.password_hash||current.mfa_secret!==u.mfa_secret)return false;
+      await c.query('UPDATE users SET failed_logins=0,locked_until=NULL WHERE id=$1',[u.id]);
+      await c.query(`INSERT INTO sessions(id,user_id,csrf,expires_at) VALUES($1,$2,$3,now()+interval '8 hours')`,[sha256(sid),u.id,csrf]);
+      await audit(c,u.id,'auth.login','user',u.id);return true;
+    });
+    if(!logged)return bad();
     res.cookie(SID(), sid, { httpOnly: true, secure: config.env === 'production', sameSite: 'lax', maxAge: 8 * 3600_000, path: '/' });
     res.json({ csrfToken: csrf, role: u.role, redirect: safeNext(b.next, u.role) });
   }));
@@ -331,6 +357,9 @@ export function createApp() {
       quotations: await q('SELECT q.* FROM quotations q JOIN rfqs r ON r.id=q.rfq_id WHERE r.user_id=$1 AND q.status<>\'draft\''), orders: await q('SELECT * FROM orders WHERE user_id=$1'),
       invoices: await q('SELECT * FROM invoices WHERE user_id=$1'), tickets: await q('SELECT t.*, (SELECT json_agg(json_build_object(\'staff\',m.staff,\'body\',m.body,\'at\',m.created_at) ORDER BY m.id) FROM ticket_messages m WHERE m.ticket_id=t.id) messages FROM tickets t WHERE user_id=$1'),
       files: await q('SELECT id,kind,name,mime,size_bytes,created_at FROM files WHERE owner_id=$1'),
+      basket: await q('SELECT items,updated_at FROM user_baskets WHERE user_id=$1'),
+      workspace: await q('SELECT kind,value,updated_at FROM customer_workspace WHERE user_id=$1'),
+      saved_projects: await q('SELECT p.id,p.name,p.mode,r.number,r.parent,r.saved_at,r.note,r.payload FROM customer_planner_projects p JOIN customer_planner_revisions r ON r.project_id=p.id WHERE p.user_id=$1 ORDER BY p.id,r.number'),
       // government-API features (identity and consent data the customer is entitled to see; subject hashes and provider tokens are not included)
       consents: await q('SELECT purpose,status,notice_version,notice_sha256,created_at FROM consent_records WHERE user_id=$1 ORDER BY created_at'),
       gst_verifications: await q('SELECT gstin,legal_name,trade_name,registration_status,verification_status,name_match,failure_code,verified_at,user_confirmed_at,created_at FROM business_verifications WHERE user_id=$1'),
@@ -344,7 +373,7 @@ export function createApp() {
     res.status(202).json({ message: 'Your request has been recorded. We will confirm which data can be erased; tax records such as invoices must be kept for the period required by law.' });
   }));
   app.get(`${V}/me`, auth, ah(async (req, res) => {
-    const { rows } = await pool.query('SELECT id,email,role,full_name,organisation,phone,gstin,billing_address,billing_state,billing_pincode FROM users WHERE id=$1', [req.user.id]); res.json({ ...rows[0], csrfToken: req.user.csrf, home: homeFor(rows[0].role) });
+    const { rows } = await pool.query('SELECT id,email,role,full_name,organisation,phone,gstin,billing_address,billing_state,billing_pincode,mfa_secret IS NOT NULL AS mfa_enabled FROM users WHERE id=$1', [req.user.id]); res.json({ ...rows[0], csrfToken: req.user.csrf, home: homeFor(rows[0].role) });
   }));
 
   // Edit distance where swapping two neighbouring letters counts as ONE slip ("swtich" -> "switch" = 1).
@@ -511,23 +540,29 @@ export function createApp() {
   // ---------- Quote basket (signed-in customers) ----------
   // One canonical list of {sku, qty}. The browser keeps the same shape in localStorage `sr_cart`; this is the server copy that follows the account.
   // Every write is checked against ACTIVE products. Rejected lines are reported back (never silently dropped); valid lines are kept.
-  const basketZ = z.object({ items: z.array(z.object({ sku: z.string().min(1).max(40), qty: z.number().int().min(1).max(10000) }).strict()).max(50) }).strict();
+  const basketZ = z.object({ items: z.array(z.object({ sku: z.string().min(1).max(40), qty: z.number().int().min(1).max(10000) }).strict()).max(50), revision: z.number().int().min(0).optional() }).strict();
   const basketView = async (items) => {
     const skus = items.map(i => i.sku);
     const known = new Map((await pool.query('SELECT sku,kind,brand,model,name,list_price_paise,(list_price_paise IS NULL) AS quote_only,active FROM products WHERE sku=ANY($1)', [skus])).rows.map(r => [r.sku, r]));
     return items.map(i => { const p = known.get(i.sku); return p && p.active ? { sku: i.sku, qty: i.qty, name: p.name, kind: p.kind, brand: p.brand, model: p.model, list_price_paise: p.list_price_paise, quote_only: p.quote_only, available: true } : { sku: i.sku, qty: i.qty, available: false, reason: p ? 'retired' : 'unknown_sku' }; });
   };
   app.get(`${V}/basket`, auth, ah(async (req, res) => {
-    const row = (await pool.query('SELECT items,updated_at FROM user_baskets WHERE user_id=$1', [req.user.id])).rows[0];
-    res.json({ items: await basketView(row?.items || []), updated_at: row?.updated_at || null });
+    const row = (await pool.query('SELECT items,updated_at,revision FROM user_baskets WHERE user_id=$1', [req.user.id])).rows[0];
+    res.json({ items: await basketView(row?.items || []), updated_at: row?.updated_at || null, revision: row?.revision ?? 0 });
   }));
   app.put(`${V}/basket`, auth, ah(async (req, res) => {
     const b = parse(basketZ, req.body, res); if (!b) return;
     const merged = new Map(); for (const i of b.items) merged.set(i.sku, Math.min(10000, (merged.get(i.sku) || 0) + i.qty)); // duplicate lines collapse into one
     const view = await basketView([...merged].map(([sku, qty]) => ({ sku, qty })));
     const keep = view.filter(i => i.available).map(({ sku, qty }) => ({ sku, qty }));
-    await pool.query('INSERT INTO user_baskets(user_id,items,updated_at) VALUES($1,$2::jsonb,now()) ON CONFLICT (user_id) DO UPDATE SET items=EXCLUDED.items, updated_at=now()', [req.user.id, JSON.stringify(keep)]);
-    res.json({ items: view.filter(i => i.available), rejected: view.filter(i => !i.available).map(({ sku, qty, reason }) => ({ sku, qty, reason })) });
+    const revision=await tx(async c=>{
+      await c.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[req.user.id]);
+      const current=(await c.query('SELECT revision FROM user_baskets WHERE user_id=$1',[req.user.id])).rows[0]?.revision??0;
+      if(b.revision!==undefined && b.revision!==current)return null;
+      return (await c.query('INSERT INTO user_baskets(user_id,items,updated_at,revision) VALUES($1,$2::jsonb,now(),1) ON CONFLICT (user_id) DO UPDATE SET items=EXCLUDED.items,updated_at=now(),revision=user_baskets.revision+1 RETURNING revision',[req.user.id,JSON.stringify(keep)])).rows[0].revision;
+    });
+    if(revision===null)return fail(res,409,'workspace_conflict');
+    res.json({ items: view.filter(i => i.available), rejected: view.filter(i => !i.available).map(({ sku, qty, reason }) => ({ sku, qty, reason })), revision });
   }));
   const rfqFull = async (where, p) => { const r = (await pool.query(`SELECT * FROM rfqs WHERE ${where}`, p)).rows[0]; if (r) r.items = (await pool.query('SELECT i.sku,i.qty,p.name,p.list_price_paise FROM rfq_items i JOIN products p USING(sku) WHERE rfq_id=$1', [r.id])).rows; return r; };
   app.get(`${V}/rfqs`, auth, ah(async (req, res) => { const page = listPage(req.query.page, req.query.page_size); if (page === false) return fail(res, 400, 'invalid_page'); res.json(await readList(pool, 'SELECT id,number,status,created_at FROM rfqs WHERE user_id = ANY($1::uuid[]) AND org_row_visible(user_id, created_at, $1::uuid[]) ORDER BY created_at DESC, id DESC', [await scoped(req, 'rfq:read')], page, 100)); }));
@@ -1375,7 +1410,7 @@ export function createApp() {
   mountSelfServiceRoutes(app, { auth, need, fail, parse, ah, z, V, pool, tx, audit, nextNo, cy, config, ymd });
   mountEnquiryRoutes(app, { fail, parse, ah, z, V, pool, config, rateLimit });
   mountWebsiteEnquiryRoutes(app, { fail, parse, ah, z, pool, rateLimit });
-  mountIntegrationRoutes(app, { ia, express, auth, need, fail, parse, ah, z, V, pool, config, sha256, randomToken, STAFF, SID, rateLimit, can, audit });
+  mountIntegrationRoutes(app, { ia, express, auth, need, fail, parse, ah, z, V, pool, config, sha256, randomToken, STAFF, SID, rateLimit, can, audit, tx });
 
   app.use((_q, res) => fail(res, 404, 'not_found'));
   app.use((err, req, res, _next) => { // safe errors: log server-side without secrets, never leak internals

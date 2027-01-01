@@ -9,7 +9,85 @@ function readCart(raw){raw=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{
 /* SKUs the shop list does not know (added from My Account) are preserved, never deleted, and are managed in the account */
 {const r=readCart(cart);cart=r.known;var cartExtra=r.other}
 cmp=[...new Set((Array.isArray(cmp)?cmp:[]).filter(i=>typeof i==='string'&&byId[i]))].slice(0,4);const validWish = list => [...new Set((Array.isArray(list)?list:[]).filter(i=>typeof i==='string'&&/^[A-Za-z0-9._-]{1,64}$/.test(i)))]; wish=validWish(wish);
-const saveAll=()=>{ls.s('sr_cart',{...cartExtra,...cart});ls.s('sr_cmp',cmp);ls.s('sr_wish',wish)};
+// Guest state stays on this device. After identity is established, only the
+// authenticated account's server state is used. No automatic guest import.
+const guestState={cart:{...cartExtra,...cart},cmp:[...cmp],wish:[...wish]};
+let cloudStatus=typeof window.fetch==='function'&&document.querySelector('meta[name=emarket-account]')?.content?'pending':'guest', cloudMe=null, cloudData={}, cloudBasketRevision=0, cloudTail=Promise.resolve(), cloudQueued={}, cloudFailed=false, cloudPending=0;
+if(cloudStatus==='pending'){cart={};cartExtra={};cmp=[];wish=[];}
+const cloudMessage=err=>err?.message==='workspace_conflict'?'Your saved data changed on another device. Refresh to reload it.':err?.message==='account_changed'?'Your account changed. Sign in again.':'Account changes were not saved. Check your connection and refresh before trying again.';
+const cloudSnapshot=()=>({basket:Object.entries({...cartExtra,...cart}).map(([sku,qty])=>({sku,qty})),saved:[...wish],comparison:[...cmp]});
+async function cloudRequest(method,path,body){
+  if((cloudStatus!=='customer'&&!(cloudStatus==='loading'&&method==='GET'))||!cloudMe)throw Error('workspace_unavailable');
+  const owner=cloudMe.id;
+  const r=await fetch('/api/v1'+path,{method,credentials:'same-origin',cache:'no-store',headers:{accept:'application/json','content-type':'application/json','x-csrf-token':cloudMe.csrfToken,'x-workspace-account':owner},body:body===undefined?undefined:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'error_'+r.status);if(cloudMe?.id!==owner)throw Error('account_changed');return j;
+}
+function cloudNotice(message){const existing=document.getElementById('sr-workspace-notice');if(existing)existing.remove();const n=document.createElement('p');n.id='sr-workspace-notice';n.className='note';n.setAttribute('role','alert');n.textContent=message;const a=document.createElement('a');a.href=location.href;a.textContent=' Reload saved state';n.append(a);document.querySelector('#content')?.prepend(n);toast(message);}
+function saveAll(){
+  if(cloudStatus==='guest'){ls.s('sr_cart',{...cartExtra,...cart});ls.s('sr_cmp',cmp);ls.s('sr_wish',wish);return;}
+  if(cloudStatus!=='customer'||cloudFailed)return;
+  for(const [kind,value] of Object.entries(cloudSnapshot())){
+    const sig=JSON.stringify(value);if(sig===cloudQueued[kind])continue;cloudQueued[kind]=sig;
+    cloudPending++;
+    cloudTail=cloudTail.then(async()=>{
+      if(cloudFailed)return;
+      try{
+        if(kind==='basket'){
+          const r=await cloudRequest('PUT','/basket',{items:value,revision:cloudBasketRevision});cloudBasketRevision=r.revision;
+          if(r.rejected?.length)cloudNotice('Some items are unavailable. Review your quote list in My Account.');
+        }else cloudData[kind]=await cloudRequest('PUT','/me/workspace/'+kind,{value,revision:cloudData[kind]?.revision??0});
+      }catch(err){cloudFailed=true;cloudNotice(cloudMessage(err));}
+    }).finally(()=>{cloudPending--;});
+  }
+}
+async function initializeWorkspace(){
+  if(cloudStatus==='guest')return 'guest';
+  try{
+    const r=await fetch('/api/v1/me',{credentials:'same-origin',cache:'no-store',headers:{accept:'application/json'}});
+    if(r.status===401){cloudStatus='guest';const c=readCart(guestState.cart);cart=c.known;cartExtra=c.other;cmp=guestState.cmp;wish=guestState.wish;}
+    else if(r.ok){
+      const user=await r.json();
+      if(user.role!=='customer'){cloudStatus='staff';return cloudStatus;}
+      if(!user.id||!user.csrfToken)throw Error('workspace_unavailable');
+      cloudMe=user;cloudStatus='loading';
+      const [w,b]=await Promise.all([cloudRequest('GET','/me/workspace'),cloudRequest('GET','/basket')]);
+      cloudData=w;cloudBasketRevision=b.revision??0;cloudStatus='customer';
+      const c=readCart(Object.fromEntries(b.items.filter(i=>i.available!==false).map(i=>[i.sku,i.qty])));cart=c.known;cartExtra=c.other;
+      cmp=(w.comparison?.value||[]).filter(i=>byId[i]);wish=validWish(w.saved?.value||[]);
+      for(const [kind,value] of Object.entries(cloudSnapshot()))cloudQueued[kind]=JSON.stringify(value);
+      const rf=$('#rf');if(rf){for(const [name,value] of Object.entries({name:user.full_name,organisation:user.organisation,phone:user.phone,email:user.email,gstin:user.gstin,delivery:user.billing_address,notes:w.plan_note?.value?'Preliminary planning estimate (not a confirmed specification): '+w.plan_note.value:''})){const el=rf.elements.namedItem(name);if(el&&value&&!el.value)el.value=value;}
+        const note=rf.querySelector('h3+p.note');if(note)note.textContent='Submit a tracked quotation request for your signed-in account, or continue in My Account.';
+        const submit=rf.querySelector('button[type=submit],.row[data-p="3"]>button');if(submit)submit.textContent='Submit quote request';
+      }
+      if(Object.keys(guestState.cart).length||guestState.wish.length||guestState.cmp.length||ls.g('sr_plan',null)){
+        const n=document.createElement('div');n.className='card';n.id='sr-guest-import';n.innerHTML='<p class="note">This browser contains a guest list. Import it only if it belongs to you.</p><button type="button" class="btn s o">Import device list</button>';document.querySelector('#v-saved')?.prepend(n);
+        n.querySelector('button').onclick=async()=>{if(!confirm('Import this device’s guest items into your signed-in account?')||cloudFailed)return;const c=readCart(guestState.cart);for(const [sku,qty] of Object.entries({...c.other,...c.known})){const dest=byId[sku]?cart:cartExtra;dest[sku]=Math.max(qty,dest[sku]||0);}wish=validWish([...wish,...guestState.wish]);cmp=[...new Set([...cmp,...guestState.cmp])].slice(0,4);upd();await cloudTail;
+          if(!cloudFailed){const plan=ls.g('sr_plan',null);try{if(plan?.text&&!cloudData.plan_note?.value)await window.SRAccountWorkspace.setPlanNote(plan.text);for(const key of ['sr_cart','sr_wish','sr_cmp','sr_plan'])localStorage.removeItem(key);n.remove();drawSaved();}catch(err){cloudNotice(cloudMessage(err));}}
+        };
+      }
+    }else throw Error('workspace_unavailable');
+    upd();drawSaved();if(location.hash==='#quote')drawCart();$$('[data-cmp]').forEach(b=>{const on=cmp.includes(b.dataset.cmp);b.setAttribute('aria-pressed',String(on));b.textContent=on?'Remove compare':'Compare';});
+  }catch(err){cloudStatus='unavailable';cloudNotice('Could not load saved account data. Reload to retry.');}
+  return cloudStatus;
+}
+let resolveWorkspace;const cloudReady=new Promise(resolve=>resolveWorkspace=resolve);
+window.SRAccountWorkspace={
+  ready:cloudReady,get status(){return cloudStatus;},get user(){return cloudMe;},get logo(){return cloudStatus==='customer'?cloudData.logo?.value||null:null;},
+  request:cloudRequest,flush:()=>cloudTail,
+  async setPlanNote(value,append=false){
+    await cloudReady;if(cloudStatus==='guest'){const old=ls.g('sr_plan',null);ls.s('sr_plan',{text:(append&&old?.text?old.text+'\n'+value:value).slice(-1500),t:Date.now()});return;}
+    if(cloudStatus!=='customer'||cloudFailed)throw Error('workspace_unavailable');
+    const old=cloudData.plan_note?.value;const text=(append&&old?old+'\n'+value:value).slice(-1500);
+    cloudData.plan_note=await cloudRequest('PUT','/me/workspace/plan_note',{value:text,revision:cloudData.plan_note?.revision??0});
+  },
+  observeIdentity(user){
+    if(cloudStatus==='pending'||cloudStatus==='loading'||cloudStatus==='unavailable')return;
+    if(cloudStatus==='customer'&&user?.id!==cloudMe?.id||cloudStatus==='guest'&&user?.role==='customer'&&user?.id||cloudStatus==='staff'&&(!user||user.role==='customer')){cloudStatus='unavailable';cloudMe=null;cart={};cartExtra={};cmp=[];wish=[];location.reload();}
+  }
+};
+window.addEventListener('beforeunload',e=>{if(cloudStatus==='customer'&&(cloudPending||cloudFailed)){e.preventDefault();e.returnValue='';}});
+function canEditWorkspace(){if(cloudStatus==='guest'||cloudStatus==='customer'&&!cloudFailed)return true;toast(cloudStatus==='staff'?'Use a customer account to save shopping or planning data.':'Saved data is not ready. Reload or wait for your account to load.');return false;}
+
 const lc=s=>String(s||'').toLowerCase();
 function lev(a,b){const m=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=m[0];m[0]=i;for(let j=1;j<=b.length;j++){const t=m[j];m[j]=Math.min(m[j]+1,m[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return m[b.length]}
 function score(x,q){if(!q)return 1;const hay=lc([x.n,x.br,x.m,x.id,x.sec,x.d].join(' ')),w=hay.split(/[^a-z0-9.]+/);let s=0;for(const t of lc(q).split(/\s+/).filter(Boolean)){if(hay.includes(t))s+=2;else if(t.length>3&&w.some(h=>Math.abs(h.length-t.length)<2&&lev(h,t)<=1))s+=1;else return 0}return s}
@@ -45,12 +123,13 @@ drawList();drawSaved();upd()}
 function upd(){$('#cn').textContent=Object.values(cart).reduce((a,b)=>a+b,0);$('#cmpn').textContent=cmp.length;$('#cmp-kind').textContent='Compare '+(cmp.length?comparisonKind(cmp.map(i=>byId[i]).filter(Boolean)):'products');$('#cmpbar').classList.toggle('on',cmp.length>1);saveAll();paintSavedButtons()}
 function go(sec,br){st.c=sec||'';st.b=br||'';$('#fc').value=st.c;$('#fb').value=st.b;drawList();location.hash='#products'}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-add],[data-det],[data-cmp],[data-wish],[data-cat],[data-brand],[data-rm],[data-close]');if(!t)return;const d=t.dataset;if(t.tagName==='A'&&(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button))return;if(t.tagName==='A')e.preventDefault();
-if(d.add){const mq=byId[d.add].mq||1;cart[d.add]=cart[d.add]?cart[d.add]+1:mq;upd();toast(byId[d.add].n+' added to your quote'+(mq>1&&cart[d.add]===mq?' (minimum order '+mq+')':''))}
+if((d.add||d.cmp||d.wish||d.rm)&&!canEditWorkspace())return;
+if(d.add){const mq=byId[d.add].mq||1;cart[d.add]=cart[d.add]?cart[d.add]+1:mq;upd();if(cloudStatus==='customer'){toast('Saving to your account…');cloudTail.then(()=>{if(!cloudFailed)toast('Saved to your account');});}else toast(byId[d.add].n+' added to your quote'+(mq>1&&cart[d.add]===mq?' (minimum order '+mq+')':''))}
 else if(d.det)detail(d.det);else if(d.cmp&&byId[d.cmp]){if(cmp.includes(d.cmp))cmp=cmp.filter(i=>i!==d.cmp);else if(cmp.length<4)cmp.push(d.cmp);else toast('You can compare up to four items. Remove one first.');upd();$$('[data-cmp]').forEach(b=>{const on=cmp.includes(b.dataset.cmp);b.setAttribute('aria-pressed',String(on));if(!b.closest('.comparison-dialog'))b.textContent=on?'Remove compare':'Compare'});if($('#dlg').open&&$('#dlg').classList.contains('comparison-dialog')){if(cmp.length>1)openComparison();else $('#dlg').close()}}
 else if(d.wish&&(byId[d.wish]||wish.includes(d.wish))){const removing=wish.includes(d.wish);wish=removing?wish.filter(i=>i!==d.wish):[...wish,d.wish];upd();if(location.hash==='#saved')drawSaved();toast(removing?'Removed from saved items':'Saved for later. Open Saved items to view it.')}
 else if(d.cat)go(d.cat);else if(d.brand)go('',d.brand);else if(d.rm){delete cart[d.rm];upd();drawCart()}
 else if(t.dataset.close!==undefined)$('#dlg').close()});
-function detail(id){const x=byId[id];if(!x)return;const rel=P.filter(y=>y.sec===x.sec&&y.id!==id).slice(0,3);let seen=ls.g('sr_seen',[]);seen=[id,...seen.filter(i=>i!==id)].slice(0,6);ls.s('sr_seen',seen);
+function detail(id){const x=byId[id];if(!x)return;const rel=P.filter(y=>y.sec===x.sec&&y.id!==id).slice(0,3);if(cloudStatus==='guest'){let seen=ls.g('sr_seen',[]);seen=[id,...seen.filter(i=>i!==id)].slice(0,6);ls.s('sr_seen',seen);}
 $('#dlg').classList.remove('comparison-dialog');window.SRProductDetails.open($('#dlg'),x,rel,{photo,esc,inr})}
 $('#cmpgo').onclick=openComparison;
 const STATES={'29':'Karnataka','27':'Maharashtra','33':'Tamil Nadu','36':'Telangana','32':'Kerala','07':'Delhi','24':'Gujarat','09':'Uttar Pradesh','19':'West Bengal','37':'Andhra Pradesh','00':'Other state'};
@@ -60,18 +139,39 @@ const c=calc(),half=c.tax/2;$('#cart').innerHTML=`<div class="card"><div class="
 <div class="field-sm mt-12"><label for="ps">Place of supply</label><select id="ps">${Object.entries(STATES).map(([k,v])=>`<option value="${k}"${k==='29'?' selected':''}>${v}</option>`).join('')}</select></div>
 <div class="tw"><table class="tbl-sm mt-12"><tr><td>Priced items subtotal</td><td>${inr(c.sub)}</td></tr>${c.intra?`<tr><td>CGST 9%</td><td>${inr(half)}</td></tr><tr><td>SGST 9%</td><td>${inr(half)}</td></tr>`:`<tr><td>IGST 18%</td><td>${inr(c.tax)}</td></tr>`}<tr class="tot"><td>Indicative total</td><td>${inr(c.sub+c.tax)}</td></tr></table></div>
 <p class="note">Indicative. Vendor list prices may not state tax inclusion, so we add GST on top for this estimate. Quote-only items and services are excluded. The final server-reviewed quotation, with HSN or SAC per line, replaces this.</p></div>`;if(keep)$('#ps').value=keep;waLink()}
-document.addEventListener('change',e=>{if(e.target.dataset.q){cart[e.target.dataset.q]=Math.max((byId[e.target.dataset.q]||{}).mq||1,Math.min(10000,+e.target.value||1));upd();drawCart()}if(e.target.id==='ps')drawCart()});
+document.addEventListener('change',e=>{if(e.target.dataset.q){if(!canEditWorkspace()){drawCart();return;}cart[e.target.dataset.q]=Math.max((byId[e.target.dataset.q]||{}).mq||1,Math.min(10000,+e.target.value||1));upd();drawCart()}if(e.target.id==='ps')drawCart()});
 const summary=()=>Object.entries(cart).map(([id,q])=>q+' x '+byId[id].n+' ('+id+')').join('\n');
 function waLink(){$('#wa').href='https://wa.me/918147719129?text='+encodeURIComponent('Hello, I would like a quotation for:\n'+(summary()||'(please advise)'))}
-addEventListener('storage',e=>{if(e.key==='sr_cart'){let raw={};try{raw=JSON.parse(e.newValue)||{}}catch{}const r=readCart(raw);cart=r.known;cartExtra=r.other;$('#cn').textContent=Object.values(cart).reduce((a,b)=>a+b,0);if(location.hash==='#quote')drawCart()}});
+addEventListener('storage',e=>{if(cloudStatus==='guest'&&e.key==='sr_cart'){let raw={};try{raw=JSON.parse(e.newValue)||{}}catch{}const r=readCart(raw);cart=r.known;cartExtra=r.other;$('#cn').textContent=Object.values(cart).reduce((a,b)=>a+b,0);if(location.hash==='#quote')drawCart()}});
 const GST=/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 const MIRROR=['name','email','phone','organisation','business','gstin','delivery','location','users','preferred','notes','installation'];
 /* The same request is also emailed to us through our own server (SMTP). Formspree stays the primary route; a failure here never changes what the visitor sees. */
 function mirror(form,extra){try{const o={type:extra&&extra.type?'audit':'quote'};for(const[k,v]of new FormData(form).entries())if(MIRROR.includes(k)&&typeof v==='string')o[k]=v;if(extra&&extra.items)o.items=extra.items;if(extra&&extra.place_of_supply)o.place_of_supply=extra.place_of_supply;return fetch('/api/v1/public/enquiry',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(o)}).then(r=>r.ok,()=>false)}catch{return Promise.resolve(false)}}
 async function send(form,box,extra){const fd=new FormData(form);for(const[k,v]of Object.entries(extra||{}))fd.append(k,v);const mine=mirror(form,extra);box.innerHTML='';const fs=fetch('https://formspree.io/f/xppqjgya',{method:'POST',body:fd,headers:{Accept:'application/json'}}).then(r=>r.ok,()=>false);const[a,b]=await Promise.all([fs,mine]);if(a||b){box.innerHTML='<div class="msg ok">Request sent. We will reply from nithin@sri-ranga.com or call you shortly.</div>';form.reset();return true}box.innerHTML='<div class="msg er">We could not send this right now. Check your connection and retry, or WhatsApp +91 81477 19129.</div>';return false}
 $('#rf').onsubmit=async e=>{e.preventDefault();const g=$('#gstin').value.trim().toUpperCase(),box=$('#rm');if(g&&!GST.test(g)){box.innerHTML='<div class="msg er">GSTIN format looks wrong. It should be 15 characters, for example 29ABCDE1234F1Z5.</div>';return}if(!Object.keys(cart).length){box.innerHTML='<div class="msg er">Add at least one product or service first.</div>';return}
-if(await send(e.target,box,{items:summary(),place_of_supply:$('#ps')?.value||''})){cart={};upd();drawCart()}};
-$('#af').onsubmit=e=>{e.preventDefault();send(e.target,$('#am'),{type:'Free network audit'})};
+await cloudReady;
+if(cloudStatus==='customer'){
+  if(!canEditWorkspace())return;const form=e.target,button=form.querySelector('.row[data-p="3"]>button');if(button?.disabled)return;if(button)button.disabled=true;
+  try{await cloudTail;if(cloudFailed)throw Error('workspace_unavailable');const fd=new FormData(form),submitted=Object.entries(cart).map(([sku,qty])=>({sku,qty}));const body={items:submitted,delivery_location:String(fd.get('delivery')||'').trim(),place_of_supply:$('#ps')?.value||cloudMe.billing_state||'29',installation:fd.get('installation')==='yes',...(g?{gstin:g}:{}),...(fd.get('notes')?{notes:String(fd.get('notes')).slice(0,2000)}:{})};
+    const r=await cloudRequest('POST','/rfqs',body);if(!r.number)throw Error('request_failed');
+    for(const {sku,qty} of submitted){const left=(cart[sku]||0)-qty;if(left>0)cart[sku]=left;else delete cart[sku];}
+    upd();drawCart();await cloudTail;box.innerHTML='<div class="msg ok">Request '+esc(r.number)+' sent. <a href="/account/#rfqs">View in My Account</a>.</div>';form.elements.notes.value='';if(cloudData.plan_note?.value)try{cloudData.plan_note=await cloudRequest('PUT','/me/workspace/plan_note',{value:null,revision:cloudData.plan_note.revision});}catch(err){cloudNotice('Request submitted. Your saved planning note could not be cleared.');}
+  }catch(err){box.textContent='Could not submit this request. '+cloudMessage(err);}finally{if(button)button.disabled=false;}
+}else if(cloudStatus==='guest'){if(await send(e.target,box,{items:summary(),place_of_supply:$('#ps')?.value||''})){cart={};upd();drawCart()}}
+else box.textContent='Please sign in to your customer account or reload before submitting.';};
+$('#af').onsubmit=async e=>{
+  e.preventDefault();const form=e.target,box=$('#am');await cloudReady;
+  if(cloudStatus==='guest')return send(form,box,{type:'Free network audit'});
+  if(!canEditWorkspace())return;
+  const button=form.querySelector('button');if(button.disabled)return;button.disabled=true;
+  try{
+    const fd=new FormData(form),field=(k,n)=>String(fd.get(k)||'').trim().slice(0,n);
+    const users=Number(field('users',10));
+    const description=['Free on-site network audit requested.', 'Business: '+field('business',200),'Contact: '+field('name',200),'Phone: '+field('phone',40),'Email: '+field('email',200),'Location: '+field('location',500),'Preferred time: '+field('preferred',200),'Network and requirements: '+field('notes',5000)].join('\n');
+    const r=await cloudRequest('POST','/solution/requirements',{title:'Free network audit',description,...(Number.isInteger(users)&&users>=1&&users<=100000?{user_count:users}:{}),submit:true});
+    box.innerHTML='<div class="msg ok">Audit request '+esc(r.number)+' submitted. <a href="/account/#requirements">Track in My Account</a>.</div>';form.reset();
+  }catch(err){box.textContent='Audit request not submitted. '+cloudMessage(err);}finally{button.disabled=false;}
+};
 const T={net(v){const u=+v.u,f=+v.f,c=+v.c,l=+v.l,ap=Math.max(f,Math.ceil(u*1.5/30))*l,sw=Math.ceil((u*1.3+c+ap)/44)*l;return`${sw} × 48-port PoE access switch, ${l} × firewall or gateway${l>1?' (with site-to-site VPN or SD-WAN)':''}, ${ap} × Wi-Fi access point, about ${Math.ceil(u*1.3+c+ap)*l} cabling points, ${Math.ceil(c/16/1)||0} × NVR${c>16?'s':''}. Place cameras on their own VLAN.`},
 wifi(v){const a=+v.a,f=+v.f,d=+v.d,x=Math.max(Math.ceil(a/+v.e)*f,Math.ceil(d/40));return`About ${x} access points (coverage ${Math.ceil(a/+v.e)*f}, capacity ${Math.ceil(d/40)} at roughly 40 devices each). This is not an RF survey. Walls, materials and interference change the result.`},
 cctv(v){const mbps=1.5*+v.r*(+v.fps/25)*+v.k,gb=mbps*.45*24*+v.d*+v.n*+v.m,tb=gb/1000*1.1;return`About ${tb.toFixed(1)} TB usable storage (${(mbps).toFixed(1)} Mbps per camera, ${Math.round(+v.m*100)}% duty, 10% headroom). Assumes ~1.5 Mbps per MP at 25 fps. Real bitrates vary by scene and camera.`},
@@ -91,7 +191,7 @@ $('#svc-q').addEventListener('input',e=>{serviceState.q=e.target.value.trim();se
 $('#svc-category').addEventListener('change',e=>{serviceState.c=e.target.value;serviceState.n=24;drawServices()});
 $('#svc-sort').addEventListener('change',e=>{serviceState.s=e.target.value;serviceState.n=24;drawServices()});
 document.addEventListener('click',e=>{if(e.target.closest('#svc-more')){serviceState.n+=24;drawServices()}if(e.target.closest('#svc-reset')){$('#svc-q').value='';$('#svc-category').value='';serviceState={q:'',c:'',s:serviceState.s,n:24};drawServices()}});
-init();route();{const am=document.querySelector('meta[name=emarket-account]')?.content;if(am){const a=$('#acct');a.href=am+'#new';a.hidden=false}}document.addEventListener('click',e=>{if(e.target.closest('#more')){drawList.n+=24;drawList()}});
+init();route();initializeWorkspace().then(resolveWorkspace);{const am=document.querySelector('meta[name=emarket-account]')?.content;if(am){const a=$('#acct');a.href=am+'#new';a.hidden=false}}document.addEventListener('click',e=>{if(e.target.closest('#more')){drawList.n+=24;drawList()}});
 function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2200)}
 (()=>{const src=$('.brand img').src;$('#flogo').src=src;$('#hlimg').setAttribute('href',src);
 const nav=()=>{const secs=[...new Set(P.map(x=>x.sec))];

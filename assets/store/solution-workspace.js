@@ -963,7 +963,7 @@
       $('#sp-delete-link').addEventListener('click',()=>{mutate('Connection removed.',()=>{d.links.splice(edgeIndex,1);s.linkIndex=-1;});$('#sp-link-list').focus();});
     }
   }
-  function handoff(kind){
+  async function handoff(kind){
     const s=current;if(!s.plan||s.dirty)return;
     const p=s.plan,summary=('Preliminary solution plan (not a confirmed specification): '+M.modes[s.mode][0]+' — '+p.r.users+' users/site; '+p.r.sites+' site(s); '+p.metrics.map(m=>m.label+': '+m.value).join('; ')+'. Sri Ranga engineering review required.').slice(0,1400);
     if(kind==='review'){
@@ -981,7 +981,7 @@
     if(field&&field.value.trim()&&!confirm('Append the preliminary sizing summary to your existing notes?'))return;
     if(field)field.value=(field.value.trim()?field.value.trim()+'\n\n':'')+summary;
     if(kind==='quote'){
-      try{const previous=JSON.parse(localStorage.getItem('sr_plan')||'null');const text=previous&&typeof previous.text==='string'?previous.text+'\n'+summary:summary;localStorage.setItem('sr_plan',JSON.stringify({text:text.slice(-1500),t:Date.now()}));}catch{/* note field remains available */}
+      try{if(globalThis.SRAccountWorkspace&&globalThis.SRAccountWorkspace.status!=='guest')await globalThis.SRAccountWorkspace.setPlanNote(summary,true);else{const previous=JSON.parse(localStorage.getItem('sr_plan')||'null');const text=previous&&typeof previous.text==='string'?previous.text+'\n'+summary:summary;localStorage.setItem('sr_plan',JSON.stringify({text:text.slice(-1500),t:Date.now()}));}}catch{status('Planning note could not be saved to your account. Review the quote form or retry.');}
       location.hash='quote';
     }else location.hash='audit';
   }

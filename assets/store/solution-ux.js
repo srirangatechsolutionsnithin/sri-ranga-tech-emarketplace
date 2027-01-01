@@ -1271,8 +1271,16 @@
     if(bytes>projectBytes)throw Error('Project exceeds the 1 MB editable project limit. Remove unused custom icons or drawings.');
     M.importProject(JSON.parse(json));return {json,bytes,mode:s.mode,signature:JSON.stringify([data.requirements,s.drawings,s.notes,null])};
   }
-  function saveRevision(snap,ref,name,note){
+  async function accountProjectAccess(){
+    const api=root.SRAccountWorkspace;if(!api)return null;const status=await api.ready;
+    if(status==='guest')return null;if(status!=='customer'||api.status!=='customer')throw Error('Sign in to your customer account or reload to access saved projects.');
+    return api;
+  }
+  async function saveRevision(snap,ref,name,note){
     name=name.trim();note=note.trim();if(!name||name.length>120||note.length>160)throw Error('Enter a project name (up to 120 characters) and optional version note (up to 160).');
+    const api=await accountProjectAccess();
+    if(api)return api.request('POST','/me/planner-projects',{name,note,mode:snap.mode,payload:snap.json,...(ref?.account?{project_id:ref.projectId,parent_id:ref.revisionId}:{})});
+    if(ref?.account)throw Error('Sign in to the original account before saving this project.');
     const id=ref?.projectId||localId(),revisionId=localId(),saved=Date.now();
     return projectTransaction('readwrite',({projects,revisions,read,done})=>{
       const write=p=>{
@@ -1287,14 +1295,16 @@
       else read(projects.count(),count=>{if(count>=projectLimit)throw Error('20 local projects are saved. Delete an unneeded project first.');write({id,name,mode:snap.mode,updated:saved,next:1,versions:[]});});
     });
   }
-  const listProjects=()=>projectTransaction('readonly',({projects,read,done})=>read(projects.getAll(),p=>done(p.sort((a,b)=>b.updated-a.updated))));
-  function readRevision(projectId,revisionId){
+  const listProjects=async()=>{const api=await accountProjectAccess();return api?(await api.request('GET','/me/planner-projects')).projects:projectTransaction('readonly',({projects,read,done})=>read(projects.getAll(),p=>done(p.sort((a,b)=>b.updated-a.updated))));};
+  async function readRevision(projectId,revisionId){
+    const api=await accountProjectAccess();if(api){const r=await api.request('GET','/me/planner-projects/'+encodeURIComponent(projectId)+'/'+encodeURIComponent(revisionId));return {data:M.importProject(JSON.parse(r.payload)),ref:r.ref};}
     return projectTransaction('readonly',({projects,revisions,read,done})=>read(projects.get(projectId),p=>{
       const v=p?.versions.find(x=>x.id===revisionId);if(!v)throw Error('This version no longer exists. Refresh My projects.');
       read(revisions.get(revisionId),r=>{if(!r||r.projectId!==projectId)throw Error('The saved revision is missing. Open another version.');done({data:M.importProject(JSON.parse(r.json)),ref:{projectId,revisionId,number:v.number,name:p.name,parent:v.parent}});});
     }));
   }
-  function deleteRevision(projectId,revisionId){
+  async function deleteRevision(projectId,revisionId){
+    const api=await accountProjectAccess();if(api)return api.request('DELETE','/me/planner-projects/'+encodeURIComponent(projectId)+(revisionId?'/'+encodeURIComponent(revisionId):''));
     return projectTransaction('readwrite',({projects,revisions,read,done})=>read(projects.get(projectId),p=>{
       if(!p)throw Error('This project was already removed.');
       const targets=revisionId?p.versions.filter(v=>v.id===revisionId):p.versions;
@@ -1350,7 +1360,15 @@
   const recoveryWork=s=>s.plan?unsaved(s):Object.entries(M.defaults(s.mode)).some(([k,v])=>String(s.values[k])!==String(v));
   const recoveryBindings=new WeakMap();
   function setupRecovery(host,s,callbacks,controls,privacy){
-    recoveryBindings.get(host)?.abort();const controller=new root.AbortController();recoveryBindings.set(host,controller);const signal=controller.signal;
+    recoveryBindings.get(host)?.abort();
+    const api=root.SRAccountWorkspace;
+    if(api&&['pending','loading'].includes(api.status)){
+      let schedule=()=>{};
+      api.ready.then(status=>{if(status==='guest'&&callbacks.current()&&host.isConnected)schedule=setupRecovery(host,s,callbacks,controls,privacy);});
+      return ()=>schedule();
+    }
+    if(api&&api.status!=='guest')return ()=>{};
+    const controller=new root.AbortController();recoveryBindings.set(host,controller);const signal=controller.signal;
     const pref='sr_planner_recovery_v1_'+s.mode,box=make('div','sp-recovery-row'),message=make('span','sp-recovery-state'),resume=make('button','btn o s','Recover draft'),discard=make('button','btn o s','Discard draft');
     box.hidden=resume.hidden=discard.hidden=true;message.setAttribute('role','status');resume.type=discard.type='button';resume.id='sp-recover-draft';discard.id='sp-discard-draft';box.append(message,resume,discard);controls.append(box);
     const label=make('label','sp-recovery-opt'),check=make('input');check.type='checkbox';check.id='sp-draft-opt-in';label.append(check,make('span','','Keep a recovery draft for this solution on this browser'));privacy.append(label,make('p','note','Optional, local only. Stores requirements and applied plan changes, not private blueprint images or unconfirmed editing fields. Do not enable on a shared device.'));
@@ -1443,8 +1461,15 @@
   const projectError=e=>e?.name==='QuotaExceededError'?'Browser storage is full. Download JSON and delete unneeded saved versions.':e?.message||'Local storage is unavailable. Download JSON to keep a copy.';
   // Read both immutable revisions from the same transaction. The comparison
   // never opens a version into the working plan or writes to project storage.
-  function readComparison(projectId,first,second){
+  async function readComparison(projectId,first,second){
     if(!first||!second||first===second)return Promise.reject(Error('Choose two different saved versions.'));
+    const api=await accountProjectAccess();
+    if(api){
+      const [library,a,b]=await Promise.all([listProjects(),readRevision(projectId,first),readRevision(projectId,second)]);
+      const p=library.find(x=>x.id===projectId),versions=[first,second].map(id=>p?.versions.find(v=>v.id===id));
+      if(!p||versions.some(v=>!v)||[a,b].some(r=>r.data.plan.mode!==p.mode))throw Error('A selected version no longer exists. Return to My projects to refresh.');
+      return {name:p.name,versions,data:[a.data,b.data]};
+    }
     return projectTransaction('readonly',({projects,revisions,read,done})=>read(projects.get(projectId),p=>{
       const a=p?.versions.find(v=>v.id===first),b=p?.versions.find(v=>v.id===second);
       if(!a||!b)throw Error('A selected version no longer exists. Return to My projects to refresh.');
@@ -1555,15 +1580,15 @@
   }
   function projectHeader(host,s,callbacks){
     const top=one(host,'.sp-topbar'),file=one(top,'.sp-import-button'),privacy=one(top,'.sp-privacy');
-    file.firstChild.textContent='Import JSON';one(privacy,'p').textContent='Save project stores applied plan data and custom icon pixels on this browser only. Private blueprint images are excluded. Do not save confidential plans on shared devices; download JSON for a portable backup.';
+    file.firstChild.textContent='Import JSON';one(privacy,'p').textContent='Save project stores applied plan data and custom icon pixels in your signed-in customer account, or on this browser when signed out. Private blueprint images are excluded. Download JSON for a portable backup.';
     const controls=make('div','sp-project-actions'),save=make('button','btn s','Save project'),library=make('button','btn o s','My projects'),indicator=make('span','sp-project-indicator');
     save.type=library.type='button';save.id='sp-save-project';library.id='sp-my-projects';indicator.id='sp-project-version';indicator.setAttribute('role','status');controls.append(save,library,file,indicator);top.append(controls,privacy);const scheduleRecovery=setupRecovery(host,s,callbacks,controls,privacy);
     const dialog=make('dialog','sp-workflow-dialog');dialog.id='sp-project-dialog';dialog.setAttribute('aria-labelledby','sp-project-dialog-title');
-    dialog.innerHTML='<header class="sp-workflow-head"><h3 id="sp-project-dialog-title">Save project</h3><button type="button" class="btn o s" id="sp-project-close" aria-label="Close project manager">×</button></header><p class="note">Stored on this browser only. Download JSON for a backup or another device. Reference images and unapplied edits are not included.</p><form id="sp-project-save-form" class="sp-workflow-fields"><label><span>Project name</span><input id="sp-project-name" required maxlength="120"></label><label><span>Version note (optional)</span><input id="sp-project-note" maxlength="160" placeholder="e.g. Updated switch placement"></label><p id="sp-project-parent" class="note"></p><div class="sp-workflow-actions"><button type="submit" class="btn" id="sp-save-version">Save version</button><button type="button" class="btn o" id="sp-save-as-new">Save as new project</button></div></form><section id="sp-project-library" class="sp-workflow-fields" hidden><label><span>Saved project</span><select id="sp-project-list"></select></label><label><span>Version</span><select id="sp-version-list"></select></label><p id="sp-version-details" class="note"></p><div class="sp-workflow-actions"><button type="button" class="btn" id="sp-version-open">Open selected version</button><button type="button" class="btn o" id="sp-version-compare">Compare versions</button><button type="button" class="btn o" id="sp-version-delete">Delete version</button><button type="button" class="btn o" id="sp-project-delete">Delete project</button></div></section><p id="sp-project-message" class="sp-workflow-message" role="status" aria-live="polite"></p>';
+    dialog.innerHTML='<header class="sp-workflow-head"><h3 id="sp-project-dialog-title">Save project</h3><button type="button" class="btn o s" id="sp-project-close" aria-label="Close project manager">×</button></header><p class="note">Signed in: saved versions are private to your account and available on other devices. Signed out: this browser only. Reference images and unapplied edits are not included.</p><form id="sp-project-save-form" class="sp-workflow-fields"><label><span>Project name</span><input id="sp-project-name" required maxlength="120"></label><label><span>Version note (optional)</span><input id="sp-project-note" maxlength="160" placeholder="e.g. Updated switch placement"></label><p id="sp-project-parent" class="note"></p><div class="sp-workflow-actions"><button type="submit" class="btn" id="sp-save-version">Save version</button><button type="button" class="btn o" id="sp-save-as-new">Save as new project</button></div></form><section id="sp-project-library" class="sp-workflow-fields" hidden><label><span>Saved project</span><select id="sp-project-list"></select></label><label><span>Version</span><select id="sp-version-list"></select></label><p id="sp-version-details" class="note"></p><div class="sp-workflow-actions"><button type="button" class="btn" id="sp-version-open">Open selected version</button><button type="button" class="btn o" id="sp-version-compare">Compare versions</button><button type="button" class="btn o" id="sp-version-delete">Delete version</button><button type="button" class="btn o" id="sp-project-delete">Delete project</button></div></section><p id="sp-project-message" class="sp-workflow-message" role="status" aria-live="polite"></p>';
     host.append(dialog);const $=id=>one(dialog,'#sp-'+id),form=$('project-save-form'),list=$('project-library'),message=$('project-message');let items=[],busy=false,opener=null;
     const valid=()=>dialog.isConnected&&callbacks.current(),say=t=>{message.textContent=t;};
     if(s.localVersion&&s.savedSignature===undefined)s.savedSignature=projectSignature(s);
-    function update(){indicator.textContent=s.localVersion?s.localVersion.name+' · v'+s.localVersion.number+(unsaved(s)?' · Unsaved edits':' · Saved version'):(s.plan?'Unsaved project':recoveryWork(s)?'Unsaved requirements':'Not saved to this browser');callbacks.changed();scheduleRecovery();}
+    function update(){indicator.textContent=s.localVersion?s.localVersion.name+' · v'+s.localVersion.number+(unsaved(s)?' · Unsaved edits':' · Saved version'):(s.plan?'Unsaved project':recoveryWork(s)?'Unsaved requirements':'Not saved yet');callbacks.changed();scheduleRecovery();}
     s.updateProjectIndicator=update;
     function dismiss(){if(busy)return;closeDialog(dialog);opener?.focus({preventScroll:true});}
     function setBusy(value){busy=value;for(const b of all(dialog,'button,input,select'))b.disabled=value;if(!value&&list.hidden===false)renderVersions(false);}
@@ -1584,7 +1609,7 @@
       const name=$('project-name').value.trim(),snap=snapshot(s,name),ref=await saveRevision(snap,asNew?null:s.localVersion,name,$('project-note').value);
       if(!valid())return;callbacks.rename?.(ref.name);s.localVersion=ref;s.savedSignature=snap.signature;update();say('Saved '+ref.name+' · version '+ref.number+'.');
       $('project-parent').textContent='New revision based on v'+ref.number+'. Earlier versions remain unchanged.';$('project-note').value='';$('save-as-new').hidden=false;
-      callbacks.status('Project saved on this browser · version '+ref.number+'.');
+      callbacks.status('Project saved '+(ref.account?'to your account':'on this browser')+' · version '+ref.number+'.');
     }
     const currentProject=()=>items.find(p=>p.id===$('project-list').value);
     const currentVersion=()=>currentProject()?.versions.find(v=>v.id===$('version-list').value);
@@ -1594,7 +1619,7 @@
     function renderVersions(rebuild=true){
       const p=currentProject(),select=$('version-list'),prior=select.value;
       if(rebuild){select.replaceChildren(...(p?.versions||[]).slice().reverse().map(v=>option(v.id,'v'+v.number+(v.note?' — '+v.note:''))));if(p?.versions.some(v=>v.id===prior))select.value=prior;}
-      const v=currentVersion();$('version-details').textContent=v?new Date(v.saved).toLocaleString()+' · '+(v.parent?'Based on v'+v.parent:'Initial version')+' · '+Math.ceil(v.bytes/1024)+' KB':items.length?'Choose a version.':'No local projects saved yet.';
+      const v=currentVersion();$('version-details').textContent=v?new Date(v.saved).toLocaleString()+' · '+(v.parent?'Based on v'+v.parent:'Initial version')+' · '+Math.ceil(v.bytes/1024)+' KB':items.length?'Choose a version.':'No saved projects yet.';
       for(const id of ['version-open','version-delete','project-delete'])$(id).disabled=busy||!v;$('version-compare').disabled=busy||!v||p.versions.length<2;
     }
     async function refreshList(){
