@@ -237,9 +237,11 @@ const CAT = { general: 'General', installation: 'Installation', amc: 'AMC', warr
 const TABS = { home: 'Home', new: 'Request a quote', rfqs: 'My requests', quotes: 'Quotations', orders: 'Orders', invoices: 'Invoices', support: 'Support', profile: 'Profile' };
 let csrf = '', me = null, tab = 'home', items = [];
 async function api(method, path, body) {
+  const liveRead = method === 'GET' ? window.SRTS_LIVE?.captureRead() : null;
   const owner = me?.id;
   const r = await fetch('/api/v1' + path, { method, credentials: 'same-origin', headers: { 'content-type': 'application/json', ...(csrf ? { 'x-csrf-token': csrf } : {}), ...(me?.id ? { 'x-workspace-account': me.id } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
   let j = null; try { j = await r.json(); } catch { /* empty */ }
+  if (r.ok) window.SRTS_LIVE?.assertRead(liveRead);
   if (!r.ok) { if ((r.status === 401 && (j?.error === 'unauthenticated' || j?.error === 'unauthorized') || j?.error === 'account_changed') && !path.startsWith('/auth') && path !== '/me') { showAuth(); amsg('Your session has expired. Please sign in again.'); } throw Object.assign(new Error(j?.error || 'error_' + r.status), { detail: j?.detail }); }
   if (owner && owner !== me?.id) throw Error('account_changed');
   return j;
@@ -256,15 +258,18 @@ const amsg = (m, ok) => { const e = $('#amsg'); e.textContent = m; e.className =
 function setLoginMfa(on, recovery = false) {
   const box = $('#customer-mfa-login'), code = $('#f-login [name=totp]'), backup = $('#f-login [name=backup_code]');
   if (!box || !code || !backup) return;
+  const toggle = $('#customer-mfa-toggle');
+  if (toggle) { toggle.setAttribute('aria-expanded', String(on)); toggle.textContent = on ? 'Hide authenticator or recovery code' : 'Use authenticator or recovery code'; }
   box.hidden = !on; $('#customer-totp-label').hidden = recovery; $('#customer-backup-label').hidden = !recovery;
   code.disabled = !on || recovery; backup.disabled = !on || !recovery;
   code.required = !code.disabled; backup.required = !backup.disabled;
   if (code.disabled) code.value = ''; if (backup.disabled) backup.value = '';
   $('#customer-mfa-switch').textContent = recovery ? 'Use authenticator code instead' : 'Use a recovery code instead';
 }
+$('#customer-mfa-toggle')?.addEventListener('click', () => { const on = $('#customer-mfa-login').hidden; setLoginMfa(on); if (on) $('#f-login [name=totp]')?.focus(); });
 $('#customer-mfa-switch')?.addEventListener('click', () => { setLoginMfa(true, !$('#f-login [name=totp]').disabled); $('#customer-mfa-login input:not([disabled])')?.focus(); });
 function showAuth(which = 'login') { 
-  setLoginMfa(false); accountWorkspace = {}; workspaceOwner = null; items = []; lost = []; basketRevision = null; basketDirty = false; basketChain = Promise.resolve(); ++navSeq; 
+  setLoginMfa(false); if ($('#customer-mfa-after-login')) $('#customer-mfa-after-login').checked = false; accountWorkspace = {}; workspaceOwner = null; items = []; lost = []; basketRevision = null; basketDirty = false; basketChain = Promise.resolve(); ++navSeq; 
   const dialog = $('#dlg'); if (dialog?.open) dialog.close(); if (dialog) dialog.textContent = ''; $('#view').textContent = ''; $('#app').hidden = true; $('#auth').hidden = false; csrf = ''; me = null; document.querySelectorAll('[data-form]').forEach(f => { f.hidden = f.dataset.form !== which; }); document.querySelectorAll('.tabs button').forEach(b => { const on = b.dataset.a === which; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }); }
 document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { amsg(''); showAuth(b.dataset.a); } });
 const ERR = { invalid_credentials: 'Email or password is incorrect, or the email is not verified yet.', account_locked: 'Too many attempts. Try again in 15 minutes.', rate_limited: 'Too many attempts. Please wait a few minutes.', weak_password: 'That password is too weak.', mfa_required: 'This is a staff account. Taking you to the Admin sign-in…', mfa_not_enrolled: 'This is a staff account. Taking you to the Admin sign-in…', invalid_token: 'This link is invalid or has expired.' };
@@ -272,13 +277,13 @@ Object.assign(ERR, { below_min_qty: 'Some items are below their minimum order qu
 document.querySelectorAll('[data-form]').forEach(f => f.addEventListener('submit', async e => {
   e.preventDefault(); const v = Object.fromEntries([...new FormData(f)].filter(([, x]) => x)), k = f.dataset.form; amsg('');
   try {
-    if (k === 'login') { const nx = new URLSearchParams(location.search).get('next'); const r = await api('POST', '/auth/login', nx ? { ...v, next: nx } : v); f.reset(); if (r.redirect && new URL(r.redirect, location.origin).pathname !== location.pathname) { location.assign(r.redirect); return; } await boot(); }
-    else if (k === 'register') { if (v.gstin) v.gstin = v.gstin.toUpperCase(); await api('POST', '/auth/register', v); f.reset(); amsg('Thanks. If this email can be registered, we have sent a verification link. Please open it, then sign in.', true); }
+    if (k === 'login') { const setupMfa = !!$('#customer-mfa-after-login')?.checked; const nx = setupMfa ? null : new URLSearchParams(location.search).get('next'); const r = await api('POST', '/auth/login', nx ? { ...v, next: nx } : v); f.reset(); if (r.redirect && new URL(r.redirect, location.origin).pathname !== location.pathname) { location.assign(r.redirect); return; } await boot(setupMfa, true); }
+    else if (k === 'register') { if (v.gstin) v.gstin = v.gstin.toUpperCase(); await api('POST', '/auth/register', { ...v, ...( $('#customer-mfa-register')?.checked ? { mfa_setup_requested: true } : {} ) }); f.reset(); amsg('Thanks. If this email can be registered, we have sent a verification link. Please open it, then sign in.', true); }
     else if (k === 'forgot') { await api('POST', '/auth/password-reset/request', v); amsg('If that email is registered, a reset link is on its way.', true); }
     else if (k === 'reset') { await api('POST', '/auth/password-reset/confirm', { token: location.hash.split('=')[1], password: v.password }); history.replaceState(null, '', location.pathname); showAuth('login'); amsg('Password updated. Please sign in.', true); }
   } catch (er) { if (k === 'login' && (er.message === 'customer_mfa_required' || er.message === 'invalid_mfa_code') && $('#customer-mfa-login')?.hidden) { setLoginMfa(true); $('#f-login [name=totp]')?.focus(); } if (k === 'login' && (er.message === 'mfa_required' || er.message === 'mfa_not_enrolled')) setTimeout(() => location.assign('/admin/'), 1500); amsg(ERR[er.message] || (er.detail ? [].concat(er.detail).join('; ') : 'Something went wrong. Please check your details.')); }
 }));
-async function boot() {
+async function boot(setupMfa = false, signedIn = false) {
   try {
     me = await api('GET', '/me');
     if (me.role !== 'customer') { location.replace('/admin/'); return; } // staff belong in the admin dashboard (same session, same origin)
@@ -286,6 +291,7 @@ async function boot() {
     $('#nav').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-tab="${k}">${v}</button>`).join(''); if (sessionStorage.getItem('sr_next') === 'new') { sessionStorage.removeItem('sr_next'); tab = 'new'; }
     const fromLink = decodeURIComponent(location.hash.slice(1)); if (fromLink && Object.hasOwn(TABS, fromLink)) { tab = fromLink; history.replaceState(null, '', location.pathname); } // a link such as /account/#orders (from an email or a notification) opens that tab once signed in
     go(tab); window.askJoin?.();
+    if (signedIn && !me.mfa_enabled && (setupMfa || me.mfa_setup_requested)) { const owner = me.id; await navChain; if (me?.id === owner && !document.querySelector('dialog[open]')) showCustomerMfa().catch(fail); }
   } catch { showAuth(); }
 }
 async function start() {
@@ -297,11 +303,12 @@ async function start() {
   if (h === '#new') { try { sessionStorage.setItem('sr_next', 'new'); } catch { /* private mode */ } history.replaceState(null, '', location.pathname); }
   await boot();
 }
-$('#dlg').addEventListener('click', e => { const d = e.currentTarget, r = d.getBoundingClientRect(); if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close(); }); // click on the dim backdrop closes the dialog
+$('#dlg').addEventListener('cancel', e => { if (e.currentTarget.dataset.mfaConfirming) e.preventDefault(); });
+$('#dlg').addEventListener('click', e => { const d = e.currentTarget, r = d.getBoundingClientRect(); if (!d.dataset.mfaConfirming && e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close(); }); // click on the dim backdrop closes the dialog
 $('#out').onclick = async () => { await basketChain; if (basketDirty && !confirm('Your latest quote basket changes were not saved. Sign out anyway?')) return; try { await api('POST', '/auth/logout'); } catch (err) { if (err.message!=='unauthenticated') return toast('Could not sign out. Please retry.'); } showAuth(); };
 $('#nav').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
 let navSeq = 0, navChain = Promise.resolve(); // screens are drawn one after another, so a slower, older tab can never overwrite a newer one (and a tab clicked past before it started is skipped)
-function go(t) { tab = t; const mine = ++navSeq; document.querySelectorAll('#nav button').forEach(b => { const on = b.dataset.tab === t; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); }); $('#view').innerHTML = '<p class="muted loading" role="status">Loading…</p>'; navChain = navChain.then(() => mine === navSeq ? VIEWS[t]() : null).catch(e => { if (mine === navSeq) $('#view').innerHTML = `<p class="err">Could not load: ${esc(e.message)}</p>`; }); }
+function go(t) { const same = tab === t && !!$('#view').children.length; tab = t; const mine = ++navSeq; document.querySelectorAll('#nav button').forEach(b => { const on = b.dataset.tab === t; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); }); if (!same) $('#view').innerHTML = '<p class="muted loading" role="status">Loading…</p>'; navChain = navChain.then(() => mine === navSeq ? VIEWS[t]() : null).catch(e => { if (mine === navSeq) $('#view').innerHTML = `<p class="err">Could not load: ${esc(e.message)}</p>`; }); }
 // Sub-tabs inside a view (e.g. New request / Tickets): a tablist under the page header; switching only swaps the panel. The chosen tab is remembered in SUB so a live refresh or a Back button returns to it.
 const SUB = {};
 function subTabs(key, host, tabs, html, after) {
@@ -379,8 +386,6 @@ const VIEWS = {
       <div class="pro-chips"><span class="chip">${me.gstin ? 'GSTIN ' + esc(me.gstin) : 'No GSTIN added'}</span><span class="chip">${esc(STATES[me.billing_state] || STATES['29'])}</span></div>
       <dl class="kv"><div><dt>Contact name</dt><dd>${val('full_name')}</dd></div><div><dt>Organisation</dt><dd>${val('organisation')}</dd></div><div><dt>Email</dt><dd>${val('email')}</dd></div><div><dt>Phone</dt><dd>${val('phone')}</dd></div><div><dt>GSTIN</dt><dd>${val('gstin')}</dd></div><div><dt>Billing address</dt><dd>${val('billing_address')}${me.billing_pincode ? ', ' + esc(me.billing_pincode) : ''}</dd></div></dl></aside>
     <form id="pf" class="panel"><h3>Edit details</h3><div class="form"><label>Contact name<input name="full_name" value="${v('full_name')}"></label><label>Organisation<input name="organisation" value="${v('organisation')}"></label><label>Phone<input name="phone" value="${v('phone')}"></label><label>GSTIN<input name="gstin" maxlength="15" value="${v('gstin')}"></label><label>Billing state<select name="billing_state">${stateOpts(me.billing_state || '29')}</select></label><label>PIN code<input name="billing_pincode" pattern="\\d{6}" maxlength="6" value="${v('billing_pincode')}"></label></div><label class="mt-12">Billing address<textarea name="billing_address" rows="3">${v('billing_address')}</textarea></label><div class="row mt-12"><button class="btn">Save profile</button><span id="pfmsg" class="pf-ok" role="status" aria-live="polite"></span></div></form></div>`;
-    $('#view').insertAdjacentHTML('beforeend', `<section class="glass panel mt-12"><h3>Two-factor authentication</h3><p class="muted">${me.mfa_enabled ? 'Enabled. Your password and an authenticator code protect your account.' : 'Protect your account with an authenticator app and one-time recovery codes.'}</p><button type="button" class="btn o" id="customer-mfa-manage">${me.mfa_enabled ? 'Manage two-factor authentication' : 'Set up authenticator'}</button></section>`);
-    $('#customer-mfa-manage').onclick = () => showCustomerMfa().catch(fail);
     const li = $('#logo-in'), lm = $('#logo-msg');
     // Offer the existing device logo as an explicit import, not an automatic upload.
     if (!logoSrc) try {
@@ -394,11 +399,23 @@ const VIEWS = {
     const lr = $('#logo-rm'); if (lr) lr.addEventListener('click', async () => { try { await window.srtsLogo.clear(); await VIEWS.profile(); } catch (er) { fail(er); } });
   },
 };
+function updateCustomerMfa(enabled) {
+  if (!me) return;
+  me.mfa_enabled = enabled;
+  if (enabled) me.mfa_setup_requested = false;
+  const status = $('#customer-mfa-status'), button = $('#customer-mfa-manage');
+  if (status) status.textContent = enabled ? 'Enabled. Your password and an authenticator or recovery code protect your account.' : 'Not enabled. Protect your account with an authenticator app and one-time recovery codes.';
+  if (button) button.textContent = enabled ? 'Manage two-factor authentication' : 'Set up authenticator';
+}
 async function showCustomerMfa() {
   const owner = me?.id, state = await api('GET', '/me/mfa'), d = $('#dlg');
-  if (!owner || owner !== me?.id) return;
+  if (!owner || owner !== me?.id || d.open) return;
+  updateCustomerMfa(state.enabled);
   const footer = '<div class="row mt-12"><button class="btn o" type="button" data-close>Close</button></div>';
-  const draw = (content) => { d.innerHTML = '<h3>Two-factor authentication</h3>' + content + footer; openDlg(d); };
+  const draw = (content, allowDefer = false) => {
+    d.innerHTML = '<h3>Two-factor authentication</h3>' + content + (allowDefer && me.mfa_setup_requested ? '<button type="button" class="btn o" id="mfa-defer">Set up later</button>' : '') + footer; openDlg(d);
+    $('#mfa-defer')?.addEventListener('click', async () => { try { await api('POST', '/me/mfa/defer', {}); if (current()) { me.mfa_setup_requested = false; d.close(); } } catch (err) { if (current()) dlgMsg(d, ERR[err.message] || 'Could not save your preference. Try again.'); } });
+  };
   const current = () => d.open && me?.id === owner;
   d.addEventListener('close', () => { d.textContent = ''; }, { once:true });
   const handle = (fn) => {
@@ -411,18 +428,21 @@ async function showCustomerMfa() {
     draw('<p class="muted">Two-factor authentication is enabled. To disable it, confirm your password and a fresh authenticator or unused recovery code. Other sessions will be signed out.</p><form><label>Current password<input name="password" type="password" autocomplete="current-password" required></label><label>Authenticator code<input name="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label><label hidden>Recovery code<input name="backup_code" autocomplete="off" maxlength="19" disabled></label><button type="button" class="btn o s" id="mfa-use-backup">Use recovery code instead</button><div class="row mt-12"><button type="submit" class="btn o">Disable two-factor authentication</button></div></form>');
     const form = d.querySelector('form'), totp = form.elements.totp, backup = form.elements.backup_code;
     $('#mfa-use-backup').onclick = e => { const use = backup.disabled; totp.disabled = use; totp.required = !use; totp.closest('label').hidden = use; backup.disabled = !use; backup.required = use; backup.closest('label').hidden = !use; totp.value = backup.value = ''; e.target.textContent = use ? 'Use authenticator code instead' : 'Use recovery code instead'; };
-    handle(async v => { if (!confirm('Disable two-factor authentication?')) return; await api('POST', '/me/mfa/disable', v); if (current()) { d.close(); toast('Two-factor authentication disabled.'); go('profile'); } });
+    handle(async v => { if (!confirm('Disable two-factor authentication?')) return; await api('POST', '/me/mfa/disable', v); if (current()) { updateCustomerMfa(false); d.close(); toast('Two-factor authentication disabled.'); } });
     return;
   }
-  if (!state.enrollment_available) { draw('<p class="muted">Authenticator setup is currently unavailable. Contact support. Your existing sign-in is unchanged.</p>'); return; }
-  draw('<p class="muted">Confirm your password to create a private authenticator setup key.</p><form><label>Current password<input type="password" name="password" autocomplete="current-password" required></label><div class="row mt-12"><button class="btn" type="submit">Generate setup key</button></div></form>');
+  if (!state.enrollment_available) { draw('<p class="muted">Secure authenticator setup has not been configured on the server yet. Please contact support or try again later. Your existing sign-in remains unchanged.</p>', true); return; }
+  draw('<p class="muted">Confirm your password to create a private authenticator setup key.</p><form><label>Current password<input type="password" name="password" autocomplete="current-password" required></label><div class="row mt-12"><button class="btn" type="submit">Generate setup key</button></div></form>', true);
   handle(async v => {
     const setup = await api('POST', '/me/mfa/start', v); if (!current()) return;
     draw(`<p>In your authenticator app, add a time-based account using a setup key. Use the account name <b>${esc(setup.issuer)} · ${esc(setup.account)}</b>.</p><label>Private setup key<input readonly autocomplete="off" value="${esc(setup.setup_key)}" aria-label="Private authenticator setup key"></label><p class="muted">Choose time-based (6 digits, 30 seconds). Keep the key private. This setup expires in 10 minutes.</p><form><label>Authenticator code<input name="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label><div class="row mt-12"><button class="btn" type="submit">Verify and enable</button></div></form>`);
     handle(async code => {
-      const result = await api('POST','/me/mfa/confirm', code); if (!current()) return;
+      d.dataset.mfaConfirming = '1'; const close = d.querySelector('[data-close]'); if (close) close.disabled = true;
+      let result;
+      try { result = await api('POST','/me/mfa/confirm', code); }
+      finally { delete d.dataset.mfaConfirming; if (close) close.disabled = false; }
+      if (me?.id === owner) updateCustomerMfa(true); if (!current()) return;
       draw('<p><b>Two-factor authentication enabled.</b> Store these one-time recovery codes securely, separately from your password. They are displayed only once. Other sessions have been signed out.</p><label>Recovery codes<textarea readonly rows="8" autocomplete="off">' + esc(result.backup_codes.join('\n')) + '</textarea></label>');
-      d.addEventListener('close', () => { if (owner === me?.id) go('profile'); }, { once:true });
     });
   });
 }
@@ -513,7 +533,7 @@ document.addEventListener('submit', async e => { if (e.target.id !== 'pf') retur
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   try {
-    if (d.close !== undefined) $('#dlg').close();
+    if (d.close !== undefined && !$('#dlg').dataset.mfaConfirming) $('#dlg').close();
     else if (d.tab) go(d.tab);
     else if (d.add) { if (basketRevision === null) return toast('Load your saved list first.'); const x = items.find(i => i.sku === d.add); x ? x.qty++ : items.push({ sku: d.add, name: d.n, qty: 1 }); persist(); drawSel(); }
     else if (d.del !== undefined && b.hasAttribute('data-del')) { items.splice(+d.del, 1); persist(); drawSel(); }

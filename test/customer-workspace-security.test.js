@@ -89,3 +89,19 @@ test('customer TOTP enrollment binds the session, encrypts secrets, blocks passw
   assert.equal((await signIn(new Client(app.base),email)).status,200);
   assert.equal((await fresh.req('POST',V+'/auth/register',{email:'staff-attempt@example.invalid',password:PW,organisation:'Fixture',role:'super_admin'})).status,400);
 });
+
+test('registration authenticator preference survives verification and cannot bypass authentication', async()=>{
+  const browser=new Client(app.base),other=new Client(app.base),email='mfa-intent@example.invalid';
+  const reg=await browser.req('POST',V+'/auth/register',{email,password:PW,organisation:'Fixture',mfa_setup_requested:true});
+  assert.equal(reg.status,202);
+  assert.equal((await signIn(browser,email)).status,401,'email still needs verification');
+  assert.equal((await browser.req('GET',M)).status,401);
+  const token=(await pool.query('SELECT body FROM outbox WHERE to_email=$1 ORDER BY id DESC LIMIT 1',[email])).rows[0].body.split(': ')[1];
+  assert.equal((await browser.req('POST',V+'/auth/verify-email',{token})).status,200);
+  assert.equal((await signIn(other,email)).status,200);
+  let me=(await other.req('GET',V+'/me')).body;
+  assert.equal(me.mfa_setup_requested,true);assert.equal(me.mfa_enabled,false);
+  assert.equal((await other.req('POST',M+'/defer',{}, {'x-csrf-token':''})).status,403);
+  assert.equal((await other.req('POST',M+'/defer',{})).status,200);
+  me=(await other.req('GET',V+'/me')).body;assert.equal(me.mfa_setup_requested,false);assert.equal(me.mfa_enabled,false);
+});

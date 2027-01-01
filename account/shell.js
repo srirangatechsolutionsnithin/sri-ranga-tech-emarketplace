@@ -99,15 +99,31 @@
     const hr = [...t.rows].find(r => r.querySelector('th')); if (!hr) return; const heads = [...hr.cells].map(c => c.textContent.trim());
     [...t.rows].forEach(r => { if (r !== hr && !r.querySelector('th')) [...r.cells].forEach((c, i) => { if (!c.hasAttribute('data-label')) c.setAttribute('data-label', heads[i] || ''); }); });
   });
-  let fitting = false;
+  // Only remeasure an already stacked table when its available width changes.
+  // Temporarily removing data-stack collapses a long mobile list into a short
+  // table; doing that on height-only ResizeObserver/browser-toolbar events jumps
+  // the document scroll position and can create a resize feedback loop.
+  const measured = new WeakMap();
   const fitTables = () => {
-    if (fitting || !view) return; fitting = true;
-    view.querySelectorAll('.tw table').forEach(t => { t.removeAttribute('data-stack'); if (t.scrollWidth > t.parentElement.clientWidth + 1) t.setAttribute('data-stack', ''); });
-    fitting = false;
+    if (!view) return;
+    view.querySelectorAll('.tw table').forEach(t => {
+      const width = t.parentElement.clientWidth;
+      if (!width) return;
+      if (t.hasAttribute('data-stack') && measured.get(t) === width) return;
+      if (t.hasAttribute('data-stack')) t.removeAttribute('data-stack');
+      if (t.scrollWidth > width + 1) t.setAttribute('data-stack', '');
+      measured.set(t, width);
+    });
   };
-  let raf = 0; const schedule = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (view) labelTables(view); fitTables(); }); };
-  if (view) { new MutationObserver(schedule).observe(view, { childList: true, subtree: true }); addEventListener('resize', schedule); if (window.ResizeObserver) new ResizeObserver(schedule).observe(view); }
-  schedule();
+  let raf = 0, viewWidth = -1;
+  const schedule = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (view) labelTables(view); fitTables(); }); };
+  const widthChanged = () => { const width = view?.clientWidth; if (viewWidth !== width) { viewWidth = width; schedule(); } };
+  if (view) {
+    new MutationObserver(schedule).observe(view, {childList:true,subtree:true});
+    addEventListener('resize', widthChanged);
+    if (window.ResizeObserver) new ResizeObserver(widthChanged).observe(view);
+  }
+  widthChanged();
 
   // ---- profile menu: the profile button opens a menu with Profile and Sign out, right beneath it ----
   {

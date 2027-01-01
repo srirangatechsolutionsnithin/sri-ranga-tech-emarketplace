@@ -5,33 +5,53 @@
 (() => {
   if (typeof VIEWS === 'undefined' || typeof go !== 'function') return;
 
-  // 1) Live data: the open list refreshes by itself, but never while someone is typing, a dialog is open, or an RFQ is being edited.
+  // Live refresh is opportunistic: never replace a screen while it is being read,
+  // scrolled (including touch momentum), edited, or navigated. No scroll restoration
+  // from a stale snapshot. Serialize the refresh with the portal's navigation chain.
   const every = Number(window.SRTS_REFRESH_MS) || 20000, SKIP = ['products', 'assessments', 'assets'], view = document.querySelector('#view'), who = document.querySelector('.who');
   const live = document.createElement('span'); live.id = 'live'; live.className = 'muted'; who?.insertBefore(live, who.firstChild);
-  let busy = false, last = 0, dirty = false, lastAct = 0;
-  // Any interaction pauses refreshing for a moment, so a refresh never starts just as someone begins to type, click or choose.
+  let busy = false, last = 0, dirty = false, lastAct = 0, activity = 0, touching = false;
+  let paused = false, renders = 0, lease = null;
   const idleMs = Math.min(1500, every * 3);
-  ['pointerdown', 'keydown', 'input', 'click', 'focusin'].forEach(t => document.addEventListener(t, () => { lastAct = Date.now(); }, true));
-  let typedNow = null; // fields edited while a refresh is loading, so a late render cannot throw them away
-  view.addEventListener('input', e => { dirty = true; if (typedNow && e.target.id) typedNow.set('#' + e.target.id, e.target.value); }, true);
-  new MutationObserver(() => { dirty = false; }).observe(view, { childList: true }); // a fresh render clears the "being edited" flag
-  // The repo's glass dropdowns replace native <select>: treat a focused trigger or an open list as "someone is choosing".
+  const acted = () => { lastAct = Date.now(); activity++; };
+  ['pointerdown','keydown','input','change','click','focusin','wheel','touchmove','scroll'].forEach(t => document.addEventListener(t, acted, {capture:true,passive:true}));
+  window.addEventListener('scroll', acted, {passive:true});
+  document.addEventListener('touchstart', () => { touching = true; acted(); }, {capture:true,passive:true});
+  for (const t of ['touchend','touchcancel']) document.addEventListener(t, e => { touching = !!e.touches?.length; acted(); }, {capture:true,passive:true});
+  view.addEventListener('input', () => { dirty = true; }, true);
+  new MutationObserver(() => { dirty = false; }).observe(view, {childList:true});
   const typing = () => { const el = document.activeElement; return !!el && view.contains(el) && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.classList.contains('sel-trig')); };
-  const quiet = () => document.querySelector('#app')?.hidden === false && Date.now() - lastAct > idleMs && !document.hidden && !document.querySelector('dialog[open]') && !document.querySelector('.sel-pop') && !dirty && !typing() && !document.querySelector('#detail')?.children.length && !SKIP.includes(tab);
-  let paused = false, renders = 0;
+  const reading = () => {
+    if (window.scrollY > 1 || document.scrollingElement?.scrollTop > 1) return true;
+    for (let n = view; n && n !== document.body; n = n.parentElement) if (n.scrollTop > 1 || n.scrollLeft > 1) return true;
+    return [...view.querySelectorAll('*')].some(n => (n.scrollTop > 1 || n.scrollLeft > 1) && n.getClientRects().length);
+  };
+  const quiet = () => document.querySelector('#app')?.hidden === false && Date.now() - lastAct > idleMs && !touching && !reading() && !document.hidden && !document.querySelector('dialog[open]') && !document.querySelector('.sel-pop') && !document.body.classList.contains('nav-open') && !dirty && !typing() && !document.querySelector('#detail')?.children.length && !SKIP.includes(tab);
+  const valid = l => !!l && !paused && l.seq === navSeq && l.tab === tab && l.activity === activity && quiet();
   async function refresh(force) {
-    if (paused || busy || !quiet() || (!force && Date.now() - last < Math.min(4000, every / 2))) return; busy = true; const startTab = tab, y = window.scrollY, typed = typedNow = new Map();
-    const before = view.innerHTML, oldNodes = [...view.childNodes];
-    try {
-      await VIEWS[startTab]();
-      if (tab === startTab && view.innerHTML === before) view.replaceChildren(...oldNodes); // nothing changed: put the existing screen back so nothing repaints, scrolls or loses focus
-      if (tab !== startTab) { go(tab); return; } // the tab was switched while this loaded: show the tab that was chosen, not the old one
-      let keep = null; for (const [sel, val] of typed) { const el = view.querySelector(sel); if (el) { el.value = val; keep = el; } }
-      if (keep) { keep.focus(); keep.setSelectionRange?.(keep.value.length, keep.value.length); setTimeout(() => { dirty = true; }, 0); } // restored: leave it alone until the next real render
-      window.scrollTo(0, y); renders++; live.textContent = 'Live · updated ' + new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    } catch { /* offline or session ended; the page's own handlers deal with a 401 */ } finally { busy = false; typedNow = null; last = Date.now(); }
+    if (paused || busy || !quiet() || (!force && Date.now() - last < Math.min(4000, every / 2))) return;
+    busy = true;
+    const candidate = { seq: navSeq, tab, activity };
+    const task = navChain.then(async () => {
+      if (!valid(candidate)) return;
+      lease = candidate;
+      try {
+        await VIEWS[candidate.tab]();
+        if (valid(candidate)) { renders++; live.textContent = 'Live · updated ' + new Date().toLocaleTimeString('en-IN', {hour:'2-digit',minute:'2-digit',second:'2-digit'}); }
+      } catch { /* abandoned poll/offline/session ended; manual navigation still works */ }
+      finally { lease = null; }
+    });
+    navChain = task.catch(() => {});
+    try { await task; } finally { busy = false; last = Date.now(); }
   }
-  window.SRTS_LIVE = { pause() { paused = true; }, resume() { paused = false; }, get count() { return renders; } }; // for support and automated tests
+  window.SRTS_LIVE = {
+    pause() { paused = true; acted(); }, resume() { paused = false; },
+    // GETs already in flight for a live refresh must not later replace the screen.
+    // New explicit user actions after activity are not bound to the old lease.
+    captureRead() { return valid(lease) ? lease : null; },
+    assertRead(l) { if (l && !valid(l)) throw Error('live_refresh_abandoned'); },
+    get count() { return renders; }
+  };
   setInterval(refresh, every);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(true); });
   window.addEventListener('focus', () => refresh(true)); window.addEventListener('online', () => refresh(true));
