@@ -42,7 +42,7 @@ function account({signedIn=false,available=true,requested=false,enabled=false}={
       const res=(status,j)=>({status,ok:status<400,json:async()=>structuredClone(j)});
       if(route==='/me')return signedIn?res(200,user):res(401,{error:'unauthenticated'});
       if(route==='/auth/register')return res(202,{});
-      if(route==='/auth/login'){if(enabled&&!body.totp&&!body.backup_code)return res(401,{error:'customer_mfa_required'});signedIn=true;return res(200,{});}
+      if(route==='/auth/login'){if(enabled&&!body.totp&&!body.backup_code)return res(401,{error:'customer_mfa_required'});if(enabled&&body.totp!=='123456'&&body.backup_code!=='ABCD-EFGH-IJKL-MNOP')return res(401,{error:'invalid_credentials'});signedIn=true;return res(200,{});}
       if(route==='/me/workspace')return res(200,{});
       if(route==='/me/mfa')return res(200,{enabled:user.mfa_enabled,enrollment_available:available});
       if(route==='/me/mfa/start')return res(200,{issuer:'Fixture issuer',account:user.email,setup_key:'TEST-ONLY-KEY'});
@@ -67,11 +67,11 @@ test('login and registration expose optional enrollment without sending UI contr
   const a=account({requested:true});
   try {
     await until(()=>!a.d.querySelector('#auth').hidden);
-    const login=a.d.querySelector('#f-login');a.d.querySelector('#customer-mfa-toggle').click();
-    assert.equal(login.elements.totp.disabled,false);a.d.querySelector('#customer-mfa-switch').click();assert.equal(login.elements.backup_code.disabled,false);
-    a.d.querySelector('#customer-mfa-toggle').click();assert.equal(login.elements.backup_code.disabled,true);
+    const login=a.d.querySelector('#f-login');
+    assert.equal(login.elements.totp.disabled,true);assert.equal(login.elements.backup_code.disabled,true);
+    assert.equal(a.d.querySelector('#customer-mfa-login').hidden,true);
     a.d.querySelector('[data-a=register]').click();const reg=a.d.querySelector('#f-register');reg.elements.organisation.value='Fixture';reg.elements.email.value='fixture@example.invalid';reg.elements.password.value='test-only-password';a.d.querySelector('#customer-mfa-register').checked=true;a.submit(reg);
-    await until(()=>a.calls.find(c=>c.route==='/auth/register'));assert.equal(a.calls.find(c=>c.route==='/auth/register').body.mfa_setup_requested,true);
+    await until(()=>a.calls.find(c=>c.route==='/auth/register')&&!a.d.querySelector('[data-a=login]').disabled);assert.equal(a.calls.find(c=>c.route==='/auth/register').body.mfa_setup_requested,true);
     a.d.querySelector('[data-a=login]').click();login.elements.email.value='fixture@example.invalid';login.elements.password.value='test-only-password';a.d.querySelector('#customer-mfa-after-login').checked=true;a.submit(login);
     await until(()=>a.d.querySelector('#dlg[open] form'));assert.deepEqual(a.calls.find(c=>c.route==='/auth/login').body,{email:'fixture@example.invalid',password:'test-only-password'});
     const f=a.d.querySelector('#dlg form');f.elements.password.value='test-only-password';a.submit(f);await until(()=>a.d.querySelector('#dlg input[readonly]'));assert.match(a.d.querySelector('#dlg').textContent,/time-based/i);
@@ -83,6 +83,61 @@ test('existing MFA login still prompts for a factor and does not create a passwo
   try {
     await until(()=>!a.d.querySelector('#auth').hidden);const f=a.d.querySelector('#f-login');f.elements.email.value='fixture@example.invalid';f.elements.password.value='test-only-password';a.submit(f);
     await until(()=>!a.d.querySelector('#customer-mfa-login').hidden);assert.equal(a.d.querySelector('#app').hidden,true);
+    assert.equal(a.d.querySelector('#customer-credentials').hidden,true);assert.equal(a.d.querySelector('#auth .tabs').hidden,true);
+    assert.equal(a.d.querySelector('#customer-mfa-email').textContent,'fixture@example.invalid');
+    assert.deepEqual(a.calls.find(c=>c.route==='/auth/login').body,{email:'fixture@example.invalid',password:'test-only-password'});
+    f.elements.totp.value='000000';a.submit(f);await until(()=>a.d.querySelector('#amsg').textContent.includes('verification failed'));
+    assert.equal(f.elements.totp.value,'');assert.equal(a.d.querySelector('#app').hidden,true);
+    a.d.querySelector('#customer-mfa-switch').click();assert.equal(f.elements.totp.disabled,true);assert.equal(f.elements.backup_code.disabled,false);
+    f.elements.backup_code.value='ABCD-EFGH-IJKL-MNOP';a.d.querySelector('#customer-mfa-switch').click();assert.equal(f.elements.backup_code.value,'');
+    a.d.querySelector('#customer-mfa-back').click();assert.equal(f.elements.password.value,'');assert.equal(f.elements.totp.disabled,true);assert.equal(a.d.querySelector('#auth .tabs').hidden,false);
+    f.elements.password.value='test-only-password';a.submit(f);await until(()=>!a.d.querySelector('#customer-mfa-login').hidden);
     f.elements.totp.value='123456';a.submit(f);await until(()=>!a.d.querySelector('#app').hidden);assert.equal(a.calls.filter(c=>c.route==='/auth/login').at(-1).body.totp,'123456');
   }finally{a.close();}
+});
+
+test('customer recovery code uses the same verification step and never includes the unused factor',async()=>{
+  const a=account({enabled:true});
+  try {
+    await until(()=>!a.d.querySelector('#auth').hidden);
+    const f=a.d.querySelector('#f-login');f.elements.email.value='fixture@example.invalid';f.elements.password.value='test-only-password';a.submit(f);
+    await until(()=>!a.d.querySelector('#customer-mfa-login').hidden);
+    a.d.querySelector('#customer-mfa-switch').click();f.elements.backup_code.value='ABCD-EFGH-IJKL-MNOP';a.submit(f);
+    await until(()=>!a.d.querySelector('#app').hidden);
+    assert.deepEqual(a.calls.filter(c=>c.route==='/auth/login').at(-1).body,{email:'fixture@example.invalid',password:'test-only-password',backup_code:'ABCD-EFGH-IJKL-MNOP'});
+    assert.equal(f.elements.password.value,'');assert.equal(f.elements.backup_code.value,'');
+  }finally{a.close();}
+});
+test('staff verification is a separate step, with retry, back and recovery support',async()=>{
+  const calls=[];let signedIn=false;
+  const html=read('admin/index.html').replace(/<script\b[^>]*\bsrc="([^"]+)"[^>]*><\/script>/g,(_,src)=>{
+    const p=src.split('?')[0];return p==='admin.js'||p==='enhancements.js'?'<script>'+read('admin/'+p).replace(/<\/script/gi,'<\\/script')+'</script>':'';
+  });
+  const dom=new JSDOM(html,{url:'https://fixture.invalid/admin/',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:new VirtualConsole(),beforeParse(w){
+    w.SRTS_REFRESH_MS=60000;
+    w.fetch=async(input,init)=>{
+      const route=new URL(input,w.location.origin).pathname.replace('/api/v1','');const body=init.body?JSON.parse(init.body):null;calls.push({route,body});
+      const res=(status,j)=>({status,ok:status<400,json:async()=>structuredClone(j)});
+      if(route==='/me')return signedIn?res(200,{email:'staff@example.invalid',role:'super_admin',csrfToken:'fixture-only'}):res(401,{error:'unauthenticated'});
+      if(route==='/auth/login'){if(!body.totp&&!body.backup_code)return res(401,{error:'mfa_required'});if(body.backup_code!=='ABCDE-FGHIJ')return res(401,{error:'invalid_credentials'});signedIn=true;return res(200,{});}
+      return res(200,{});
+    };
+  }});
+  const w=dom.window,d=w.document,q=s=>d.querySelector(s);
+  try {
+    await until(()=>!q('#login').hidden);
+    const f=q('#lf'),submit=()=>f.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+    f.elements.email.value='staff@example.invalid';f.elements.password.value='test-only-password';submit();
+    await until(()=>!q('#staff-mfa-login').hidden);
+    assert.equal(q('#staff-credentials').hidden,true);assert.equal(q('#app').hidden,true);assert.equal(q('#staff-mfa-email').textContent,'staff@example.invalid');
+    assert.deepEqual(calls.find(c=>c.route==='/auth/login').body,{email:'staff@example.invalid',password:'test-only-password'});
+    f.elements.totp.value='000000';submit();await until(()=>q('#lmsg').textContent.includes('verification failed'));
+    assert.equal(f.elements.totp.value,'');assert.equal(q('#app').hidden,true);
+    q('#staff-mfa-back').click();assert.equal(f.elements.password.value,'');assert.equal(q('#staff-credentials').hidden,false);assert.equal(f.elements.totp.disabled,true);
+    f.elements.password.value='test-only-password';submit();await until(()=>!q('#staff-mfa-login').hidden);
+    q('#staff-mfa-switch').click();assert.equal(f.elements.totp.disabled,true);assert.equal(f.elements.backup_code.disabled,false);
+    f.elements.backup_code.value='ABCDE-FGHIJ';submit();await until(()=>!q('#app').hidden);
+    assert.deepEqual(calls.filter(c=>c.route==='/auth/login').at(-1).body,{email:'staff@example.invalid',password:'test-only-password',backup_code:'ABCDE-FGHIJ'});
+    assert.equal(f.elements.password.value,'');assert.equal(f.elements.backup_code.value,'');
+  }finally{w.close();}
 });

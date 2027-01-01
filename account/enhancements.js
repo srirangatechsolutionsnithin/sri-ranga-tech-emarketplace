@@ -60,14 +60,31 @@
   const MSG = { wrong_password: 'Your current password is not correct.', weak_password: 'That new password is too weak. Use 12 or more characters.', rate_limited: 'Too many attempts. Please wait a few minutes.' };
   const panel = () => {
     const p = document.createElement('div'); p.id = 'secpanel'; p.className = 'glass panel';
-    p.innerHTML = `<h3>Security & privacy</h3><form id="pwf" class="form"><label>Current password<input type="password" name="current_password" required autocomplete="current-password"></label><label>New password (12+ characters)<input type="password" name="new_password" minlength="12" required autocomplete="new-password"></label></form>
-      <div class="row mt-16"><button class="btn" form="pwf">Change password</button><a class="btn o" href="/api/v1/me/export" download>Download my data</a><button class="btn o" id="erase" type="button">Request account deletion</button></div>
-      <p class="muted">Changing your password signs you out on other devices. Invoices and credit notes must be kept for the period required by tax law, so a deletion request covers the rest of your data.</p>
-      <section class="mt-16" aria-labelledby="customer-mfa-title"><h3 id="customer-mfa-title">Two-factor authentication</h3><p id="customer-mfa-status" class="muted"></p><button type="button" class="btn o" id="customer-mfa-manage">Set up authenticator</button></section>`;
+    p.innerHTML = `<h3>Security &amp; privacy</h3>
+      <div class="security-grid">
+        <section class="security-section" aria-labelledby="password-title">
+          <h4 id="password-title">Password</h4>
+          <form id="pwf" class="form"><label>Current password<input type="password" name="current_password" required autocomplete="current-password"></label><label>New password (12+ characters)<input type="password" name="new_password" minlength="12" required autocomplete="new-password"></label></form>
+          <div class="row"><button class="btn" form="pwf">Change password</button></div>
+          <p class="muted">Changing your password signs you out on other devices.</p>
+        </section>
+        <section class="security-section" aria-labelledby="customer-mfa-title">
+          <h4 id="customer-mfa-title">Two-factor authentication</h4>
+          <span id="customer-mfa-status" class="security-status"></span>
+          <p class="muted">Protect your account with an authenticator app and one-time recovery codes.</p>
+          <div class="row"><button type="button" class="btn o" id="customer-mfa-manage">Set up authenticator</button></div>
+        </section>
+        <section class="security-section" aria-labelledby="privacy-title">
+          <h4 id="privacy-title">Your data</h4>
+          <p class="muted">Download your data or request account deletion. Invoices and credit notes are retained as required by tax law.</p>
+          <div class="row"><a class="btn o" href="/api/v1/me/export" download>Download my data</a><button class="btn o" id="erase" type="button">Request account deletion</button></div>
+        </section>
+      </div>`;
     const enabled = !!me?.mfa_enabled;
-    p.querySelector('#customer-mfa-status').textContent = enabled ? 'Enabled. Your password and an authenticator or recovery code protect your account.' : 'Not enabled. Protect your account with an authenticator app and one-time recovery codes.';
+    const status = p.querySelector('#customer-mfa-status');
+    status.textContent = enabled ? 'Enabled' : 'Not enabled'; status.dataset.enabled = String(enabled);
     const manage = p.querySelector('#customer-mfa-manage');
-    manage.textContent = enabled ? 'Manage two-factor authentication' : 'Set up authenticator';
+    manage.textContent = enabled ? 'Manage authenticator' : 'Set up authenticator';
     manage.addEventListener('click', () => showCustomerMfa().catch(fail));
     return p;
   };
