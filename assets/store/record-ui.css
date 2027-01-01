@@ -23,8 +23,10 @@ dialog>.compare-head,dialog>.pd-header,dialog>.estimate-head{
 .sr-pages-controls{display:flex;align-items:center;flex-wrap:wrap;gap:var(--sp-2)}
 .sr-pages .btn{min-height:max(24px,var(--ui-control));min-width:0;padding:.2rem .55rem;font-size:.76rem;white-space:nowrap}
 .sr-pages .btn:disabled{opacity:.45;cursor:not-allowed}
-.sr-pages select{font:inherit;min-height:max(24px,var(--ui-control));width:auto;max-width:100%}
-@media(max-width:420px){.sr-pages{gap:.4rem}.sr-pages-controls{flex:1 1 100%}.sr-pages .btn{flex:1 1 auto}}
+.sr-pages label.sr-page-size{display:inline-flex;align-items:center;flex-direction:row;gap:.45rem;min-width:0;font-size:.78rem;font-weight:600;color:var(--ink-2);white-space:nowrap;margin:0}
+.sr-pages select[data-page-size],.sr-pages select[data-as-page-size]{font:inherit;min-height:max(24px,var(--ui-control));width:auto;max-width:100%;min-width:4rem;padding:.2rem 1.6rem .2rem .5rem;cursor:pointer}
+.sr-pages select:disabled{cursor:not-allowed;opacity:.65}
+@media(max-width:420px){.sr-pages{gap:.4rem}.sr-pages-controls{flex:1 1 100%;min-width:0}.sr-pages label.sr-page-size{flex:1 1 100%;justify-content:space-between}.sr-pages .btn{flex:1 1 auto}}
 @media print{.sr-pages{display:none!important}tr.sr-page-hidden{display:table-row!important}}
 
 /* Catalogue telemetry: a padded hover surface and a full-width translucent
