@@ -302,7 +302,7 @@
   #v-solutions .sp-advanced-workspace .sp-reference-actions{display:grid;grid-template-columns:minmax(0,1fr)}
   #v-solutions .sp-advanced-workspace .sp-group{padding:.65rem}
 }
-#v-solutions .sp-data-pages{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.65rem 0;font-size:.83rem;min-width:0}
+#v-solutions .sp-data-pages{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;padding:.65rem 0;font-size:.83rem;min-width:0}
 #v-solutions .sp-data-pages span{font-variant-numeric:tabular-nums;text-align:center}
 #v-solutions .sp-data-pages .btn{min-width:0;padding:.4rem .6rem}
 #v-solutions .sp-eng-task-panel .sp-eng-settings{border:0;background:none;padding:0;margin:0}
