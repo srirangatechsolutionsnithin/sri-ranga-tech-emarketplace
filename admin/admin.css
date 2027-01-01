@@ -2057,3 +2057,64 @@ dialog.as-photo-modal::backdrop{background:rgba(0,0,0,.78)}
 #as-screen :is(.as-review-actions,.as-upload-actions,.as-sections,.as-search,.as-pagination,.as-bulk-actions)>.btn{min-height:var(--ui-control)}
 #as-screen .as-nav-arrow.btn{width:var(--ui-arrow);height:var(--ui-arrow);min-height:var(--ui-arrow)}
 #as-screen .as-workflow-head>.btn{min-height:var(--ui-control)}
+
+/* Compact, shared sign-in rhythm: one credential or verification step at a time. */
+:is(#auth,#login) .login{
+  width:min(27rem,100%);padding:clamp(.9rem,2vw,1.35rem);
+  gap:var(--sp-4);border-radius:var(--r-dialog)
+}
+:is(#auth,#login) .login .auth-brand{
+  display:flex;gap:var(--sp-3);align-items:center;text-align:left;
+  min-width:0;padding-bottom:var(--sp-4);border-bottom:1px solid var(--auth-field-line)
+}
+:is(#auth,#login) .login .auth-brand img{
+  width:3rem;height:3rem;flex:none;margin:0;object-fit:contain;
+  border:2px solid #f0be70;box-shadow:0 0 0 .15rem var(--auth-card-gold),0 0 1rem var(--auth-halo)
+}
+:is(#auth,#login) .login .auth-brand h1{
+  font-size:clamp(1.1rem,1.25vw,1.4rem);line-height:1.2;
+  margin:0;padding:0;border:0
+}
+:is(#auth,#login) .login .auth-brand p{font-size:.8rem;margin:.2rem 0 0;color:var(--ink-2)}
+:is(#auth,#login) .login form,.auth-step{display:grid;gap:var(--sp-4);min-width:0;text-align:left}
+:is(#auth,#login) .login label{display:grid;gap:var(--sp-2);text-align:left;font-size:.86rem}
+:is(#auth,#login) .login input:not([type=checkbox]){
+  min-height:var(--ui-field);margin:0;padding:.35rem .6rem;font-size:.95rem;line-height:1.35
+}
+:is(#auth,#login) .login .btn{min-height:var(--ui-control);padding:.32rem .65rem;font-size:.92rem}
+#auth .login .tabs button{min-height:var(--ui-control);font-size:.82rem;padding:.24rem .2rem}
+#auth .login label.auth-consent{display:flex;align-items:flex-start;gap:var(--sp-2);font-size:.8rem;line-height:1.45;min-height:var(--ui-control);padding:.2rem 0}
+#auth .login .auth-consent input{width:1rem;height:1rem;min-height:0;margin:.1rem 0 0;flex:none}
+.auth-step-heading{display:grid;gap:.2rem}
+.auth-step-heading h2{font-size:1.25rem;line-height:1.3;margin:0}
+.auth-step-heading p,.auth-hint{font-size:.82rem;margin:0;line-height:1.45}
+.auth-identity{display:flex;flex-wrap:wrap;gap:var(--sp-1) var(--sp-2);align-items:baseline;padding:var(--sp-2) var(--sp-3);border:1px solid var(--auth-field-line);border-radius:var(--r-md);background:var(--auth-field);font-size:.82rem;overflow-wrap:anywhere}
+.auth-identity span{color:var(--ink-2)}
+.auth-code{letter-spacing:.22em;font-variant-numeric:tabular-nums}
+.auth-secondary{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--sp-2)}
+.auth-link{background:none;border:0;padding:.12rem .15rem;min-height:var(--ui-control);font:650 .82rem var(--sans);color:var(--accent-ink);text-decoration:underline;text-underline-offset:.2em;cursor:pointer}
+.auth-link:disabled{opacity:.5;cursor:wait}
+:is(#auth,#login) .login .msg:empty{display:none}
+#auth .login>p.muted:first-of-type{padding-top:var(--sp-3);margin:0;font-size:.82rem;line-height:1.45}
+#auth .login>p.muted:last-of-type{margin:0;font-size:.75rem;line-height:1.45}
+#login.wrapc{padding:clamp(2rem,4vw,3rem) var(--gutter);gap:var(--sp-4)}
+#login.wrapc>p.muted{font-size:.82rem;max-width:100%}
+@media(min-width:64rem){
+  #auth .auth-art{padding:clamp(1.5rem,3vw,2.75rem)}
+  #auth .auth-art h2{font-size:clamp(1.45rem,2vw,2rem);margin-bottom:var(--sp-4)}
+  #auth .art-list{gap:var(--sp-1);margin-bottom:var(--sp-3)}
+  #auth .auth-network{margin:var(--sp-4) auto 0}
+  #auth .auth-network .topo{width:min(100%,22rem);max-height:28dvh}
+  #auth .login-col{padding:clamp(2rem,4vw,3rem) var(--gutter)}
+}
+@media(max-width:63.99rem){
+  #auth .auth-intro{padding:3rem var(--gutter) var(--sp-4)}
+  #auth .auth-art h2{font-size:1.12rem}
+  #auth .login-col{padding:var(--sp-4) var(--gutter) var(--sp-6)}
+  #auth .auth-network .topo{width:min(100%,16rem)}
+}
+@media(max-width:420px){
+  #auth .login .tabs button{font-size:.76rem;padding:.24rem .12rem}
+  .auth-secondary{flex-direction:column;align-items:flex-start}
+  :is(#auth,#login) .login input:not([type=checkbox]){font-size:max(16px,.95rem)}
+}

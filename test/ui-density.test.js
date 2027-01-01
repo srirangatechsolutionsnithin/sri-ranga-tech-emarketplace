@@ -58,7 +58,8 @@ test('notification bands are full bleed and wide quote panels stay equal with in
  assert.match(css,/#view \.qwork #sel\{[^}]*overflow:auto;overscroll-behavior:contain/);
  assert.match(css,/#view \.qwork>\.qfind #hits\{flex:1 1 auto;min-height:5rem;max-height:none\}/);
  assert.match(css,/#view \.qwork>\.qlist #sel\{flex:1 1 auto;min-height:5rem;max-height:none;border-bottom:1px solid var\(--line\)/);
- assert.match(css,/#view \.pro>\.pro-card\{position:static;align-self:stretch;grid-row:1\/span 2;display:flex;flex-direction:column\}/);
+ assert.match(css,/#view \.pro>\.pro-card\{position:static;align-self:start;grid-row:auto;display:block;min-width:0\}/);
+ assert.match(css,/#view \.pro>#secpanel\{grid-column:1\/-1;min-width:0;container-type:inline-size\}/);
 });
 
 test('store and planner navigation use compact shared control sizes, including the rail arrows',()=>{
@@ -107,8 +108,8 @@ test('home benefits retain compact spacing; customer sign-in uses the actual sto
  assert.match(app,/@media\(max-width:63\.99rem\)\{\s*#auth\.auth2\{[^}]*grid-template-columns:minmax\(0,1fr\)/);
  assert.match(app,/#auth \.auth-network\{\s*grid-row:3/);
  assert.match(app,/:is\(#auth,#login\) \.login input:-webkit-autofill\{[^}]*-webkit-text-fill-color:var\(--ink\)/);
- for(const html of [account,admin]) assert.match(html,/<img src="logo.png" alt="Sri Ranga Tech Solutions" width="84" height="84">/);
+ for(const html of [account,admin]) assert.match(html,/<img src="logo.png" alt="Sri Ranga Tech Solutions" width="56" height="56">/);
  for(const id of ['f-login','f-register','f-forgot','f-reset','amsg']) assert.ok(account.includes('id="'+id+'"'));
  for(const id of ['lf','lmsg']) assert.ok(admin.includes('id="'+id+'"'));
- assert.match(admin,/name="totp"[^>]*required[^>]*autocomplete="one-time-code"/);
+ assert.match(admin,/name="totp"[^>]*autocomplete="one-time-code"[^>]*disabled/);
 });

@@ -56,15 +56,4 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(true); });
   window.addEventListener('focus', () => refresh(true)); window.addEventListener('online', () => refresh(true));
 
-  // 2) MFA backup code on the sign-in form. A disabled input is not sent, so the existing submit handler needs no change.
-  const form = document.querySelector('#lf'), totp = form?.querySelector('[name=totp]'), tl = totp?.closest('label');
-  if (form && tl && !form.querySelector('[name=backup_code]')) {
-    const bl = document.createElement('label'); bl.hidden = true; bl.innerHTML = 'Backup code<input name="backup_code" maxlength="11" autocomplete="off" disabled>';
-    const sw = document.createElement('button'); sw.type = 'button'; sw.className = 'btn o s'; sw.textContent = 'Use a backup code instead'; tl.after(bl); bl.after(sw);
-    const bi = bl.querySelector('input'); let useBackup = false;
-    sw.addEventListener('click', () => {
-      useBackup = !useBackup; tl.hidden = useBackup; bl.hidden = !useBackup; totp.disabled = useBackup; totp.required = !useBackup; bi.disabled = !useBackup; bi.required = useBackup;
-      sw.textContent = useBackup ? 'Use my authenticator code instead' : 'Use a backup code instead'; (useBackup ? bi : totp).focus();
-    });
-  }
 })();

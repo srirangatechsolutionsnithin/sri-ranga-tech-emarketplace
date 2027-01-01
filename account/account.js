@@ -255,33 +255,50 @@ const fail = e => toast(isNet(e) ? 'Network problem. Check your connection and t
 const TKL = { pending_customer: 'waiting for customer', waiting_supplier: 'waiting for supplier', in_progress: 'in progress' }, tpill = s => `<span class="pill ${esc(s)}">${esc(TKL[s] || String(s).replace(/_/g, ' '))}</span>`;
 const pill = s => `<span class="pill ${esc(s)}">${esc(String(s).replace(/_/g, ' '))}</span>`;
 const amsg = (m, ok) => { const e = $('#amsg'); e.textContent = m; e.className = 'msg ' + (ok ? 'ok' : 'err'); };
+// The second step is revealed only by the server's MFA challenge. Credentials
+// remain in the form until verification, never in browser storage or a URL.
 function setLoginMfa(on, recovery = false) {
-  const box = $('#customer-mfa-login'), code = $('#f-login [name=totp]'), backup = $('#f-login [name=backup_code]');
-  if (!box || !code || !backup) return;
-  const toggle = $('#customer-mfa-toggle');
-  if (toggle) { toggle.setAttribute('aria-expanded', String(on)); toggle.textContent = on ? 'Hide authenticator or recovery code' : 'Use authenticator or recovery code'; }
-  box.hidden = !on; $('#customer-totp-label').hidden = recovery; $('#customer-backup-label').hidden = !recovery;
+  const box = $('#customer-mfa-login'), form = $('#f-login'), code = form.elements.totp, backup = form.elements.backup_code;
+  $('#customer-credentials').hidden = on;
+  $('#auth .login .tabs').hidden = on;
+  box.hidden = !on;
+  $('#customer-mfa-email').textContent = on ? form.elements.email.value : '';
+  $('#customer-totp-label').hidden = recovery; $('#customer-backup-label').hidden = !recovery;
   code.disabled = !on || recovery; backup.disabled = !on || !recovery;
   code.required = !code.disabled; backup.required = !backup.disabled;
   if (code.disabled) code.value = ''; if (backup.disabled) backup.value = '';
   $('#customer-mfa-switch').textContent = recovery ? 'Use authenticator code instead' : 'Use a recovery code instead';
+  $('#customer-mfa-hint').textContent = recovery ? 'Enter one unused recovery code saved when you set up two-factor authentication.' : 'Enter the 6-digit code from your authenticator app.';
 }
-$('#customer-mfa-toggle')?.addEventListener('click', () => { const on = $('#customer-mfa-login').hidden; setLoginMfa(on); if (on) $('#f-login [name=totp]')?.focus(); });
-$('#customer-mfa-switch')?.addEventListener('click', () => { setLoginMfa(true, !$('#f-login [name=totp]').disabled); $('#customer-mfa-login input:not([disabled])')?.focus(); });
+$('#customer-mfa-switch').addEventListener('click', () => { amsg(''); setLoginMfa(true, !$('#f-login [name=totp]').disabled); $('#customer-mfa-login input:not([disabled])')?.focus(); });
+$('#customer-mfa-back').addEventListener('click', () => { amsg(''); setLoginMfa(false); $('#f-login [name=password]').value = ''; $('#f-login [name=password]').focus(); });
 function showAuth(which = 'login') { 
-  setLoginMfa(false); if ($('#customer-mfa-after-login')) $('#customer-mfa-after-login').checked = false; accountWorkspace = {}; workspaceOwner = null; items = []; lost = []; basketRevision = null; basketDirty = false; basketChain = Promise.resolve(); ++navSeq; 
+  setLoginMfa(false); $('#f-login [name=password]').value = ''; if ($('#customer-mfa-after-login')) $('#customer-mfa-after-login').checked = false; accountWorkspace = {}; workspaceOwner = null; items = []; lost = []; basketRevision = null; basketDirty = false; basketChain = Promise.resolve(); ++navSeq; 
   const dialog = $('#dlg'); if (dialog?.open) dialog.close(); if (dialog) dialog.textContent = ''; $('#view').textContent = ''; $('#app').hidden = true; $('#auth').hidden = false; csrf = ''; me = null; document.querySelectorAll('[data-form]').forEach(f => { f.hidden = f.dataset.form !== which; }); document.querySelectorAll('.tabs button').forEach(b => { const on = b.dataset.a === which; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }); }
 document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { amsg(''); showAuth(b.dataset.a); } });
 const ERR = { invalid_credentials: 'Email or password is incorrect, or the email is not verified yet.', account_locked: 'Too many attempts. Try again in 15 minutes.', rate_limited: 'Too many attempts. Please wait a few minutes.', weak_password: 'That password is too weak.', mfa_required: 'This is a staff account. Taking you to the Admin sign-in…', mfa_not_enrolled: 'This is a staff account. Taking you to the Admin sign-in…', invalid_token: 'This link is invalid or has expired.' };
 Object.assign(ERR, { below_min_qty: 'Some items are below their minimum order quantity. Raise the quantity and try again.', unknown_sku: 'One or more items are no longer available. Please review your list.', csrf: 'Your session changed. Please refresh the page and try again.', invalid_request: 'Please check the details you entered.', error_500: 'The server could not complete that. Please try again.', customer_mfa_required: 'Enter the code from your authenticator app or a recovery code.', invalid_mfa_code: 'That code is invalid or already used. Try a fresh code.', mfa_setup_expired: 'Setup expired. Close this dialog and start again.', mfa_encryption_unavailable: 'Authenticator setup is not available yet. Contact support.', workspace_conflict: 'Your account was updated on another device. Reload the latest saved state before editing.', workspace_unavailable: 'Your account workspace could not be loaded. Refresh and try again.', account_changed: 'Your signed-in account changed. Refresh and sign in again.' });
+let authBusy = false;
 document.querySelectorAll('[data-form]').forEach(f => f.addEventListener('submit', async e => {
-  e.preventDefault(); const v = Object.fromEntries([...new FormData(f)].filter(([, x]) => x)), k = f.dataset.form; amsg('');
+  e.preventDefault();
+  if (authBusy) return;
+  const v = Object.fromEntries([...new FormData(f)].filter(([, x]) => x)), k = f.dataset.form;
+  const controls = [...f.querySelectorAll('button'), ...document.querySelectorAll('#auth .tabs button')], disabled = controls.map(b => b.disabled);
+  authBusy = true; controls.forEach(b => b.disabled = true); amsg('');
   try {
-    if (k === 'login') { const setupMfa = !!$('#customer-mfa-after-login')?.checked; const nx = setupMfa ? null : new URLSearchParams(location.search).get('next'); const r = await api('POST', '/auth/login', nx ? { ...v, next: nx } : v); f.reset(); if (r.redirect && new URL(r.redirect, location.origin).pathname !== location.pathname) { location.assign(r.redirect); return; } await boot(setupMfa, true); }
+    if (k === 'login') { const setupMfa = !!$('#customer-mfa-after-login')?.checked; const nx = setupMfa ? null : new URLSearchParams(location.search).get('next'); const r = await api('POST', '/auth/login', nx ? { ...v, next: nx } : v); f.reset(); setLoginMfa(false); if (r.redirect && new URL(r.redirect, location.origin).pathname !== location.pathname) { location.assign(r.redirect); return; } await boot(setupMfa, true); }
     else if (k === 'register') { if (v.gstin) v.gstin = v.gstin.toUpperCase(); await api('POST', '/auth/register', { ...v, ...( $('#customer-mfa-register')?.checked ? { mfa_setup_requested: true } : {} ) }); f.reset(); amsg('Thanks. If this email can be registered, we have sent a verification link. Please open it, then sign in.', true); }
     else if (k === 'forgot') { await api('POST', '/auth/password-reset/request', v); amsg('If that email is registered, a reset link is on its way.', true); }
     else if (k === 'reset') { await api('POST', '/auth/password-reset/confirm', { token: location.hash.split('=')[1], password: v.password }); history.replaceState(null, '', location.pathname); showAuth('login'); amsg('Password updated. Please sign in.', true); }
-  } catch (er) { if (k === 'login' && (er.message === 'customer_mfa_required' || er.message === 'invalid_mfa_code') && $('#customer-mfa-login')?.hidden) { setLoginMfa(true); $('#f-login [name=totp]')?.focus(); } if (k === 'login' && (er.message === 'mfa_required' || er.message === 'mfa_not_enrolled')) setTimeout(() => location.assign('/admin/'), 1500); amsg(ERR[er.message] || (er.detail ? [].concat(er.detail).join('; ') : 'Something went wrong. Please check your details.')); }
+  } catch (er) {
+    if (k === 'login' && er.message === 'customer_mfa_required') {
+      setLoginMfa(true); $('#f-login [name=totp]').focus(); return;
+    }
+    if (k === 'login' && (er.message === 'mfa_required' || er.message === 'mfa_not_enrolled')) { f.reset(); setLoginMfa(false); setTimeout(() => location.assign('/admin/'), 1500); }
+    const verifying = k === 'login' && !$('#customer-mfa-login').hidden;
+    if (verifying) { const factor = $('#customer-mfa-login input:not([disabled])'); if (factor) { factor.value = ''; factor.focus(); } }
+    amsg(verifying && er.message === 'invalid_credentials' ? 'Sign-in verification failed. Try a fresh code or go back to sign in again.' : ERR[er.message] || (er.detail ? [].concat(er.detail).join('; ') : 'Something went wrong. Please check your details.'));
+  } finally { authBusy = false; controls.forEach((b,i) => b.disabled = disabled[i]); }
 }));
 async function boot(setupMfa = false, signedIn = false) {
   try {
@@ -404,8 +421,8 @@ function updateCustomerMfa(enabled) {
   me.mfa_enabled = enabled;
   if (enabled) me.mfa_setup_requested = false;
   const status = $('#customer-mfa-status'), button = $('#customer-mfa-manage');
-  if (status) status.textContent = enabled ? 'Enabled. Your password and an authenticator or recovery code protect your account.' : 'Not enabled. Protect your account with an authenticator app and one-time recovery codes.';
-  if (button) button.textContent = enabled ? 'Manage two-factor authentication' : 'Set up authenticator';
+  if (status) { status.textContent = enabled ? 'Enabled' : 'Not enabled'; status.dataset.enabled = String(enabled); }
+  if (button) button.textContent = enabled ? 'Manage authenticator' : 'Set up authenticator';
 }
 async function showCustomerMfa() {
   const owner = me?.id, state = await api('GET', '/me/mfa'), d = $('#dlg');

@@ -239,7 +239,21 @@ const openDlg = d => { delete d.dataset.pv; const h = d.querySelector('h3'); if 
 const dlgMsg = (dlg, m) => { let n = dlg.querySelector('.dlg-msg'); if (!n) { n = document.createElement('p'); n.className = 'dlg-msg'; n.setAttribute('role', 'alert'); dlg.insertBefore(n, dlg.firstChild); } n.textContent = m; n.hidden = false; if (n.scrollIntoView) n.scrollIntoView({ block: 'nearest' }); clearTimeout(n.h); n.h = setTimeout(() => { n.hidden = true; }, 8000); };
 const toast = m => { const dlg = document.querySelector('dialog[open]'); if (dlg) return dlgMsg(dlg, m); const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), 2600); };
 const fail = e => toast('Error: ' + e.message + (e.detail ? ' (' + [].concat(e.detail).join('; ') + ')' : ''));
-const showLogin = () => { $('#app').hidden = true; $('#login').hidden = false; csrf = ''; me = null; };
+function setStaffMfa(on, recovery = false) {
+  const form = $('#lf'), code = form.elements.totp, backup = form.elements.backup_code;
+  $('#staff-credentials').hidden = on; $('#staff-mfa-login').hidden = !on;
+  $('#staff-mfa-email').textContent = on ? form.elements.email.value : '';
+  $('#staff-totp-label').hidden = recovery; $('#staff-backup-label').hidden = !recovery;
+  code.disabled = !on || recovery; backup.disabled = !on || !recovery;
+  code.required = !code.disabled; backup.required = !backup.disabled;
+  if (code.disabled) code.value = ''; if (backup.disabled) backup.value = '';
+  $('#staff-mfa-switch').textContent = recovery ? 'Use authenticator code instead' : 'Use a recovery code instead';
+  $('#staff-mfa-hint').textContent = recovery ? 'Enter an unused recovery (backup) code saved when MFA was configured.' : 'Enter the 6-digit code from your authenticator app.';
+}
+const staffMsg = (text = '') => { const m = $('#lmsg'); m.textContent = text; m.className = text ? 'msg err' : 'msg'; };
+$('#staff-mfa-switch').addEventListener('click', () => { staffMsg(); setStaffMfa(true, !$('#lf [name=totp]').disabled); $('#staff-mfa-login input:not([disabled])')?.focus(); });
+$('#staff-mfa-back').addEventListener('click', () => { staffMsg(); setStaffMfa(false); $('#lf [name=password]').value = ''; $('#lf [name=password]').focus(); });
+const showLogin = () => { setStaffMfa(false); $('#lf').reset(); $('#app').hidden = true; $('#login').hidden = false; csrf = ''; me = null; };
 
 async function boot() {
   try {
@@ -249,10 +263,18 @@ async function boot() {
     const tabs = ROLE_TABS[me.role] || ['overview']; $('#nav').innerHTML = tabs.map(t => `<button data-tab="${t}">${TABS[t]}</button>`).join(''); go(tabs.includes(tab) ? tab : 'overview');
   } catch { showLogin(); }
 }
+let staffLoginBusy = false;
 $('#lf').addEventListener('submit', async e => {
-  e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)), m = $('#lmsg'); m.textContent = ''; m.className = 'msg';
-  try { const nx = new URLSearchParams(location.search).get('next'); const r = await api('POST', '/auth/login', nx ? { ...f, next: nx } : f); e.target.reset(); if (r.redirect && new URL(r.redirect, location.origin).pathname !== location.pathname) { location.assign(r.redirect); return; } await boot(); }
-  catch (er) { m.className = 'msg err'; m.textContent = { invalid_credentials: 'Email, password or code is incorrect.', account_locked: 'Too many attempts. Try again in 15 minutes.', rate_limited: 'Too many attempts. Please wait.', mfa_not_enrolled: 'MFA is not set up for this account.' }[er.message] || 'Sign-in failed.'; }
+  e.preventDefault(); if (staffLoginBusy) return;
+  const form = e.target, f = Object.fromEntries(new FormData(form)), buttons = [...form.querySelectorAll('button')];
+  staffLoginBusy = true; buttons.forEach(b => b.disabled = true); staffMsg();
+  try { const nx = new URLSearchParams(location.search).get('next'); const r = await api('POST', '/auth/login', nx ? { ...f, next: nx } : f); form.reset(); setStaffMfa(false); if (r.redirect && new URL(r.redirect, location.origin).pathname !== location.pathname) { location.assign(r.redirect); return; } await boot(); }
+  catch (er) {
+    if (er.message === 'mfa_required' || er.message === 'customer_mfa_required') { setStaffMfa(true); $('#lf [name=totp]').focus(); return; }
+    const verifying = !$('#staff-mfa-login').hidden;
+    if (verifying) { const factor = $('#staff-mfa-login input:not([disabled])'); if (factor) { factor.value = ''; factor.focus(); } }
+    staffMsg({ invalid_credentials: verifying ? 'Sign-in verification failed. Try a fresh code or go back to sign in again.' : 'Email or password is incorrect.', account_locked: 'Too many attempts. Try again in 15 minutes.', rate_limited: 'Too many attempts. Please wait.', mfa_not_enrolled: 'MFA is not set up for this account.' }[er.message] || 'Sign-in failed. Please try again.');
+  } finally { staffLoginBusy = false; buttons.forEach(b => b.disabled = false); }
 });
 $('#dlg').addEventListener('click', e => { const d = e.currentTarget, r = d.getBoundingClientRect(); if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close(); }); // click on the dim backdrop closes the dialog
 $('#out').onclick = async () => { try { await api('POST', '/auth/logout'); } catch { /* already signed out */ } showLogin(); };
