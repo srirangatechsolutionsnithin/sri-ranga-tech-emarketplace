@@ -10,7 +10,7 @@
 .pp-head-actions { order: 1; display: flex; gap: var(--sp-2); flex-wrap: wrap; justify-content: flex-end; }
 .pp-head-actions .btn { min-height: 2.75rem; white-space: nowrap; }
 .pp-navstrip { border-bottom: 1px solid var(--hdr-line); background: linear-gradient(180deg, var(--lum-top), transparent), var(--lum-nav); }
-.pp-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
+.pp-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; padding-block: .2rem; }
 .pp-nav a { min-height: 2.75rem; display: flex; align-items: center; justify-content: center; color: var(--ink-2); padding: .5rem .85rem; border-bottom: 3px solid transparent; font-weight: 600; text-decoration: none; }
 .pp-nav a:hover, .pp-nav a[aria-current] { border-color: var(--saffron); color: var(--accent-ink); background: var(--lum-tint); }
 .pp-main { padding-block: clamp(1rem, 3vw, 2rem) var(--sp-8); display: grid; gap: var(--sp-5); max-width: min(100%, 76rem); }

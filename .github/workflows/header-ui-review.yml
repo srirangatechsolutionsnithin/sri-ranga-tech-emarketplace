@@ -1,0 +1,39 @@
+name: Public header review
+# Test only, never deploy or access the production database.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'sri-ranga-emarket.html'
+      - 'assets/store/**'
+      - 'legal/**'
+      - 'src/storefront.js'
+      - 'src/productPages.js'
+      - 'test/header-*'
+      - '.github/workflows/header-ui-review.yml'
+permissions:
+  contents: read
+concurrency:
+  group: public-header-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Public storefront regression tests
+        run: node --test test/header-favicon.test.js test/storefront-build.test.js test/storefront.test.js test/storefront-csp.test.js test/ui-density.test.js test/design-tokens-sync.test.js
+      - name: Install test-only browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/sr-playwright" --no-save --no-package-lock playwright@1.57.0
+          "$RUNNER_TEMP/sr-playwright/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Responsive header and favicon checks
+        env:
+          NODE_PATH: ${{ runner.temp }}/sr-playwright/node_modules
+        run: node test/header-browser.cjs
