@@ -20,6 +20,7 @@ import { quotationPdf } from './documents/quotation.js';
 import { invoicePdf } from './documents/invoice.js';
 import { purchaseOrderPdf } from './documents/purchaseorder.js';
 import { QUOTE_ISSUER } from './documents/issuer.js';
+import { downloadFilename, documentDate, attachmentFilename } from './documents/filename.js';
 import { requestContext, setActor } from './logging/context.js';
 import { createIntegrations } from './integrations/index.js';
 import { safeNext, homeFor } from './redirect.js';
@@ -336,7 +337,7 @@ export function createApp() {
       digilocker_links: await q('SELECT linked_at,revoked_at FROM digilocker_links WHERE user_id=$1'),
       digilocker_documents: await q('SELECT doc_type,issuer_id,issuer_name,status,retrieved_at,retention_until FROM digital_documents WHERE user_id=$1'),
       agreements: await q('SELECT a.id,a.kind,a.title,a.status,a.sha256,a.created_at,(SELECT json_agg(json_build_object(\'status\',r.status,\'initiated_at\',r.initiated_at,\'completed_at\',r.completed_at)) FROM esign_requests r WHERE r.agreement_id=a.id AND r.user_id=a.user_id) esign FROM agreements a WHERE a.user_id=$1') };
-    await audit(pool, id, 'privacy.export', 'user', id); res.set({ 'Content-Disposition': 'attachment; filename="my-data.json"' }); res.json(data);
+    await audit(pool, id, 'privacy.export', 'user', id); res.set({ 'Content-Disposition': `attachment; filename="${downloadFilename('Personal-Data-Export', [documentDate()], 'json')}"` }); res.json(data);
   }));
   app.post(`${V}/me/erasure-request`, auth, ah(async (req, res) => {
     await tx(async c => { await email(c, config.supportEmail, `Data erasure request from ${req.user.email}`, `The customer ${req.user.email} asked for their personal data to be erased. Review statutory retention (GST invoices, credit notes) before acting.`, `${config.publicUrl}/admin/`); await audit(c, req.user.id, 'privacy.erasure_request', 'user', req.user.id); });
@@ -618,7 +619,7 @@ export function createApp() {
     const listing = await readList(pool, 'SELECT o.*,u.organisation,i.id invoice_id,i.number invoice_number,po.file_id po_file_id,po.po_number FROM orders o JOIN users u ON u.id=o.user_id LEFT JOIN invoices i ON i.order_id=o.id LEFT JOIN LATERAL (SELECT d.file_id,d.po_number FROM order_documents d WHERE d.order_id=o.id ORDER BY d.created_at DESC LIMIT 1) po ON true' + (page && req.query.status === 'unpaid' ? " WHERE o.payment_status='unpaid' AND o.status<>'cancelled'" : '') + ' ORDER BY o.created_at DESC, o.id DESC', [], page, 200), rows = listing.items;
     if (req.query.format === 'csv') { // register of orders for accounts; the same rows and fields the screen has (no supplier cost or margin)
       await audit(pool, req.user.id, 'orders.export', 'order', null, { format: 'csv', rows: rows.length });
-      res.set({ 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="srts-orders-${new Date().toISOString().slice(0, 10)}.csv"`, 'cache-control': 'no-store' });
+      res.set({ 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="${downloadFilename('Orders-and-Invoices-Register', [documentDate()], 'csv')}"`, 'cache-control': 'no-store' });
       return res.send('\ufeff' + csv([['Order', 'Date', 'Customer organisation', 'Status', 'Payment', 'Total incl. GST (INR)', 'Invoice', 'PO number', 'Carrier', 'Tracking', 'Expected dispatch', 'Expected delivery'], ...rows.map(o => [o.id, String(o.created_at instanceof Date ? o.created_at.toISOString() : o.created_at).slice(0, 10), o.organisation, o.status, o.payment_status, rupees(o.total_paise), o.invoice_number, o.po_number, o.carrier, o.tracking_number, o.expected_dispatch_date && String(o.expected_dispatch_date instanceof Date ? o.expected_dispatch_date.toISOString() : o.expected_dispatch_date).slice(0, 10), o.expected_delivery_date && String(o.expected_delivery_date instanceof Date ? o.expected_delivery_date.toISOString() : o.expected_delivery_date).slice(0, 10)])]));
     }
     res.json(listing);
@@ -663,13 +664,13 @@ export function createApp() {
       if (bind) await bind(c, f.id); return f;
     });
   };
-  const sendFile = async (res, f) => { res.set({ 'Content-Type': f.mime, 'Content-Disposition': `attachment; filename="${f.name.replace(/[^\w.\- ()]/g, '_')}"`, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; sandbox" }); res.send(await getFile(f.id)); };
+  const sendFile = async (res, f, reference) => { res.set({ 'Content-Type': f.mime, 'Content-Disposition': `attachment; filename="${attachmentFilename(f, reference) || f.name.replace(/[^\w.\- ()]/g, '_')}"`, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; sandbox" }); res.send(await getFile(f.id)); };
   app.post(`${V}/admin/products/:sku/datasheet`, need('product:write'), rawUpload, ah(async (req, res) => {
     const p = (await pool.query('SELECT sku FROM products WHERE sku=$1', [req.params.sku.slice(0, 40)])).rows[0]; if (!p) return fail(res, 404, 'not_found');
     const f = await ingest(req, res, { kind: 'datasheet', allowed: ['pdf'], ownerId: req.user.id, bind: async (c, id) => { await c.query('UPDATE products SET datasheet_file_id=$1 WHERE sku=$2', [id, p.sku]); await audit(c, req.user.id, 'datasheet.upload', 'product', p.sku, { file: id }); } }); if (f) res.status(201).json({ id: f.id, name: f.name });
   }));
   app.get(`${V}/catalogue/:sku/datasheet`, ah(async (req, res) => { // public: datasheets are manufacturer documents attached by staff
-    const f = (await pool.query(`SELECT f.* FROM products p JOIN files f ON f.id=p.datasheet_file_id WHERE p.sku=$1 AND p.active`, [req.params.sku.slice(0, 40)])).rows[0]; f ? await sendFile(res, f) : fail(res, 404, 'not_found');
+    const f = (await pool.query(`SELECT f.* FROM products p JOIN files f ON f.id=p.datasheet_file_id WHERE p.sku=$1 AND p.active`, [req.params.sku.slice(0, 40)])).rows[0]; f ? await sendFile(res, f, req.params.sku.slice(0, 40)) : fail(res, 404, 'not_found');
   }));
   app.post(`${V}/orders/:id/po`, auth, rawUpload, ah(async (req, res) => {
     if (!isId(req.params.id)) return fail(res, 404, 'not_found'); if (!(await mayDo(req, 'order:write'))) return fail(res, 403, 'forbidden'); const o = await ownOrder(req.params.id, await scoped(req, 'order:read')); if (!o) return fail(res, 404, 'not_found');
@@ -813,7 +814,7 @@ export function createApp() {
   app.get(`${V}/credit-notes/:id/pdf`, auth, ah(async (req, res) => {
     if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const cn = await ownCn(req.params.id, req.user, await scoped(req, 'invoice:read', false)); if (!cn) return fail(res, 404, 'not_found');
     const [lines, inv] = await Promise.all([pool.query('SELECT * FROM credit_note_lines WHERE credit_note_id=$1 ORDER BY line_no', [cn.id]), invFull(cn.invoice_id, null)]);
-    sendPdf(res, await creditNotePdf({ cn, lines: lines.rows, inv }), cn.number);
+    sendPdf(res, await creditNotePdf({ cn, lines: lines.rows, inv }), 'Credit-Note', cn.number);
   }));
 
   const NEXT = { pending_payment: ['confirmed', 'cancelled'], confirmed: ['processing', 'cancelled'], processing: ['ready_for_dispatch', 'dispatched'], ready_for_dispatch: ['dispatched'], dispatched: ['in_transit', 'delivered'], in_transit: ['delivered'], delivered: ['installation_scheduled', 'completed'], installation_scheduled: ['installation_completed'], installation_completed: ['completed'] };
@@ -939,7 +940,7 @@ export function createApp() {
     const items = (await pool.query(`SELECT supplier_sku,note,expected_dispatch_date::text expected_dispatch_date,purchase_cost_paise FROM order_procurement WHERE order_id=$1 AND vendor_id=$2 AND status<>'cancelled' ORDER BY created_at,id`, [p.order_id, p.vendor_id])).rows;
     const dates = items.map(i => i.expected_dispatch_date).filter(Boolean).sort();
     const issued_on = (await pool.query(`SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date::text d`)).rows[0].d;
-    sendPdf(res, await purchaseOrderPdf({ po: { reference: p.po_reference, order_ref: p.order_ref, issued_on, expected: dates.at(-1) }, vendor, items, preparedBy: p.prep || QUOTE_ISSUER.preparedBy }), `Purchase-Order-${p.po_reference || p.order_ref}`);
+    sendPdf(res, await purchaseOrderPdf({ po: { reference: p.po_reference, order_ref: p.order_ref, issued_on, expected: dates.at(-1) }, vendor, items, preparedBy: p.prep || QUOTE_ISSUER.preparedBy }), 'Supplier-Purchase-Order', p.po_reference || p.order_ref);
   }));
   app.patch(`${V}/admin/procurement/:id`, need('procurement:write'), ah(async (req, res) => {
     const b = parse(z.object({ ...procF, supplier_confirmed: z.boolean().optional() }).strict().refine(v => Object.keys(v).length > 0, { message: 'empty' }), req.body, res); if (!b) return;
@@ -1008,7 +1009,7 @@ export function createApp() {
     const out2 = await buildReport(from, to, req.user.role);
     if (q.format === 'csv') { // same payload as the screen, so a role never gets a column it cannot see there (purchase totals and margin need margin:read)
       await audit(pool, req.user.id, 'report.export', 'report', null, { from, to, format: 'csv' });
-      res.set({ 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="srts-report-${from}-to-${to}.csv"`, 'cache-control': 'no-store' });
+      res.set({ 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="${downloadFilename('Management-Report', [from, 'to', to], 'csv')}"`, 'cache-control': 'no-store' });
       return res.send('\ufeff' + csv(reportRows(out2)));
     }
     res.json(out2);
@@ -1079,8 +1080,8 @@ export function createApp() {
     ]);
     const g = buildGstr1({ inv: inv.rows, cn: cn.rows, hsn: [...hsnI.rows, ...hsnC.rows], docs: { invoices: di.rows[0].count ? di.rows[0] : null, credit_notes: dc.rows[0].count ? dc.rows[0] : null } }), o = { from, to, gstin: INVOICE_ISSUER.ids.match(/GSTIN: (\w+)/)[1] };
     await audit(pool, req.user.id, 'report.export', 'report', null, { month: q.month, format: `gstr1-${q.format}` });
-    if (q.format === 'pdf') { res.set({ 'content-type': 'application/pdf', 'content-disposition': `attachment; filename="srts-gstr1-${q.month}.pdf"`, 'cache-control': 'no-store' }); return res.send(await gstr1Pdf(g, o)); }
-    res.set({ 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="srts-gstr1-${q.month}.csv"`, 'cache-control': 'no-store' }); res.send(gstr1Csv(g, o));
+    if (q.format === 'pdf') { res.set({ 'content-type': 'application/pdf', 'content-disposition': `attachment; filename="${downloadFilename('GSTR-1-Summary', [q.month], 'pdf')}"`, 'cache-control': 'no-store' }); return res.send(await gstr1Pdf(g, o)); }
+    res.set({ 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="${downloadFilename('GSTR-1-Working-Papers', [q.month], 'csv')}"`, 'cache-control': 'no-store' }); res.send(gstr1Csv(g, o));
   }));
   // GST sales register: issued invoices and credit notes, one row per document and GST rate, as a CSV for the accountant. Not a filed return.
   app.get(`${V}/admin/reports/gst-register`, need('report:read'), ah(async (req, res) => {
@@ -1101,7 +1102,7 @@ export function createApp() {
         ['Invoices total', '', '', '', '', '', '', '', '', '', '', '', '', Rl(sumL(li.rows, 'taxable')), Rl(sumL(li.rows, 'cgst')), Rl(sumL(li.rows, 'sgst')), Rl(sumL(li.rows, 'igst'))],
         ['Credit notes total', '', '', '', '', '', '', '', '', '', '', '', '', Rl(sumL(lc.rows, 'taxable')), Rl(sumL(lc.rows, 'cgst')), Rl(sumL(lc.rows, 'sgst')), Rl(sumL(lc.rows, 'igst'))]];
       await audit(pool, req.user.id, 'report.export', 'report', null, { from, to, format: 'gst-register-lines' });
-      res.set({ 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="srts-gst-register-lines-${from}-to-${to}.csv"`, 'cache-control': 'no-store' });
+      res.set({ 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="${downloadFilename('GST-Register-Line-Details', [from, 'to', to], 'csv')}"`, 'cache-control': 'no-store' });
       return res.send('\ufeff' + csv(linesOut));
     }
     const [inv, cn] = await Promise.all([
@@ -1116,7 +1117,7 @@ export function createApp() {
       ['Invoices total', '', '', '', '', '', '', '', R(sum(inv.rows, 'taxable')), R(sum(inv.rows, 'cgst')), R(sum(inv.rows, 'sgst')), R(sum(inv.rows, 'igst'))],
       ['Credit notes total', '', '', '', '', '', '', '', R(sum(cn.rows, 'taxable')), R(sum(cn.rows, 'cgst')), R(sum(cn.rows, 'sgst')), R(sum(cn.rows, 'igst'))]];
     await audit(pool, req.user.id, 'report.export', 'report', null, { from, to, format: 'gst-register' });
-    res.set({ 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="srts-gst-register-${from}-to-${to}.csv"`, 'cache-control': 'no-store' });
+    res.set({ 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="${downloadFilename('GST-Register', [from, 'to', to], 'csv')}"`, 'cache-control': 'no-store' });
     res.send('\ufeff' + csv(lines));
   }));
   // ---------- Warranty and AMC (staff manage; customers read their own) ----------
@@ -1339,7 +1340,7 @@ export function createApp() {
 
   // ---------- Documents: quotation PDF, tax invoice ----------
   // The PDF response overrides the API-wide default-src CSP, which would stop browsers rendering it inline.
-  const sendPdf = (res, buf, name) => { res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${name.replace(/[^A-Za-z0-9_-]/g, '-')}.pdf"`, 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "frame-ancestors 'none'" }); res.send(buf); };
+  const sendPdf = (res, buf, purpose, reference) => { res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${downloadFilename(purpose, [reference], 'pdf')}"`, 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "frame-ancestors 'none'" }); res.send(buf); };
   const isId = id => z.string().uuid().safeParse(id).success;
   app.get(`${V}/quotations/:id/pdf`, auth, ah(async (req, res) => {
     if (!isId(req.params.id)) return fail(res, 404, 'not_found');
@@ -1347,7 +1348,7 @@ export function createApp() {
     const kinds = new Map((await pool.query('SELECT sku,kind FROM products WHERE sku=ANY($1)', [q.lines.map(l => l.sku).filter(Boolean)])).rows.map(r => [r.sku, r.kind]));
     q.lines = q.lines.map(l => ({ ...l, kind: l.sku ? kinds.get(l.sku) : 'service' }));
     const x = (await pool.query('SELECT r.number ref,r.gstin,r.delivery_location,u.organisation,u.full_name,u.email,u.phone,u.billing_address,c.full_name prep FROM rfqs r JOIN users u ON u.id=r.user_id LEFT JOIN users c ON c.id=$2 WHERE r.id=$1', [q.rfq_id, q.created_by])).rows[0];
-    sendPdf(res, await quotationPdf({ q, client: { name: x.organisation || x.email, attention: q.attention || x.full_name, address: x.billing_address || x.delivery_location, phone: x.phone, email: x.email, gstin: x.gstin }, preparedBy: x.prep || QUOTE_ISSUER.preparedBy, ref: x.ref, site: x.delivery_location }), q.number);
+    sendPdf(res, await quotationPdf({ q, client: { name: x.organisation || x.email, attention: q.attention || x.full_name, address: x.billing_address || x.delivery_location, phone: x.phone, email: x.email, gstin: x.gstin }, preparedBy: x.prep || QUOTE_ISSUER.preparedBy, ref: x.ref, site: x.delivery_location }), 'Quotation', q.number);
   }));
   const invZ = z.object({ po_no: z.string().max(60).optional(), po_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), transport_mode: z.string().max(60).optional(), despatch_note: z.string().max(300).optional() }).strict();
   app.post(`${V}/admin/orders/:id/invoice`, need('invoice:write'), ah(async (req, res) => {
@@ -1358,7 +1359,7 @@ export function createApp() {
   const invFull = async (id, userId) => { const i = (await pool.query(`SELECT * FROM invoices WHERE id=$1 ${userId ? 'AND user_id = ANY($2::uuid[]) AND org_row_visible(user_id, created_at, $2::uuid[])' : ''}`, userId ? [id, userId] : [id])).rows[0]; if (i) i.lines = (await pool.query('SELECT * FROM invoice_lines WHERE invoice_id=$1 ORDER BY line_no', [id])).rows; return i; };
   app.get(`${V}/invoices`, auth, ah(async (req, res) => { const page = listPage(req.query.page); if (page === false) return fail(res, 400, 'invalid_page'); res.json(await readList(pool, 'SELECT id,number,issued_on,total_paise FROM invoices WHERE user_id = ANY($1::uuid[]) AND org_row_visible(user_id, created_at, $1::uuid[]) ORDER BY created_at DESC, id DESC', [await scoped(req, 'invoice:read', false)], page, 100)); }));
   app.get(`${V}/invoices/:id`, auth, ah(async (req, res) => { if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const i = await invFull(req.params.id, can(req.user.role, 'invoice:read') ? null : await scoped(req, 'invoice:read', false)); i ? res.json(i) : fail(res, 404, 'not_found'); }));
-  app.get(`${V}/invoices/:id/pdf`, auth, ah(async (req, res) => { if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const i = await invFull(req.params.id, can(req.user.role, 'invoice:read') ? null : await scoped(req, 'invoice:read', false)); if (!i) return fail(res, 404, 'not_found'); sendPdf(res, await invoicePdf({ inv: i, lines: i.lines }), i.number); }));
+  app.get(`${V}/invoices/:id/pdf`, auth, ah(async (req, res) => { if (!isId(req.params.id)) return fail(res, 404, 'not_found'); const i = await invFull(req.params.id, can(req.user.role, 'invoice:read') ? null : await scoped(req, 'invoice:read', false)); if (!i) return fail(res, 404, 'not_found'); sendPdf(res, await invoicePdf({ inv: i, lines: i.lines }), 'Tax-Invoice', i.number); }));
 
   mountSolutionRoutes(app, { auth, need, fail, ah, z, V, pool, tx, audit, cy, rfqReceived, can, rawUpload, ingest });
   mountOrgRoutes(app, { auth, fail, parse, ah, z, V, pool, tx, config, sha256, randomToken, hashPassword, passwordProblem, signupLimit, audit, email });

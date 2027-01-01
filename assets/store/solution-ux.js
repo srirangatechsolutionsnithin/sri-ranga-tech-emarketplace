@@ -1264,12 +1264,12 @@
   const localId=()=>root.crypto.randomUUID?.()||Array.from(root.crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
   const projectSignature=s=>JSON.stringify([s.plan?.r,s.drawings,s.notes,s.dirty?s.values:null]);
   const unsaved=s=>s.plan?(!s.localVersion||s.savedSignature!==projectSignature(s)):recoveryWork(s);
-  function snapshot(s){
+  function snapshot(s,name=s.plan?.r.project){
     if(!s.plan||s.dirty)throw Error('Generate or refresh the analysis before saving a version.');
-    const data={version:1,mode:s.mode,requirements:s.plan.r,diagrams:s.drawings,notes:s.notes};
+    const data={version:1,mode:s.mode,requirements:{...s.plan.r,project:name},diagrams:s.drawings,notes:s.notes};
     const json=JSON.stringify(data,null,2),bytes=new TextEncoder().encode(json).length;
     if(bytes>projectBytes)throw Error('Project exceeds the 1 MB editable project limit. Remove unused custom icons or drawings.');
-    M.importProject(JSON.parse(json));return {json,bytes,mode:s.mode,signature:projectSignature(s)};
+    M.importProject(JSON.parse(json));return {json,bytes,mode:s.mode,signature:JSON.stringify([data.requirements,s.drawings,s.notes,null])};
   }
   function saveRevision(snap,ref,name,note){
     name=name.trim();note=note.trim();if(!name||name.length>120||note.length>160)throw Error('Enter a project name (up to 120 characters) and optional version note (up to 160).');
@@ -1572,7 +1572,7 @@
       if(!valid()||busy)return;opener=which==='save'?save:library;
       form.hidden=which!=='save';list.hidden=which==='save';$('project-dialog-title').textContent=which==='save'?'Save project version':'My projects';say('');
       if(which==='save'){
-        $('project-name').value=s.localVersion?.name||s.values.project||M.modes[s.mode][0];$('project-note').value='';
+        $('project-name').value=s.values.project||s.localVersion?.name||M.modes[s.mode][0];$('project-note').value='';
         $('project-parent').textContent=s.localVersion?'New revision based on v'+s.localVersion.number+'. Earlier versions remain unchanged.':'Creates a new project with version 1.';
         $('save-as-new').hidden=!s.localVersion;
       }
@@ -1581,8 +1581,8 @@
     }
     async function saveNow(asNew){
       if(!callbacks.ready())throw Error('Finish the current drawing and apply any pending engineering changes before saving.');
-      const snap=snapshot(s),ref=await saveRevision(snap,asNew?null:s.localVersion,$('project-name').value,$('project-note').value);
-      if(!valid())return;s.localVersion=ref;s.savedSignature=snap.signature;update();say('Saved '+ref.name+' · version '+ref.number+'.');
+      const name=$('project-name').value.trim(),snap=snapshot(s,name),ref=await saveRevision(snap,asNew?null:s.localVersion,name,$('project-note').value);
+      if(!valid())return;callbacks.rename?.(ref.name);s.localVersion=ref;s.savedSignature=snap.signature;update();say('Saved '+ref.name+' · version '+ref.number+'.');
       $('project-parent').textContent='New revision based on v'+ref.number+'. Earlier versions remain unchanged.';$('project-note').value='';$('save-as-new').hidden=false;
       callbacks.status('Project saved on this browser · version '+ref.number+'.');
     }

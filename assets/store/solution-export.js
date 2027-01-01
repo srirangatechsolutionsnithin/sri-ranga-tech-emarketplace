@@ -519,7 +519,7 @@
     const {r}=plan, relevant=['site',...M.groupMap[plan.mode]];
     const requirements=M.fields.filter(f=>relevant.includes(f[6])).map(([k,label])=>[label,String(r[k])]);
     const rows=[
-      ['Requirements', [['Project',r.project||'Unnamed project'],['Customer context',r.description||'Not specified'],['Representative room labels',r.rooms||'Not specified'],...requirements]],
+      ['Requirements', [['Project',r.project||M.modes[plan.mode][0]+' project'],['Customer context',r.description||'Not specified'],['Representative room labels',r.rooms||'Not specified'],...requirements]],
       ['Sizing and analysis',plan.metrics.map(m=>[m.label,m.value+' — '+m.detail])],
       ['Indicative bill of materials',plan.bom.map(b=>[b.name, b.qty+' '+b.unit+' — '+b.spec])],
       ['Security architecture',plan.security.map((x,i)=>[String(i+1),x])],
@@ -550,7 +550,7 @@
     const images=Object.keys(M.diagramNames).map(k=>{const c=document.createElement('canvas');diagram(c,k,drawings[k],plan,k==='visual'?blueprint:null,null,{blueprintPlacement,resolution:k==='visual'?2:1});return {key:k,canvas:c,url:c.toDataURL('image/png')};});if(drawings.visual.engineering?.routing&&drawings.visual.engineering?.route3d&&drawings.visual.scaled){const c=document.createElement('canvas');diagram3d(c,drawings.visual,plan);images.push({key:'tray3d',title:'Height-aware cable review',canvas:c,url:c.toDataURL('image/png')});}if(drawings.visual.building?.floors.length){const c=document.createElement('canvas');building3d(c,plan,drawings.visual.building,{clashes:true,coordination:!!drawings.visual.building.coordination});images.push({key:'building3d',title:'Multi-floor cable routing review',canvas:c,url:c.toDataURL('image/png')});const cfg=drawings.visual.building.rfReview;if(cfg){try{const a=M.buildingRf(plan,drawings.visual.building,cfg.floor,cfg.band),rf=document.createElement('canvas');buildingRfView(rf,plan,drawings.visual.building,a);images.push({key:'buildingrf',title:'Multi-floor RF propagation review',canvas:rf,url:rf.toDataURL('image/png')});}catch(err){/* Report includes explicit unavailable reason. */}}}for(const [i,r] of (drawings.visual.building?.coordination?.racks||[]).entries()){const c=document.createElement('canvas');rackElevation(c,r);images.push({key:'rack'+i,title:'Rack elevation · '+r.label,canvas:c,url:c.toDataURL('image/png')});}return images;
   }
   const D={green:'#0F3B24',gold:'#E9B62E',darkGold:'#B07A0A',cream:'#FBF3D5',label:'#F6E7A3',paper:'#FFFDF5',maroon:'#6A1400',ink:'#2A1A10',muted:'#6E5B45',line:'#E2D4A0',white:'#FFFFFF'};
-  const projectLabel=rep=>rep.rows[0]?.[1]?.find(r=>r[0]==='Project')?.[1]||'Unnamed project';
+  const projectLabel=rep=>rep.rows[0]?.[1]?.find(r=>r[0]==='Project')?.[1]||rep.title+' project';
   const docMeta=rep=>[['Project',projectLabel(rep)],['Prepared date',rep.date],['Document status','DRAFT · Preliminary planning estimate'],['Prepared by','Sri Ranga Tech Solutions'],['Review','Customer / Sri Ranga engineering verification required']];
   function htmlDoc(rep,images,logo){
     const sections=rep.rows.slice(0,-1).map(([name,rows])=>'<section><h2>'+esc(name)+'</h2>'+table(rows)+'</section>').join('');
@@ -606,7 +606,7 @@
     // Executive summary
     const pick=SIZE_FIRST.map(l=>metrics.find(x=>x.label===l)).filter(Boolean),tiles=(pick.length>=3?pick:metrics).slice(0,6);
     const num=k=>kv[k]!==undefined&&kv[k]!==''?kv[k]:null,users=num('Users per site'),sites=+num('Identical sites')||1,floors=num('Floors per site'),area=num('Area per floor (m²)'),reserve=num('Capacity reserve (%)');
-    const scope=rep.title+(project==='Unnamed project'?'':' for '+project)+(users?': '+users+' user'+(users==='1'?'':'s')+' per site':'')+(sites>1?' across '+sites+' identical sites':'')+(floors&&area?', '+floors+' floor'+(floors==='1'?'':'s')+' of about '+area+' m²':'')+(reserve?', planned with a '+reserve+'% capacity reserve':'')+'.';
+    const scope=rep.title+(project===rep.title+' project'?'':' for '+project)+(users?': '+users+' user'+(users==='1'?'':'s')+' per site':'')+(sites>1?' across '+sites+' identical sites':'')+(floors&&area?', '+floors+' floor'+(floors==='1'?'':'s')+' of about '+area+' m²':'')+(reserve?', planned with a '+reserve+'% capacity reserve':'')+'.';
     const findings=[scope];
     if(tiles.length)findings.push('Headline sizing – '+tiles.slice(0,4).map(t=>t.label+' '+t.value).join('; ')+'. Every figure is a concept estimate with its reserve included; see section '+at('Sizing and analysis')+' for the basis of each.');
     if(security.length)findings.push('Security approach – '+firstSentence(security[0])+'. The full zone and access model is in section '+at('Security architecture')+'.');
@@ -1087,16 +1087,23 @@
     return [['Draft floor engineering',rows]];
   }
   async function loadReportFonts(){if(!document.fonts?.load)throw Error('This browser cannot load the report fonts. Download the editable Word document instead.');const faces=await Promise.all([document.fonts.load('400 20px "SRS Report Sans"'),document.fonts.load('700 18px "SRS Report Sans"'),document.fonts.load('700 48px "SRS Report Serif"')]);if(faces.some(a=>!a.length))throw Error('Sri Ranga report fonts could not be loaded. Please retry or download Word.');}
+  function exportFilename(format,plan){
+    const types={pdf:['Solution-Design-Report-Draft','pdf'],docx:['Editable-Solution-Design-Report-Draft','docx'],html:['Solution-Design-Report-Draft','html'],json:['Editable-Solution-Project','json'],dxf:['CAD-Floor-Plan-Draft','dxf'],ifc:['BIM-Floor-Coordination-Draft','ifc'],'building-ifc':['BIM-Building-Coordination-Draft','ifc']};
+    if(!Object.hasOwn(types,format))throw Error('Unknown document format.');
+    const part=(value,fallback)=>{const raw=String(value??'').normalize('NFKC').replace(/[^\p{L}\p{N}\p{M}]+/gu,'-').replace(/^-+|-+$/g,'');let safe='';for(const ch of raw){if(new TextEncoder().encode(safe+ch).length>65)break;safe+=ch;}return safe.replace(/-+$/g,'')||fallback;};
+    const project=part(plan.r.project,'Untitled-Project'),mode=part(M.modes[plan.mode][0],'Solution'),date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+    const [purpose,ext]=types[format];return ['Sri-Ranga-Tech-Emarket',purpose,project,mode,date].join('_')+'.'+ext;
+  }
   function exportFile(format,plan,drawings,notes,blueprint,blueprintPlacement){
-    const filename='Sri-Ranga-'+plan.mode+'-draft-plan';
-    if(format==='ifc'||format==='building-ifc'){download(new Blob([ifc(plan,drawings.visual,{building:format==='building-ifc'})],{type:'application/x-step'}),filename+(format==='building-ifc'?'-building':'')+'.ifc');return;}
-    if(format==='dxf'){download(new Blob([dxf(plan,drawings.visual)],{type:'application/dxf'}),filename+'.dxf');return;}
-    if(format==='json'){download(new Blob([JSON.stringify({version:1,mode:plan.mode,requirements:plan.r,diagrams:drawings,notes},null,2)],{type:'application/json'}),filename+'.json');return;}
+    const filename=exportFilename(format,plan);
+    if(format==='ifc'||format==='building-ifc'){download(new Blob([ifc(plan,drawings.visual,{building:format==='building-ifc'})],{type:'application/x-step'}),filename);return;}
+    if(format==='dxf'){download(new Blob([dxf(plan,drawings.visual)],{type:'application/dxf'}),filename);return;}
+    if(format==='json'){download(new Blob([JSON.stringify({version:1,mode:plan.mode,requirements:plan.r,diagrams:drawings,notes},null,2)],{type:'application/json'}),filename);return;}
     const rep=report(plan,drawings,notes,blueprint?blueprintPlacement:null),images=diagramImages(plan,drawings,blueprint,blueprintPlacement),logo=logoData();
-    if(format==='pdf')return Promise.all([loadReportFonts(),loadLogo()]).then(([,img])=>download(new Blob([pdfBytes(pdfPages(rep,images,img))],{type:'application/pdf'}),filename+'.pdf'));
-    else if(format==='docx')return loadLogo().then(img=>download(new Blob([docx(rep,images,logoData(img,360)||logo)],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}),filename+'.docx'));
-    else if(format==='html')download(new Blob([htmlDoc(rep,images,logo)],{type:'text/html;charset=utf-8'}),filename+'.html');
+    if(format==='pdf')return Promise.all([loadReportFonts(),loadLogo()]).then(([,img])=>download(new Blob([pdfBytes(pdfPages(rep,images,img))],{type:'application/pdf'}),filename));
+    else if(format==='docx')return loadLogo().then(img=>download(new Blob([docx(rep,images,logoData(img,360)||logo)],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}),filename));
+    else if(format==='html')download(new Blob([htmlDoc(rep,images,logo)],{type:'text/html;charset=utf-8'}),filename);
     else throw Error('Unknown document format.');
   }
-  root.SriRangaPlanExport=Object.freeze({diagram,floorLabelLayout,linkLabelLayout,floorRfKey,floorViewportScale,icon,customIcon,nodeBounds,nodePort,nearestPort,edgeRoute,editorBackground,report,exportFile,pdfBytes,docx,htmlDoc,dxf,ifc,diagram3d,engineeringRows,building3d,buildingRows,buildingRfView,installationRows,fittingView,rackElevation,rackSystemsRows});
+  root.SriRangaPlanExport=Object.freeze({diagram,floorLabelLayout,linkLabelLayout,floorRfKey,floorViewportScale,icon,customIcon,nodeBounds,nodePort,nearestPort,edgeRoute,editorBackground,report,exportFile,exportFilename,pdfBytes,docx,htmlDoc,dxf,ifc,diagram3d,engineeringRows,building3d,buildingRows,buildingRfView,installationRows,fittingView,rackElevation,rackSystemsRows});
 })(globalThis);

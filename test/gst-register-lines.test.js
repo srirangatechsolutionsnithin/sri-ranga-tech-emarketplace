@@ -1,6 +1,6 @@
 // GST sales register, line-level view (?detail=lines): one row per invoice line with HSN/SAC and quantity; totals agree with the document view; the default view is unchanged.
 import test, { before, after } from 'node:test'; import assert from 'node:assert/strict';
-process.env.PAYMENT_WEBHOOK_SECRET = 'test-webhook-secret-0123456789abcdef'; process.env.AUTH_RATE_MAX = '100000'; process.env.API_RATE_MAX = '100000';
+process.env.PAYMENT_WEBHOOK_SECRET = (await import('node:crypto')).randomBytes(32).toString('hex'); process.env.AUTH_RATE_MAX = '100000'; process.env.API_RATE_MAX = '100000';
 const { boot, Client } = await import('./helpers.js'); const { pool } = await import('../src/db.js');
 let app; before(async () => { app = await boot(); }); after(async () => { await app.close(); });
 const A = () => new Client(app.base), P = '/api/v1';
@@ -20,7 +20,7 @@ test('line-level register: a row per invoice line, totals match the document vie
   const nLines = Number((await pool.query(`SELECT count(*) n FROM invoice_lines WHERE invoice_id=$1`, [inv.body.id])).rows[0].n); assert.ok(nLines >= 2);
   const win = '?from=2020-01-01&to=2020-12-31'; const today = (await pool.query(`SELECT (now() AT TIME ZONE 'Asia/Kolkata')::date::text d`)).rows[0].d, range = `?from=${today}&to=${today}`;
 
-  const L = await get(fin, range + '&detail=lines'); assert.equal(L.r.status, 200); assert.match(L.r.headers.get('content-type'), /text\/csv/); assert.match(L.r.headers.get('content-disposition'), /srts-gst-register-lines-/); assert.equal(L.r.headers.get('cache-control'), 'no-store');
+  const L = await get(fin, range + '&detail=lines'); assert.equal(L.r.status, 200); assert.match(L.r.headers.get('content-type'), /text\/csv/); assert.match(L.r.headers.get('content-disposition'), /Sri-Ranga-Tech-Emarket_GST-Register-Line-Details_/); assert.equal(L.r.headers.get('cache-control'), 'no-store');
   for (const h of ['line level', 'HSN/SAC', 'Qty', 'Rate (INR)', 'Description', 'not a GST return']) assert.ok(L.t.includes(h), h);
   const rows = L.t.split('\n').filter(l => l.startsWith('Invoice,' + inv.body.number)); assert.equal(rows.length, nLines, 'one row per invoice line');
   assert.ok(rows.every(r => r.includes(',3,')), 'quantity 3 shown on each line');

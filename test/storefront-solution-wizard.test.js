@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { IDBFactory } from 'fake-indexeddb';
 const source=name=>fs.readFileSync(new URL('../assets/store/'+name,import.meta.url),'utf8');
-function workspace(mode='network',db=new IDBFactory(),frameTest=false){
+function workspace(mode='network',db=new IDBFactory(),frameTest=false,brandedDropdowns=false){
  const dom=new JSDOM('<section id="solution-workspace"></section>',{url:'https://example.test/#solution-'+mode,runScripts:'outside-only'});
  const w=dom.window,doc=w.document,downloads=[],frames=new Map();let nextFrame=0,renders=0;
  if(frameTest){w.requestAnimationFrame=fn=>{frames.set(++nextFrame,fn);return nextFrame;};w.cancelAnimationFrame=id=>frames.delete(id);}
@@ -14,6 +14,7 @@ function workspace(mode='network',db=new IDBFactory(),frameTest=false){
  w.HTMLCanvasElement.prototype.getContext=()=>ctx;
  w.HTMLElement.prototype.scrollIntoView=()=>{};
  w.confirm=()=>true;w.TextEncoder=TextEncoder;
+ if(brandedDropdowns){const js=source('store.js'),start=js.indexOf('// ---------- glass dropdown'),end=js.indexOf('\n})();',start);w.eval('(()=>{'+js.slice(start,end)+'\n})();');}
  w.eval(source('solution-engine.js'));w.eval(source('solution-network.js'));w.eval(source('solution-advanced-network.js'));w.eval(source('solution-advanced-network-ui.js'));w.eval(source('solution-export.js'));
  const realDiagram=w.SriRangaPlanExport.diagram;w.SriRangaPlanExport={...w.SriRangaPlanExport,diagram:(...args)=>{renders++;return realDiagram(...args);},exportFile:(format,plan,drawings,notes)=>downloads.push({format,plan,drawings:JSON.parse(JSON.stringify(drawings)),notes})};
  w.eval(source('solution-systems-ui.js'));w.eval(source('solution-selection.js'));w.eval(source('solution-ux.js'));w.eval(source('solution-render.js'));w.eval(source('solution-workspace.js'));
@@ -823,6 +824,40 @@ test('engineering task navigator defaults to compact controls and safely switche
 });
 
 const waitFor=async(fn)=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,10));}assert.fail('Timed out waiting for project transaction');};
+test('planner branded dropdowns support requirement values, dynamic floor tasks and empty saved projects',async()=>{
+ const a=workspace('network',new IDBFactory(),false,true),{$,doc,w,click,submit}=a;
+ const choose=async(selector,text)=>{
+   const select=$(selector);await waitFor(()=>select.parentElement.querySelector('.sel-trig'));select.parentElement.querySelector('.sel-trig').click();
+   const op=[...doc.querySelectorAll('.sel-pop .sel-opt')].find(e=>e.textContent===text);assert.ok(op,text);op.click();
+ };
+ try{
+  click('[data-sp-category=firewall]');await choose('[name=ha]','High availability pair');assert.equal($('[name=ha]').value,'1');
+  submit('#sp-form');click('#sp-to-design');click('[data-sp-view=visual]');click('#sp-editor-toggle');click('#sp-engineering-workspace');
+  await waitFor(()=>$('#sp-mobile-eng-category').parentElement.querySelector('.sel-trig'));
+  assert.equal($('#sp-mobile-eng-category').parentElement.querySelector('.sel-trig').getAttribute('aria-label'),'Category');
+  click('#sp-my-projects');await waitFor(()=>$('#sp-project-list').parentElement.querySelector('.sel-trig')&&!$('#sp-project-close').disabled);
+  assert.equal($('#sp-project-list').parentElement.querySelector('.sel-trig').textContent,'No options for Saved project');
+  click('#sp-project-close');click('#sp-to-export');click('#sp-json');assert.equal(a.downloads.at(-1).plan.r.ha,1);
+ }finally{a.dom.window.close();}
+});
+
+test('project name can be edited before export and saved without regenerating or losing drawings',async()=>{
+ const a=workspace('growing'),{$,click,set,submit}=a;
+ try{
+  assert.equal($('#sp-requirements-project-name').closest('details'),null);
+  set('#sp-requirements-project-name','Initial office');submit('#sp-form');click('#sp-to-design');click('#sp-editor-toggle');click('[data-sp-add=Router]');click('#sp-to-export');
+  assert.equal($('#sp-export-project-name').value,'Initial office');click('#sp-json');const original=a.downloads[0].drawings;
+  set('#sp-export-project-name','Renamed office');assert.deepEqual(a.visible(),['3']);assert.equal($('#sp-requirements-project-name').value,'Renamed office');
+  click('#sp-json');assert.equal(a.downloads.at(-1).plan.r.project,'Renamed office');assert.deepEqual(a.downloads.at(-1).drawings,original);
+  click('#sp-save-project');assert.equal($('#sp-project-name').value,'Renamed office');set('#sp-project-name','Saved office title');submit('#sp-project-save-form');
+  await waitFor(()=>$('#sp-project-message').textContent.includes('version 1.')&&!$('#sp-project-close').disabled);click('#sp-project-close');
+  assert.equal($('#sp-export-project-name').value,'Saved office title');click('#sp-json');assert.equal(a.downloads.at(-1).plan.r.project,'Saved office title');assert.deepEqual(a.downloads.at(-1).drawings,original);
+  click('#sp-my-projects');await waitFor(()=>$('#sp-version-list').options.length===1&&!$('#sp-project-close').disabled);
+  click('#sp-version-open');await waitFor(()=>a.visible()[0]==='1');click('#sp-to-design');click('#sp-to-export');assert.equal($('#sp-export-project-name').value,'Saved office title');
+  click('#sp-json');assert.deepEqual(a.downloads.at(-1).drawings,original);
+ }finally{a.dom.window.close();}
+});
+
 test('named local projects persist across page sessions, restore old versions, and branch without overwriting',async()=>{
  const db=new IDBFactory(),a=workspace('growing',db);let b;
  const save=async(w,version,note='')=>{
