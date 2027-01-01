@@ -44,7 +44,7 @@ function screen({ can_write = true, adapt = r=>r, extra = [], pending = [], rece
     const r={kind,can_write,queue:{enabled:true,pending,recent,worker_at:null},counts:{catalogue:2,live:1},review_counts:{accept:1,approve:1,approved_not_live:0},jobs:[],extra_photos_live:0,service_sync_current:false,
       items:sv?[service,...extra.filter(i=>i.sku.startsWith('SV-'))]:[replacement,row('SKU-B',{}),...extra.filter(i=>!i.sku.startsWith('SV-'))],
       gallery_items:sv?[serviceApproval]:[approval],uploads:sv?[svFile]:[file]};
-    return adapt(paginateAssetOverview(r,{view:p.view,page:p.page,q:p.q,filter:p.filter}),path);
+    return adapt(paginateAssetOverview(r,{view:p.view,page:p.page,pageSize:p.page_size,q:p.q,filter:p.filter}),path);
   };
   vm.runInNewContext(code,{VIEWS:views,go(){},TABS:{},ROLE_TABS:{},$:elem, api,esc,when:String,toast(){}, document:{hidden:false,activeElement:null,getElementById:()=>null,querySelector:()=>null}, get tab(){return tab;},clearTimeout:id=>timers.delete(id),setTimeout:fn=>{timers.set(++nextTimer,fn);return nextTimer;},confirm:msg=>{prompts.push(msg);return allow;}});
   const settle=()=>new Promise(resolve=>setImmediate(resolve));
@@ -92,9 +92,11 @@ test('replacement action groups remain transparent and reject only the exact rep
 test('page navigation, search and bulk approval use only the selected page',async()=>{
   const extra=Array.from({length:50},(_,n)=>row('SKU-P'+String(n).padStart(2,'0'),{review_state:'approve',approve_fp:'e'.repeat(16)}));
   const s=screen({extra});await s.views.assets();await s.select('approve');
-  assert.equal((s.html.match(/data-review-sku=/g)||[]).length,24);assert.match(s.html,/1–24 of 51/);
-  s.elem('#as-next').click();await s.settle();assert.match(s.html,/25–48 of 51/);
-  s.elem('#as-all').click();await s.settle();assert.equal(s.posts[0].items.length,24);assert.ok(s.posts[0].items.every(i=>i.sku!=='SKU-A.g2'));
+  assert.equal((s.html.match(/data-review-sku=/g)||[]).length,10);assert.match(s.html,/1–10 of 51/);assert.match(s.calls.at(-1),/page_size=10/);
+  s.elem('#as-next').click();await s.settle();assert.match(s.html,/11–20 of 51/);
+  s.elem('#as-size').change({target:{value:'20'}});await s.settle();assert.match(s.html,/1–20 of 51/);assert.match(s.calls.at(-1),/page=1.*page_size=20/);
+  s.elem('#as-next').click();await s.settle();assert.match(s.html,/21–40 of 51/);
+  s.elem('#as-all').click();await s.settle();assert.equal(s.posts[0].items.length,20);assert.ok(s.posts[0].items.every(i=>i.sku!=='SKU-A.g2'));
   s.elem('#as-q').value='SKU-P49';s.elem('#as-search').submit({preventDefault(){}});await s.settle();
   assert.match(s.html,/SKU-P49/);assert.match(s.html,/1–1 of 1/);assert.doesNotMatch(s.html,/data-review-sku="SKU-P48"/);
   await s.section('service');assert.match(s.calls.at(-1),/kind=service.*page=1&q=&filter=all/);
