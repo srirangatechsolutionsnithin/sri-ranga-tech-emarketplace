@@ -3,6 +3,7 @@
 import { newMfaSecret, hashPassword, normaliseBackup, verifyPassword, totpStep } from '../security.js';
 import { randomBytes } from 'node:crypto';
 import { sealMfaSecret, openMfaSecret, isSealed } from '../mfaSecret.js';
+import { authenticatorQrImage } from '../mfaQr.js';
 
 // New customer recovery codes carry 80 random bits and use salted Argon2id.
 const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -57,7 +58,13 @@ export function mountCustomerMfa(app, { auth, fail, parse, ah, z, V, pool, tx, a
       if(!isSealed(sealed))return {status:503,error:'mfa_encryption_unavailable'};
       await c.query("INSERT INTO customer_mfa_pending(user_id,session_id,secret,expires_at,attempts) VALUES($1,$2,$3,now()+interval '10 minutes',0) ON CONFLICT(user_id) DO UPDATE SET session_id=EXCLUDED.session_id,secret=EXCLUDED.secret,expires_at=EXCLUDED.expires_at,attempts=0",[u.id,sessionId(req),sealed]);
       return {body:{setup_key:secret,issuer:'Sri Ranga Tech Emarket',account:u.email,period:30,digits:6,expires_in:600}};
-    });send(res,result);
+    });
+    // Encode the pending key locally only after successful password confirmation.
+    // If QR rendering is unavailable, manual enrollment still works.
+    if(result.body?.setup_key){
+      try { result.body.qr_image=authenticatorQrImage(result.body); } catch { /* manual key remains available */ }
+    }
+    send(res,result);
   }));
   app.post(`${V}/me/mfa/confirm`,auth,customer,limiter,ah(async(req,res)=>{
     const b=parse(z.object({totp:code}).strict(),req.body,res);if(!b)return;

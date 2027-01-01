@@ -452,7 +452,48 @@ async function showCustomerMfa() {
   draw('<p class="muted">Confirm your password to create a private authenticator setup key.</p><form><label>Current password<input type="password" name="password" autocomplete="current-password" required></label><div class="row mt-12"><button class="btn" type="submit">Generate setup key</button></div></form>', true);
   handle(async v => {
     const setup = await api('POST', '/me/mfa/start', v); if (!current()) return;
-    draw(`<p>In your authenticator app, add a time-based account using a setup key. Use the account name <b>${esc(setup.issuer)} · ${esc(setup.account)}</b>.</p><label>Private setup key<input readonly autocomplete="off" value="${esc(setup.setup_key)}" aria-label="Private authenticator setup key"></label><p class="muted">Choose time-based (6 digits, 30 seconds). Keep the key private. This setup expires in 10 minutes.</p><form><label>Authenticator code<input name="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label><div class="row mt-12"><button class="btn" type="submit">Verify and enable</button></div></form>`);
+    // No remote QR service or secret in a URL: this is an in-memory data
+    // image produced by our authenticated setup endpoint.
+    const qr = typeof setup.qr_image === 'string' && setup.qr_image.length < 524288 &&
+      /^data:image\/svg\+xml;base64,[A-Za-z0-9+/]+={0,2}$/.test(setup.qr_image);
+    draw(`<div class="mfa-setup">
+      <p class="muted" id="mfa-setup-intro" tabindex="-1">Add your account in an authenticator app, then enter the code it generates.</p>
+      <div class="mfa-setup-grid${qr ? ' has-qr' : ''}">
+        ${qr ? `<section class="mfa-scan" aria-labelledby="mfa-scan-title"><h4 id="mfa-scan-title">Scan QR code</h4><div class="mfa-qr-frame"><img id="mfa-qr-image" src="${esc(setup.qr_image)}" alt="Authenticator setup QR code"></div><p class="muted">Open your authenticator app and scan this code.</p></section>` : ''}
+        <section class="mfa-manual" aria-labelledby="mfa-manual-title"><h4 id="mfa-manual-title">${qr ? 'Or enter the setup key' : 'Enter the setup key'}</h4>
+          <p class="muted">Choose a time-based account (6 digits, 30 seconds).</p>
+          <div class="mfa-account"><span class="muted">Account name</span><strong>${esc(setup.issuer)} · ${esc(setup.account)}</strong></div>
+          <label for="mfa-setup-key">Private setup key</label>
+          <textarea id="mfa-setup-key" readonly rows="2" autocomplete="off" spellcheck="false" autocapitalize="off">${esc(setup.setup_key)}</textarea>
+          <div class="row"><button type="button" class="btn o s" id="mfa-copy-key">Copy setup key</button><span class="muted" role="status" id="mfa-copy-status"></span></div>
+          <p class="muted">Keep this key and QR code private. Setup expires in 10 minutes.</p>
+        </section>
+      </div>
+      <form class="mfa-verify"><label>Authenticator code<input class="auth-code" name="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="000000"></label><button class="btn" type="submit">Verify and enable</button></form>
+    </div>`);
+    const image = d.querySelector('#mfa-qr-image');
+    const loseQr = () => {
+      if (!current() || !image?.isConnected) return;
+      image.closest('.mfa-scan').remove();
+      d.querySelector('.mfa-setup-grid').classList.remove('has-qr');
+      d.querySelector('#mfa-manual-title').textContent = 'Enter the setup key';
+    };
+    if (image) {
+      image.addEventListener('error', loseQr, { once: true });
+      if (image.complete && !image.naturalWidth) loseQr();
+    }
+    d.querySelector('#mfa-copy-key').onclick = async () => {
+      const key = d.querySelector('#mfa-setup-key'), status = d.querySelector('#mfa-copy-status');
+      try {
+        await navigator.clipboard.writeText(key.value);
+        if (current() && status.isConnected) status.textContent = 'Copied';
+      } catch {
+        if (current() && key.isConnected) { key.focus(); key.select(); status.textContent = 'Select and copy the key manually.'; }
+      }
+    };
+    // Move focus to the new setup view instead of leaving it on the removed password form.
+    d.querySelector('#mfa-setup-intro').focus({ preventScroll: true });
+    d.scrollTop = 0;
     handle(async code => {
       d.dataset.mfaConfirming = '1'; const close = d.querySelector('[data-close]'); if (close) close.disabled = true;
       let result;
