@@ -249,9 +249,10 @@ test('long engineering review lists paginate without removing records or losing 
   const list=doc.createElement('ul');list.className='sp-route-list';
   for(let i=0;i<14;i++){const item=doc.createElement('li');item.innerHTML='<label><input type="checkbox">Route '+i+'</label>';list.append(item);}
   $('#sp-eng-panel-results').append(list);await new Promise(r=>setTimeout(r,0));const records=[...list.querySelectorAll('li:not(.sp-data-pages)')];
-  assert.equal(records.length,14);assert.equal(records.filter(e=>!e.hidden).length,8);records[0].querySelector('input').checked=true;
-  list.querySelector('.sp-data-pages button:last-child').click();assert.equal(records.filter(e=>!e.hidden).length,6);assert.equal(records[0].hidden,true);
+  assert.equal(records.length,14);assert.equal(records.filter(e=>!e.hidden).length,10);records[0].querySelector('input').checked=true;
+  list.querySelector('.sp-data-pages button:last-child').click();assert.equal(records.filter(e=>!e.hidden).length,4);assert.equal(records[0].hidden,true);
   list.querySelector('.sp-data-pages button:first-child').click();assert.equal(records[0].querySelector('input').checked,true);
+  const size=list.querySelector('.sp-data-pages select');size.value='20';size.dispatchEvent(new a.dom.window.Event('change',{bubbles:true}));assert.equal(records.filter(e=>!e.hidden).length,14);assert.equal(records[0].querySelector('input').checked,true);assert.equal(list.querySelector('.sp-data-pages button:last-child').disabled,true);
  }finally{a.dom.window.close();}
 });
 
