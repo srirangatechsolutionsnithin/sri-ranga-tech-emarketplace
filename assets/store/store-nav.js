@@ -53,7 +53,7 @@
   const a = document.getElementById('nav-login'); if (!a || !window.fetch) return;
   const orig = a.innerHTML, href = a.getAttribute('href');
   const initials = t => { const w = String(t || '').split(/[^A-Za-z0-9]+/).filter(Boolean); return ((w[0] || '?')[0] + (w.length > 1 ? w[1][0] : '')).toUpperCase(); };
-  const logo = email => { try { const v = localStorage.getItem('srts-logo:' + (email || '')); return v && /^data:image\//.test(v) ? v : ''; } catch { return ''; } };
+  const logo = () => window.SRAccountWorkspace?.logo || '';
   const out = () => { if (!a.classList.contains('in')) return; a.classList.remove('in'); a.innerHTML = orig; a.setAttribute('href', href); a.removeAttribute('aria-label'); a.removeAttribute('title'); };
   const paint = me => {
     const label = me.organisation || me.full_name || me.email || 'My account', home = typeof me.home === 'string' && /^\/[a-z]+\/?$/.test(me.home) ? me.home : '/account/';
@@ -67,7 +67,7 @@
   let busy = false;
   const check = async () => {
     if (busy) return; busy = true;
-    try { const r = await fetch('/api/v1/me', { credentials: 'same-origin', headers: { accept: 'application/json' } }); if (r.ok) paint(await r.json()); else out(); }
+    try { const r = await fetch('/api/v1/me', { credentials: 'same-origin', headers: { accept: 'application/json' } }); if (r.ok) { const me=await r.json(); await window.SRAccountWorkspace?.ready; window.SRAccountWorkspace?.observeIdentity(me); paint(me); } else if(r.status===401) { await window.SRAccountWorkspace?.ready; window.SRAccountWorkspace?.observeIdentity(null); out(); } }
     catch { /* offline: leave the button as it is */ }
     finally { busy = false; }
   };

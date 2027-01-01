@@ -19,7 +19,7 @@ export function mountPublicCallbacks(app, { ia, express, fail, ah, V }) {
   }));
 }
 
-export function mountIntegrationRoutes(app, { ia, express, auth, need, fail, parse, ah, z, V, pool, config, sha256, randomToken, STAFF, SID, rateLimit, can, audit: legacyAudit }) {
+export function mountIntegrationRoutes(app, { ia, express, auth, need, fail, parse, ah, z, V, pool, config, sha256, randomToken, STAFF, SID, rateLimit, can, audit: legacyAudit, tx }) {
   const guard = fn => ah(async (req, res) => { try { await fn(req, res); } catch (e) { if (e?.code && (e.http || HTTP[e.code] || e.message === e.code)) return fail(res, e.http || HTTP[e.code] || 400, e.code); throw e; } });
   const verifyLimit = rateLimit({ windowMs: 15 * 60_000, limit: 20, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } });
   const dlLimit = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } });
@@ -71,8 +71,15 @@ export function mountIntegrationRoutes(app, { ia, express, auth, need, fail, par
     let r; try { r = await ia.digilocker.callback(q.data); } catch (e) { if (e.code === 'invalid_callback') return go('invalid'); throw e; }
     if (r.status === 'VERIFIED' && r.transaction.purpose === 'login') { // issue the application's own session; DigiLocker tokens never reach the browser
       const sid = randomToken(), csrf = randomToken();
-      await pool.query(`INSERT INTO sessions(id,user_id,csrf,expires_at) VALUES($1,$2,$3,now()+interval '8 hours')`, [sha256(sid), r.userId, csrf]);
-      await legacyAudit(pool, r.userId, 'auth.login', 'user', r.userId, { via: 'digilocker' });
+      const logged=await tx(async c=>{
+        const user=(await c.query('SELECT role,is_active,email_verified,mfa_secret FROM users WHERE id=$1 FOR UPDATE',[r.userId])).rows[0];
+        if(!user||user.role!=='customer'||!user.is_active||!user.email_verified)return 'failed';
+        // Do not let the alternate login bypass an enrolled second factor.
+        if(user.mfa_secret)return 'mfa_required';
+        await c.query(`INSERT INTO sessions(id,user_id,csrf,expires_at) VALUES($1,$2,$3,now()+interval '8 hours')`,[sha256(sid),r.userId,csrf]);
+        await legacyAudit(c,r.userId,'auth.login','user',r.userId,{via:'digilocker'});return 'ok';
+      });
+      if(logged!=='ok')return go(logged);
       res.cookie(SID(), sid, { httpOnly: true, secure: config.env === 'production', sameSite: 'lax', maxAge: 8 * 3600_000, path: '/' });
       return go('login_ok');
     }
