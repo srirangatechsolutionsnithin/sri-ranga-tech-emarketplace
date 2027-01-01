@@ -224,8 +224,10 @@ function askPassword() {
   });
 }
 async function api(method, path, body, retried) {
+  const liveRead = method === 'GET' ? window.SRTS_LIVE?.captureRead() : null;
   const r = await fetch('/api/v1' + path, { method, credentials: 'same-origin', headers: { 'content-type': 'application/json', ...(csrf ? { 'x-csrf-token': csrf } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
   let j = null; try { j = await r.json(); } catch { /* empty body */ }
+  if (r.ok) window.SRTS_LIVE?.assertRead(liveRead);
   if (!r.ok && r.status === 403 && j?.error === 'reauth_required' && !retried) { const pw = await askPassword(); if (pw === null) throw Object.assign(new Error('Cancelled: password not confirmed'), { status: 403 }); await api('POST', '/auth/reauth', { password: pw }, true); return api(method, path, body, true); }
   if (!r.ok) { if (r.status === 401 && !path.startsWith('/auth') && path !== '/me') { showLogin(); const m = $('#lmsg'); m.textContent = 'Your session has expired. Please sign in again.'; m.className = 'msg err'; } throw Object.assign(new Error(j?.error || 'error_' + r.status), { detail: j?.detail }); }
   return j;
@@ -256,7 +258,7 @@ $('#dlg').addEventListener('click', e => { const d = e.currentTarget, r = d.getB
 $('#out').onclick = async () => { try { await api('POST', '/auth/logout'); } catch { /* already signed out */ } showLogin(); };
 $('#nav').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
 let navSeq = 0, navChain = Promise.resolve(); // screens are drawn one after another, so a slower, older tab can never overwrite a newer one (and a tab clicked past before it started is skipped)
-function go(t) { tab = t; const mine = ++navSeq; document.querySelectorAll('#nav button').forEach(b => { const on = b.dataset.tab === t; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); }); $('#view').innerHTML = '<p class="muted loading" role="status">Loading…</p>'; navChain = navChain.then(() => mine === navSeq ? VIEWS[t]() : null).catch(e => { if (mine === navSeq) $('#view').innerHTML = `<p class="err">Could not load: ${esc(e.message)}</p>`; }); }
+function go(t) { const same = tab === t && !!$('#view').children.length; tab = t; const mine = ++navSeq; document.querySelectorAll('#nav button').forEach(b => { const on = b.dataset.tab === t; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); }); if (!same) $('#view').innerHTML = '<p class="muted loading" role="status">Loading…</p>'; navChain = navChain.then(() => mine === navSeq ? VIEWS[t]() : null).catch(e => { if (mine === navSeq) $('#view').innerHTML = `<p class="err">Could not load: ${esc(e.message)}</p>`; }); }
 const pill = s => `<span class="pill ${esc(s)}">${esc(String(s).replace(/_/g, ' '))}</span>`;
 
 const refreshPage = key => {

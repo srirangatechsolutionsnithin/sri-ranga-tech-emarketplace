@@ -22,3 +22,18 @@ Do not expose a public administrator registration form or accept a privileged ro
 5. Check paginators in all three surfaces in both themes/mobile and desktop. Preserve shipped pagination and status styles; only normalise the controls' dimensions.
 
 This change addresses relevant OWASP Top 10:2025 access-control, authentication, cryptographic and security-logging concerns. It is not a certification or a full security audit; production hardening and complete regression testing remain required.
+
+### Production authenticator setup (existing Linux installation)
+The message that secure setup is unavailable means the running API has no configured MFA encryption keyring. This is intentional fail-closed behavior, not an incorrect password. Do **not** bypass encryption, invent a key if encrypted records exist, or paste an existing key into chat.
+
+On a healthy installation with migration 049 already applied, with no concurrent deployment, run:
+```bash
+sudo bash deploy/linux/configure-customer-mfa.sh --config /etc/sri-ranga-emarket/install.conf
+```
+This local-only procedure checks the restricted production database through the running API before generating a cryptographically random 256-bit key. It refuses to replace a lost key or overwrite a configured ring; it prints no secret. Back up the configured keyring independently in protected storage. Apply migration 050 and recreate the API with the normal update procedure (review backups and approve the migration when prompted):
+```bash
+sudo bash deploy/linux/update.sh --migrate --config /etc/sri-ranga-emarket/install.conf
+```
+Existing staff plaintext secrets continue to work; encrypted staff/customer secrets require their original keyring. Follow the existing staff encryption/rotation procedure separately if applicable. If the helper reports an existing runtime keyring or encrypted records but no configuration on disk, restore the original keyring from protected recovery storage; do not generate a new one. Check the actual API health and verify a test customer can generate a setup key, enable MFA, use a fresh code and a recovery code. Do not use production customer accounts for automated tests.
+
+Registration now offers optional authenticator setup after email verification. This non-secret intent follows the account across devices until setup is completed or deferred. Sign-in also offers explicit authenticator/recovery-code fields and optional enrollment after password sign-in. Returning customers with MFA enabled still require a valid second factor; no public flow can grant staff privileges. MFA management is nested under Profile → Security & privacy.

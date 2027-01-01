@@ -244,11 +244,11 @@ export function createApp() {
   // ---------- Auth ----------
   const gstinZ = z.string().trim().toUpperCase().regex(GSTIN_RE, 'invalid GSTIN');
   app.post(`${V}/auth/register`, signupLimit, ah(async (req, res) => {
-    const b = parse(z.object({ email: z.string().email().max(200), password: z.string().max(128), organisation: z.string().trim().min(1).max(200), phone: z.string().trim().max(20).optional(), gstin: gstinZ.optional() }).strict(), req.body, res); if (!b) return;
+    const b = parse(z.object({ email: z.string().email().max(200), password: z.string().max(128), organisation: z.string().trim().min(1).max(200), phone: z.string().trim().max(20).optional(), gstin: gstinZ.optional(), mfa_setup_requested: z.boolean().optional() }).strict(), req.body, res); if (!b) return;
     const problem = passwordProblem(b.password, b.email); if (problem) return fail(res, 400, 'weak_password', problem);
     const hash = await hashPassword(b.password);
     await tx(async c => {
-      const u = await c.query(`INSERT INTO users(email,password_hash,organisation,phone,gstin) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id`, [b.email, hash, b.organisation, b.phone ?? null, b.gstin ?? null]);
+      const u = await c.query(`INSERT INTO users(email,password_hash,organisation,phone,gstin,mfa_setup_requested) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING id`, [b.email, hash, b.organisation, b.phone ?? null, b.gstin ?? null, b.mfa_setup_requested ?? false]);
       if (!u.rowCount) return; // do not reveal that the address is registered
       const t = randomToken();
       await c.query(`INSERT INTO tokens(hash,user_id,kind,expires_at) VALUES($1,$2,'verify',now()+interval '24 hours')`, [sha256(t), u.rows[0].id]);
@@ -373,7 +373,7 @@ export function createApp() {
     res.status(202).json({ message: 'Your request has been recorded. We will confirm which data can be erased; tax records such as invoices must be kept for the period required by law.' });
   }));
   app.get(`${V}/me`, auth, ah(async (req, res) => {
-    const { rows } = await pool.query('SELECT id,email,role,full_name,organisation,phone,gstin,billing_address,billing_state,billing_pincode,mfa_secret IS NOT NULL AS mfa_enabled FROM users WHERE id=$1', [req.user.id]); res.json({ ...rows[0], csrfToken: req.user.csrf, home: homeFor(rows[0].role) });
+    const { rows } = await pool.query('SELECT id,email,role,full_name,organisation,phone,gstin,billing_address,billing_state,billing_pincode,mfa_secret IS NOT NULL AS mfa_enabled,mfa_setup_requested FROM users WHERE id=$1', [req.user.id]); res.json({ ...rows[0], csrfToken: req.user.csrf, home: homeFor(rows[0].role) });
   }));
 
   // Edit distance where swapping two neighbouring letters counts as ONE slip ("swtich" -> "switch" = 1).

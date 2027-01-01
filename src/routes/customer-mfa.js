@@ -40,6 +40,12 @@ export function mountCustomerMfa(app, { auth, fail, parse, ah, z, V, pool, tx, a
     const u=(await pool.query('SELECT mfa_secret IS NOT NULL AS enabled FROM users WHERE id=$1',[req.user.id])).rows[0];
     res.json({enabled:!!u?.enabled,enrollment_available:!!config.mfaKeys?.size});
   }));
+  // A registration preference only controls the optional setup prompt; it cannot enable or disable MFA.
+  app.post(`${V}/me/mfa/defer`,auth,customer,limiter,ah(async(req,res)=>{
+    const b=parse(z.object({}).strict(),req.body,res);if(!b)return;
+    await pool.query("UPDATE users SET mfa_setup_requested=false WHERE id=$1 AND role='customer'",[req.user.id]);
+    res.json({setup_requested:false});
+  }));
   app.post(`${V}/me/mfa/start`,auth,customer,limiter,ah(async(req,res)=>{
     const b=parse(z.object({password}).strict(),req.body,res);if(!b)return;
     if(!config.mfaKeys?.size)return fail(res,503,'mfa_encryption_unavailable');
@@ -67,7 +73,7 @@ export function mountCustomerMfa(app, { auth, fail, parse, ah, z, V, pool, tx, a
         return {status:400,error:'invalid_mfa_code'};
       }
       const codes=customerCodes();
-      await c.query('UPDATE users SET mfa_secret=$1,mfa_last_step=$2,failed_logins=0,locked_until=NULL WHERE id=$3',[p.secret,step,u.id]);
+      await c.query('UPDATE users SET mfa_secret=$1,mfa_last_step=$2,mfa_setup_requested=false,failed_logins=0,locked_until=NULL WHERE id=$3',[p.secret,step,u.id]);
       await c.query('DELETE FROM mfa_backup_codes WHERE user_id=$1',[u.id]);
       for(const k of codes)await c.query('INSERT INTO mfa_backup_codes(user_id,code_hash) VALUES($1,$2)',[u.id,await hashPassword(normaliseBackup(k))]);
       await c.query('DELETE FROM customer_mfa_pending WHERE user_id=$1',[u.id]);
