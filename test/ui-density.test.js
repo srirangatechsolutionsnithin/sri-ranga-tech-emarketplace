@@ -116,3 +116,8 @@ test('home benefits retain compact spacing; customer sign-in uses the actual sto
  for(const id of ['lf','lmsg']) assert.ok(admin.includes('id="'+id+'"'));
  assert.match(admin,/name="totp"[^>]*autocomplete="one-time-code"[^>]*disabled/);
 });
+
+test('mobile account welcome content reserves a safe-area-aware gap below the motion and theme controls',()=>{
+ const css=read('account/account.css');
+ assert.match(css,/@media\(max-width:63\.99rem\)\{\s*#auth \.auth-intro\{padding-top:calc\(max\(var\(--sp-5\),env\(safe-area-inset-top,0px\)\) \+ max\(2\.125rem,var\(--ui-control\)\) \+ var\(--sp-6\)\)\}/);
+});
