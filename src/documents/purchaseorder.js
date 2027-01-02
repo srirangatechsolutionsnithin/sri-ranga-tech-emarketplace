@@ -1,5 +1,6 @@
 import { newDoc, toBuffer, decorate, heading, table, kv, ensure, content, C, inr, dmy } from './pdf.js';
 import { QUOTE_ISSUER as I, INVOICE_ISSUER as ID } from './issuer.js';
+import { DOCUMENT_ISSUER } from './identity.js';
 import { rupeesInWords } from './words.js';
 
 // Supplier purchase order. Internal procurement only: it carries purchase cost, never the customer's price or details.
@@ -10,7 +11,7 @@ export async function purchaseOrderPdf(d) {
   doc.y = 84; doc.fillColor(C.goldD).font('sansB').fontSize(8).text('PROCUREMENT', L, doc.y, { characterSpacing: 1 });
   doc.font('serifB').fontSize(26).fillColor(C.maroon).text('Purchase Order', L, doc.y + 2);
   doc.moveTo(L, doc.y + 2).lineTo(L + W, doc.y + 2).lineWidth(1.4).strokeColor(C.gold).stroke(); doc.y += 6;
-  doc.fillColor(C.muted).font('sans').fontSize(8).text(`${ID.legal}  |  ${ID.address}  |  ${ID.ids}`, L, doc.y, { width: W }); doc.y += 8;
+  doc.fillColor(C.muted).font('sans').fontSize(8).text(`${DOCUMENT_ISSUER.displayName}  |  ${ID.address}  |  ${ID.ids}`, L, doc.y, { width: W }); doc.y += 8;
   const y0 = doc.y, bw = W / 2 - 4, left = [v.contact_name && `Attention: ${v.contact_name}`, [v.city, v.state].filter(Boolean).join(', '), `Phone: ${v.phone || '-'}   |   Email: ${v.email || '-'}`, `GSTIN: ${v.gstin || '-'}`].filter(Boolean).join('\n');
   const meta = [['PO No.:', po.reference || 'Not yet assigned'], ['Date:', dmy(po.issued_on)], ['Our order ref.:', po.order_ref], ['Expected by:', po.expected ? dmy(po.expected) : 'To be confirmed'], ['Prepared by:', d.preparedBy]];
   const h = Math.max(doc.font('serifB').fontSize(13).heightOfString(v.name, { width: bw - 20 }) + doc.font('sans').fontSize(9).heightOfString(left, { width: bw - 20 }) + 36, 96);
@@ -30,7 +31,7 @@ export async function purchaseOrderPdf(d) {
   if (priced.length) doc.moveDown(.3).font('sansI').fontSize(9.5).fillColor(C.ink).text(`Amount in words: ${rupeesInWords(total)}`, L, doc.y, { width: W });
   if (priced.length < items.length) doc.moveDown(.2).font('sans').fontSize(8.5).fillColor(C.muted).text('Items marked "To be confirmed" are not included in the total.', L, doc.y, { width: W });
   heading(doc, 'C.  Purchase Terms');
-  kv(doc, [['Billing', `Please invoice ${ID.legal}, ${ID.address}. ${ID.ids}.`], ['Taxes', 'GST extra as applicable at the prevailing rate. Please quote our GSTIN on your invoice.'],
+  kv(doc, [['Billing', `Please invoice ${DOCUMENT_ISSUER.displayName}, ${ID.address}. ${ID.ids}.`], ['Taxes', 'GST extra as applicable at the prevailing rate. Please quote our GSTIN on your invoice.'],
     ['Delivery', 'Deliver to our registered address above unless we confirm another address in writing. Please send the tracking or transporter details when you dispatch.'],
     ['Inspection', 'Goods are accepted after inspection. Damaged, wrong or dead-on-arrival goods will be reported to you and are to be replaced or credited.'],
     ['Changes', 'Changes to quantity, price or dispatch date take effect only when we confirm them in writing.']], { lw: 120, font: 9 });

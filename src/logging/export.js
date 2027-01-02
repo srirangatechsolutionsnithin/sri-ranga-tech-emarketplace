@@ -2,6 +2,7 @@ import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node
 import { SOURCES, EXTERNAL_SOURCES } from './sources.js';
 import { CATEGORIES } from './audit.js';
 import { encrypt } from '../crypto.js';
+import { DOCUMENT_ISSUER, issuerTaxIds } from '../documents/identity.js';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, TOKEN = /^[A-Za-z0-9._:-]{1,120}$/;
 export function validateScope(s) {
   const from = new Date(s?.from), to = new Date(s?.to);
@@ -100,7 +101,7 @@ export async function runExport({ db, scope: rawScope, outDir, exportId = crypto
   if (makePdf) {
     try {
       const { default: PDFDocument } = await import('pdfkit'); const chunks = []; const doc = new PDFDocument({ margin: 48, size: 'A4' }); doc.on('data', c => chunks.push(c));
-      const done = new Promise(r => doc.on('end', r)); doc.font('Helvetica-Bold').fontSize(14).text('Sri Ranga Tech Solutions - Evidence Summary'); doc.moveDown().font('Courier').fontSize(8).text(summary); doc.end(); await done;
+      const done = new Promise(r => doc.on('end', r)); doc.font('Helvetica-Bold').fontSize(14).text('Sri Ranga Tech Solutions - Evidence Summary'); doc.font('Helvetica').fontSize(9).text(DOCUMENT_ISSUER.displayName).text(issuerTaxIds); doc.moveDown().font('Courier').fontSize(8).text(summary); doc.end(); await done;
       const pw = new OutFile(dir, 'INCIDENT_SUMMARY.pdf', key, keyId); pw.write(Buffer.concat(chunks)); files.push(pw.close());
     } catch (e) { gaps.push({ source: 'incident_summary_pdf', reason: 'pdf_not_generated', detail: String(e.code || e.message).slice(0, 120) }); }
   }

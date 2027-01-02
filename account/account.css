@@ -1897,7 +1897,9 @@ dialog.dv{max-width:min(54rem,calc(100% - 2rem))}
    rather than the cards, scroll; narrow layouts retain their natural flow. */
 #view .qwork{align-items:stretch;min-width:0}
 #view .qwork>.panel{height:auto;min-height:0;min-width:0;overflow:visible}
-#view .qwork>.qfind #hits{flex:0 1 auto;min-height:0;max-height:clamp(12rem,45dvh,24rem);overflow:auto}
+/* Keep action buttons and focus rings clear of the native/overlay scroll rail.
+   The rail itself still uses auto gutter, so short result lists reserve no track. */
+#view .qwork>.qfind #hits{flex:0 1 auto;min-height:0;max-height:clamp(12rem,45dvh,24rem);overflow:auto;padding-inline-end:var(--sp-4);scrollbar-gutter:auto}
 #view .qwork>.qlist{position:static;align-self:stretch;max-height:none;overflow:visible}
 #view .qwork>.qlist>h3:first-child{position:static;margin:0 0 var(--sp-3);padding:0 0 var(--sp-2);background:none;border-bottom:1px solid var(--line)}
 #view .qwork #sel{min-width:0;max-height:clamp(10rem,42dvh,24rem);overflow:auto;overscroll-behavior:contain;scrollbar-gutter:auto}

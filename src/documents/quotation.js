@@ -1,5 +1,6 @@
 import { newDoc, toBuffer, decorate, heading, table, kv, ensure, check, content, C, inr, dmy } from './pdf.js';
 import { QUOTE_ISSUER as I, INVOICE_ISSUER as ID } from './issuer.js';
+import { DOCUMENT_ISSUER } from './identity.js';
 import { rupeesInWords } from './words.js';
 
 // d: { q (quotation row + lines[{kind}]), client:{name,attention,address,phone,email,gstin}, preparedBy, ref }
@@ -9,7 +10,7 @@ export async function quotationPdf(d) {
   const sum = a => a.reduce((s, l) => s + amt(l), 0);
   doc.y = 84; doc.fillColor(C.goldD).font('sansB').fontSize(8).text('PROPOSAL & COMMERCIAL OFFER', L, doc.y, { characterSpacing: 1 });
   doc.font('serifB').fontSize(26).fillColor(C.maroon).text('Quotation', L, doc.y + 2);
-  doc.moveTo(L, doc.y + 2).lineTo(L + W, doc.y + 2).lineWidth(1.4).strokeColor(C.gold).stroke(); doc.y += 6; doc.fillColor(C.muted).font('sans').fontSize(8).text(`${ID.legal}  |  ${ID.address}  |  ${ID.ids}`, L, doc.y, { width: W }); doc.y += 8;
+  doc.moveTo(L, doc.y + 2).lineTo(L + W, doc.y + 2).lineWidth(1.4).strokeColor(C.gold).stroke(); doc.y += 6; doc.fillColor(C.muted).font('sans').fontSize(8).text(`${DOCUMENT_ISSUER.displayName}  |  ${ID.address}  |  ${ID.ids}`, L, doc.y, { width: W }); doc.y += 8;
   // Client / meta boxes
   const y0 = doc.y, bw = W / 2 - 4, c = d.client;
   const left = [c.attention && `Attention: ${c.attention}`, c.address, `Phone: ${c.phone || '-'}   |   Email: ${c.email || '-'}`, `GSTIN: ${c.gstin || '-'}`].filter(Boolean).join('\n');

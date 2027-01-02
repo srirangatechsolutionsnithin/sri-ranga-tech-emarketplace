@@ -74,7 +74,7 @@ test('exports follow the Sri Ranga controlled-document layout: cover, document c
  const E=c.SriRangaPlanExport,P=c.SriRangaPlanner.calculate('small',c.SriRangaPlanner.defaults('small')),D=c.SriRangaPlanner.diagrams(P),rep=E.report(P,D,'');
  const tiny='data:image/png;base64,iVBORw0KGgo=',zipText=b=>Buffer.from(b).toString('utf8');
  const doc=zipText(E.docx(rep,[{key:'visual',url:tiny}],tiny));
- for(const token of ['Your Network, Always ON. Always Secure.','PRELIMINARY PLAN','Document Control','Contents','1.  EXECUTIVE SUMMARY','2.  REQUIREMENTS','Decisions to confirm before procurement','REVIEW AND SIGN-OFF','[REVIEWER – TO BE CONFIRMED]','SRS-PLAN-','w:tblHeader','Page ','NUMPAGES','Hemavathi Kumkumanahalli Narasimhaih'])assert.ok(doc.includes(token),token);
+ for(const token of ['Your Network, Always ON. Always Secure.','PRELIMINARY PLAN','Document Control','Contents','1.  EXECUTIVE SUMMARY','2.  REQUIREMENTS','Decisions to confirm before procurement','REVIEW AND SIGN-OFF','[REVIEWER – TO BE CONFIRMED]','SRS-PLAN-','w:tblHeader','Page ','NUMPAGES','Sri Ranga Enterprises, trading as Sri Ranga Tech Solutions'])assert.ok(doc.includes(token),token);
  assert.ok(doc.includes('<w:sectPr><w:pgSz'),'cover section without header/footer');assert.ok(doc.includes('<w:sectPr><w:headerReference'),'body section with header/footer');assert.ok(!doc.includes('NaN'));
  assert.equal(doc.includes('Preliminary solution plan'),true);
  assert.ok(doc.includes('word/_rels/header1.xml.rels'),'logo relationship for the running header');
