@@ -3,7 +3,7 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 
-Object.assign(process.env, { PAYMENT_WEBHOOK_SECRET: randomBytes(32).toString('hex'), MFA_ENCRYPTION_KEYS: '1:' + randomBytes(32).toString('base64'), AUTH_RATE_MAX: '100000', API_RATE_MAX: '100000' });
+Object.assign(process.env, { PAYMENT_WEBHOOK_SECRET: randomBytes(32).toString('hex'), MFA_ENCRYPTION_KEYS: '1:' + randomBytes(32).toString('base64'), AUTH_RATE_MAX: '100000', API_RATE_MAX: '100000', REAUTH_RATE_MAX: '100000' });
 const { boot, Client, PW } = await import('./helpers.js');
 const { pool } = await import('../src/db.js');
 const { totp } = await import('../src/security.js');

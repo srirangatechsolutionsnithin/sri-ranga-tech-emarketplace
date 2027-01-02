@@ -15,7 +15,7 @@ test('csv export: headers, content, audit, validation, and the same role limits 
   const fin = A(), om = A(), cust = A(), anon = A(); await fin.loginStaff('rc-f@sri.in', 'finance_manager'); await om.loginStaff('rc-o@sri.in', 'order_manager'); await cust.loginCustomer('rc-c@x.in', 'Rc Co');
   const j = (await fin.req('GET', '/api/v1/admin/reports')).body;
   const r = await get(fin, `?format=csv&from=${j.from}&to=${j.to}`); assert.equal(r.status, 200);
-  assert.match(r.headers.get('content-type'), /text\/csv/); assert.match(r.headers.get('content-disposition'), /attachment; filename="srts-report-\d{4}-\d{2}-\d{2}-to-/); assert.equal(r.headers.get('cache-control'), 'no-store');
+  assert.match(r.headers.get('content-type'), /text\/csv/); assert.match(r.headers.get('content-disposition'), /attachment; filename="Sri-Ranga-Tech-Emarket_Management-Report_\d{4}-\d{2}-\d{2}_to_\d{4}-\d{2}-\d{2}\.csv"/); assert.equal(r.headers.get('cache-control'), 'no-store');
   const buf = Buffer.from(await r.arrayBuffer()); assert.deepEqual([...buf.subarray(0, 3)], [0xef, 0xbb, 0xbf], 'UTF-8 BOM so Excel reads rupee text'); const t = buf.toString('utf8'); for (const h of ['Summary', 'Orders by status', 'GST on issued documents', 'Product performance', 'Supplier performance', 'Gross margin (internal)']) assert.ok(t.includes(h), h);
   assert.ok(t.includes(`Orders (not cancelled),${j.sales.orders}`));
   assert.equal(Number((await pool.query(`SELECT count(*) n FROM audit_log WHERE action='report.export' AND detail->>'format'='csv'`)).rows[0].n) >= 1, true);
@@ -35,7 +35,7 @@ test('reportRows lists supplier spend only when present in the payload', () => {
 test('GST sales register CSV: header, totals rows, audit, validation and access', async () => {
   const fin = A(), om = A(), cust = A(), anon = A(); await fin.loginStaff('gr-f@sri.in', 'finance_manager'); await om.loginStaff('gr-o@sri.in', 'order_manager'); await cust.loginCustomer('gr-c@x.in', 'Gr Co');
   const gr = (c, q = '') => fetch(app.base + '/api/v1/admin/reports/gst-register' + q, { headers: c.cookie ? { cookie: c.cookie } : {} });
-  const r = await gr(fin, '?from=2026-01-01&to=2026-12-31'); assert.equal(r.status, 200); assert.match(r.headers.get('content-type'), /text\/csv/); assert.match(r.headers.get('content-disposition'), /attachment; filename="srts-gst-register-2026-01-01-to-2026-12-31\.csv"/); assert.equal(r.headers.get('cache-control'), 'no-store');
+  const r = await gr(fin, '?from=2026-01-01&to=2026-12-31'); assert.equal(r.status, 200); assert.match(r.headers.get('content-type'), /text\/csv/); assert.match(r.headers.get('content-disposition'), /attachment; filename="Sri-Ranga-Tech-Emarket_GST-Register_2026-01-01_to_2026-12-31\.csv"/); assert.equal(r.headers.get('cache-control'), 'no-store');
   const buf = Buffer.from(await r.arrayBuffer()); assert.deepEqual([...buf.subarray(0, 3)], [0xef, 0xbb, 0xbf]); const t = buf.toString('utf8');
   for (const h of ['GST sales register', 'not a GST return', 'Document no.', 'Customer GSTIN', 'GST rate %', 'Invoices total', 'Credit notes total']) assert.ok(t.includes(h), h);
   assert.equal((await gr(om)).status, 200); assert.equal((await gr(cust)).status, 403); assert.equal((await gr(anon)).status, 401);

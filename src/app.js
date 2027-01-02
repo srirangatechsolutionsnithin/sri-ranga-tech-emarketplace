@@ -220,7 +220,7 @@ export function createApp() {
   const mayDo = async (req, perm) => (await orgAccess(pool, req.user)).can(perm);
   const alertOp = createAlerter({ send: (subject, body) => email(pool, config.supportEmail, subject, body) }); // F-15: threshold alerts to the operator
   const deny = req => { alertOp('access_denied'); ia.logger.warn('access_denied', { path: req.path, method: req.method, role: req.user?.role, user_id: req.user?.id, request_id: req.ctx?.requestId }); }; // A01/A09: failed access checks are logged (no body, no query string)
-  const reauthLimit = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } }); // own bucket, so a few refunds never use up the sign-in allowance
+  const reauthLimit = rateLimit({ windowMs: 15 * 60_000, limit: config.reauthRateMax, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } }); // own bucket, so a few refunds never use up the sign-in allowance
   const stepUp = makeStepUpGuard({ enabled: config.stepUpReauth, fail, isFresh: async req => (await pool.query(`SELECT 1 FROM sessions WHERE id=$1 AND reauth_at > now() - ($2::int * interval '1 minute')`, [sha256(req.cookies?.[SID()] || ''), REAUTH_WINDOW_MINUTES])).rowCount === 1 });
   const need = perm => (req, res, next) => !req.user ? fail(res, 401, 'unauthenticated') : can(req.user.role, perm) ? next() : (deny(req), fail(res, 403, 'forbidden'));
   // One bucket per purpose (F-13): the same allowance each, but sign-ins from an office never use up registration or password-reset attempts, and the reverse.

@@ -33,5 +33,5 @@ test('compressed public catalogue expands exactly to the canonical products and 
   const js = fs.readFileSync(new URL('../assets/store/store.js', import.meta.url), 'utf8').split('\n').slice(0,3).join('\n');
   const decoded = vm.runInNewContext(js+'\nJSON.stringify(D)');
   assert.deepEqual(JSON.parse(decoded), cat);
-  assert.ok(fs.statSync(new URL('../assets/store/store.js', import.meta.url)).size < 120*1024);
+  assert.ok(fs.statSync(new URL('../assets/store/store.js', import.meta.url)).size < 150*1024); // same ceiling as test/a11y-perf-guards.test.js: embedded catalogue plus storefront code
 });

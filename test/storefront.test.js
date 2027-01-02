@@ -2,14 +2,19 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { robotsTxt } from '../src/seo.js';
 import { mountStorefront, mountLegal, mountWellKnown, securityTxt, ROBOTS, storefrontHtml, STORE_PATHS, STORE_CSP, LEGAL_PAGES, LEGAL_CSP } from '../src/storefront.js';
-const fakeApp = () => { const routes = []; return { routes, get(p, ...h) { routes.push({ p, h }); } }; };
+const fakeApp = () => { const routes = [], mids = []; return { routes, mids, get(p, ...h) { routes.push({ p, h }); }, use(fn) { mids.push(fn); } }; };
 const fakeRes = () => { const r = { headers: {}, body: undefined, set(h) { Object.assign(r.headers, h); return r; }, send(b) { r.body = b; return r; } }; return r; };
 
 test('serves the real storefront page at /, /marketplace and /marketplace/', () => {
-  const app = fakeApp(); mountStorefront(app); const sf = app.routes.find(r => Array.isArray(r.p)); assert.deepEqual(sf.p, ['/', '/marketplace', '/marketplace/']); assert.deepEqual(STORE_PATHS, sf.p);
+  const app = fakeApp(); mountStorefront(app); const sf = app.routes.find(r => Array.isArray(r.p)); assert.deepEqual(sf.p, ['/', '/marketplace', '/marketplace/']); assert.deepEqual(STORE_PATHS.slice(0, 3), sf.p);
   const res = fakeRes(); let called = false; sf.h[0]({}, res, () => { called = true; });
   assert.equal(called, false); assert.match(res.body, /<!doctype html>/i); assert.match(res.body, /Sri Ranga/); assert.match(res.headers['Content-Type'], /text\/html/);
   assert.equal(res.headers['Content-Security-Policy'], STORE_CSP); assert.equal(res.headers['X-Content-Type-Options'], 'nosniff');
+});
+test('clean page URLs (/catalogue, /quote, /solutions/wireless, with or without a trailing slash) serve the storefront; other paths and methods fall through', () => {
+  const app = fakeApp(); mountStorefront(app); const mid = app.mids[0]; assert.equal(typeof mid, 'function');
+  for (const path of STORE_PATHS.slice(3).flatMap(p => [p, p + '/'])) { const res = fakeRes(); let called = false; mid({ method: 'GET', path }, res, () => { called = true; }); assert.equal(called, false, path); assert.match(res.body, /<!doctype html>/i, path); assert.equal(res.headers['Content-Security-Policy'], STORE_CSP); }
+  for (const [method, path] of [['GET', '/catalogue/x'], ['GET', '/admin/'], ['GET', '/api/v1/catalogue'], ['POST', '/catalogue'], ['GET', '/solutions']]) { const res = fakeRes(); let called = false; mid({ method, path }, res, () => { called = true; }); assert.equal(called, true, method + ' ' + path); assert.equal(res.body, undefined); }
 });
 test('fills the account link and links to the portal', () => {
   const html = storefrontHtml(); assert.match(html, /name="emarket-account" content="\/account\/"/); assert.match(html, /<a href="\/account\/" id="nav-login"[^>]*>/);

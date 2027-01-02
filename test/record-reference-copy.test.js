@@ -94,5 +94,5 @@ test('static storefront publication injects the shared assets before applying th
   const deploy = fs.readFileSync(new URL('../deploy/linux/lib/deployment.sh', import.meta.url), 'utf8');
   assert.match(deploy, /record_head\+='[^']*\/assets\/store\/table-pages\.js/);
   assert.match(deploy, /record_head\+='[^']*\/assets\/store\/record-ui\.css/);
-  assert.match(deploy, /sed -e "s#<\/head>#\$record_head<\/head>#"/);
+  assert.match(deploy, /-e "s#<\/head>#\$record_head<\/head>#"/); // applied in the same sed pass as the clean-route rewrites
 });

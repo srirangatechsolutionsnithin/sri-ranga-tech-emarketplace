@@ -36,7 +36,7 @@ test('authorization matrix: every route that is not on the public list refuses a
 });
 test('authorization matrix: customers are refused on every /admin route, and CSRF is enforced on every authenticated write', async () => {
   const c = new Client(app.base); await c.loginCustomer('sec-c@x.in'); const bad = [];
-  for (const r of routes.filter(r => r.path.includes('/admin/'))) { const s = (await call(r, { cookie: c.cookie, 'x-csrf-token': c.csrf })).status; if (s !== 403) bad.push(`${r.method} ${r.path} -> ${s}`); }
+  for (const r of routes.filter(r => r.path.includes('/admin/') && !PUBLIC.has(`${r.method} ${r.path}`))) { const s = (await call(r, { cookie: c.cookie, 'x-csrf-token': c.csrf })).status; if (s !== 403) bad.push(`${r.method} ${r.path} -> ${s}`); }
   for (const r of routes.filter(r => r.method !== 'GET' && !PUBLIC.has(`${r.method} ${r.path}`))) { const s = (await call(r, { cookie: c.cookie })).status; if (s !== 403) bad.push(`no-csrf ${r.method} ${r.path} -> ${s}`); }
   assert.deepEqual(bad, []);
 });

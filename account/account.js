@@ -340,9 +340,11 @@ addEventListener('popstate', routeFromHistory);
 addEventListener('hashchange', () => { if (SRTSPageRoutes.readPortal('account').legacy) routeFromHistory(); });
 // Sub-tabs inside a view (e.g. New request / Tickets): a tablist under the page header; switching only swaps the panel. The chosen tab is remembered in SUB so a live refresh or a Back button returns to it.
 const SUB = {};
+// Programmatic sub-tab change (e.g. show the list after saving): remember it and keep the address in step so a reload or Back lands on the same panel.
+function pickSub(key, k) { SUB[key] = k; if (key === tab) SRTSPageRoutes.writePortal('account', key, { section: k, replace: true }); }
 function subTabs(key, host, tabs, html, after) {
   const requested = SRTSPageRoutes.section();
-  const cur = tabs.some(t => t[0] === requested) ? requested : tabs[0][0], bar = document.createElement('div'), panel = document.createElement('div');
+  const has = k => tabs.some(t => t[0] === k), cur = has(requested) ? requested : has(SUB[key]) ? SUB[key] : tabs[0][0], bar = document.createElement('div'), panel = document.createElement('div');
   bar.className = 'subtabs'; bar.setAttribute('role', 'tablist'); panel.className = 'st-panel'; panel.setAttribute('role', 'tabpanel');
   bar.innerHTML = tabs.map(([k, label, n]) => `<button type="button" role="tab" id="st-${key}-${k}" data-st="${k}" aria-controls="st-${key}-p">${esc(label)}${n === undefined ? '' : `<span class="st-n">${esc(n)}</span>`}</button>`).join('');
   panel.id = `st-${key}-p`; host.replaceWith(bar); bar.after(panel);
@@ -630,7 +632,7 @@ document.addEventListener('click', async e => {
     else if (d.poup) { const f = $('#pof').files[0]; if (!f) return toast('Choose a file first.'); b.disabled = true; await upload(`/orders/${d.poup}/po?po_number=${encodeURIComponent($('#pon').value.trim())}`, f); $('#dlg').close(); toast('Purchase order uploaded'); go('orders'); }
     else if (d.tkt) await showTicket(d.tkt);
     else if (d.reply) { const body = $('#tr').value.trim(), f = $('#tf').files[0]; if (!body) return toast('Please type a message.'); b.disabled = true; const file_id = f ? (await upload(`/tickets/${d.reply}/files`, f)).id : undefined; await api('POST', `/tickets/${d.reply}/messages`, { body, ...(file_id ? { file_id } : {}) }); toast('Reply sent'); await showTicket(d.reply); }
-    else if (b.id === 'tnew') { const subject = $('#ts').value.trim(), body = $('#tb').value.trim(); if (subject.length < 3 || !body) return toast('Please add a subject and a message.'); b.disabled = true; const o = $('#to').value; const r = await api('POST', '/tickets', { subject, body, category: $('#tc').value, ...(o ? { order_id: o } : {}) }); toast(`Request ${r.number} sent. We will reply soon.`); SUB.support = 'tickets'; go('support'); }
+    else if (b.id === 'tnew') { const subject = $('#ts').value.trim(), body = $('#tb').value.trim(); if (subject.length < 3 || !body) return toast('Please add a subject and a message.'); b.disabled = true; const o = $('#to').value; const r = await api('POST', '/tickets', { subject, body, category: $('#tc').value, ...(o ? { order_id: o } : {}) }); toast(`Request ${r.number} sent. We will reply soon.`); pickSub('support', 'tickets'); go('support'); }
     else if (d.pay) { b.disabled = true; await pay(d.pay); }
     else if (d.rfq) await showRfq(d.rfq);
     else if (d.order) await showOrder(d.order);

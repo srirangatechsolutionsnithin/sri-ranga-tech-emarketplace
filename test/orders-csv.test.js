@@ -16,7 +16,7 @@ test('orders CSV: columns, content, formula safety, permission, audit; JSON unch
   await pool.query(`UPDATE users SET organisation='=HYPERLINK("x")' WHERE email='oc-c@x.in'`);
 
   const r = await get(om, '?format=csv'); assert.equal(r.status, 200);
-  assert.match(r.headers.get('content-type'), /text\/csv/); assert.match(r.headers.get('content-disposition'), /attachment; filename="srts-orders-\d{4}-\d{2}-\d{2}\.csv"/); assert.equal(r.headers.get('cache-control'), 'no-store');
+  assert.match(r.headers.get('content-type'), /text\/csv/); assert.match(r.headers.get('content-disposition'), /attachment; filename="Sri-Ranga-Tech-Emarket_Orders-and-Invoices-Register_\d{4}-\d{2}-\d{2}\.csv"/); assert.equal(r.headers.get('cache-control'), 'no-store');
   const buf = Buffer.from(await r.arrayBuffer()); assert.deepEqual([...buf.subarray(0, 3)], [0xef, 0xbb, 0xbf]); const t = buf.toString('utf8');
   assert.ok(t.split('\r\n')[0].includes('Order,Date,Customer organisation,Status,Payment,Total incl. GST (INR)'));
   const row = t.split('\r\n').find(l => l.startsWith(orderId)); assert.ok(row, 'order row present');
