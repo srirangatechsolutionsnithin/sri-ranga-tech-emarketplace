@@ -24,20 +24,20 @@ test('planner palette uses uniform tiles, not global fixed toolbar button widths
  assert.match(css,/#v-solutions\{--sp-control-h:var\(--ui-control\);--sp-icon-size:var\(--ui-icon\)/);
 });
 
-test('scrolling comparison has an opaque pinned header/attribute column and aligned group labels; mobile drawer has no desktop underline',()=>{
+test('comparison uses two visible product columns and full-width attribute bands at every viewport; mobile drawer has no desktop underline',()=>{
  const css=read('assets/store/shortlist.css'),js=read('assets/store/shortlist.js');
  assert.match(css,/header\.site \.mnav\.open::after\{display:none;animation:none\}/);
  assert.match(css,/header\.site \.mnav:has\(\.mega:not\(\[hidden\]\)\)::after\{display:none;animation:none\}/);
  assert.match(css,/\.compare-scroll\{padding:0;min-width:0;isolation:isolate;position:relative;overflow:auto/);
- assert.match(css,/\.compare-table thead th\{position:sticky;top:0;z-index:3;background:var\(--glass-strong\)/);
- assert.match(css,/\.compare-table thead th:first-child\{width:var\(--compare-attribute\);left:0;z-index:4/);
- assert.match(css,/\.compare-table tbody th\[scope=row\]\{position:sticky;left:0;z-index:2;background:var\(--glass-solid\)/);
+ assert.match(css,/\.compare-table\{--compare-count:2;display:block;width:calc\(var\(--compare-count\) \* 50%\)/);
+ assert.match(css,/\.compare-table \.compare-overview>th:first-child\{display:none\}/);
+ assert.match(css,/\.compare-table thead th\{position:static;width:auto;min-width:0/);
  assert.match(js,/<tr class="compare-group" role="row"><th scope="row" role="rowheader">/);
  assert.match(css,/\.compare-table tr\{display:grid;grid-template-columns:repeat\(var\(--compare-count\),minmax\(0,1fr\)\)/);
  assert.match(css,/\.compare-table \.compare-mobile-heading\{position:sticky;top:0/);
  assert.match(css,/\.compare-table tbody th\[scope=row\]\{position:static;grid-column:1\/-1/);
  assert.match(css,/\.compare-product-actions \.btn\{min-height:var\(--ui-control-sm\);[^}]*white-space:nowrap/);
- assert.match(css,/\.compare-table tbody th\[scope=row\],\.compare-table \.compare-overview>th:first-child\{text-align:center\}/);
+ assert.match(css,/\.compare-table tbody th\[scope=row\]\{text-align:center\}/);
  assert.match(css,/\.compare-table tbody th \.compare-label\{[^}]*width:min\(100%,calc\(100cqw - \.9rem\)\);text-align:center/);
  assert.match(css,/\.compare-table tbody td\.compare-value-short\{text-align:center\}/);
  assert.match(css,/\.compare-table tbody td\.compare-value-long\{text-align:left\}/);
@@ -60,6 +60,9 @@ test('notification bands are full bleed and wide quote panels stay equal with in
  assert.match(css,/#view \.qwork>\.qlist #sel\{flex:1 1 auto;min-height:5rem;max-height:none;border-bottom:1px solid var\(--line\)/);
  assert.match(css,/#view \.pro>\.pro-card\{position:static;align-self:start;grid-row:auto;display:block;min-width:0\}/);
  assert.match(css,/#view \.pro>#secpanel\{grid-column:1\/-1;min-width:0;container-type:inline-size\}/);
+ assert.match(css,/#secpanel \.security-section:first-child\{grid-column:1\/-1\}/);
+ assert.match(css,/#secpanel #pwf\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/);
+ assert.doesNotMatch(css,/#secpanel \.security-grid\{grid-template-columns:repeat\(3,/);
 });
 
 test('store and planner navigation use compact shared control sizes, including the rail arrows',()=>{

@@ -18,7 +18,7 @@
 }
 /* Comparison: clear title, separate filter/actions, one scrollable data region.
    Table remains semantically aligned for screen readers and small screens. */
-dialog.comparison-dialog{width:min(76rem,calc(100% - 1rem));max-width:none;padding:0;max-height:calc(100vh - 1rem);max-height:calc(100dvh - 1rem);overflow:hidden;border-radius:var(--r-lg);background:var(--glass-solid);color:var(--ink);box-shadow:var(--sh-3)}
+dialog.comparison-dialog{width:min(64rem,calc(100% - 1rem));max-width:none;padding:0;max-height:calc(100vh - 1rem);max-height:calc(100dvh - 1rem);overflow:hidden;border-radius:var(--r-lg);background:var(--glass-solid);color:var(--ink);box-shadow:var(--sh-3)}
 dialog.comparison-dialog[open]{display:flex;flex-direction:column}
 .compare-head{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--sp-3);padding:clamp(.85rem,2vw,1.6rem);background:linear-gradient(135deg,var(--lum-top),var(--glass-inner));border-bottom:1px solid var(--lum-edge-hi)}
 .compare-head h3{font:700 clamp(1.4rem,3vw,2rem)/1.15 var(--serif);margin:.25rem 0}
@@ -29,11 +29,8 @@ dialog.comparison-dialog[open]{display:flex;flex-direction:column}
 .compare-controls input{width:auto;accent-color:var(--saffron)}
 .compare-scroll{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 .65rem .65rem}
 .compare-table{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed}
-.compare-table thead th{background:var(--glass-solid);vertical-align:top;min-width:10rem;text-align:left;padding:.65rem}
-.compare-table th:first-child{width:clamp(7rem,18vw,12rem)}
-.compare-table thead th:not(:first-child){width:clamp(12rem,22vw,18rem)}
+.compare-table thead th{background:var(--glass-solid);vertical-align:top;text-align:center;padding:.65rem}
 .compare-table th,.compare-table td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);overflow-wrap:anywhere;padding:.65rem;font-size:.82rem;text-align:left;vertical-align:top}
-.compare-table th[scope=row],.compare-table thead th:first-child{position:sticky;left:0;z-index:1;background:var(--glass-solid);color:var(--ink-2)}
 .compare-table .compare-group th{background:linear-gradient(90deg,var(--lum-top),var(--glass-inner));color:var(--accent-ink);font-weight:700;border-top:1px solid var(--lum-edge-hi);font-size:.86rem}
 .compare-product{display:grid;gap:.45rem;align-content:start}
 .compare-product .pc-img{width:100%;aspect-ratio:4/3;border-radius:var(--r-sm);border:1px solid var(--line);padding:.35rem}
@@ -44,7 +41,7 @@ dialog.comparison-dialog[open]{display:flex;flex-direction:column}
 .compare-footer{flex:0 0 auto;border-top:1px solid var(--lum-edge-hi);padding:.75rem 1rem;background:var(--glass-inner);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem}
 .compare-footer p{margin:0;flex:1 1 22rem}
 .compare-footer .actions{margin:0}
-@media(max-width:40rem){.compare-head{padding:.8rem}.compare-controls{padding:.55rem .8rem}.compare-footer{padding:.55rem .8rem}.compare-footer p{font-size:.72rem;flex-basis:100%}.compare-table th:first-child{width:7rem}.compare-table thead th:not(:first-child){width:12rem}}
+@media(max-width:40rem){.compare-head{padding:.8rem}.compare-controls{padding:.55rem .8rem}.compare-footer{padding:.55rem .8rem}.compare-footer p{font-size:.72rem;flex-basis:100%}}
 
 /* Match saved and comparison actions to the compact storefront rhythm. */
 .saved-toolbar .subtabs{gap:.12rem}
@@ -59,24 +56,18 @@ header.site .mnav:has(.mega:not([hidden]))::after{display:none;animation:none}
   header.site .mnav.open::after{display:none;animation:none}
 }
 
-/* A single bounded scrollport, no inset between the sticky attribute column
-   and its clipping edge. Both axes share one table so columns cannot drift. */
+/* A single bounded scrollport. Both axes share one table so product columns cannot drift. */
 dialog.comparison-dialog{border-radius:var(--r-dialog);min-width:0}
 .compare-head,.compare-controls,.compare-footer{flex:none;min-width:0}
 .compare-controls{padding:var(--sp-2) var(--sp-4)}
 .compare-controls .note{font-size:.75rem}
 .compare-scroll{padding:0;min-width:0;isolation:isolate;position:relative;overflow:auto;scrollbar-gutter:auto}
-.compare-table{--compare-attribute:clamp(6.25rem,18vw,10rem);--compare-product:clamp(10rem,22vw,15rem);--compare-count:2;
-  width:max(100%,calc(var(--compare-attribute) + var(--compare-product) * var(--compare-count)));min-width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0}
+.compare-table{--compare-count:2;display:block;width:calc(var(--compare-count) * 50%);min-width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0}
 .compare-table[data-count="3"]{--compare-count:3}
 .compare-table[data-count="4"]{--compare-count:4}
-.compare-table thead th{position:sticky;top:0;z-index:3;background:var(--glass-strong);border-bottom:2px solid var(--lum-edge-hi);box-shadow:0 2px 0 var(--line);vertical-align:top;text-transform:none;letter-spacing:normal;min-width:0;padding:.4rem}
-.compare-table thead th:first-child{width:var(--compare-attribute);left:0;z-index:4;background:var(--glass-strong)}
-.compare-table thead th:not(:first-child){width:var(--compare-product)}
-.compare-table tbody th[scope=row]{position:sticky;left:0;z-index:2;background:var(--glass-solid);border-right:1px solid var(--line-strong);box-shadow:1px 0 0 var(--line)}
+.compare-table thead th{background:var(--glass-strong);border-bottom:1px solid var(--lum-edge-hi);vertical-align:top;text-transform:none;letter-spacing:normal;min-width:0;padding:.4rem;text-align:center}
 .compare-table th,.compare-table td{padding:.45rem .55rem;overflow-wrap:anywhere;vertical-align:top}
 .compare-table tbody tr.compare-group>th,.compare-table tbody tr.compare-group>td{background:var(--glass-strong);border-block:1px solid var(--lum-edge-hi);color:var(--accent-ink);padding:.4rem .55rem;font-size:.76rem;box-shadow:none}
-.compare-table tbody tr.compare-group>th{z-index:2}
 .compare-product{gap:.2rem;min-width:0;align-content:start}
 .compare-product .pc-img{width:min(100%,8rem);height:auto;max-height:none;aspect-ratio:1/1;justify-self:center;padding:.2rem}
 .compare-product .pc-img img{object-fit:contain}
@@ -88,7 +79,6 @@ dialog.comparison-dialog{border-radius:var(--r-dialog);min-width:0}
 .compare-footer .actions{gap:var(--sp-2);justify-content:center;padding-top:0}
 .compare-footer .actions .btn{flex:none;width:auto;min-height:var(--ui-control-sm);padding:.1rem .5rem}
 @media(max-width:40rem){
-  .compare-table{--compare-attribute:6rem;--compare-product:10.5rem}
   .compare-table th,.compare-table td{padding:.35rem .4rem}
   .compare-product-actions .btn{font-size:.75rem}
   .compare-footer .actions{display:flex;flex-wrap:wrap;width:100%}
@@ -111,12 +101,11 @@ dialog.estimate-dialog{width:min(32rem,calc(100% - 1.5rem));max-width:none;paddi
 .estimate-actions .btn{white-space:normal}
 @media(max-width:40rem){.estimate-actions .btn{flex:1 1 100%}}
 
-/* Row labels are readable, not letter-spaced all-caps split at arbitrary
-   characters in the narrow pinned attribute column. */
+/* Row labels are readable, not letter-spaced all-caps. */
 .compare-table tbody th[scope=row]{font-family:var(--sans);font-size:.78rem;line-height:1.35;letter-spacing:normal;text-transform:none;overflow-wrap:break-word}
 .compare-table tbody .compare-group>th{font-size:.78rem;font-weight:700}
 /* Keep headings centered and align individual values by their content. */
-.compare-table tbody th[scope=row],.compare-table .compare-overview>th:first-child{text-align:center}
+.compare-table tbody th[scope=row]{text-align:center}
 .comparison-dialog .compare-close{width:var(--ui-control);height:var(--ui-control);font-size:1.25rem}
 .compare-table tbody td.compare-value-short{text-align:center}
 .compare-table tbody td.compare-value-long{text-align:left}
@@ -133,51 +122,60 @@ dialog.estimate-dialog{width:min(32rem,calc(100% - 1.5rem));max-width:none;paddi
   .compare-product{gap:.1rem}
 }
 
-/* Keep the desktop matrix. On narrow screens, labels become full-width bands
-   above aligned values; only the compact name row stays pinned vertically. */
-.compare-mobile-heading,.compare-mobile-note,.compare-remove-icon{display:none}
+/* Shared row-by-row comparison at every viewport: the attribute is a
+   full-width band above its values. Exactly two product tracks fill the
+   scrollport; three or four selections remain available by scrolling. */
+.compare-remove-icon{display:none}
+.compare-mobile-note{display:inline}
+.compare-scroll{container-type:inline-size}
+.compare-table thead,.compare-table tbody{display:contents}
+.compare-table tr{display:grid;grid-template-columns:repeat(var(--compare-count),minmax(0,1fr))}
+.compare-table thead th{position:static;width:auto;min-width:0;box-shadow:none;z-index:auto}
+.compare-table .compare-mobile-heading{position:sticky;top:0;z-index:5;background:var(--glass-strong);box-shadow:0 2px 0 var(--line)}
+.compare-table thead .compare-mobile-heading th{font-size:.84rem;line-height:1.3;color:var(--accent-ink);font-weight:700;overflow-wrap:anywhere;padding:.5rem}
+.compare-table .compare-overview>th:first-child{display:none}
+.compare-table .compare-overview>th{background:var(--glass-solid);border-bottom:1px solid var(--lum-edge-hi)}
+.compare-product{gap:var(--sp-2)}
+.compare-product>b,.compare-product>small{display:none}
+.compare-product .pc-img{display:flex;width:min(100%,8rem);height:auto;max-height:none;aspect-ratio:1/1;padding:.2rem}
 .compare-product .pc-gallery-preview{touch-action:pan-x pan-y pinch-zoom}
+.compare-product-actions{max-width:22rem;justify-self:center}
 .compare-product-actions .btn,.compare-footer .actions .btn{white-space:nowrap}
 .pc-gallery-preview-hint{position:absolute;bottom:.15rem;right:.15rem;padding:.1rem .25rem;border-radius:.25rem;background:#fff;color:#493416;border:1px solid #b8a788;font-size:.62rem;line-height:1.1;pointer-events:none}
 .pc-gallery-preview-hint[hidden]{display:none}
-.compare-status{white-space:nowrap}
+.compare-status{white-space:normal}
+.compare-table tbody th[scope=row]{position:static;grid-column:1/-1;width:auto;min-width:0;box-shadow:none;border-right:0;background:var(--glass-inner);padding:.4rem .45rem;font-size:.8rem;line-height:1.35;color:var(--ink-2)}
+.compare-table tbody tr.compare-group>th{background:var(--glass-strong);color:var(--accent-ink);padding:.4rem .45rem;font-weight:700}
+.compare-table tbody tr.compare-group>td{display:none}
+/* Center each band in the visible scrollport, even with three or four items. */
+.compare-table tbody th .compare-label{position:sticky;left:.45rem;display:block;width:min(100%,calc(100vw - 2.2rem));width:min(100%,calc(100cqw - .9rem));text-align:center;overflow-wrap:break-word}
+.compare-table tbody td{min-width:0;font-size:.84rem;line-height:1.45;padding:.5rem .65rem;overflow-wrap:anywhere}
+.compare-table tbody .compare-message td{grid-column:1/-1}
+.compare-table .compare-message .compare-label{display:block;position:sticky;left:.45rem;width:min(100%,calc(100cqw - 1.3rem));text-align:center}
+.compare-only-differences .compare-table .compare-same{display:none}
+.compare-shift{display:flex;align-items:center;gap:var(--sp-2);flex:none}
+.compare-shift .btn{min-height:var(--ui-control-sm);padding:.12rem .45rem;white-space:nowrap}
 @media(max-width:47.99rem),(pointer:coarse) and (max-width:63.99rem){
   .compare-head,.compare-controls,.compare-footer{padding:.45rem .65rem;gap:.3rem}
   .compare-head .kicker{font-size:.65rem;line-height:1.2;margin:0}
   .compare-head h3{font-size:1.25rem;margin:.15rem 0}
   .compare-head p:not(.kicker){font-size:.78rem;margin:0}
-  .compare-desktop-note{display:none}
-  .compare-mobile-note{display:inline}
   .compare-controls{align-items:center}
   .compare-controls .note.compare-mobile-note{font-size:.72rem;line-height:1.3}
   .compare-controls label{min-height:var(--ui-nav);font-size:.79rem;white-space:nowrap}
-  .compare-scroll{container-type:inline-size}
-  .compare-table{display:block;--compare-product:9rem;width:max(100%,calc(var(--compare-product) * var(--compare-count)))}
-  .compare-table thead,.compare-table tbody{display:contents}
-  .compare-table tr{display:grid;grid-template-columns:repeat(var(--compare-count),minmax(0,1fr))}
-  .compare-table thead th,.compare-table thead th:first-child,.compare-table thead th:not(:first-child){position:static;width:auto;min-width:0;padding:.3rem .35rem;box-shadow:none;z-index:auto}
-  .compare-table .compare-mobile-heading{position:sticky;top:0;z-index:5;background:var(--glass-strong);box-shadow:0 2px 0 var(--line)}
-  .compare-table thead .compare-mobile-heading th{font-size:.78rem;line-height:1.25;color:var(--accent-ink);font-weight:700;overflow-wrap:break-word}
-  .compare-table .compare-overview>th:first-child{display:none}
-  .compare-table .compare-overview>th{background:var(--glass-solid);border-bottom:1px solid var(--lum-edge-hi)}
+  .compare-table thead th{padding:.3rem .35rem}
+  .compare-table thead .compare-mobile-heading th{font-size:.78rem;padding:.35rem;line-height:1.25}
   .compare-product{gap:.25rem}
-  .compare-product>b,.compare-product>small{display:none}
-  .compare-product .pc-img{display:flex;width:min(100%,9rem);height:auto;max-height:none;aspect-ratio:1/1;padding:.15rem}
+  .compare-product .pc-img{width:min(100%,9rem);padding:.15rem}
   .compare-product-actions{grid-template-columns:minmax(0,1fr) var(--ui-control-sm);gap:.25rem;margin:0}
   .compare-product-actions .btn{min-height:var(--ui-control-sm);padding:.08rem .2rem;font-size:.72rem;line-height:1.15;white-space:nowrap}
   .compare-remove-text{display:none}
   .compare-remove-icon{display:inline;font-size:1rem;line-height:1}
-  .compare-table tbody th[scope=row]{position:static;grid-column:1/-1;width:auto;min-width:0;box-shadow:none;border-right:0;background:var(--glass-inner);padding:.3rem .45rem;font-size:.75rem;line-height:1.3}
-  .compare-table tbody tr.compare-group>th{background:var(--glass-strong);color:var(--accent-ink);padding:.35rem .45rem;font-weight:700}
-  .compare-table tbody tr.compare-group>td{display:none}
-  /* Center each band in the visible scrollport, even with three or four items. */
-  .compare-table tbody th .compare-label{position:sticky;left:.45rem;display:block;width:min(100%,calc(100vw - 2.2rem));width:min(100%,calc(100cqw - .9rem));text-align:center;overflow-wrap:break-word}
-  .compare-table tbody td{min-width:0;font-size:.78rem;line-height:1.35;padding:.4rem .45rem;overflow-wrap:anywhere}
-  .compare-table tbody .compare-message td{grid-column:1/-1}
-  .compare-table .compare-message .compare-label{display:inline-block;position:sticky;left:.45rem;max-width:min(28rem,calc(100dvw - 3rem))}
-  .compare-only-differences .compare-table .compare-same{display:none}
+  .compare-table tbody th[scope=row]{padding:.3rem .45rem;font-size:.75rem;line-height:1.3}
+  .compare-table tbody tr.compare-group>th{padding:.35rem .45rem}
+  .compare-table tbody td{font-size:.78rem;line-height:1.35;padding:.4rem .45rem}
   .compare-footer p{flex:1 1 100%;font-size:.7rem;line-height:1.25}
-  .compare-footer .actions{display:flex;flex-wrap:nowrap;justify-content:center;gap:.35rem;width:100%}
+  .compare-footer .actions{display:flex;flex-wrap:wrap;justify-content:center;gap:.35rem;width:100%}
   .compare-footer .actions .btn{min-width:0;min-height:var(--ui-control-sm);padding:.1rem .5rem;font-size:.76rem;white-space:nowrap}
 }
 @media(max-height:520px) and (max-width:47.99rem),(max-height:520px) and (pointer:coarse) and (max-width:63.99rem){

@@ -10,8 +10,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-saved-filt
 addEventListener('storage',e=>{if(window.SRAccountWorkspace?.status==='guest'&&e.key==='sr_wish'){wish=validWish(ls.g('sr_wish',[]));paintSavedButtons();if(location.hash==='#saved')drawSaved()}});
 const isComparedService=x=>x.id.startsWith('SV-');
 function comparisonKind(items){return items.every(isComparedService)?'services':items.some(isComparedService)?'items':'products'}
-let comparisonVersion=0;
+let comparisonVersion=0,comparisonResize;
 function openComparison(){const dialog=$('#dlg'),L=cmp.map(i=>byId[i]).filter(Boolean),version=++comparisonVersion;if(L.length<2)return;
+comparisonResize?.disconnect();comparisonResize=null;
 const continuing=dialog.open&&dialog.classList.contains('comparison-dialog'),oldScroll=continuing?dialog.querySelector('.compare-scroll'):null;
 const scrollLeft=oldScroll?.scrollLeft||0,scrollTop=oldScroll?.scrollTop||0,differences=continuing&&!!dialog.querySelector('#compare-differences')?.checked;
 dialog.classList.remove('product-detail-dialog');dialog.classList.add('comparison-dialog');
@@ -28,18 +29,31 @@ const cellRow=(name,values)=>{
 const group=(name,rows)=>`<tr class="compare-group" role="row"><th scope="row" role="rowheader"><span class="compare-label">${esc(name)}</span></th><td colspan="${L.length}" aria-hidden="true"></td></tr>${rows.join('')}`;
 const messageRow=message=>`<tr role="row" class="compare-message"><td role="cell" colspan="${L.length+1}" aria-live="polite"><span class="compare-label">${esc(message)}</span></td></tr>`;
 const preview=x=>window.SRTSCardGallery?.markup(photo(x),x,IM,IS,B,PH,esc,{previewOnly:true})??photo(x);
-dialog.innerHTML=`<header class="compare-head"><div><p class="kicker">${kind==='items'?'Product &amp; service':kind==='services'?'Service':'Product'} comparison</p><h3 id="dlgt">Compare ${kind}</h3><p>${L.length} of 4 ${kind} selected<span class="compare-desktop-note"> · Compare verified facts and ordering details.</span></p></div><button type="button" class="compare-close" data-close aria-label="Close comparison">×</button></header>
-<div class="compare-controls"><label><input type="checkbox" id="compare-differences"> Show differences only</label><span class="note compare-desktop-note">Scroll across ${kind} and down specifications. Item and attribute headings stay visible.</span><span class="note compare-mobile-note">${L.length>2?'Swipe across items. ':''}Compare values below each attribute.</span></div>
-<div class="compare-scroll" role="region" tabindex="0" aria-label="${kind} comparison table"><table role="table" class="compare-table" data-count="${L.length}"><thead role="rowgroup">
+dialog.innerHTML=`<header class="compare-head"><div><p class="kicker">${kind==='items'?'Product &amp; service':kind==='services'?'Service':'Product'} comparison</p><h3 id="dlgt">Compare ${kind}</h3><p>${L.length} of 4 ${kind} selected</p></div><button type="button" class="compare-close" data-close aria-label="Close comparison">×</button></header>
+<div class="compare-controls"><label><input type="checkbox" id="compare-differences"> Show differences only</label><span class="note compare-mobile-note">Compare values below each attribute.${L.length>2?' Scroll or use the arrows to see more items.':''}</span>${L.length>2?'<div class="compare-shift" role="group" aria-label="Browse comparison items"><button type="button" class="btn o s" data-compare-shift="-1" aria-controls="compare-scroll" aria-label="Previous comparison item">‹ Previous</button><button type="button" class="btn o s" data-compare-shift="1" aria-controls="compare-scroll" aria-label="Next comparison item">Next ›</button></div>':''}</div>
+<div class="compare-scroll" id="compare-scroll" role="region" tabindex="0" aria-label="${kind} comparison table"><table role="table" class="compare-table" data-count="${L.length}"><thead role="rowgroup">
 <tr class="compare-mobile-heading" role="row">${L.map(x=>`<th scope="col" role="columnheader">${esc(x.n)}</th>`).join('')}</tr>
 <tr class="compare-overview" role="row"><th scope="col" role="columnheader">Attribute</th>${L.map(x=>`<th scope="col" role="columnheader"><div class="compare-product">${preview(x)}<b>${esc(x.n)}</b><small>${isComparedService(x)?esc(x.sec)+' · '+esc(x.u):esc(x.br)+' · '+esc(x.m)}</small><div class="compare-product-actions"><button type="button" class="btn s" data-add="${esc(x.id)}">Add to quote</button><button type="button" class="btn s o" data-cmp="${esc(x.id)}" aria-label="Remove ${esc(x.n)} from comparison" title="Remove from comparison"><span class="compare-remove-text">Remove</span><span class="compare-remove-icon" aria-hidden="true">×</span></button></div></div></th>`).join('')}</tr></thead>
 <tbody role="rowgroup">${basics.map(([name,rows])=>group(name,rows.map(([k,f])=>cellRow(k,L.map(f))))).join('')}</tbody><tbody role="rowgroup" id="compare-tech">${hasProducts?messageRow('Loading verified manufacturer specifications…'):''}</tbody></table></div>
-<div class="compare-footer"><p class="note"><span class="compare-desktop-note">Highlighted rows have different verified values. Missing metrics are not assumed equivalent. Confirm configuration and test conditions before ordering.</span><span class="compare-mobile-note">Highlights show verified differences. Missing values do not imply equality. Confirm before ordering.</span></p><div class="actions"><button type="button" class="btn s" id="shr" aria-label="Copy shareable list"><span class="compare-desktop-note">Copy shareable list</span><span class="compare-mobile-note">Copy list</span></button><button type="button" class="btn s o" id="compare-clear" aria-label="Clear comparison">Clear comparison</button></div></div>`;
+<div class="compare-footer"><p class="note">Highlights show verified differences. Missing values do not imply equality. Confirm configuration and test conditions before ordering.</p><div class="actions"><button type="button" class="btn s" id="shr" aria-label="Copy shareable list">Copy list</button><button type="button" class="btn s o" id="compare-clear" aria-label="Clear comparison">Clear comparison</button></div></div>`;
 if(!dialog.open)dialog.showModal();
 const scroll=dialog.querySelector('.compare-scroll'),diffToggle=$('#compare-differences');
 diffToggle.checked=differences;dialog.classList.toggle('compare-only-differences',differences);
 diffToggle.onchange=e=>{dialog.classList.toggle('compare-only-differences',e.target.checked);scroll.scrollTop=0};
-scroll.scrollLeft=scrollLeft;scroll.scrollTop=scrollTop;$('#compare-clear').onclick=()=>{if(!canEditWorkspace())return;cmp=[];upd();$$('[data-cmp]').forEach(b=>{b.setAttribute('aria-pressed','false');if(!b.closest('.comparison-dialog'))b.textContent='Compare'});dialog.close()};$('#shr').onclick=async()=>{try{await navigator.clipboard.writeText(L.map(x=>x.n+' ('+x.id+')').join('\n'));$('#shr').textContent='Copied';$('#shr').setAttribute('aria-label','List copied')}catch{toast('Clipboard unavailable. You can select and copy the item names.')}};
+scroll.scrollLeft=scrollLeft;scroll.scrollTop=scrollTop;
+const prev=dialog.querySelector('[data-compare-shift="-1"]'),next=dialog.querySelector('[data-compare-shift="1"]');
+if(prev&&next){
+  const update=()=>{prev.disabled=scroll.scrollLeft<=1;next.disabled=scroll.scrollLeft>=scroll.scrollWidth-scroll.clientWidth-1};
+  const shift=direction=>{scroll.scrollLeft+=direction*scroll.clientWidth/2;update()};
+  prev.onclick=()=>shift(-1);next.onclick=()=>shift(1);
+  scroll.addEventListener('scroll',update,{passive:true});
+  if(typeof ResizeObserver==='function'){
+    const observer=new ResizeObserver(update);comparisonResize=observer;observer.observe(scroll);
+    dialog.addEventListener('close',()=>observer.disconnect(),{once:true});
+  }
+  update();
+}
+$('#compare-clear').onclick=()=>{if(!canEditWorkspace())return;cmp=[];upd();$$('[data-cmp]').forEach(b=>{b.setAttribute('aria-pressed','false');if(!b.closest('.comparison-dialog'))b.textContent='Compare'});dialog.close()};$('#shr').onclick=async()=>{try{await navigator.clipboard.writeText(L.map(x=>x.n+' ('+x.id+')').join('\n'));$('#shr').textContent='Copied';$('#shr').setAttribute('aria-label','List copied')}catch{toast('Clipboard unavailable. You can select and copy the item names.')}};
 if(!hasProducts)return;
 Promise.all(L.map(x=>isComparedService(x)?null:window.SRProductDetails?.comparisonTechnical(x).catch(()=>null))).then(records=>{if(version!==comparisonVersion||!dialog.open||!dialog.classList.contains('comparison-dialog'))return;const groups=new Map();records.forEach((record,i)=>{for(const f of record?.specifications||[]){if(typeof f.label!=='string'||typeof f.value!=='string')continue;const g=f.group||'Technical specifications';if(!groups.has(g))groups.set(g,new Map());const rows=groups.get(g),key=f.label; if(!rows.has(key))rows.set(key,L.map(x=>isComparedService(x)?NA:null));rows.get(key)[i]=f.value}});const unchanged=scroll.scrollLeft===Math.min(scrollLeft,Math.max(0,scroll.scrollWidth-scroll.clientWidth))&&scroll.scrollTop===Math.min(scrollTop,Math.max(0,scroll.scrollHeight-scroll.clientHeight));$('#compare-tech').innerHTML=groups.size?[...groups].map(([name,rows])=>group(name,[...rows].map(([label,values])=>cellRow(label,values)))).join(''):messageRow('Manufacturer specifications unavailable for this selection. Open individual product details for documents.');if(continuing&&unchanged){scroll.scrollLeft=scrollLeft;scroll.scrollTop=scrollTop}});
 }
