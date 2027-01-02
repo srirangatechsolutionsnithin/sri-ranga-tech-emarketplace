@@ -38,20 +38,25 @@ test('comparison has a separate title, accessible table, difference filter and r
   }finally{dom.window.close()}
 });
 
-test('comparison group labels have a dedicated pinned column and removing a product preserves the differences filter',async()=>{
+test('comparison keeps all selected items in order and removing a product preserves the differences filter',async()=>{
   const {dom,w,errors}=boot();try{
     await sleep(100);const d=w.document,third=w.eval('P.find(x=>x.id!=='+JSON.stringify(sku)+'&&x.id!=='+JSON.stringify(other)+').id');
     w.eval('cmp='+JSON.stringify([sku,other,third])+';upd()');d.querySelector('#cmpgo').click();await sleep(100);
     const dialog=d.querySelector('#dlg'),table=dialog.querySelector('.compare-table');
     assert.equal(table.dataset.count,'3');assert.equal(table.querySelectorAll('.compare-overview th').length,4);
+    const scroll=dialog.querySelector('.compare-scroll'),previous=dialog.querySelector('[data-compare-shift="-1"]'),next=dialog.querySelector('[data-compare-shift="1"]');
+    assert.ok(previous&&next);Object.defineProperties(scroll,{clientWidth:{value:600},scrollWidth:{value:900}});
+    scroll.dispatchEvent(new w.Event('scroll'));assert.equal(previous.disabled,true);assert.equal(next.disabled,false);
+    next.click();assert.equal(scroll.scrollLeft,300);assert.equal(next.disabled,true);assert.equal(previous.disabled,false);
+    previous.click();assert.equal(scroll.scrollLeft,0);assert.equal(previous.disabled,true);
     for(const row of table.querySelectorAll('.compare-group')){assert.equal(row.cells[0].getAttribute('scope'),'row');assert.equal(row.cells[1].colSpan,3);assert.equal(row.cells[1].getAttribute('aria-hidden'),'true')}
     dialog.querySelector('#compare-differences').click();dialog.querySelector('[data-cmp="'+third+'"]').click();await sleep(80);
-    assert.ok(dialog.open);assert.equal(dialog.querySelector('.compare-table').dataset.count,'2');assert.ok(dialog.querySelector('#compare-differences').checked);
+    assert.ok(dialog.open);assert.equal(dialog.querySelector('.compare-table').dataset.count,'2');assert.equal(dialog.querySelector('.compare-shift'),null);assert.ok(dialog.querySelector('#compare-differences').checked);
     assert.ok(dialog.classList.contains('compare-only-differences'));assert.deepEqual(errors,[]);
   }finally{dom.window.close()}
 });
 
-test('mobile comparison names and attribute bands share the same item order; photo preview opens the existing gallery',async()=>{
+test('comparison names and attribute bands share the same item order; photo preview opens the existing gallery',async()=>{
   const {dom,w,errors}=boot();try{
     await sleep(150);const d=w.document;w.eval(`cmp=['${sku}','${other}'];upd()`);d.querySelector('#cmpgo').click();await sleep(70);
     const dialog=d.querySelector('#dlg'),table=dialog.querySelector('.compare-table');

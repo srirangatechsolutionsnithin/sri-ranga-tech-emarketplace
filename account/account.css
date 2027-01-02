@@ -1925,7 +1925,10 @@ dialog.dv{max-width:min(54rem,calc(100% - 2rem))}
 #secpanel .security-section{min-width:0;display:grid;gap:var(--sp-3);align-content:start;padding:var(--sp-3);border:1px solid var(--line);border-radius:var(--r-md);background:var(--glass-inner)}
 #secpanel .security-section h4{font-size:.95rem;margin:0;padding-bottom:var(--sp-2);border-bottom:1px solid var(--line)}
 #secpanel .security-section p{font-size:.82rem;margin:0;line-height:1.45}
-#secpanel #pwf{grid-template-columns:minmax(0,1fr);gap:var(--sp-2)}
+#secpanel #pwf{grid-template-columns:minmax(0,1fr);gap:var(--sp-2);margin:0;min-width:0}
+#secpanel #pwf label{min-width:0}
+#secpanel .security-section .row{min-width:0;margin:0}
+#secpanel .security-section .row>.btn{flex:0 1 auto}
 #secpanel .security-section .btn{justify-self:start;max-width:100%;white-space:normal}
 #secpanel .security-status{justify-self:start;display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:var(--r-pill);padding:.15rem .5rem;font-size:.75rem;font-weight:700;color:var(--ink-2)}
 #secpanel .security-status[data-enabled=true]{color:var(--ok);background:var(--ok-bg);border-color:var(--ok-line)}
@@ -1935,13 +1938,20 @@ dialog.dv{max-width:min(54rem,calc(100% - 2rem))}
   #view .pro>#pf>label.mt-12{display:flex;flex-direction:column;flex:1;min-height:0}
   #view .pro>#pf>label.mt-12>textarea{flex:1}
 }
+/* Give the credential form its own compact row, rather than stretching
+   unrelated security and privacy cards to match a tall password form.
+   The two short sections share the next row; all three stack on phones. */
 @container(min-width:34rem){
   #secpanel .security-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #secpanel .security-section:last-child{grid-column:1/-1}
+  #secpanel .security-section:first-child{grid-column:1/-1}
+  #secpanel #pwf{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-@container(min-width:51rem){
-  #secpanel .security-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-  #secpanel .security-section:last-child{grid-column:auto}
+@container(min-width:49rem){
+  #secpanel .security-section:first-child{grid-template-columns:minmax(0,1fr) auto;align-items:end}
+  #secpanel .security-section:first-child>h4,
+  #secpanel .security-section:first-child>p{grid-column:1/-1}
+  #secpanel .security-section:first-child>.row{align-self:end}
+  #secpanel .security-section:first-child>.row>.btn{min-height:var(--ui-field)}
 }
 /* Compact, shared sign-in rhythm: one credential or verification step at a time. */
 :is(#auth,#login) .login{
