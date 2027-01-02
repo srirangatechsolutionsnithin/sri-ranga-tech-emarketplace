@@ -72,7 +72,7 @@ Sign in as a **customer**, a **sales_manager**, an **order_manager**, a **financ
 |---|---|---|
 | Security headers, CSP, CSRF, rate limits, IDOR | security, storefront-csp, nginx-cdn-csp, http-client, idor-per-person, mfa-secret | Response headers on `/`, `/account/`, `/admin/`; no inline-script violations in the console |
 | Database resilience, migrations | db-resilience, localdb-roles | `npm run migrate` on a copy of production data succeeds; re-running is a no-op |
-| Backups and restore | backup-coordination, linux-backup-health | **Restore a backup into a scratch database and log in.** A backup that was never restored is not a backup |
+| Backups and restore | backup-coordination, linux-backup-health, backup-remote | **Restore a backup into a scratch database and log in.** A backup that was never restored is not a backup |
 | Deployment scripts | installer-scripts, linux-product-images, check-files | Deploy to staging with `docs/DEPLOY.md`; rollback once |
 | Email | mail-template, notifications | Send a test message; check rendering on a phone |
 

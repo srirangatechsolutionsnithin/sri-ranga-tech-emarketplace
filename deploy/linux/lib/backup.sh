@@ -187,7 +187,13 @@ restore_all() {
   local from="" what="all" target_env="RESTORE_DATABASE_URL"
   set -- "${EXTRA_ARGS[@]:-}"
   while [[ $# -gt 0 ]]; do case "$1" in --from) from="$2"; shift ;; --what) what="$2"; shift ;; "") ;; *) die "unknown option $1" ;; esac; shift; done
-  [[ -n "$from" && -d "$from" ]] || die "Usage: restore.sh --from <backup-dir> [--what db|data|all]   (and export RESTORE_DATABASE_URL=<empty target database> for db)"
+  # Shortcuts: latest = newest local backup; remote / remote:<name> = download from BACKUP_REMOTE first (then verified like any other backup).
+  case "$from" in
+    latest) from="$(bk_local_latest)" ;;
+    remote) from="$(bk_fetch_remote latest)" ;;
+    remote:*) from="$(bk_fetch_remote "${from#remote:}")" ;;
+  esac
+  [[ -n "$from" && -d "$from" ]] || die "Usage: restore.sh --from <backup-dir|latest|remote|remote:NAME> [--what db|data|all]   (and export RESTORE_DATABASE_URL=<empty target database> for db)"
   verify_backup_dir "$from"
   if localdb_enabled && [[ "$what" == all || "$what" == db ]] && [[ -z "${!target_env:-}" ]]; then
     # Local database: restore into a NEW database next to the live one; the live database is never touched.
@@ -213,4 +219,49 @@ restore_all() {
     local side; side="$DATA_DIR.restore-$(date +%Y%m%d-%H%M%S)"; run install -d -m 0750 "$side"; bk_open "$from/app-data.tar.gz" | run tar -xzf - -C "$side"
     ok "application data extracted to $side (current data untouched). Move files across yourself after checking them."
   fi
+}
+
+# ---- Remote helpers (restore from the off-site copy; self-test of the off-site destination) -------------------------------
+# A backup folder name is a timestamp: 20270102-023000
+BK_NAME_RE='^20[0-9]{6}-[0-9]{6}$'
+# bk_remote_list: folder names held on BACKUP_REMOTE, one per line, oldest first.
+bk_remote_list() {
+  case "$BACKUP_REMOTE" in
+    rclone:*) have rclone || die "rclone is not installed"; rclone lsf --dirs-only "${BACKUP_REMOTE#rclone:}" | sed 's#/$##' | grep -E "$BK_NAME_RE" | sort || true ;;
+    rsync:*) have ssh || die "ssh is not installed"; local d="${BACKUP_REMOTE#rsync:}"; ssh -o BatchMode=yes "${d%%:*}" ls -1 "${d#*:}" | grep -E "$BK_NAME_RE" | sort || true ;;
+    "") die "BACKUP_REMOTE is not set in $CONFIG_FILE" ;;
+    *) die "BACKUP_REMOTE must start with rclone: or rsync:" ;;
+  esac
+}
+# bk_fetch_remote <name|latest>: download one backup into $BACKUP_DIR/remote-restore/<name> (never pruned, never counted as a local backup) and print the path.
+bk_fetch_remote() {
+  local want="$1" name dst dir
+  if [[ "$want" == latest ]]; then name="$(bk_remote_list | tail -n 1)"; else name="$want"; fi
+  [[ -n "$name" ]] || die "No backups found on $BACKUP_REMOTE"
+  [[ "$name" =~ $BK_NAME_RE ]] || die "Backup name '$name' is not a timestamp like 20270102-023000"
+  dir="$BACKUP_DIR/remote-restore/$name"
+  install -d -m 0700 "$BACKUP_DIR/remote-restore"; rm -rf -- "$dir"
+  case "$BACKUP_REMOTE" in
+    rclone:*) dst="${BACKUP_REMOTE#rclone:}"; rclone copy "$dst/$name" "$dir" >&2 || die "Download of $name failed" ;;
+    rsync:*) dst="${BACKUP_REMOTE#rsync:}"; install -d -m 0700 "$dir"; rsync -a -e "ssh -o BatchMode=yes" "$dst/$name/" "$dir/" >&2 || die "Download of $name failed" ;;
+  esac
+  [[ -f "$dir/SHA256SUMS" ]] || die "Downloaded $name has no SHA256SUMS; it is incomplete."
+  printf '%s\n' "$dir"
+}
+# bk_local_latest: newest complete local backup folder.
+bk_local_latest() {
+  local d; d="$(find "$BACKUP_DIR" -mindepth 1 -maxdepth 1 -type d -name '20*' ! -name '*.partial' | sort | tail -n 1)"
+  [[ -n "$d" ]] || die "No local backups in $BACKUP_DIR"; printf '%s\n' "$d"
+}
+# bk_remote_selftest: write, read back and delete a small object on the destination. Proves credentials and permissions without touching real backups.
+bk_remote_selftest() {
+  local tmp dst name="selftest-$(date +%s)"; tmp="$(mktemp -d)"; printf 'sri-ranga backup self-test\n' >"$tmp/$name"
+  case "$BACKUP_REMOTE" in
+    rclone:*) have rclone || die "rclone is not installed"; dst="${BACKUP_REMOTE#rclone:}/.selftest"
+      rclone copy "$tmp/$name" "$dst" >/dev/null && [[ "$(rclone cat "$dst/$name")" == "sri-ranga backup self-test" ]] && rclone deletefile "$dst/$name"; local rc=$? ;;
+    rsync:*) have rsync || die "rsync is not installed"; dst="${BACKUP_REMOTE#rsync:}"
+      rsync -a -e "ssh -o BatchMode=yes" "$tmp/$name" "$dst/" >/dev/null && ssh -o BatchMode=yes "${dst%%:*}" rm -f -- "${dst#*:}/$name"; local rc=$? ;;
+    *) rm -rf "$tmp"; die "BACKUP_REMOTE is not set or not rclone:/rsync:" ;;
+  esac
+  rm -rf "$tmp"; return "${rc:-1}"
 }
