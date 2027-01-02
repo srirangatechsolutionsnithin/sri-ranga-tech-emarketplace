@@ -82,6 +82,11 @@ test('homepage heading bands have a scoped gold divider and reserved space befor
   assert.match(css,/#v-home \.why\{grid-template-columns:minmax\(0,1fr\);gap:0\}/);
 });
 
+test('mobile account welcome content reserves a safe-area-aware gap below the motion and theme controls',()=>{
+ const css=read('account/account.css');
+ assert.match(css,/@media\(max-width:63\.99rem\)\{\s*#auth \.auth-intro\{padding-top:calc\(max\(var\(--sp-5\),env\(safe-area-inset-top,0px\)\) \+ max\(2\.125rem,var\(--ui-control\)\) \+ var\(--sp-6\)\)\}/);
+});
+
 test('home benefits retain compact spacing; customer sign-in uses the actual storefront network art and admin stays static',()=>{
  const store=read('assets/store/store.css'),app=read('design/ui-app.css'),account=read('account/index.html'),admin=read('admin/index.html'),home=read('sri-ranga-emarket.html'),motion=read('account/signin-motion.js');
  assert.match(store,/#v-home \.why-grid\{gap:clamp\(\.55rem,1vw,\.8rem\)\}/);

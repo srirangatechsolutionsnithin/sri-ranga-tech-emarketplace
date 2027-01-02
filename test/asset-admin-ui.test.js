@@ -209,3 +209,13 @@ test('replacement Drive link is in the action band rather than stretching the pr
   const ui=screen();await ui.views.assets();
   assert.match(ui.html,/<div class="as-review-actions"[^>]*><a[^>]*as-drive-link[^>]*>[\s\S]*?<\/a><button[^>]*data-as="accept"[^>]*>[\s\S]*?data-as="reject_replacement"/);
 });
+
+test('Photos request cards fit the padded workflow grid and align with pagination without changing the shared table layout',async()=>{
+ const s=screen({recent:[{type:'publish',ok:true,at:'2027-01-02T00:00:00Z',message:'Published fixture release'}]});
+ await s.views.assets();await s.select('requests');
+ assert.match(s.html,/<section class="glass panel as-workflow-panel"[\s\S]*?<div class="as-pagination sr-pages"[\s\S]*?<div class="tw"><table class="as-q">/);
+ const css=fs.readFileSync(new URL('../admin/admin.css',import.meta.url),'utf8');
+ assert.match(css,/#as-screen \.as-workflow-panel>\*\{margin:0\}/);
+ assert.match(css,/#as-screen \.as-workflow-panel>\.tw\{width:100%;max-width:100%;min-width:0\}/);
+ assert.match(css,/#as-screen \.as-q\[data-stack\] tbody tr\{margin-inline:0\}/);
+});
