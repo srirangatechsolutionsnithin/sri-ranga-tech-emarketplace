@@ -30,7 +30,9 @@ test('dashboard UI: sign in with password + TOTP, see stats, open an RFQ and cre
   let jar = ''; const html = (await (await fetch(app.base + '/admin/')).text()).replace(/<link[^>]*fonts\.googleapis[^>]*>/, ''); // no external network in tests
   const dom = new JSDOM(html, { url: app.base + '/admin/', runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w) { w.fetch = async (u, o = {}) => { const r = await fetch(new URL(u, app.base), { ...o, headers: { ...(o.headers || {}), cookie: jar } }); const sc = r.headers.get('set-cookie'); if (sc) jar = sc.split(';')[0]; return r; }; } });
   const d = dom.window.document; await wait(() => !d.querySelector('#login').hidden);
-  const f = d.querySelector('#lf'); f.querySelector('[name=email]').value = 'ui@sri.in'; f.querySelector('[name=password]').value = PW; f.querySelector('[name=totp]').value = totp(secret); f.dispatchEvent(new dom.window.Event('submit', { cancelable: true, bubbles: true }));
+  const f = d.querySelector('#lf'); f.querySelector('[name=email]').value = 'ui@sri.in'; f.querySelector('[name=password]').value = PW; const submit = () => f.dispatchEvent(new dom.window.Event('submit', { cancelable: true, bubbles: true }));
+  submit(); await wait(() => !d.querySelector('#staff-mfa-login').hidden); assert.equal(d.querySelector('#app').hidden, true, 'a password alone never opens the console'); // staff verification is a separate second step
+  f.querySelector('[name=totp]').value = totp(secret); submit();
   await wait(() => !d.querySelector('#app').hidden); await wait(() => /Pending RFQs/.test(d.querySelector('#view').textContent));
   assert.match(d.querySelector('#who').textContent, /super admin/);
   d.querySelector('[data-tab=rfqs]').click(); await wait(() => d.querySelector(`[data-open="${rfq.id}"]`)); d.querySelector(`[data-open="${rfq.id}"]`).click();
