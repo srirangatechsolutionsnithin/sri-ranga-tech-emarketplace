@@ -29,12 +29,13 @@ test('customer portal is served with strict CSP; customer quotation list hides d
 test('portal UI: verify by email link, sign in, request a quote, then accept the quotation', async () => {
   const c = new Client(app.base); await c.req('POST', '/api/v1/auth/register', { email: 'ui-cust@x.in', password: PW, organisation: 'Portal Co' });
   const link = (await pool.query(`SELECT link FROM outbox WHERE to_email='ui-cust@x.in'`)).rows[0].link; assert.ok(link.includes('#verify='));
-  let jar = ''; const html = (await (await fetch(app.base + '/account/')).text()).replace(/<link[^>]*fonts\.googleapis[^>]*>/, '');
-  const dom = new JSDOM(html, { url: link.replace(/^https?:\/\/[^/]+/, app.base), runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w) { w.fetch = async (u, o = {}) => { const r = await fetch(new URL(u, app.base), { ...o, headers: { ...(o.headers || {}), cookie: jar } }); const sc = r.headers.get('set-cookie'); if (sc) jar = sc.split(';')[0]; return r; }; w.HTMLDialogElement.prototype.showModal ??= function () { this.setAttribute('open', ''); }; w.HTMLDialogElement.prototype.close ??= function () { this.removeAttribute('open'); }; } });
+  let jar = '', saved = 0; const html = (await (await fetch(app.base + '/account/')).text()).replace(/<link[^>]*fonts\.googleapis[^>]*>/, '');
+  const dom = new JSDOM(html, { url: link.replace(/^https?:\/\/[^/]+/, app.base), runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w) { w.fetch = async (u, o = {}) => { const r = await fetch(new URL(u, app.base), { ...o, headers: { ...(o.headers || {}), cookie: jar } }); const sc = r.headers.get('set-cookie'); if (sc) jar = sc.split(';')[0]; if ((o.method || 'GET') === 'PUT' && String(u).endsWith('/basket') && r.ok) saved++; return r; }; w.HTMLDialogElement.prototype.showModal ??= function () { this.setAttribute('open', ''); }; w.HTMLDialogElement.prototype.close ??= function () { this.removeAttribute('open'); }; } });
   const d = dom.window.document, ev = n => new dom.window.Event(n, { cancelable: true, bubbles: true }); const q = s => d.querySelector(s);
   await wait(() => /Email verified/.test(q('#amsg').textContent));
   q('#f-login [name=email]').value = 'ui-cust@x.in'; q('#f-login [name=password]').value = PW; q('#f-login').dispatchEvent(ev('submit')); await wait(() => !q('#app').hidden); await wait(() => /Welcome/.test(q('#view').textContent));
   q('[data-tab=new]').click(); await wait(() => q('[data-add]')); const add = q('[data-add]'); add.click(); await wait(() => q('#sel table'));
+  await wait(() => saved >= 1); await new Promise(r => setTimeout(r, 100)); // the account basket is saved to the server first; sending is refused while a save is in flight
   q('#dl').value = 'Peenya Industrial Area'; q('#send').click(); await wait(() => /SRTS-RFQ-\d{4}-\d{5}/.test(q('#view').textContent));
   const rfq = (await pool.query(`SELECT r.id FROM rfqs r JOIN users u ON u.id=r.user_id WHERE u.email='ui-cust@x.in'`)).rows[0].id, sku = (await pool.query('SELECT sku FROM rfq_items WHERE rfq_id=$1', [rfq])).rows[0].sku;
   const m = new Client(app.base); await m.loginStaff('pq2@sri.in', 'quotation_manager'); const qt = (await m.req('POST', `/api/v1/admin/rfqs/${rfq}/quotations`, { lines: [{ sku, qty: 1, unit_price_paise: 123400 }] })).body; await m.req('POST', `/api/v1/admin/quotations/${qt.id}/send`);
@@ -43,9 +44,15 @@ test('portal UI: verify by email link, sign in, request a quote, then accept the
   assert.equal((await pool.query(`SELECT status FROM quotations WHERE id=$1`, [qt.id])).rows[0].status, 'accepted'); dom.window.close();
 });
 
-test('portal carries over the storefront quote list (localStorage sr_cart) after sign-in via #new', async () => {
+test('portal offers the storefront quote list (localStorage sr_cart) for import after sign-in; importing saves it to the account', async () => {
   const c = new Client(app.base); await c.loginCustomer('carry@x.in'); const sku = (await pool.query(`SELECT sku FROM products WHERE kind='product' ORDER BY sku LIMIT 1`)).rows[0].sku;
   const html = (await (await fetch(app.base + '/account/')).text()).replace(/<link[^>]*fonts\.googleapis[^>]*>/, ''); let jar = c.cookie;
-  const dom = new JSDOM(html, { url: app.base + '/account/#new', runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w) { w.localStorage.setItem('sr_cart', JSON.stringify({ [sku]: 3, 'GONE-SKU': 1 })); w.fetch = async (u, o = {}) => fetch(new URL(u, app.base), { ...o, headers: { ...(o.headers || {}), cookie: jar } }); } });
-  const d = dom.window.document; await wait(() => d.querySelector('#sel table')); assert.equal(d.querySelector('[data-qty]').value, '3'); assert.equal(d.querySelectorAll('[data-qty]').length, 1); await wait(() => d.querySelector('#hits').children.length); dom.window.close(); // let the portal's own catalogue search finish before the server stops
+  const dom = new JSDOM(html, { url: app.base + '/account/#new', runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, beforeParse(w) { w.confirm = () => true; w.localStorage.setItem('sr_cart', JSON.stringify({ [sku]: 3, 'GONE-SKU': 1 })); w.fetch = async (u, o = {}) => fetch(new URL(u, app.base), { ...o, headers: { ...(o.headers || {}), cookie: jar } }); } });
+  const d = dom.window.document; await wait(() => d.querySelector('[data-import-basket]'));
+  assert.equal(d.querySelectorAll('[data-qty]').length, 0, 'the guest list is not merged silently');
+  const uid = (await pool.query(`SELECT id FROM users WHERE email='carry@x.in'`)).rows[0].id;
+  assert.equal((await pool.query('SELECT 1 FROM user_baskets WHERE user_id=$1 AND jsonb_array_length(items)>0', [uid])).rowCount, 0);
+  d.querySelector('[data-import-basket]').click(); await wait(() => /GONE-SKU/.test(d.querySelector('#bnote').textContent)); // the unknown item is reported, not hidden
+  const saved = (await pool.query('SELECT items FROM user_baskets WHERE user_id=$1', [uid])).rows[0].items; assert.deepEqual(saved, [{ sku, qty: 3 }]);
+  await wait(() => d.querySelector('#hits').children.length); dom.window.close(); // let the portal's own catalogue search finish before the server stops
 });
