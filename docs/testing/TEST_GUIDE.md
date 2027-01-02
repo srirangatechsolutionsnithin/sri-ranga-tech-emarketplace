@@ -88,3 +88,7 @@ Sign in as a **customer**, a **sales_manager**, an **order_manager**, a **financ
 ## 4. When you add a feature
 
 Add its route to an API test, its asset to the allow-lists, its page to `scripts/check-files.js`, and a row to the tables above. The guards in section 1 will fail the build if a route or asset is left out.
+
+## 5. Reading a test run
+
+`bash scripts/test-in-docker.sh > run.txt 2>&1`, then `grep -n "^not ok" run.txt` lists every failure; `grep -E "^# (pass|fail)" run.txt` gives the totals. Paste the whole `run.txt`, not a partial copy: a truncated log hides later failures. After go-live, use `docs/testing/PRODUCTION_CHECKS.md`.
