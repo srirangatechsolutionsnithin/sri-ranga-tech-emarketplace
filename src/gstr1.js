@@ -6,6 +6,7 @@ import { rupees } from './csv.js';
 const cell = v => { let t = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(t) && !/^-\d+(\.\d+)?$/.test(t)) t = "'" + t; return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
 const csv = rows => rows.map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
 import { STATES } from './documents/issuer.js';
+import { DOCUMENT_ISSUER } from './documents/identity.js';
 export const SELLER_STATE = '29';          // Karnataka, the state in the invoice issuer's GSTIN
 export const B2CL_LIMIT_PAISE = 250000_00; // invoice value above which an inter-state sale to an unregistered buyer is reported invoice by invoice (table 5)
 const n = Number, pos = c => `${c}-${STATES[c] || c}`, rate = bps => bps / 100;
@@ -36,7 +37,7 @@ export function buildGstr1({ inv, cn, hsn, docs }) {
 const R = rupees, dmy = d => { const [y, m, dd] = String(d).slice(0, 10).split('-'); return `${dd}-${m}-${y}`; };
 const invVal = r => R(r.total_paise), taxCols = r => [R(r.igst), R(r.cgst), R(r.sgst), '0.00'];
 export function gstr1Csv(g, { from, to, gstin }) {
-  const L = [['Sri Ranga Tech Emarket GSTR-1 working papers'], ['Seller GSTIN', gstin], ['Period', from, to], ['Built from issued tax invoices and credit notes only (India dates). A working paper for your accountant: it follows the GSTR-1 tables but is not a filed return and not the portal upload file. Amounts are in rupees.'], [],
+  const L = [['Sri Ranga Tech Emarket GSTR-1 working papers'], ['Seller', DOCUMENT_ISSUER.displayName], ['Seller GSTIN', gstin], ['Seller PAN', gstin === DOCUMENT_ISSUER.gstin ? DOCUMENT_ISSUER.pan : (/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]$/.test(gstin) ? gstin.slice(2, 12) : '')], ['Period', from, to], ['Built from issued tax invoices and credit notes only (India dates). A working paper for your accountant: it follows the GSTR-1 tables but is not a filed return and not the portal upload file. Amounts are in rupees.'], [],
     ['Summary'], ['Table', 'Documents', 'Taxable', 'IGST', 'CGST', 'SGST'],
     ...[['4A/4B B2B invoices', g.b2b, 'b2b'], ['5 B2C large invoices', g.b2cl, 'b2cl'], ['7 B2C small (state-wise)', g.b2cs, 'b2cs'], ['9B credit notes, registered', g.cdnr, 'cdnr'], ['9B credit notes, unregistered (large)', g.cdnurLarge, 'cdnur']].map(([l, rows, k]) => [l, rows.length, R(g.totals[k].taxable), R(g.totals[k].igst), R(g.totals[k].cgst), R(g.totals[k].sgst)]), [],
     ['4A/4B B2B invoices (registered buyers)'], ['Recipient GSTIN', 'Receiver name', 'Invoice no.', 'Invoice date', 'Invoice value', 'Place of supply', 'Reverse charge', 'Invoice type', 'Rate %', 'Taxable', 'IGST', 'CGST', 'SGST', 'Cess'],
@@ -65,7 +66,7 @@ export async function gstr1Pdf(g, { from, to, gstin }) {
   doc.y = 84; doc.fillColor(C.goldD).font('sansB').fontSize(8).text('GST', L, doc.y, { characterSpacing: 1 });
   doc.font('serifB').fontSize(24).fillColor(C.maroon).text('GSTR-1 Working Papers', L, doc.y + 2);
   doc.moveTo(L, doc.y + 2).lineTo(L + W, doc.y + 2).lineWidth(1.4).strokeColor(C.gold).stroke(); doc.y += 8;
-  kv(doc, [['Seller', `${I.legal}   |   GSTIN ${gstin}`], ['Period', `${dmy(from)} to ${dmy(to)} (India dates)`], ['Basis', 'Issued tax invoices and credit notes only. A working paper for your accountant; it is not a filed return and not the portal upload file.']], { lw: 90 });
+  kv(doc, [['Seller', `${DOCUMENT_ISSUER.displayName}   |   GSTIN ${gstin}`], ['Period', `${dmy(from)} to ${dmy(to)} (India dates)`], ['Basis', 'Issued tax invoices and credit notes only. A working paper for your accountant; it is not a filed return and not the portal upload file.']], { lw: 90 });
   heading(doc, 'A.  Summary by GSTR-1 table');
   const row = (l, rows, k) => [l, rows.length, P(g.totals[k].taxable), P(g.totals[k].igst), P(g.totals[k].cgst), P(g.totals[k].sgst)];
   table(doc, { cols: [{ t: 'Table', w: 190 }, { t: 'Docs', w: 40, a: 'right' }, { t: 'Taxable (₹)', w: 90, a: 'right' }, { t: 'IGST (₹)', w: 66, a: 'right' }, { t: 'CGST (₹)', w: 66, a: 'right' }, { t: 'SGST (₹)', w: 63, a: 'right' }], font: 9,

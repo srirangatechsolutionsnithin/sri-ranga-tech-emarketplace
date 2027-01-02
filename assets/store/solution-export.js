@@ -4,7 +4,7 @@
   'use strict';
   const M=root.SriRangaPlanner;
   const C={green:'#103D27',gold:'#E9B82F',goldD:'#B8860B',cream:'#FBF3D5',maroon:'#6B1409',ink:'#1F2A22',muted:'#6B6B5E',line:'#E2D4A0',white:'#FFFFFF'};
-  const footer='+91 81477 19129  |  nithin@sri-ranga.com  |  www.sri-ranga.com';
+  const footer='Contact: www.sri-ranga.com';
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   function wrap(ctx,text,width){
     const lines=[];
@@ -551,7 +551,7 @@
   }
   const D={green:'#0F3B24',gold:'#E9B62E',darkGold:'#B07A0A',cream:'#FBF3D5',label:'#F6E7A3',paper:'#FFFDF5',maroon:'#6A1400',ink:'#2A1A10',muted:'#6E5B45',line:'#E2D4A0',white:'#FFFFFF'};
   const projectLabel=rep=>rep.rows[0]?.[1]?.find(r=>r[0]==='Project')?.[1]||rep.title+' project';
-  const docMeta=rep=>[['Project',projectLabel(rep)],['Prepared date',rep.date],['Document status','DRAFT · Preliminary planning estimate'],['Prepared by','Sri Ranga Tech Solutions'],['Review','Customer / Sri Ranga engineering verification required']];
+  const docMeta=rep=>[['Project',projectLabel(rep)],['Prepared date',rep.date],['Document status','DRAFT · Preliminary planning estimate'],['Prepared by',issuerFor(rep).displayName],...issuerReportRows(rep),['Review','Customer / Sri Ranga engineering verification required']];
   function htmlDoc(rep,images,logo){
     const sections=rep.rows.slice(0,-1).map(([name,rows])=>'<section><h2>'+esc(name)+'</h2>'+table(rows)+'</section>').join('');
     function table(rows){return '<table><tbody>'+rows.map(([a,b])=>'<tr><th scope="row">'+esc(a)+'</th><td>'+esc(b).replace(/\n/g,'<br>')+'</td></tr>').join('')+'</tbody></table>';}
@@ -580,8 +580,24 @@
   // Report structure shared by the PDF and Word exports: cover, document information, document control, contents, numbered sections, sign-off.
   // Mirrors the Sri Ranga controlled documents (e.g. SRTS-DOC-049): green cover with gold frame, green running header and footer,
   // maroon serif titles, cream label columns, green table header rows, "Page x of y".
-  const SERVICE_PROVIDER='Sri Ranga Tech Solutions – trade name of Hemavathi Kumkumanahalli Narasimhaih, proprietor of Sri Ranga Enterprises (GSTIN 29AVWPN4693B1ZW)';
-  const ADDRESS='Sahakaranagar, Bengaluru – 560 092, Karnataka, India  |  +91 81477 19129  |  www.sri-ranga.com';
+  // Fetch only the issuer identity (never the project or customer data). Cache it in
+  // memory once the page loads so the existing local exporter can work offline afterwards.
+  const ISSUER_NAME='Sri Ranga Enterprises, trading as Sri Ranga Tech Solutions';
+  let issuerCache=null,issuerPending=null;
+  function loadDocumentIssuer(){
+    if(issuerCache)return Promise.resolve(issuerCache);
+    if(!issuerPending)issuerPending=fetch('/api/v1/document-issuer',{credentials:'omit',cache:'no-store'})
+      .then(r=>{if(!r.ok)throw Error('Could not retrieve document issuer details. Try again when connected.');return r.json();})
+      .then(v=>{if(v?.displayName!==ISSUER_NAME||!/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z0-9]Z[A-Z0-9]$/.test(v.gstin)||v.pan!==v.gstin.slice(2,12))throw Error('Document issuer details are unavailable. Please try again.');
+        return issuerCache=Object.freeze({displayName:ISSUER_NAME,gstin:v.gstin,pan:v.pan});})
+      .finally(()=>{issuerPending=null;});
+    return issuerPending;
+  }
+  const issuerFor=rep=>rep.issuer||issuerCache||{displayName:ISSUER_NAME};
+  const issuerReportRows=rep=>{const v=issuerFor(rep);return v.gstin&&v.pan?[['Issuer GSTIN',v.gstin],['Issuer PAN',v.pan]]:[];};
+  const issuerTaxLine=rep=>{const v=issuerFor(rep);return v.gstin&&v.pan?'GSTIN: '+v.gstin+'  |  PAN: '+v.pan:'';};
+  if(typeof root.fetch==='function'&&typeof root.document!=='undefined')loadDocumentIssuer().catch(()=>{});
+  const ADDRESS='Bengaluru, Karnataka, India  |  www.sri-ranga.com';
   const SERVICES=['Networking  •  Cybersecurity  •  Firewall & UTM  •  Wireless','Surveillance  •  Server & Storage  •  AMC & Support'];
   const FOOT_NOTE='DRAFT DOCUMENT  |  Sri Ranga Tech Solutions  |  Preliminary planning estimate – verify before use';
   const HEADS={'Requirements':['Requirement','Value'],'Sizing and analysis':['Measure','Result'],'Indicative bill of materials':['Item','Quantity and specification'],'Customer / engineer notes':['Topic','Note']};
@@ -632,7 +648,7 @@
     };
     return {story:order.map(name=>({name,blocks:S[name]||[]})).filter(s=>s.blocks.length),sched:rep.rows.at(-1)[1],ref,project,
       get list(){return this.story.map(s=>s.name);},
-      info:[['Document reference',ref],['Version','Draft – preliminary'],['Issue date',rep.date],['Document status','DRAFT · Preliminary planning estimate'],['Service Provider',SERVICE_PROVIDER],['Customer / project',project],['Review','Customer / Sri Ranga engineering verification required'],['Language / currency','English; Indian Rupees (INR)']],
+      info:[['Document reference',ref],['Version','Draft – preliminary'],['Issue date',rep.date],['Document status','DRAFT · Preliminary planning estimate'],['Service Provider',issuerFor(rep).displayName],...issuerReportRows(rep),['Customer / project',project],['Review','Customer / Sri Ranga engineering verification required'],['Language / currency','English; Indian Rupees (INR)']],
       control:['Draft',rep.date,'First draft generated by the website planner','Sri Ranga Tech Solutions','[REVIEWER – TO BE CONFIRMED]']};
   }
   const caption=n=>'Figure '+n+' – Illustrative and unverified; confirm actual positions, quantities and connections.';
@@ -660,7 +676,7 @@
       text('Plan reference '+m.ref+'  |  Prepared '+rep.date,W/2,z+6,docFont(10),D.cream,right-left);z+=62;
       spaced('PRELIMINARY PLAN – DRAFT FOR VERIFICATION',W/2,z,docFont(9,false,true),D.gold,6);z+=54;
       text('Your Network, Always ON. Always Secure.',W/2,z,docFont(11),D.cream,right-left);
-      SERVICES.forEach((s,i)=>text(s,W/2,H-232+i*30,docFont(9.5),D.gold,right-left));text(ADDRESS,W/2,H-150,docFont(9),D.white,right-left);ctx.textAlign='left';
+      SERVICES.forEach((s,i)=>text(s,W/2,H-232+i*30,docFont(9.5),D.gold,right-left));text(ADDRESS,W/2,H-150,docFont(9),D.white,right-left);text(issuerFor(rep).displayName,W/2,H-117,docFont(10,false,true),D.cream,right-left);text(issuerTaxLine(rep),W/2,H-88,docFont(9),D.cream,right-left);ctx.textAlign='left';
     }
     function page(){
       fresh();ctx.fillStyle=D.green;ctx.fillRect(left,34,right-left,60);ctx.fillRect(left,H-73,right-left,40);ctx.fillStyle=D.gold;ctx.fillRect(left,94,right-left,4);
@@ -804,7 +820,7 @@
     const frameW=10706,frame=['top','left','bottom','right'].map(x=>'<w:'+x+' w:val="double" w:sz="12" w:space="0" w:color="'+color('gold')+'"/>').join('');
     const coverBody=(logo?pic(logoRid+100,3000000,3000000,{rid:logoRid,before:1700,after:0,cover:true}):'<w:p><w:pPr><w:spacing w:before="1700" w:after="0"/></w:pPr></w:p>')
       +cc('SRI RANGA TECH SOLUTIONS',{font:'Cambria',bold:true,col:'cream',size:52,before:500,after:60})+cc('NETWORKING & SECURITY SOLUTIONS',{col:'gold',size:17,gap:110,after:0})
-      +cc('_______________',{col:'muted',size:18,before:260,after:0})
+      +cc(issuerFor(rep).displayName,{col:'cream',size:18,before:160,after:40})+(issuerTaxLine(rep)?cc(issuerTaxLine(rep),{col:'cream',size:17,after:0}):'')+cc('_______________',{col:'muted',size:18,before:80,after:0})
       +cc(rep.title,{font:'Cambria',bold:true,col:'cream',size:46,before:520,after:120})+cc('Prepared for '+m.project,{col:'cream',size:22,before:180,after:40})+cc('Plan reference '+m.ref+'  |  Prepared '+rep.date,{col:'cream',size:20,after:0})
       +cc('PRELIMINARY PLAN – DRAFT FOR VERIFICATION',{bold:true,col:'gold',size:18,gap:90,before:420,after:0})+cc('Your Network, Always ON. Always Secure.',{col:'cream',size:22,before:420,after:0})
       +SERVICES.map((s,i)=>cc(s,{col:'gold',size:19,before:i?40:1100,after:0})).join('')+cc(ADDRESS,{col:'white',size:18,before:300,after:0});
@@ -1099,11 +1115,13 @@
     if(format==='ifc'||format==='building-ifc'){download(new Blob([ifc(plan,drawings.visual,{building:format==='building-ifc'})],{type:'application/x-step'}),filename);return;}
     if(format==='dxf'){download(new Blob([dxf(plan,drawings.visual)],{type:'application/dxf'}),filename);return;}
     if(format==='json'){download(new Blob([JSON.stringify({version:1,mode:plan.mode,requirements:plan.r,diagrams:drawings,notes},null,2)],{type:'application/json'}),filename);return;}
-    const rep=report(plan,drawings,notes,blueprint?blueprintPlacement:null),images=diagramImages(plan,drawings,blueprint,blueprintPlacement),logo=logoData();
+    return loadDocumentIssuer().then(issuer=>{
+    const rep={...report(plan,drawings,notes,blueprint?blueprintPlacement:null),issuer},images=diagramImages(plan,drawings,blueprint,blueprintPlacement),logo=logoData();
     if(format==='pdf')return Promise.all([loadReportFonts(),loadLogo()]).then(([,img])=>download(new Blob([pdfBytes(pdfPages(rep,images,img))],{type:'application/pdf'}),filename));
     else if(format==='docx')return loadLogo().then(img=>download(new Blob([docx(rep,images,logoData(img,360)||logo)],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}),filename));
     else if(format==='html')download(new Blob([htmlDoc(rep,images,logo)],{type:'text/html;charset=utf-8'}),filename);
     else throw Error('Unknown document format.');
+    });
   }
-  root.SriRangaPlanExport=Object.freeze({diagram,floorLabelLayout,linkLabelLayout,floorRfKey,floorViewportScale,icon,customIcon,nodeBounds,nodePort,nearestPort,edgeRoute,editorBackground,report,exportFile,exportFilename,pdfBytes,docx,htmlDoc,dxf,ifc,diagram3d,engineeringRows,building3d,buildingRows,buildingRfView,installationRows,fittingView,rackElevation,rackSystemsRows});
+  root.SriRangaPlanExport=Object.freeze({diagram,floorLabelLayout,linkLabelLayout,floorRfKey,floorViewportScale,icon,customIcon,nodeBounds,nodePort,nearestPort,edgeRoute,editorBackground,report,exportFile,exportFilename,loadDocumentIssuer,pdfBytes,docx,htmlDoc,dxf,ifc,diagram3d,engineeringRows,building3d,buildingRows,buildingRfView,installationRows,fittingView,rackElevation,rackSystemsRows});
 })(globalThis);

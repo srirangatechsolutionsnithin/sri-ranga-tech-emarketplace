@@ -1,5 +1,6 @@
 import { newDoc, toBuffer, decorate, table, kv, ensure, content, C, inr, dmy } from './pdf.js';
 import { INVOICE_ISSUER as I, STATES } from './issuer.js';
+import { DOCUMENT_ISSUER } from './identity.js';
 import { rupeesInWords } from './words.js';
 // d: { cn (credit note row), lines[], inv (original invoice row) }
 export async function creditNotePdf({ cn, lines, inv }) {
@@ -23,6 +24,6 @@ export async function creditNotePdf({ cn, lines, inv }) {
   doc.y = ay + 34; doc.font('sans').fontSize(8.5).fillColor(C.muted).text(`This credit note adjusts Tax Invoice ${inv.number} dated ${dmy(inv.issued_on)}. The tax shown is reduced from your input tax credit claim, where applicable.`, L, doc.y, { width: W });
   const sy = Math.max(doc.y + 40, 700); doc.moveTo(L + W - 190, sy).lineTo(L + W - 10, sy).lineWidth(.6).strokeColor(C.goldD).stroke();
   const mb = doc.page.margins.bottom; doc.page.margins.bottom = 0; doc.fillColor(C.ink).font('sansB').fontSize(8.5).text(`Proprietor — ${I.legal}`, L + W - 190, sy + 4, { width: 180, align: 'center' }); doc.page.margins.bottom = mb;
-  decorate(doc, { name: I.name, lines: [I.address, I.ids, I.contact], footer: I.footer, bandH: 66 });
+  decorate(doc, { name: I.name, lines: [DOCUMENT_ISSUER.displayName, I.address, I.ids, I.contact], footer: I.footer, bandH: 66 });
   return toBuffer(doc);
 }

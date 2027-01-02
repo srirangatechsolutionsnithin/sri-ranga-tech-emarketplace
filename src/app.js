@@ -44,7 +44,7 @@ import { mountReceiptRoutes } from './routes/receipts.js';
 import { runDueSchedules } from './reportSchedule.js';
 import { csv, rupees, reportRows } from './csv.js';
 import { buildGstr1, gstr1Csv, gstr1Pdf } from './gstr1.js';
-import { INVOICE_ISSUER } from './documents/issuer.js';
+import { DOCUMENT_ISSUER, issuerRows } from './documents/identity.js';
 import { mountSolutionRoutes } from './routes/solution.js';
 import { mountCustomerMfa, consumeCustomerRecovery } from './routes/customer-mfa.js';
 import { mountCustomerWorkspace } from './routes/customer-workspace.js';
@@ -383,6 +383,8 @@ export function createApp() {
     for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) { d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1); } return d[a.length][b.length]; };
   // ---------- Catalogue ----------
   const pub = 'sku,kind,section,brand,model,name,description,hsn_sac,gst_bps,list_price_paise,price_type,price_verified_on::text AS price_verified_on,availability,warranty,min_order_qty,(datasheet_file_id IS NOT NULL) AS has_datasheet';
+  // Guests can export draft solution plans. Return only the business identity printed on documents.
+  app.get(`${V}/document-issuer`, (_req, res) => res.set('Cache-Control', 'no-store').json(DOCUMENT_ISSUER));
   app.get(`${V}/catalogue`, ah(async (req, res) => {
     const q = parse(z.object({ q: z.string().max(100).optional(), section: z.string().max(80).optional(), brand: z.string().max(80).optional(), kind: z.enum(['product', 'service']).optional(), price_type: z.enum(['indicative', 'quote_required', 'contact_availability']).optional(), price_min: z.coerce.number().int().min(0).optional(), price_max: z.coerce.number().int().min(0).optional(), sort: z.enum(['relevance', 'name', 'price_asc', 'price_desc']).default('relevance'), page: z.string().optional(), page_size: z.string().optional(), limit: z.coerce.number().int().min(1).max(50).default(24), offset: z.coerce.number().int().min(0).max(10000).default(0) }), req.query, res); if (!q) return;
     const page = listPage(q.page, q.page_size); if (page === false || (page && page.offset > 10000)) return fail(res, 400, 'invalid_page'); if (page) { q.limit = page.size + 1; q.offset = page.offset; }
@@ -1115,7 +1117,7 @@ export function createApp() {
       pool.query(`SELECT count(*)::int count, (array_agg(number ORDER BY issued_on, created_at))[1] first, (array_agg(number ORDER BY issued_on DESC, created_at DESC))[1] last FROM invoices WHERE issued_on BETWEEN $1::date AND $2::date`, [from, to]),
       pool.query(`SELECT count(*)::int count, (array_agg(number ORDER BY issued_on, created_at))[1] first, (array_agg(number ORDER BY issued_on DESC, created_at DESC))[1] last FROM credit_notes WHERE issued_on BETWEEN $1::date AND $2::date`, [from, to]),
     ]);
-    const g = buildGstr1({ inv: inv.rows, cn: cn.rows, hsn: [...hsnI.rows, ...hsnC.rows], docs: { invoices: di.rows[0].count ? di.rows[0] : null, credit_notes: dc.rows[0].count ? dc.rows[0] : null } }), o = { from, to, gstin: INVOICE_ISSUER.ids.match(/GSTIN: (\w+)/)[1] };
+    const g = buildGstr1({ inv: inv.rows, cn: cn.rows, hsn: [...hsnI.rows, ...hsnC.rows], docs: { invoices: di.rows[0].count ? di.rows[0] : null, credit_notes: dc.rows[0].count ? dc.rows[0] : null } }), o = { from, to, gstin: DOCUMENT_ISSUER.gstin };
     await audit(pool, req.user.id, 'report.export', 'report', null, { month: q.month, format: `gstr1-${q.format}` });
     if (q.format === 'pdf') { res.set({ 'content-type': 'application/pdf', 'content-disposition': `attachment; filename="${downloadFilename('GSTR-1-Summary', [q.month], 'pdf')}"`, 'cache-control': 'no-store' }); return res.send(await gstr1Pdf(g, o)); }
     res.set({ 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="${downloadFilename('GSTR-1-Working-Papers', [q.month], 'csv')}"`, 'cache-control': 'no-store' }); res.send(gstr1Csv(g, o));
@@ -1133,7 +1135,7 @@ export function createApp() {
       ]);
       const Rl = rupees, sumL = (rows, k) => rows.reduce((t, x) => t + Number(x[k]), 0);
       const rowL = (type, x) => [type, x.number, x.d, x.against, x.buyer_name, x.buyer_gstin || 'Unregistered', x.pos, x.line_no, x.description, x.hsn_sac || '', x.qty, Rl(x.rate_paise), x.gst_bps / 100, Rl(x.taxable), Rl(x.cgst), Rl(x.sgst), Rl(x.igst), Rl(Number(x.taxable) + Number(x.cgst) + Number(x.sgst) + Number(x.igst))];
-      const linesOut = [['Sri Ranga Tech Emarket GST sales register (line level)'], ['Period', from, to], ['Issued documents only. One row per document line. Credit notes are shown as their own rows and are not netted. This is not a GST return.'], [],
+      const linesOut = [['Sri Ranga Tech Emarket GST sales register (line level)'], ...issuerRows(), ['Period', from, to], ['Issued documents only. One row per document line. Credit notes are shown as their own rows and are not netted. This is not a GST return.'], [],
         ['Type', 'Document no.', 'Date', 'Against invoice', 'Customer', 'Customer GSTIN', 'Place of supply (state code)', 'Line', 'Description', 'HSN/SAC', 'Qty', 'Rate (INR)', 'GST rate %', 'Taxable (INR)', 'CGST (INR)', 'SGST (INR)', 'IGST (INR)', 'Total (INR)'],
         ...li.rows.map(x => rowL('Invoice', x)), ...lc.rows.map(x => rowL('Credit note', x)), [],
         ['Invoices total', '', '', '', '', '', '', '', '', '', '', '', '', Rl(sumL(li.rows, 'taxable')), Rl(sumL(li.rows, 'cgst')), Rl(sumL(li.rows, 'sgst')), Rl(sumL(li.rows, 'igst'))],
@@ -1148,7 +1150,7 @@ export function createApp() {
     ]);
     const R = rupees, row = (type, x) => [type, x.number, x.d, x.against, x.buyer_name, x.buyer_gstin || 'Unregistered', x.pos, x.gst_bps / 100, R(x.taxable), R(x.cgst), R(x.sgst), R(x.igst), R(Number(x.taxable) + Number(x.cgst) + Number(x.sgst) + Number(x.igst))];
     const sum = (rows, k) => rows.reduce((t, x) => t + Number(x[k]), 0);
-    const lines = [['Sri Ranga Tech Emarket GST sales register'], ['Period', from, to], ['Issued documents only. Credit notes are shown as their own rows and are not netted. This is not a GST return.'], [],
+    const lines = [['Sri Ranga Tech Emarket GST sales register'], ...issuerRows(), ['Period', from, to], ['Issued documents only. Credit notes are shown as their own rows and are not netted. This is not a GST return.'], [],
       ['Type', 'Document no.', 'Date', 'Against invoice', 'Customer', 'Customer GSTIN', 'Place of supply (state code)', 'GST rate %', 'Taxable (INR)', 'CGST (INR)', 'SGST (INR)', 'IGST (INR)', 'Total (INR)'],
       ...inv.rows.map(x => row('Invoice', x)), ...cn.rows.map(x => row('Credit note', x)), [],
       ['Invoices total', '', '', '', '', '', '', '', R(sum(inv.rows, 'taxable')), R(sum(inv.rows, 'cgst')), R(sum(inv.rows, 'sgst')), R(sum(inv.rows, 'igst'))],

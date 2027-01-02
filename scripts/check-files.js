@@ -165,6 +165,7 @@ const required = [
   "src/documents/creditnote.js",
   "src/documents/invoice.js",
   "src/documents/issuer.js",
+  "src/documents/identity.js",
   "src/documents/pdf.js",
   "src/documents/quotation.js",
   "src/documents/words.js",

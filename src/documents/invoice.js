@@ -1,5 +1,6 @@
 import { newDoc, toBuffer, decorate, table, kv, ensure, content, C, inr, dmy } from './pdf.js';
 import { INVOICE_ISSUER as I, STATES } from './issuer.js';
+import { DOCUMENT_ISSUER } from './identity.js';
 import { rupeesInWords } from './words.js';
 
 // d: { inv (invoice row), lines[], copy }
@@ -42,6 +43,6 @@ export async function invoicePdf(d) {
   const mb = doc.page.margins.bottom; doc.page.margins.bottom = 0; // allow drawing close to the footer band without auto page-break
   doc.fillColor(C.ink).font('sansB').fontSize(8.5).text('Customer Signature', L + 10, sy + 4, { width: 180, align: 'center' }).text(`Proprietor — ${I.legal}`, L + W - 190, sy + 4, { width: 180, align: 'center' });
   doc.page.margins.bottom = mb;
-  decorate(doc, { name: I.name, lines: [I.address, I.ids, I.contact], footer: I.footer, bandH: 66 });
+  decorate(doc, { name: I.name, lines: [DOCUMENT_ISSUER.displayName, I.address, I.ids, I.contact], footer: I.footer, bandH: 66 });
   return toBuffer(doc);
 }

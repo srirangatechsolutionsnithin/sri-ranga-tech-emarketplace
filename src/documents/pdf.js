@@ -1,4 +1,5 @@
 import PDFDocument from 'pdfkit';
+import { DOCUMENT_ISSUER, issuerTaxIds } from './identity.js';
 import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const A = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'assets');
 // Palette taken from the Sri Ranga catalogue and templates.
@@ -6,7 +7,7 @@ export const C = { green: '#103D27', gold: '#E9B82F', goldD: '#B8860B', cream: '
 export const inr = p => { const neg = p < 0; p = Math.abs(p); const r = String(Math.floor(p / 100)), f = String(p % 100).padStart(2, '0'); const s = r.length > 3 ? r.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + r.slice(-3) : r; return (neg ? '-' : '') + s + '.' + f; };
 export const dmy = d => { d = new Date(d); return `${String(d.getUTCDate()).padStart(2, '0')}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${d.getUTCFullYear()}`; };
 export function newDoc(title) {
-  const doc = new PDFDocument({ size: 'A4', margins: { top: 84, bottom: 52, left: 40, right: 40 }, bufferPages: true, info: { Title: title, Author: 'Sri Ranga Tech Solutions' } });
+  const doc = new PDFDocument({ size: 'A4', margins: { top: 84, bottom: 52, left: 40, right: 40 }, bufferPages: true, info: { Title: title, Author: DOCUMENT_ISSUER.displayName } });
   doc.registerFont('sans', `${A}/fonts/Carlito-Regular.ttf`); doc.registerFont('sansB', `${A}/fonts/Carlito-Bold.ttf`); doc.registerFont('sansI', `${A}/fonts/Carlito-Italic.ttf`);
   doc.registerFont('serifB', `${A}/fonts/Caladea-Bold.ttf`); doc.registerFont('serifBI', `${A}/fonts/Caladea-BoldItalic.ttf`);
   return doc;
@@ -58,11 +59,13 @@ export function decorate(doc, { name, sub, lines = [], right, footer, bandH = 56
     doc.circle(40 + ls / 2, bandH / 2, ls / 2).lineWidth(1.2).strokeColor(C.gold).stroke();
     const tx = 40 + ls + 12; doc.fillColor(C.cream).font('serifB').fontSize(sub ? 13 : 15).text(name, tx, sub ? 13 : 7, { width: 340, lineBreak: false });
     if (sub) doc.fillColor(C.gold).font('sans').fontSize(7).text(sub, tx, 31, { characterSpacing: 1.6, lineBreak: false });
-    lines.forEach((l, k) => doc.fillColor(k === 1 ? C.gold : C.cream).font('sans').fontSize(7.2).text(l, tx, 25 + k * 9, { width: W - tx - 40, lineBreak: false }));
+    lines.forEach((l, k) => doc.fillColor(l.startsWith('GSTIN:') ? C.gold : C.cream).font('sans').fontSize(7.2).text(l, tx, 25 + k * 9, { width: W - tx - 40, lineBreak: false }));
     if (right) doc.fillColor(C.gold).font('serifB').fontSize(12).text(right, W - 240, 20, { width: 200, align: 'right', lineBreak: false });
     doc.rect(0, H - 34, W, 34).fill(C.green); doc.rect(0, H - 36.5, W, 2.5).fill(C.gold);
-    doc.fillColor(C.cream).font('sans').fontSize(8).text(footer, 40, H - 21, { width: 400, lineBreak: false });
-    doc.font('sansB').text(`Page ${i + 1}`, W - 140, H - 21, { width: 100, align: 'right', lineBreak: false });
+    doc.fillColor(C.cream).font('sansB').fontSize(8).text(DOCUMENT_ISSUER.displayName, 40, H - 31, { width: W - 80, lineBreak: false });
+    doc.fillColor(C.cream).font('sans').fontSize(7.5).text(issuerTaxIds, 40, H - 21, { width: W - 80, lineBreak: false });
+    doc.fillColor(C.cream).font('sans').fontSize(7.5).text(footer, 40, H - 11, { width: 400, lineBreak: false });
+    doc.font('sansB').text(`Page ${i + 1}`, W - 140, H - 11, { width: 100, align: 'right', lineBreak: false });
     doc.page.margins = m;
   }
 }
