@@ -2018,6 +2018,11 @@ dialog.as-photo-modal::backdrop{background:rgba(0,0,0,.78)}
 .as-nav-arrow[aria-disabled="true"]{opacity:.4;cursor:default}
 .as-workflow-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--as-gap);min-width:0;margin:0}
 #as-screen .as-workflow-panel>*{margin:0}
+/* The Photos panel is a padded grid, not a full-bleed table panel.
+   Its margin reset must also reset the inherited expanded table width.
+   Stacked request cards then align with the pagination and other workflows. */
+#as-screen .as-workflow-panel>.tw{width:100%;max-width:100%;min-width:0}
+#as-screen .as-q[data-stack] tbody tr{margin-inline:0}
 .as-workflow-head{display:flex;justify-content:space-between;align-items:flex-start;gap:.6rem}
 .as-workflow-head h3,.as-workflow-head p{margin:0}
 .as-workflow-head p{font-size:.85rem;margin-top:.3rem}
