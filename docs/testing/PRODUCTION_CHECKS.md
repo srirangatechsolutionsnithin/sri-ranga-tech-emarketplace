@@ -64,3 +64,8 @@ curl -s  https://emarket.sri-ranga.com/ | grep -o 'rel="canonical"[^>]*\|"@type"
 ```
 
 Then in Google Search Console (add the domain property and verify it by a DNS TXT record): URL Inspection of `https://emarket.sri-ranga.com/`, then Request indexing; Sitemaps, submit `sitemap.xml`. Google chooses when to refresh the favicon (usually days to a few weeks after it re-crawls the home page), and the icon must be crawlable: `robots.txt` must not block it. The Rich Results Test on the home page should show a valid Organization.
+
+## G. Legal and backups
+
+* Backup configuration, encryption and restore drill: `docs/testing/BACKUP_SETUP.md`.
+* Consent wording, legal requirements and open decisions: `docs/compliance/LEGAL_READINESS.md` (working paper; not legal advice).
