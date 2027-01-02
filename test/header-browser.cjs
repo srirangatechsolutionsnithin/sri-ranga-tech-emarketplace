@@ -28,11 +28,11 @@ const {chromium}=require('playwright');
         }
         async function checkIcon(){
           const href=await page.locator('link[rel="icon"]').getAttribute('href');
-          assert.ok(href.startsWith('/assets/store/sri-ranga-favicon-64-v1.png'));
+          assert.ok(href.startsWith('/assets/store/sri-ranga-favicon-48-v1.png'));
           const resp=await context.request.get(origin+href);
           assert.equal(resp.status(),200);
           assert.match(resp.headers()['content-type'],/^image\/png/);
-          const b=await resp.body();assert.equal(b.readUInt32BE(16),64);assert.equal(b.readUInt32BE(20),64);
+          const b=await resp.body();assert.equal(b.readUInt32BE(16),48);assert.equal(b.readUInt32BE(20),48);
         }
         await checkPadding('.bar-in',.4);
         await checkPadding('#mainnav',.2);

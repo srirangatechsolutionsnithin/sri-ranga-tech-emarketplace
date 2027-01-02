@@ -50,6 +50,20 @@ Commands assume the production VM and the repository at `~/sri-ranga-tech-emarke
 3. Bad release: `sudo bash deploy/linux/rollback.sh` returns to the previous image. Database migrations are not reversed; do not roll back across a migration without reading `docs/DEPLOY.md`.
 4. Data loss or corruption: stop writes, take a fresh backup of the damaged state, then restore into a scratch database first.
 
+## F. Search presence: name and logo in Google
+
+After deploying, from any computer:
+
+```
+curl -sI https://emarket.sri-ranga.com/favicon.ico | head -3                 # 200, image/x-icon
+curl -sI https://emarket.sri-ranga.com/assets/store/sri-ranga-favicon-48-v1.png | head -3   # 200, image/png
+curl -sI https://emarket.sri-ranga.com/assets/logo.png | head -3             # 200, image/png
+curl -s  https://emarket.sri-ranga.com/robots.txt                            # ends with: Sitemap: https://emarket.sri-ranga.com/sitemap.xml
+curl -sI https://emarket.sri-ranga.com/sitemap.xml | head -3                 # 200, application/xml
+curl -s  https://emarket.sri-ranga.com/ | grep -o 'rel="canonical"[^>]*\|"@type":"Organization"'
+```
+
+Then in Google Search Console (add the domain property and verify it by a DNS TXT record): URL Inspection of `https://emarket.sri-ranga.com/`, then Request indexing; Sitemaps, submit `sitemap.xml`. Google chooses when to refresh the favicon (usually days to a few weeks after it re-crawls the home page), and the icon must be crawlable: `robots.txt` must not block it. The Rich Results Test on the home page should show a valid Organization.
 
 ## G. Legal and backups
 
