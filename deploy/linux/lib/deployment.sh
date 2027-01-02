@@ -54,7 +54,7 @@ run_migrations() {
 
 # First 10 hex chars of the sha256 over the page and the storefront script/style files (same inputs as src/storefront.js buildId).
 storefront_build_id() {
-  local d="$SRS_APP_DIR/assets/store" f; { cat "$SRS_APP_DIR/sri-ranga-emarket.html"; for f in store.css boot-loader.css shortlist.css shortlist.js product-details.css store-theme.js page-routes.js product-details.js store.js store-nav.js store-live.js logo.png sri-ranga-favicon-64-v1.png solution-workspace.css solution-engine.js solution-network.js solution-advanced-network.js solution-advanced-network-ui.js solution-export.js solution-systems-ui.js solution-selection.js solution-ux.js solution-render.js solution-workspace.js scroll-rails.css scroll-rails.js table-pages.js record-ui.css google-sans.css product-specifications-0.json product-specifications-1.json product-specifications-2.json product-specifications-3.json; do cat "$d/$f" 2>/dev/null || printf 'missing:%s' "$f"; done; for f in Carlito-Regular.ttf Carlito-Bold.ttf Caladea-Bold.ttf; do cat "$SRS_APP_DIR/assets/fonts/$f" 2>/dev/null || printf 'missing:%s' "$f"; done; cat "$d/report-logo.png" 2>/dev/null || printf 'missing:report-logo.png'; } | sha256sum | cut -c1-10
+  local d="$SRS_APP_DIR/assets/store" f; { cat "$SRS_APP_DIR/sri-ranga-emarket.html"; for f in store.css boot-loader.css shortlist.css shortlist.js product-details.css store-theme.js page-routes.js product-details.js store.js store-nav.js store-live.js logo.png sri-ranga-favicon-48-v1.png solution-workspace.css solution-engine.js solution-network.js solution-advanced-network.js solution-advanced-network-ui.js solution-export.js solution-systems-ui.js solution-selection.js solution-ux.js solution-render.js solution-workspace.js scroll-rails.css scroll-rails.js table-pages.js record-ui.css google-sans.css product-specifications-0.json product-specifications-1.json product-specifications-2.json product-specifications-3.json; do cat "$d/$f" 2>/dev/null || printf 'missing:%s' "$f"; done; for f in Carlito-Regular.ttf Carlito-Bold.ttf Caladea-Bold.ttf; do cat "$SRS_APP_DIR/assets/fonts/$f" 2>/dev/null || printf 'missing:%s' "$f"; done; cat "$d/report-logo.png" 2>/dev/null || printf 'missing:report-logo.png'; } | sha256sum | cut -c1-10
 }
 
 publish_storefront() {
@@ -66,6 +66,12 @@ publish_storefront() {
   local record_head=""
   if ! grep -Fq '/assets/store/record-ui.css' "$src"; then record_head+='<link rel="stylesheet" href="/assets/store/record-ui.css">'; fi
   if ! grep -Fq '/assets/store/table-pages.js' "$src"; then record_head+='<script src="/assets/store/table-pages.js"></script>'; fi
+  # Search and sharing tags, mirroring src/seo.js, with the host taken from PUBLIC_URL. No '#' or '&' here: this text goes through sed with '#' as its delimiter.
+  local pub; pub="$(env_get "$ENV_FILE" PUBLIC_URL)"; [[ -n "$pub" ]] || pub="https://$DOMAIN"; pub="${pub%/}"
+  if ! grep -Fq 'rel="canonical"' "$src"; then
+    record_head+="<link rel=\"canonical\" href=\"$pub/\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:site_name\" content=\"Sri Ranga Tech Emarket\"><meta property=\"og:url\" content=\"$pub/\"><meta property=\"og:image\" content=\"$pub/assets/logo.png\"><meta name=\"twitter:card\" content=\"summary\">"
+    record_head+="<script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"Organization\",\"name\":\"Sri Ranga Tech Solutions\",\"url\":\"$pub/\",\"logo\":\"$pub/assets/logo.png\",\"telephone\":\"+91 81477 19129\"},{\"@type\":\"WebSite\",\"url\":\"$pub/\",\"name\":\"Sri Ranga Tech Emarket\",\"alternateName\":\"Sri Ranga Tech Emarket\",\"inLanguage\":\"en-IN\"}]}</script>"
+  fi
   # Static deployment mirrors withPageRoutes() in src/storefront.js.
   local route_head=''
   if ! grep -Fq '/assets/store/page-routes.js' "$src"; then route_head='<script src="/assets/store/page-routes.js"></script>'; fi

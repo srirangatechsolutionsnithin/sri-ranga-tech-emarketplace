@@ -94,6 +94,8 @@ const required = [
   "assets/fonts/Carlito-Italic.ttf",
   "assets/fonts/Carlito-Regular.ttf",
   "assets/logo.png",
+  "assets/favicon.ico",
+  "assets/store/sri-ranga-favicon-48-v1.png",
   "db/catalogue.json", "db/product-specifications.json", "scripts/sync-product-specifications.js", "scripts/catalogue-reconcile-missing.js", "assets/store/product-specifications-0.json", "assets/store/product-specifications-1.json", "assets/store/product-specifications-2.json", "assets/store/product-specifications-3.json", "src/productSpecifications.js", "assets/store/product-details.js", "assets/store/product-details.css", "test/product-specifications.test.js", "test/product-page-routing.test.js", "test/catalogue-reconcile-missing.test.js",
   "deploy/backup.sh",
   "deploy/docker-compose.prod.yml",

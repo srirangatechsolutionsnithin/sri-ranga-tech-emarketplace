@@ -50,7 +50,7 @@ const priceBlock = p => {
 const shell = ({ title, description, body, robots = '' }) => `<!doctype html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#FFF8EA">
 <title>${e(title)}</title><meta name="description" content="${e(description)}">${robots ? `<meta name="robots" content="${robots}">` : ''}
-<link rel="icon" type="image/png" sizes="64x64" href="/assets/store/sri-ranga-favicon-64-v1.png">
+<link rel="icon" type="image/png" sizes="48x48" href="/assets/store/sri-ranga-favicon-48-v1.png">
 <link rel="preload" as="font" type="font/woff2" href="/assets/store/fonts/google-sans/v77/normal-latin.woff2" crossorigin>
 <link rel="stylesheet" href="/assets/store/google-sans.css?v=${FONT_VERSION}">
 <link rel="stylesheet" href="/assets/store/store.css?v=${COMMON_VERSION}">

@@ -25,7 +25,13 @@
     $('#as-back').addEventListener('click', () => { d.close(); });
     $('#as-edit')?.addEventListener('click', async () => { try { const x = await api('GET', '/me/assessments/' + encodeURIComponent(a.id)); d.close(); editForm(x); } catch (e) { toast('Could not open it: ' + (e.message || 'error')); } });
     $('#as-del')?.addEventListener('click', async () => { if (!confirm('Delete this assessment? This cannot be undone.')) return; try { await api('DELETE', '/me/assessments/' + encodeURIComponent(a.id)); d.close(); toast('Assessment deleted.'); VIEWS.assessment(); } catch (e) { toast('Could not delete it: ' + (e.message || 'error')); } });
-    $('#as-quote').addEventListener('click', () => { try { localStorage.setItem(SRBasket.PLAN_KEY, JSON.stringify({ text: a.plan_text })); } catch { /* storage blocked: the notes are simply not pre-filled */ } d.close(); if (typeof go === 'function') go('new'); });
+    $('#as-quote').addEventListener('click', async () => {
+      // The customer's own assessment goes straight into their account planning note (no import prompt: it is not a guest note from the device).
+      const text = String(a.plan_text || '').slice(0, 2000); let saved = false;
+      try { await saveWorkspace('plan_note', text); saved = true; } catch { /* unavailable or changed on another device: fall back to the device note, which the quote screen offers to import */ }
+      if (!saved) try { localStorage.setItem(SRBasket.PLAN_KEY, JSON.stringify({ text })); } catch { /* storage blocked: the notes are simply not pre-filled */ }
+      d.close(); if (typeof go === 'function') go('new');
+    });
   };
   const open = async id => { try { show(await api('GET', '/me/assessments/' + encodeURIComponent(id))); } catch (e) { toast('Could not open it: ' + (e.message || 'error')); } };
   const val = v => v === null || v === undefined ? '' : esc(String(v));
