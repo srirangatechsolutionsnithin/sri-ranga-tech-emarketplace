@@ -49,3 +49,9 @@ Commands assume the production VM and the repository at `~/sri-ranga-tech-emarke
 2. Application error: `sudo docker compose logs --since 1h api`.
 3. Bad release: `sudo bash deploy/linux/rollback.sh` returns to the previous image. Database migrations are not reversed; do not roll back across a migration without reading `docs/DEPLOY.md`.
 4. Data loss or corruption: stop writes, take a fresh backup of the damaged state, then restore into a scratch database first.
+
+
+## G. Legal and backups
+
+* Backup configuration, encryption and restore drill: `docs/testing/BACKUP_SETUP.md`.
+* Consent wording, legal requirements and open decisions: `docs/compliance/LEGAL_READINESS.md` (working paper; not legal advice).
