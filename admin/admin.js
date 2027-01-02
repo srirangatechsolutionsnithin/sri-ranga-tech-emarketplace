@@ -260,7 +260,9 @@ async function boot() {
     me = await api('GET', '/me');
     if (me.role === 'customer') { location.replace('/account/'); return; } // customers belong in their account; the server still refuses every admin API call
     csrf = me.csrfToken; $('#login').hidden = true; $('#app').hidden = false; $('#who').textContent = `${me.email} · ${me.role.replace(/_/g, ' ')}`;
-    const tabs = ROLE_TABS[me.role] || ['overview']; $('#nav').innerHTML = tabs.map(t => `<button data-tab="${t}">${TABS[t]}</button>`).join(''); go(tabs.includes(tab) ? tab : 'overview');
+    const tabs = ROLE_TABS[me.role] || ['overview']; $('#nav').innerHTML = tabs.map(t => `<button data-tab="${t}">${TABS[t]}</button>`).join(''); const route = SRTSPageRoutes.readPortal('admin');
+    const target = tabs.includes(route.tab) ? route.tab : 'overview';
+    go(target, { replace:true, section:target===route.tab?route.section:'', workflow:target===route.tab?route.workflow:'', filter:target===route.tab?route.filter:'' });
   } catch { showLogin(); }
 }
 let staffLoginBusy = false;
@@ -268,7 +270,7 @@ $('#lf').addEventListener('submit', async e => {
   e.preventDefault(); if (staffLoginBusy) return;
   const form = e.target, f = Object.fromEntries(new FormData(form)), buttons = [...form.querySelectorAll('button')];
   staffLoginBusy = true; buttons.forEach(b => b.disabled = true); staffMsg();
-  try { const nx = new URLSearchParams(location.search).get('next'); const r = await api('POST', '/auth/login', nx ? { ...f, next: nx } : f); form.reset(); setStaffMfa(false); if (r.redirect && new URL(r.redirect, location.origin).pathname !== location.pathname) { location.assign(r.redirect); return; } await boot(); }
+  try { const target = SRTSPageRoutes.readPortal('admin'); const nx = new URLSearchParams(location.search).get('next') || (/^\/admin\/[^/]+$/.test(location.pathname) ? SRTSPageRoutes.portalPath('admin',target.tab,target) : null); const r = await api('POST', '/auth/login', nx ? { ...f, next: nx } : f); form.reset(); setStaffMfa(false); if (r.redirect && new URL(r.redirect, location.origin).pathname !== location.pathname) { location.assign(r.redirect); return; } await boot(); }
   catch (er) {
     if (er.message === 'mfa_required' || er.message === 'customer_mfa_required') { setStaffMfa(true); $('#lf [name=totp]').focus(); return; }
     const verifying = !$('#staff-mfa-login').hidden;
@@ -278,9 +280,21 @@ $('#lf').addEventListener('submit', async e => {
 });
 $('#dlg').addEventListener('click', e => { const d = e.currentTarget, r = d.getBoundingClientRect(); if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close(); }); // click on the dim backdrop closes the dialog
 $('#out').onclick = async () => { try { await api('POST', '/auth/logout'); } catch { /* already signed out */ } showLogin(); };
-$('#nav').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
+$('#nav').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab, { filter: '' }); });
 let navSeq = 0, navChain = Promise.resolve(); // screens are drawn one after another, so a slower, older tab can never overwrite a newer one (and a tab clicked past before it started is skipped)
-function go(t) { const same = tab === t && !!$('#view').children.length; tab = t; const mine = ++navSeq; document.querySelectorAll('#nav button').forEach(b => { const on = b.dataset.tab === t; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); }); if (!same) $('#view').innerHTML = '<p class="muted loading" role="status">Loading…</p>'; navChain = navChain.then(() => mine === navSeq ? VIEWS[t]() : null).catch(e => { if (mine === navSeq) $('#view').innerHTML = `<p class="err">Could not load: ${esc(e.message)}</p>`; }); }
+function go(t, routeOptions = {}) { if (!me || !Object.hasOwn(VIEWS, t) || ![...$('#nav').querySelectorAll('[data-tab]')].some(b => b.dataset.tab === t)) return; SRTSPageRoutes.writePortal('admin', t, routeOptions); const same = tab === t && !!$('#view').children.length; tab = t; const mine = ++navSeq; document.querySelectorAll('#nav button').forEach(b => { const on = b.dataset.tab === t; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); }); if (!same) $('#view').innerHTML = '<p class="muted loading" role="status">Loading…</p>'; navChain = navChain.then(() => mine === navSeq ? VIEWS[t]() : null).catch(e => { if (mine === navSeq) $('#view').innerHTML = `<p class="err">Could not load: ${esc(e.message)}</p>`; }); }
+// Back/Forward and legacy email/bookmark links use the same authorized view dispatcher.
+function routeFromHistory() {
+  if (!me || $('#app').hidden) return;
+  const route = SRTSPageRoutes.readPortal('admin');
+  if (location.hash.includes('=') && !route.legacy) return;
+  const allowed = [...$('#nav').querySelectorAll('[data-tab]')].map(b => b.dataset.tab);
+  if (!allowed.length) return;
+  const target = allowed.includes(route.tab) ? route.tab : allowed[0];
+  go(target, { replace:true, section:target===route.tab?route.section:'', workflow:target===route.tab?route.workflow:'', filter:target===route.tab?route.filter:'' });
+}
+addEventListener('popstate', routeFromHistory);
+addEventListener('hashchange', () => { if (SRTSPageRoutes.readPortal('admin').legacy) routeFromHistory(); });
 const pill = s => `<span class="pill ${esc(s)}">${esc(String(s).replace(/_/g, ' '))}</span>`;
 
 const refreshPage = key => {

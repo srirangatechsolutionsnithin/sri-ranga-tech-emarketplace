@@ -32,7 +32,7 @@ function account({signedIn=false,available=true,requested=false,enabled=false,qr
   const calls=[], errors=[], vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e.message));
   const scripts=new Set(['basket.js','account.js','enhancements.js']);
   const html=read('account/index.html').replace(/<script\b[^>]*\bsrc="([^"]+)"[^>]*><\/script>/g,(_,src)=>{
-    const p=src.split('?')[0];return scripts.has(p)?'<script>'+read('account/'+p).replace(/<\/script/gi,'<\\/script')+'</script>':'';
+    const p=src.split('?')[0];if(p==='/assets/store/page-routes.js')return '<script>'+read('assets/store/page-routes.js')+'</script>';return scripts.has(p)?'<script>'+read('account/'+p).replace(/<\/script/gi,'<\\/script')+'</script>':'';
   });
   const user={id:'00000000-0000-4000-8000-000000000001',role:'customer',email:'fixture@example.invalid',organisation:'Fixture',csrfToken:'fixture-only',mfa_enabled:enabled,mfa_setup_requested:requested};
   const setup = { issuer:'Fixture issuer', account:user.email, setup_key:Array.from(randomBytes(32),b=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'[b%32]).join('') };
@@ -118,7 +118,7 @@ test('customer recovery code uses the same verification step and never includes 
 test('staff verification is a separate step, with retry, back and recovery support',async()=>{
   const calls=[];let signedIn=false;
   const html=read('admin/index.html').replace(/<script\b[^>]*\bsrc="([^"]+)"[^>]*><\/script>/g,(_,src)=>{
-    const p=src.split('?')[0];return p==='admin.js'||p==='enhancements.js'?'<script>'+read('admin/'+p).replace(/<\/script/gi,'<\\/script')+'</script>':'';
+    const p=src.split('?')[0];if(p==='/assets/store/page-routes.js')return '<script>'+read('assets/store/page-routes.js')+'</script>';return p==='admin.js'||p==='enhancements.js'?'<script>'+read('admin/'+p).replace(/<\/script/gi,'<\\/script')+'</script>':'';
   });
   const dom=new JSDOM(html,{url:'https://fixture.invalid/admin/',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:new VirtualConsole(),beforeParse(w){
     w.SRTS_REFRESH_MS=60000;

@@ -31,7 +31,7 @@
     mi.addEventListener('click', e => { if (e.target.closest('.mega a, .mega button')) { setOpen(mi, false); closeDrawer(); } });
   });
   document.addEventListener('click', e => { if (!e.target.closest('#mainnav')) closeAll(); });
-  addEventListener('hashchange', () => { closeAll(); closeDrawer(); });
+  addEventListener('sr-page-route', () => { closeAll(); closeDrawer(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { const o = items.find(m => m.classList.contains('open')); if (o) { const had = o.contains(document.activeElement); setOpen(o, false, had); closeAll(); } } });
 
   if (btn && mnav) {

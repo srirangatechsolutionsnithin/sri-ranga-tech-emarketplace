@@ -5,7 +5,7 @@ import { JSDOM } from 'jsdom';
 import { IDBFactory } from 'fake-indexeddb';
 const source=name=>fs.readFileSync(new URL('../assets/store/'+name,import.meta.url),'utf8');
 function workspace(mode='network',db=new IDBFactory(),frameTest=false,brandedDropdowns=false){
- const dom=new JSDOM('<section id="solution-workspace"></section>',{url:'https://example.test/#solution-'+mode,runScripts:'outside-only'});
+ const dom=new JSDOM('<div id="v-home"></div><section id="solution-workspace"></section>',{url:'https://example.test/#solution-'+mode,runScripts:'outside-only'});
  const w=dom.window,doc=w.document,downloads=[],frames=new Map();let nextFrame=0,renders=0;
  if(frameTest){w.requestAnimationFrame=fn=>{frames.set(++nextFrame,fn);return nextFrame;};w.cancelAnimationFrame=id=>frames.delete(id);}
  const flushFrames=()=>{const batch=[...frames.values()];frames.clear();for(const fn of batch)fn(0);};
@@ -15,7 +15,7 @@ function workspace(mode='network',db=new IDBFactory(),frameTest=false,brandedDro
  w.HTMLElement.prototype.scrollIntoView=()=>{};
  w.confirm=()=>true;w.TextEncoder=TextEncoder;
  if(brandedDropdowns){const js=source('store.js'),start=js.indexOf('// ---------- glass dropdown'),end=js.indexOf('\n})();',start);w.eval('(()=>{'+js.slice(start,end)+'\n})();');}
- w.eval(source('solution-engine.js'));w.eval(source('solution-network.js'));w.eval(source('solution-advanced-network.js'));w.eval(source('solution-advanced-network-ui.js'));w.eval(source('solution-export.js'));
+ w.eval(source('page-routes.js'));w.eval(source('solution-engine.js'));w.eval(source('solution-network.js'));w.eval(source('solution-advanced-network.js'));w.eval(source('solution-advanced-network-ui.js'));w.eval(source('solution-export.js'));
  const realDiagram=w.SriRangaPlanExport.diagram;w.SriRangaPlanExport={...w.SriRangaPlanExport,diagram:(...args)=>{renders++;return realDiagram(...args);},exportFile:(format,plan,drawings,notes)=>downloads.push({format,plan,drawings:JSON.parse(JSON.stringify(drawings)),notes})};
  w.eval(source('solution-systems-ui.js'));w.eval(source('solution-selection.js'));w.eval(source('solution-ux.js'));w.eval(source('solution-render.js'));w.eval(source('solution-workspace.js'));
  const $=s=>doc.querySelector(s),click=s=>$(s).click(),set=(s,value)=>{const el=$(s);el.value=value;el.dispatchEvent(new w.Event('input',{bubbles:true}));el.dispatchEvent(new w.Event('change',{bubbles:true}));};

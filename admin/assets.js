@@ -143,13 +143,13 @@
       </section></div>`;
     $('#as-products').addEventListener('click', () => switchSection('product'));
     $('#as-services').addEventListener('click', () => switchSection('service'));
-    out().querySelectorAll('[data-as-tab]').forEach(b => b.addEventListener('click', () => { if (view !== b.dataset.asTab) { view = b.dataset.asTab; find = ''; filter = 'all'; page = 1; loadPage(); } }));
+    out().querySelectorAll('[data-as-tab]').forEach(b => b.addEventListener('click', () => { if (view !== b.dataset.asTab) { view = b.dataset.asTab; SRTSPageRoutes.writePortal('admin','assets',{section,workflow:view}); find = ''; filter = 'all'; page = 1; loadPage(); } }));
     bindRail(oldScroll, focusedTab);
     $('#as-refresh').addEventListener('click', () => loadPage());
     $('#as-search').addEventListener('submit', e => { e.preventDefault(); find = $('#as-q').value.trim(); page = 1; loadPage(); });
     $('#as-f')?.addEventListener('change', e => { filter = e.target.value; page = 1; find = $('#as-q').value.trim(); loadPage(); });
   };
-  const switchSection = next => { if (section !== next) { section = next; find = ''; filter = 'all'; page = 1; summary = null; return loadPage(); } };
+  const switchSection = next => { if (section !== next) { section = next; SRTSPageRoutes.writePortal('admin','assets',{section,workflow:view}); find = ''; filter = 'all'; page = 1; summary = null; return loadPage(); } };
   const interacting = () => document.activeElement?.matches?.('[data-as-page-size]') || document.hidden || !!document.querySelector('dialog[open]') || (!!$('#as-q') && document.activeElement === $('#as-q')) || !!document.querySelector('.sel-pop') || sending;
   const schedulePoll = (r, version) => {
     clearTimeout(poll);
@@ -260,5 +260,11 @@
     renderedKey = JSON.stringify([kind, selected, page, pageSize, find, filter]); renderedData = signature;
     schedulePoll(r, version);
   }
-  VIEWS.assets = () => loadPage();
+  VIEWS.assets = () => {
+    const oldSection = section, oldView = view, requested = SRTSPageRoutes.section(), workflow = SRTSPageRoutes.workflow();
+    section = requested === 'service' ? 'service' : 'product';
+    view = Object.hasOwn(WORKFLOWS, workflow) ? workflow : 'accept';
+    if (section !== oldSection || view !== oldView) { find = ''; filter = 'all'; page = 1; summary = null; }
+    return loadPage();
+  };
 })();

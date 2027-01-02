@@ -28,7 +28,7 @@ async function page({ guest, server = [], workspace = {}, searchFail = false, rf
     if (p === '/rfqs' && m === 'POST') return rfq ? rfq(body) : J(201, { id: 'r1', number: 'SRTS-RFQ-2026-00001' });
     return J(200, { items: [] });
   };
-  w.eval(read('account/basket.js')); w.eval(read('account/account.js')); await wait(80);
+  w.eval(read('assets/store/page-routes.js')); w.eval(read('account/basket.js')); w.eval(read('account/account.js')); await wait(80);
   const $ = s => w.document.querySelector(s), open = async () => { w.document.querySelector('[data-tab="new"]').click(); await wait(150); };
   const map = list => Object.fromEntries(list.map(i => [i.sku, i.qty]));
   return { w, $, calls, open, server: () => map(stored), guest: () => JSON.parse(w.localStorage.getItem('sr_cart') || '{}'), text: () => $('#view').textContent };

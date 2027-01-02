@@ -153,7 +153,9 @@
   const SEL = {}; let busy = false, timer = 0;
   const setKey = () => { const m = kids('[data-set]')[0]; return m ? m.dataset.set : (act() || {}).dataset?.tab; };
   const paint = (bar, key) => {
-    const panes = [...kids('.st-panel[data-set-key="' + key + '"]')], keys = panes.map(p => p.dataset.k), sel = keys.includes(SEL[key]) ? SEL[key] : keys[0];
+    const panes = [...kids('.st-panel[data-set-key="' + key + '"]')], keys = panes.map(p => p.dataset.k), main = key === act()?.dataset.tab && !kids('[data-set]').length;
+    const requested = main ? SRTSPageRoutes.section() : SEL[key];
+    const sel = keys.includes(requested) ? requested : keys[0];
     bar.querySelectorAll('[role=tab]').forEach(b => { const on = b.dataset.st === sel; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
     panes.forEach(p => { p.hidden = p.dataset.k !== sel; });
   };
@@ -179,11 +181,11 @@
   };
   const mo = new MutationObserver(() => { if (timer) return; timer = 1; queueMicrotask(() => { timer = 0; run(); }); }); // a microtask runs before the browser paints, so the screen never shows the untabbed layout first
   mo.observe(view, { childList: true });
-  view.addEventListener('click', e => { const b = e.target.closest('.subtabs[data-auto] [role=tab]'); if (!b) return; SEL[setKey()] = b.dataset.st; paint(b.parentElement, setKey()); });
+  view.addEventListener('click', e => { const b = e.target.closest('.subtabs[data-auto] [role=tab]'); if (!b) return; SEL[setKey()] = b.dataset.st; if (setKey() === act()?.dataset.tab && !kids('[data-set]').length) SRTSPageRoutes.writePortal('admin', setKey(), {section:b.dataset.st}); paint(b.parentElement, setKey()); });
   view.addEventListener('keydown', e => {
     const b = e.target.closest('.subtabs[data-auto] [role=tab]'); if (!b) return; const all = [...b.parentElement.querySelectorAll('[role=tab]')], i = all.indexOf(b);
     const n = e.key === 'ArrowRight' ? (i + 1) % all.length : e.key === 'ArrowLeft' ? (i + all.length - 1) % all.length : e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : -1;
-    if (n >= 0) { e.preventDefault(); SEL[setKey()] = all[n].dataset.st; paint(b.parentElement, setKey()); all[n].focus(); }
+    if (n >= 0) { e.preventDefault(); SEL[setKey()] = all[n].dataset.st; if (setKey() === act()?.dataset.tab && !kids('[data-set]').length) SRTSPageRoutes.writePortal('admin', setKey(), {section:all[n].dataset.st}); paint(b.parentElement, setKey()); all[n].focus(); }
   });
 
   // --- overview: every figure that has a home opens it; a "Needs attention" strip lists what is waiting. Figures are read from the tiles already drawn from /admin/stats ---
@@ -193,19 +195,17 @@
   // filtered deep links: "Pending RFQs" opens the RFQs already narrowed to the new ones, "Unpaid orders" the unpaid orders; a chip shows the filter and clears it
   const QF = l => /^Pending RFQ/i.test(l) ? 'status=pending' : /^Unpaid order/i.test(l) ? 'status=unpaid' : /^AMC renewal/i.test(l) ? 'filter=due_30d' : '';
   const QDEF = { rfqs: { 'status=pending': ['New RFQs waiting for a quotation', tr => /submitted/i.test(tr.cells[2]?.textContent || '')] }, service: { 'filter=due_30d': ['AMC contracts ending within 30 days', tr => { const m = (tr.cells[3]?.textContent || '').match(/to\s+(\d{4}-\d{2}-\d{2})/); if (!m) return false; const end = Date.parse(m[1]), now = Date.now(); return end >= now - 864e5 && end <= now + 30 * 864e5 && !/renewed|cancelled|lapsed/i.test(tr.cells[5]?.textContent || ''); }, 'AMC contracts'] }, orders: { 'status=unpaid': ['Unpaid orders', tr => /unpaid/i.test(tr.cells[4]?.textContent || '') && !/cancelled/i.test(tr.cells[3]?.textContent || '')] } };
-  let want = ''; // the filter asked for by the last link, applied once that screen has drawn
-  window.SRTSRecordFilter = key => QDEF[key]?.[want] ? want : '';
+  const filterFor = key => { const r = SRTSPageRoutes.readPortal('admin'); return r.tab === key && QDEF[key]?.[r.filter] ? r.filter : ''; };
+  window.SRTSRecordFilter = filterFor;
   const applyQf = () => {
-    const tab = (act() || {}).dataset?.tab, def = want && QDEF[tab] && QDEF[tab][want]; kids('.fchip')[0]?.remove(); if (!def) return;
+    const tab = (act() || {}).dataset?.tab, def = QDEF[tab]?.[filterFor(tab)]; kids('.fchip')[0]?.remove(); if (!def) return;
     if (def[2]) { const tabBtn = [...view.querySelectorAll('.subtabs [role=tab]')].find(b => /^AMC/i.test(b.textContent.trim())); if (tabBtn && tabBtn.getAttribute('aria-selected') !== 'true') tabBtn.click(); } const hd = def[2] && [...view.querySelectorAll('h3')].find(h => h.textContent.trim() === def[2]), t = hd ? hd.parentElement.querySelector('table') : view.querySelector('.tw table'); if (!t) return; let n = 0, all = 0;
     const server = t.hasAttribute('data-sr-server-page');
     t.querySelectorAll('tr').forEach(tr => { if (tr.querySelector('th') || tr.cells.length < 3) return; all++; const ok = def[1](tr); if (!server) tr.hidden = !ok; if (ok) n++; });
     const chip = document.createElement('div'); chip.className = 'fchip'; chip.innerHTML = `<span>Showing: <strong>${esc(def[0])}</strong>${server ? '' : ` · ${n} of ${all}`}</span><button type="button" class="btn s o" data-fclear>Show all</button>`;
     (view.querySelector('.pg-hd') || view.querySelector('h2'))?.after(chip);
   };
-  view.addEventListener('click', e => { if (!e.target.closest('[data-fclear]')) return; want = ''; if (view.querySelector('table[data-sr-server-page]')) { go((act() || {}).dataset?.tab); return; } view.querySelectorAll('tr[hidden]').forEach(tr => { tr.hidden = false; }); kids('.fchip')[0]?.remove(); });
-  document.addEventListener('click', e => { const a = e.target.closest('a[data-go]'); want = a && a.dataset.q ? a.dataset.q : ''; }, true);
-  nav.addEventListener('click', e => { if (e.target.closest('button[data-tab]')) want = want && e.target.closest('button[data-tab]').dataset.tab in QDEF ? want : ''; }, true);
+  view.addEventListener('click', e => { if (!e.target.closest('[data-fclear]')) return; const key = act()?.dataset.tab; if (!key) return; if (view.querySelector('table[data-sr-server-page]')) { go(key, {filter:''}); return; } SRTSPageRoutes.writePortal('admin', key, {filter:''}); view.querySelectorAll('tr[hidden]').forEach(tr => { tr.hidden = false; }); kids('.fchip')[0]?.remove(); });
   new MutationObserver(() => { queueMicrotask(applyQf); }).observe(view, { childList: true });
   let attnN = 0, setBell = () => {}; // how many things wait for staff (read from the overview figures); the phone header bell shows it
   let ovBusy = false;
@@ -222,14 +222,12 @@
       g.querySelectorAll('.tile').forEach(t => { const label = (t.querySelector('span') || {}).textContent?.trim() || '', n = parseInt((t.querySelector('b') || {}).textContent, 10), m = ATT.find(x => x[0].test(label)); if (m && n > 0 && has(m[1])) found.push([m, n]); });
       kids('#attn')[0]?.remove();
       attnN = found.reduce((n, x) => n + x[1], 0); setBell();
-      if (found.length) g.insertAdjacentHTML('beforebegin', `<section class="attn glass" id="attn" aria-label="Needs attention"><header class="attn-hd"><span class="attn-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.2v.1"/></svg></span><div><h3>Needs attention</h3><p class="muted">${found.length} ${found.length === 1 ? 'area has' : 'areas have'} work waiting</p></div><span class="attn-ct" title="Items waiting">${found.reduce((a, [, n]) => a + n, 0)}</span></header><ul>${found.map(([m, n]) => `<li><b class="attn-n">${n}</b><span class="attn-t"><strong>${m[2]}${n === 1 ? '' : 's'}</strong><small>${m[3]}</small></span><a class="btn s o" href="/admin/#${m[1]}${QF(m[2]) ? '?' + QF(m[2]) : ''}" data-go="${m[1]}"${QF(m[2]) ? ` data-q="${QF(m[2])}"` : ''}>${m[4]}</a></li>`).join('')}</ul></section>`);
+      if (found.length) g.insertAdjacentHTML('beforebegin', `<section class="attn glass" id="attn" aria-label="Needs attention"><header class="attn-hd"><span class="attn-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.2v.1"/></svg></span><div><h3>Needs attention</h3><p class="muted">${found.length} ${found.length === 1 ? 'area has' : 'areas have'} work waiting</p></div><span class="attn-ct" title="Items waiting">${found.reduce((a, [, n]) => a + n, 0)}</span></header><ul>${found.map(([m, n]) => `<li><b class="attn-n">${n}</b><span class="attn-t"><strong>${m[2]}${n === 1 ? '' : 's'}</strong><small>${m[3]}</small></span><a class="btn s o" href="${SRTSPageRoutes.portalPath('admin',m[1],{filter:QF(m[2])})}" data-go="${m[1]}"${QF(m[2]) ? ` data-q="${QF(m[2])}"` : ''}>${m[4]}</a></li>`).join('')}</ul></section>`);
     } finally { ovBusy = false; ovMo.takeRecords(); }
   };
   let ovT = 0; const ovMo = new MutationObserver(() => { if (ovT) return; ovT = 1; queueMicrotask(() => { ovT = 0; overview(); }); });
   ovMo.observe(view, { childList: true, subtree: true });
-  document.addEventListener('click', e => { const a = e.target.closest('a[data-go]'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); const b = nav.querySelector('button[data-tab="' + a.dataset.go + '"]'); if (b) b.click(); });
-  const firstNav = new MutationObserver(() => { if (!nav.querySelector('button[data-tab]')) return; firstNav.disconnect(); const raw = decodeURIComponent(location.hash.slice(1)), h = raw.split('?')[0], q = raw.split('?')[1] || ''; const b = /^[a-z_]+$/.test(h) && nav.querySelector('button[data-tab="' + h + '"]'); if (b && QDEF[h] && QDEF[h][q]) want = q; if (b && !b.classList.contains('on')) b.click(); else if (b) applyQf(); });
-  firstNav.observe(nav, { childList: true });
+  document.addEventListener('click', e => { const a = e.target.closest('a[data-go]'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); const b = nav.querySelector('button[data-tab="' + a.dataset.go + '"]'); if (b) go(a.dataset.go, {filter:a.dataset.q||'', section:a.dataset.q==='filter=due_30d'?'amc':''}); });
 
   // --- account menu: the avatar opens a small menu holding Sign out, so it is never next to a touch target by accident ---
   const idc = document.querySelector('.idc'), out = document.getElementById('out'), who = document.querySelector('.who');

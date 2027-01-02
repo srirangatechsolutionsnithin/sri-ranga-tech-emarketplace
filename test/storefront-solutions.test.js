@@ -2,13 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { withPageRoutes } from '../src/storefront.js';
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const ctx=vm.createContext({});vm.runInContext(read('assets/store/solution-engine.js'),ctx);vm.runInContext(read('assets/store/solution-network.js'),ctx);vm.runInContext(read('assets/store/solution-advanced-network.js'),ctx);
 const M=ctx.SriRangaPlanner;
 const modes=['network','wireless','server','cctv','firewall','small','growing','enterprise'];
 test('all eight menu selections are distinct deep links and route to the solutions workspace',()=>{
- const html=read('sri-ranga-emarket.html'),menu=html.split('id="mm-solutions"')[1].split('id="mm-services"')[0];
- for(const mode of modes)assert.ok(menu.includes('href="#solution-'+mode+'"'),mode);
+ const html=withPageRoutes(read('sri-ranga-emarket.html')),menu=html.split('id="mm-solutions"')[1].split('id="mm-services"')[0];
+ for(const mode of modes)assert.ok(menu.includes('href="/solutions/'+mode+'"'),mode);
  assert.match(html,/id="v-solutions"/);assert.match(read('assets/store/store.js'),/solution-\(network\|wireless\|server\|cctv\|firewall\|small\|growing\|enterprise\)/);
  for(const key of modes){const p=M.calculate(key,M.defaults(key));assert.ok(p.metrics.length>=2);assert.ok(p.bom.every(b=>b.qty>0));assert.ok(p.security.length);assert.ok(p.actions.length);assert.ok(p.disclaimer.includes('not a surveyed design'));M.validateDiagrams(M.diagrams(p));}
 });

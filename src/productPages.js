@@ -63,9 +63,9 @@ const shell = ({ title, description, body, robots = '' }) => `<!doctype html>
 <header class="site pp-site">
   <div class="bar"><div class="wrap pp-bar">
     <a class="brand pp-brand" href="/" aria-label="Sri Ranga Tech Emarket home"><img src="/assets/store/logo.png?v=${LOGO_VERSION}" alt="Sri Ranga Tech Solutions logo" width="44" height="44"><span><b>Sri Ranga</b><small>Tech eMarket</small></span></a>
-    <div class="pp-head-actions"><a class="btn o" href="/account/">My account</a><a class="btn" href="/#quote">Quote basket</a></div>
+    <div class="pp-head-actions"><a class="btn o" href="/account/">My account</a><a class="btn" href="/quote">Quote basket</a></div>
   </div></div>
-  <div class="pp-navstrip"><nav class="wrap pp-nav" aria-label="Main"><a href="/">Home</a><a href="/products" aria-current="page">Products</a><a href="/#products">Search &amp; compare</a><a href="/#solutions">Solutions</a><a href="/#services">Services</a><a href="/#tools">Planning tools</a></nav></div>
+  <div class="pp-navstrip"><nav class="wrap pp-nav" aria-label="Main"><a href="/">Home</a><a href="/products" aria-current="page">Products</a><a href="/catalogue">Search &amp; compare</a><a href="/planning-tools">Solutions</a><a href="/services">Services</a><a href="/planning-tools">Planning tools</a></nav></div>
 </header>
 <main id="main" class="wrap pp-main">${body}</main>
 <footer class="pp-foot"><div class="wrap pp-foot-inner"><div><div class="fbrand"><img src="/assets/store/logo.png?v=${LOGO_VERSION}" alt="" width="52" height="52"><span><b>Sri Ranga</b><small>Tech eMarket</small></span></div><p>${e(BUSINESS.name)}, ${e(BUSINESS.street)}, ${e(BUSINESS.locality)}, ${e(BUSINESS.region)} ${e(BUSINESS.postal)}. Phone ${e(BUSINESS.phone)}.</p></div><nav aria-label="Policies">${LEGAL_PAGES.map(n => `<a href="/legal/${n}">${e(LEGAL_LABEL[n] ?? n)}</a>`).join('')}</nav></div></footer>
@@ -99,7 +99,7 @@ export function renderProduct(p, related, base, img = productImage(p.sku), galle
     <div class="pp-title"><p class="kicker">${e(p.section || 'Product catalogue')}</p><h1>${e(name)}</h1>${p.brand ? `<p class="by">${e(p.brand)}${p.model ? ' · ' + e(p.model) : ''}</p>` : ''}</div>
     <div class="pp-hero${img ? '' : ' pp-no-photo'}">${photo}<div class="pp-purchase"><section class="pp-overview" aria-labelledby="overview"><h2 id="overview">Product overview</h2><p class="desc">${e(desc)}</p></section>
     <div class="pp-price-block">${priceBlock(p)}${p.min_order_qty > 1 ? `<p class="fine">Minimum order: ${e(p.min_order_qty)} units.</p>` : ''}<p class="fine">Availability and delivery time are confirmed on your quotation.</p>
-    <p class="cta"><a class="btn" href="/account/#new">Request a quotation</a> <a class="btn o" href="/#products">Compare other products</a></p></div></div></div>
+    <p class="cta"><a class="btn" href="/account/request-quote">Request a quotation</a> <a class="btn o" href="/catalogue">Compare other products</a></p></div></div></div>
   </div>
   <nav class="pp-jumps" aria-label="Product information"><a href="#overview">Overview</a><a href="#commercial">Details</a>${hasTechnical ? '<a href="#tech">Specifications</a><a href="#documents">Documents</a>' : ''}${t ? '<a href="#ordering">Ordering</a>' : ''}</nav>
   <section class="pp-panel" aria-labelledby="commercial"><h2 id="commercial">Commercial details</h2><dl class="facts">${facts.map(([k, v]) => `<div><dt>${e(k)}</dt><dd>${e(v)}</dd></div>`).join('')}</dl></section>${technicalBlock(p, t)}

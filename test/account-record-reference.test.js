@@ -63,7 +63,7 @@ function account({ oldHelper = false, initialView = "orders" } = {}) {
   // handlers, with only transport and clipboard mocked. No customer data.
   let helper = String(alias('table-pages.js').res.body);
   if (oldHelper) helper = helper.split('/* Reference copying is independent')[0];
-  const scripts = new Map([['/account/_record-ui/table-pages.js', helper],
+  const scripts = new Map([['/assets/store/page-routes.js', read('assets/store/page-routes.js')], ['/account/_record-ui/table-pages.js', helper],
     ['basket.js', read('account/basket.js')], ['account.js', read('account/account.js')],
     ['manualpay.js', read('account/manualpay.js')]]);
   const html = accountHtml.replace(/<script\b[^>]*\bsrc="([^"]+)"[^>]*><\/script>/g, (_, src) => {
