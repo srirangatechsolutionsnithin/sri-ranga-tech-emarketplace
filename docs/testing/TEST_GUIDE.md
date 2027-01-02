@@ -46,6 +46,8 @@ Sign in as a **customer**, a **sales_manager**, an **order_manager**, a **financ
 | Organisations and team | organisations, org-join-existing, org-notifications, assessment-org-sharing | Invite a colleague; both see shared records |
 | Network assessments | assessment, assessment-ui | Complete and submit; staff sees it |
 | Notifications and email preferences | notification-inbox(-ui), notifications, email-preferences(-ui) | Bell badge; opening a notification lands on the right tab; opt-out works |
+| Customer two-step sign-in (authenticator setup, QR, recovery codes, disable) | customer-workspace-security, customer-mfa-hardening, mfa-qr, mfa-secret, portal-mfa-scroll | Enrol with a real authenticator app by QR and by typed key; sign out and in with a code; use one recovery code once; disable |
+| Saved planner projects and account workspace (sync across devices) | customer-workspace-security, customer-workspace-ui | Save a project version on one device, open it on another; a second customer cannot see it |
 | Consent, GST check, DigiLocker, e-sign | compliance-api, gst-verification, digilocker, esign, idor-per-person | Grant and withdraw consent per purpose; another customer's records are never visible |
 | Record references (copy full ID) | account-record-reference, record-reference-copy, record-ui-refinements | Click an ID, copy, paste; page-size selector works |
 | Layout and navigation | account-layout-guards, account-nav-race, mobile-nav, mobile-record-layout | Tabs on a phone; no horizontal scroll |
