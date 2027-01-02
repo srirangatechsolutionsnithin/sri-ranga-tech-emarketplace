@@ -94,6 +94,7 @@ test('Photos keeps the existing workflow visible during refresh and retains its 
   w.esc = x => String(x ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   w.when = x => x; w.VIEWS = {}; w.TABS = {}; w.ROLE_TABS = {}; w.go = () => {}; w.tab = 'assets'; w.toast = () => {};
   w.api = async () => { if (hold) await new Promise(resolve => { pending = resolve; }); return JSON.parse(JSON.stringify(state)); };
+  w.eval(fs.readFileSync(new URL('../assets/store/page-routes.js', import.meta.url), 'utf8'));
   w.eval(fs.readFileSync(new URL('../admin/assets.js', import.meta.url), 'utf8'));
   await w.VIEWS.assets(); const card = d.querySelector('.as-review-card'); assert.ok(card);
   hold = true; state.queue.now = '2026-01-01T00:00:15Z'; state.queue.worker_at = state.queue.now;

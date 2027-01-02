@@ -73,7 +73,7 @@ test('standalone product shell reuses the official logo, shared typography, secu
     const logo = d.querySelector('header .brand img'); assert.match(logo.getAttribute('src'), /^\/assets\/store\/logo\.png\?v=[0-9a-f]{12}$/);
     assert.equal(logo.alt, 'Sri Ranga Tech Solutions logo');
     assert.equal(d.querySelector('header .brand').getAttribute('href'), '/');
-    for (const href of ['/products','/#products','/#solutions','/#services','/#tools','/account/','/#quote']) assert.ok(d.querySelector('header a[href="'+href+'"]'), href);
+    for (const href of ['/products','/catalogue','/planning-tools','/services','/planning-tools','/account/','/quote']) assert.ok(d.querySelector('header a[href="'+href+'"]'), href);
     const scripts = [...d.querySelectorAll('script:not([type="application/ld+json"])')];
     const helper = 'sha256-' + createHash('sha256').update(read('assets/store/table-pages.js')).digest('base64');
     assert.equal(scripts.length, 2); assert.equal(scripts[0].getAttribute('src'), '/assets/store/store-theme.js');
@@ -84,7 +84,7 @@ test('standalone product shell reuses the official logo, shared typography, secu
     if (d.querySelector('.pp-product')) {
       assert.ok(d.querySelector('.pp-photos .shot img'));
       assert.ok(d.querySelector('.facts').textContent.includes(row.sku));
-      assert.ok(d.querySelector('a[href="/account/#new"]'));
+      assert.ok(d.querySelector('a[href="/account/request-quote"]'));
       assert.ok(d.querySelector('a[href="/api/v1/catalogue/'+row.sku+'/datasheet"]'));
       assert.ok(d.querySelector('#documents') && d.querySelector('#ordering') && d.querySelector('#tech'));
     }

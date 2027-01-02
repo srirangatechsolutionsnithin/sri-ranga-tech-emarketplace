@@ -6,7 +6,7 @@
   if(!M||!E||!UX||!R||!host)return;
   const $=s=>host.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const button=(id,label,primary=false)=>'<button type="button" class="btn '+(primary?'':'o')+'" id="'+id+'">'+label+'</button>';
-  const modeFromHash=()=>{const key=location.hash.slice(10);return location.hash.startsWith('#solution-')&&Object.hasOwn(M.modes,key)?key:null;};
+  const modeFromRoute=()=>{const route=SRTSPageRoutes.storeKey(),key=route.slice(9);return route.startsWith('solution-')&&Object.hasOwn(M.modes,key)?key:null;};
   const projects=new Map();let current=null,version=0,drag=null,loadToken=0,iconToken=0,resizeObserver=null,taskObserver=null,scene=null,paletteDrag=null;
   const steps=['Requirements','Analysis','Design','Export & review'];
   const advancedGroups=[['floor','Floor & rooms'],['bim','BIM properties'],['engineering','Floor analysis'],['building','Building systems'],['coordination','MEP & cables'],['systems','Equipment & networks'],['reference','Imports & recognition']];
@@ -47,7 +47,7 @@
   }
   function advance(n){const s=current;if(!s.plan||s.dirty)return;s.unlocked=Math.max(s.unlocked,n);setStep(n);}
   function renderRoute(){
-    const mode=modeFromHash();if(current?.mode!==mode){abortGesture(current);current?.flushRecovery?.();}if(!mode){current=null;drag=null;++loadToken;++iconToken;resizeObserver?.disconnect();taskObserver?.disconnect();return;}
+    const mode=modeFromRoute();if(current?.mode!==mode){abortGesture(current);current?.flushRecovery?.();}if(!mode){current=null;drag=null;++loadToken;++iconToken;resizeObserver?.disconnect();taskObserver?.disconnect();return;}
     if(current&&current.mode===mode)return;
     current=state(mode);drag=null;clearConnection(current);++loadToken;++iconToken;resizeObserver?.disconnect();taskObserver?.disconnect();
     const s=current;
@@ -73,7 +73,7 @@
     // when the actual project field was blank without modifying saved history.
     if(!String(values.project||'').trim()&&localVersion?.name){values.project=localVersion.name;if(data.plan&&!recovery?.dirty)data.plan.r.project=values.project;}
     const step=data.plan&&!recovery?.dirty?1:0;projects.set(mode,makeState(mode,{values,plan:data.plan,drawings:data.drawings,notes:data.notes,edited:!!data.plan,dirty:!!recovery?.dirty,step,unlocked:step,localVersion,...(recovery?{recoveryId:recovery.id,savedSignature:null}:{})}));
-    current=null;location.hash='solution-'+mode;renderRoute();setStep(step,false);status(recovery&&!data.plan?'Recovery draft opened. Continue editing your requirements.':(recovery?'Recovery draft opened.':'Project opened.')+' Re-select any private blueprint image to restore its background.');return true;
+    current=null;SRTSPageRoutes.navStore('solution-'+mode);renderRoute();setStep(step,false);status(recovery&&!data.plan?'Recovery draft opened. Continue editing your requirements.':(recovery?'Recovery draft opened.':'Project opened.')+' Re-select any private blueprint image to restore its background.');return true;
   }
   function setProjectName(s,value,source=null){
     const name=String(value??'').trim().slice(0,120),changed=s.values.project!==name||!!s.plan&&s.plan.r.project!==name;
@@ -982,10 +982,10 @@
     if(field)field.value=(field.value.trim()?field.value.trim()+'\n\n':'')+summary;
     if(kind==='quote'){
       try{if(globalThis.SRAccountWorkspace&&globalThis.SRAccountWorkspace.status!=='guest')await globalThis.SRAccountWorkspace.setPlanNote(summary,true);else{const previous=JSON.parse(localStorage.getItem('sr_plan')||'null');const text=previous&&typeof previous.text==='string'?previous.text+'\n'+summary:summary;localStorage.setItem('sr_plan',JSON.stringify({text:text.slice(-1500),t:Date.now()}));}}catch{status('Planning note could not be saved to your account. Review the quote form or retry.');}
-      location.hash='quote';
-    }else location.hash='audit';
+      SRTSPageRoutes.navStore('quote');
+    }else SRTSPageRoutes.navStore('audit');
   }
   const warnUnload=ev=>{ev.preventDefault();ev.returnValue='';};
   function syncUnload(){globalThis[Array.from(projects.values()).some(UX.unsaved)?'addEventListener':'removeEventListener']('beforeunload',warnUnload);}
-  addEventListener('hashchange',renderRoute);renderRoute();
+  addEventListener('sr-page-route',renderRoute);renderRoute();
 })();

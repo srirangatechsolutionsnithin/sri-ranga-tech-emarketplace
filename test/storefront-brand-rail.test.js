@@ -40,7 +40,7 @@ test('brand cards show live counts, bundled marks, safe fallback and existing pr
   const cisco=d.querySelector('#brands [data-brand="Cisco"]'),mark=cisco.querySelector('.btile-img');
   mark.dispatchEvent(new w.Event('error'));assert.equal(cisco.querySelector('.btile-img'),null);assert.ok(cisco.querySelector('.btile-fallback').textContent);
   w.eval('init()');assert.equal(d.querySelector('#brands [data-brand="Cisco"]'),cisco,'unchanged lists do not reset the rail');
-  cisco.click();assert.equal(w.location.hash,'#products');assert.equal(w.eval('st.b'),'Cisco');assert.match(d.querySelector('#cnt').textContent,new RegExp('^'+counts.Cisco+' of '));
+  cisco.click();assert.equal(w.location.pathname,'/catalogue');assert.equal(w.location.hash,'');assert.equal(w.eval('st.b'),'Cisco');assert.match(d.querySelector('#cnt').textContent,new RegExp('^'+counts.Cisco+' of '));
   w.eval(`{const p={...P[0],id:'TEST-BRAND-001',br:'New <vendor>',n:'New test product'}; P.push(p); byId[p.id]=p; init();}`);
   const added=[...d.querySelectorAll('#brands>.btile')].find(c=>c.dataset.brand==='New <vendor>');
   assert.ok(added);assert.equal(added.querySelector('.btile-title').textContent,'New <vendor>');assert.equal(added.querySelector('.btile-count').textContent,'1 SKU');assert.equal(added.querySelector('img'),null);assert.ok(added.querySelector('.btile-fallback'));assert.equal(added.querySelector('vendor'),null);

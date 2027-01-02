@@ -54,7 +54,7 @@ run_migrations() {
 
 # First 10 hex chars of the sha256 over the page and the storefront script/style files (same inputs as src/storefront.js buildId).
 storefront_build_id() {
-  local d="$SRS_APP_DIR/assets/store" f; { cat "$SRS_APP_DIR/sri-ranga-emarket.html"; for f in store.css boot-loader.css shortlist.css shortlist.js product-details.css store-theme.js product-details.js store.js store-nav.js store-live.js logo.png solution-workspace.css solution-engine.js solution-network.js solution-advanced-network.js solution-advanced-network-ui.js solution-export.js solution-systems-ui.js solution-selection.js solution-ux.js solution-render.js solution-workspace.js scroll-rails.css scroll-rails.js table-pages.js record-ui.css google-sans.css product-specifications-0.json product-specifications-1.json product-specifications-2.json product-specifications-3.json; do cat "$d/$f" 2>/dev/null || printf 'missing:%s' "$f"; done; for f in Carlito-Regular.ttf Carlito-Bold.ttf Caladea-Bold.ttf; do cat "$SRS_APP_DIR/assets/fonts/$f" 2>/dev/null || printf 'missing:%s' "$f"; done; cat "$d/report-logo.png" 2>/dev/null || printf 'missing:report-logo.png'; } | sha256sum | cut -c1-10
+  local d="$SRS_APP_DIR/assets/store" f; { cat "$SRS_APP_DIR/sri-ranga-emarket.html"; for f in store.css boot-loader.css shortlist.css shortlist.js product-details.css store-theme.js page-routes.js product-details.js store.js store-nav.js store-live.js logo.png sri-ranga-favicon-64-v1.png solution-workspace.css solution-engine.js solution-network.js solution-advanced-network.js solution-advanced-network-ui.js solution-export.js solution-systems-ui.js solution-selection.js solution-ux.js solution-render.js solution-workspace.js scroll-rails.css scroll-rails.js table-pages.js record-ui.css google-sans.css product-specifications-0.json product-specifications-1.json product-specifications-2.json product-specifications-3.json; do cat "$d/$f" 2>/dev/null || printf 'missing:%s' "$f"; done; for f in Carlito-Regular.ttf Carlito-Bold.ttf Caladea-Bold.ttf; do cat "$SRS_APP_DIR/assets/fonts/$f" 2>/dev/null || printf 'missing:%s' "$f"; done; cat "$d/report-logo.png" 2>/dev/null || printf 'missing:report-logo.png'; } | sha256sum | cut -c1-10
 }
 
 publish_storefront() {
@@ -66,7 +66,29 @@ publish_storefront() {
   local record_head=""
   if ! grep -Fq '/assets/store/record-ui.css' "$src"; then record_head+='<link rel="stylesheet" href="/assets/store/record-ui.css">'; fi
   if ! grep -Fq '/assets/store/table-pages.js' "$src"; then record_head+='<script src="/assets/store/table-pages.js"></script>'; fi
-  sed -e "s#</head>#$record_head</head>#" -e '/<link rel="preconnect" href="https:\/\/fonts\.googleapis\.com"><link rel="preconnect" href="https:\/\/fonts\.gstatic\.com" crossorigin>/d' -e "s#<link href=\"https://fonts\\.googleapis\\.com/css2?[^\"]*\" rel=\"stylesheet\">#$font_head#" -e 's#name="emarket-account" content=""#name="emarket-account" content="/account/"#' -e "s#name=\"emarket-build\" content=\"\"#name=\"emarket-build\" content=\"$bid\"#" -e "s#\(/assets/store/[A-Za-z0-9._-]*\)\"#\1?v=$bid\"#g" "$src" >"$tmp"
+  # Static deployment mirrors withPageRoutes() in src/storefront.js.
+  local route_head=''
+  if ! grep -Fq '/assets/store/page-routes.js' "$src"; then route_head='<script src="/assets/store/page-routes.js"></script>'; fi
+  local route_sed=(
+    -e "s|<script src=\"/assets/store/store-theme.js\"></script>|&$route_head|"
+    -e 's|href="#home"|href="/"|g'
+    -e 's|href="#products"|href="/catalogue"|g'
+    -e 's|href="#services"|href="/services"|g'
+    -e 's|href="#saved"|href="/saved-items"|g'
+    -e 's|href="#tools"|href="/planning-tools"|g'
+    -e 's|href="#solutions"|href="/planning-tools"|g'
+    -e 's|href="#audit"|href="/network-audit"|g'
+    -e 's|href="#quote"|href="/quote"|g'
+    -e 's|href="#solution-network"|href="/solutions/network"|g'
+    -e 's|href="#solution-wireless"|href="/solutions/wireless"|g'
+    -e 's|href="#solution-server"|href="/solutions/server"|g'
+    -e 's|href="#solution-cctv"|href="/solutions/cctv"|g'
+    -e 's|href="#solution-firewall"|href="/solutions/firewall"|g'
+    -e 's|href="#solution-small"|href="/solutions/small"|g'
+    -e 's|href="#solution-growing"|href="/solutions/growing"|g'
+    -e 's|href="#solution-enterprise"|href="/solutions/enterprise"|g'
+  )
+  sed "${route_sed[@]}" -e "s#</head>#$record_head</head>#" -e '/<link rel="preconnect" href="https:\/\/fonts\.googleapis\.com"><link rel="preconnect" href="https:\/\/fonts\.gstatic\.com" crossorigin>/d' -e "s#<link href=\"https://fonts\\.googleapis\\.com/css2?[^\"]*\" rel=\"stylesheet\">#$font_head#" -e 's#name="emarket-account" content=""#name="emarket-account" content="/account/"#' -e "s#name=\"emarket-build\" content=\"\"#name=\"emarket-build\" content=\"$bid\"#" -e "s#\(/assets/store/[A-Za-z0-9._-]*\)\"#\1?v=$bid\"#g" "$src" >"$tmp"
   [[ "$DRY_RUN" == 1 ]] && { log "[dry-run] would publish storefront to $STOREFRONT_DIR/index.html"; rm -f "$tmp"; return 0; }
   if [[ -f "$STOREFRONT_DIR/index.html" ]] && cmp -s "$tmp" "$STOREFRONT_DIR/index.html"; then ok "storefront unchanged"; else install -m 0644 "$tmp" "$STOREFRONT_DIR/index.html"; ok "storefront published to $STOREFRONT_DIR"; fi
   rm -f "$tmp"

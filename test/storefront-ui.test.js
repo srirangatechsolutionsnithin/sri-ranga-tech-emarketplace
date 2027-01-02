@@ -17,13 +17,13 @@ test('storefront loads without script errors and keeps a known list; unknown SKU
   assert.equal(t.cart()['ACCOUNT-ONLY-1'], 7); assert.ok(Object.values(t.cart()).includes(4));
 });
 test('the account is the primary route; the email enquiry is labelled honestly; the account link is visible', async () => {
-  const t = await shop({ 'SV-SRV-002': 1 }); const a = t.w.document.querySelector('#acct'); assert.equal(a.hidden, false); assert.match(a.getAttribute('href'), /^\/account\/#new$/); assert.match(a.className, /\bbtn\b/); assert.doesNotMatch(a.className, /\bo\b/);
+  const t = await shop({ 'SV-SRV-002': 1 }); const a = t.w.document.querySelector('#acct'); assert.equal(a.hidden, false); assert.match(a.getAttribute('href'), /^\/account\/request-quote$/); assert.match(a.className, /\bbtn\b/); assert.doesNotMatch(a.className, /\bo\b/);
   assert.match(t.w.document.querySelector('#rf button').textContent, /Email this as an enquiry/);
 });
 test('planning tool result can be added to the quote notes (preliminary, editable) and handed to the account', async () => {
   const t = await shop(); const f = t.w.document.querySelector('form[data-t="wifi"]'); f.dispatchEvent(new t.w.Event('submit', { cancelable: true })); await wait();
   const d=t.w.document, dlg=d.querySelector('#estimate-dialog'), btn=dlg.querySelector('#estimate-add'); assert.ok(dlg.open); assert.equal(f.querySelector('.res'),null); assert.match(dlg.querySelector('#estimate-result').textContent, /Indicative only/); btn.click(); assert.equal(dlg.open,false); await wait();
-  const plan = JSON.parse(t.w.localStorage.getItem('sr_plan')); assert.match(plan.text, /Wireless planning assistant/); assert.match(t.w.document.querySelector('#rf [name=notes]').value, /not a confirmed specification/); assert.equal(t.w.location.hash, '#quote');
+  const plan = JSON.parse(t.w.localStorage.getItem('sr_plan')); assert.match(plan.text, /Wireless planning assistant/); assert.match(t.w.document.querySelector('#rf [name=notes]').value, /not a confirmed specification/); assert.equal(t.w.location.pathname, '/quote'); assert.equal(t.w.location.hash, '');
 });
 test('planning tools are grouped by form size with a next-step card, then the audit form', async () => {
   const t = await shop(); const kids = [...t.w.document.querySelector('.grid-tools').children].map(e => e.dataset.t || (e.id === 'audit' ? 'audit' : e.className.includes('tool-next') ? 'next' : '?'));

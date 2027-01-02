@@ -11,12 +11,12 @@ import { cdnManifest, cdnOrigin } from './cdn.js';
 import { SPECIFICATION_SHARDS } from './productSpecifications.js';
 
 const FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'sri-ranga-emarket.html');
-export const STORE_PATHS = ['/', '/marketplace', '/marketplace/']; // /marketplace/ is where earlier deployments published it
+export const STORE_PATHS = ['/', '/marketplace', '/marketplace/', '/catalogue', '/services', '/saved-items', '/planning-tools', '/network-audit', '/quote', '/solutions/network', '/solutions/wireless', '/solutions/server', '/solutions/cctv', '/solutions/firewall', '/solutions/small', '/solutions/growing', '/solutions/enterprise']; // /marketplace/ is where earlier deployments published it
 export const STORE_CSP = "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:" + (cdnOrigin() ? ` ${cdnOrigin()}` : '') + "; connect-src 'self' https://formspree.io; frame-ancestors 'none'; base-uri 'none'";
 
 // The page's own script and stylesheet. Only these names are served (no path from the URL reaches the filesystem).
 const STORE_ASSET_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'store');
-export const STORE_ASSETS = { 'store.css': 'text/css; charset=utf-8', 'boot-loader.css': 'text/css; charset=utf-8', 'shortlist.css': 'text/css; charset=utf-8', 'shortlist.js': 'text/javascript; charset=utf-8', 'product-details.css': 'text/css; charset=utf-8', 'store-theme.js': 'text/javascript; charset=utf-8', 'product-details.js': 'text/javascript; charset=utf-8', 'store.js': 'text/javascript; charset=utf-8', 'store-nav.js': 'text/javascript; charset=utf-8', 'store-live.js': 'text/javascript; charset=utf-8', 'logo.png': 'image/png', 'sri-ranga-favicon-64-v1.png': 'image/png', 'solution-workspace.css': 'text/css; charset=utf-8', 'solution-engine.js': 'text/javascript; charset=utf-8', 'solution-network.js': 'text/javascript; charset=utf-8', 'solution-advanced-network.js': 'text/javascript; charset=utf-8', 'solution-advanced-network-ui.js': 'text/javascript; charset=utf-8', 'solution-export.js': 'text/javascript; charset=utf-8', 'solution-systems-ui.js': 'text/javascript; charset=utf-8', 'solution-selection.js': 'text/javascript; charset=utf-8', 'solution-ux.js': 'text/javascript; charset=utf-8', 'solution-render.js': 'text/javascript; charset=utf-8', 'solution-workspace.js': 'text/javascript; charset=utf-8', 'scroll-rails.css': 'text/css; charset=utf-8', 'scroll-rails.js': 'text/javascript; charset=utf-8', 'table-pages.js': 'text/javascript; charset=utf-8', 'record-ui.css': 'text/css; charset=utf-8', 'google-sans.css': 'text/css; charset=utf-8' };
+export const STORE_ASSETS = { 'store.css': 'text/css; charset=utf-8', 'boot-loader.css': 'text/css; charset=utf-8', 'shortlist.css': 'text/css; charset=utf-8', 'shortlist.js': 'text/javascript; charset=utf-8', 'product-details.css': 'text/css; charset=utf-8', 'store-theme.js': 'text/javascript; charset=utf-8', 'page-routes.js': 'text/javascript; charset=utf-8', 'product-details.js': 'text/javascript; charset=utf-8', 'store.js': 'text/javascript; charset=utf-8', 'store-nav.js': 'text/javascript; charset=utf-8', 'store-live.js': 'text/javascript; charset=utf-8', 'logo.png': 'image/png', 'sri-ranga-favicon-64-v1.png': 'image/png', 'solution-workspace.css': 'text/css; charset=utf-8', 'solution-engine.js': 'text/javascript; charset=utf-8', 'solution-network.js': 'text/javascript; charset=utf-8', 'solution-advanced-network.js': 'text/javascript; charset=utf-8', 'solution-advanced-network-ui.js': 'text/javascript; charset=utf-8', 'solution-export.js': 'text/javascript; charset=utf-8', 'solution-systems-ui.js': 'text/javascript; charset=utf-8', 'solution-selection.js': 'text/javascript; charset=utf-8', 'solution-ux.js': 'text/javascript; charset=utf-8', 'solution-render.js': 'text/javascript; charset=utf-8', 'solution-workspace.js': 'text/javascript; charset=utf-8', 'scroll-rails.css': 'text/css; charset=utf-8', 'scroll-rails.js': 'text/javascript; charset=utf-8', 'table-pages.js': 'text/javascript; charset=utf-8', 'record-ui.css': 'text/css; charset=utf-8', 'google-sans.css': 'text/css; charset=utf-8' };
 // Lazily requested, public OEM snapshots are not page script/style references.
 export const SPECIFICATION_ASSETS = Object.freeze(Object.fromEntries(Array.from({ length: SPECIFICATION_SHARDS }, (_, i) => ['product-specifications-' + i + '.json', 'application/json; charset=utf-8'])));
 // Reuse the repository's commercial-document fonts; requested only on PDF export.
@@ -131,7 +131,14 @@ export function withUiFont(html,{policy=false}={}) {
 // template unchanged. Both asset URLs receive the same build fingerprint.
 const UI_RECORD_HEAD = '<link rel="stylesheet" href="/assets/store/record-ui.css"><script src="/assets/store/table-pages.js"></script>';
 const withRecordUi = html => html.includes('/assets/store/record-ui.css') ? html : html.replace('</head>', UI_RECORD_HEAD + '</head>');
-export const stampBuild = (html, id) => withRecordUi(withUiFont(html)).replace('name="emarket-build" content=""', `name="emarket-build" content="${id}"`).replace(/(\/assets\/store\/[\w.-]+)"/g, `$1?v=${id}"`);
+// Keep the business template unchanged; only recognized page links are rewritten.
+// The deployment publisher applies the same mapping before adding build versions.
+const PAGE_LINKS = Object.freeze({"home": "/", "products": "/catalogue", "services": "/services", "saved": "/saved-items", "tools": "/planning-tools", "solutions": "/planning-tools", "audit": "/network-audit", "quote": "/quote", "solution-network": "/solutions/network", "solution-wireless": "/solutions/wireless", "solution-server": "/solutions/server", "solution-cctv": "/solutions/cctv", "solution-firewall": "/solutions/firewall", "solution-small": "/solutions/small", "solution-growing": "/solutions/growing", "solution-enterprise": "/solutions/enterprise"});
+export function withPageRoutes(html) {
+  if (!html.includes('/assets/store/page-routes.js')) html = html.replace('<script src="/assets/store/store-theme.js"></script>', '$&<script src="/assets/store/page-routes.js"></script>');
+  return html.replace(/href="#([a-z-]+)"/g, (match, key) => Object.hasOwn(PAGE_LINKS, key) ? 'href="' + PAGE_LINKS[key] + '"' : match);
+}
+export const stampBuild = (html, id) => withRecordUi(withUiFont(withPageRoutes(html))).replace('name="emarket-build" content=""', `name="emarket-build" content="${id}"`).replace(/(\/assets\/store\/[\w.-]+)"/g, `$1?v=${id}"`);
 
 let cache = null;
 // Reads the page once. The account link meta is filled in so "Continue in my account" works on this origin.
@@ -174,7 +181,7 @@ export function mountWellKnown(app, { base = '', contact }) {
 const LOGO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'logo.png');
 const day = f => { try { return fs.statSync(f).mtime.toISOString().slice(0, 10); } catch { return undefined; } };
 // sitemap.xml lists the public pages that really exist (storefront and policy pages) with their real file dates; the storefront is one page with
-// #-routes, which search engines treat as a single URL. /assets/logo.png is the only file served from assets/ (for sharing previews and structured data).
+// multiple interactive views of one canonical storefront document. Only its canonical root is listed, not duplicate interactive views.
 export function mountSeo(app, { base, file = FILE, legalDir = LEGAL_DIR, logo = LOGO }) {
   app.get('/sitemap.xml', async (req, res, next) => {
     let extra = []; try { extra = req.app.locals.sitemapExtra ? await req.app.locals.sitemapExtra() : []; } catch (err) { return next(err); } // other modules (product pages) add their URLs here
@@ -187,16 +194,45 @@ export function mountSeo(app, { base, file = FILE, legalDir = LEGAL_DIR, logo = 
 const seoCache = new Map(); // storefront page with its sharing tags added, built once per host
 const seoHtml = (html, base) => { const k = base + '|' + html.length; if (!seoCache.has(k)) seoCache.set(k, withSeo(html, { base, path: '/', ld: true })); return seoCache.get(k); };
 
+
+// Exact frontend shells only. The caller installs portal-specific CSP, no-store and noindex first.
+export const PORTAL_PAGE_PATHS = Object.freeze({
+  account: Object.freeze(['/account/home', '/account/notifications', '/account/request-quote', '/account/requests', '/account/quotations', '/account/orders', '/account/invoices', '/account/requirements', '/account/network-assessment', '/account/support', '/account/warranty-amc', '/account/team', '/account/profile', '/account/verification', '/account/agreements', '/account/privacy']),
+  admin: Object.freeze(['/admin/overview', '/admin/rfqs-quotations', '/admin/orders-invoices', '/admin/customers', '/admin/organisations', '/admin/assessments', '/admin/payments', '/admin/products', '/admin/vendors', '/admin/stock', '/admin/supplier-prices', '/admin/photos', '/admin/goods-receipts', '/admin/support', '/admin/warranty-amc', '/admin/solution-engineering', '/admin/framework', '/admin/reports', '/admin/audit-log', '/admin/gst-review', '/admin/agreements', '/admin/audit-log-requests', '/admin/compliance'])
+});
+export function mountPortalPages(app, adminDir) {
+  // These are static document routes, not data endpoints. Use the same
+  // middleware model as express.static, with an explicit path allowlist.
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    const clean = req.path.replace(/\/$/, '');
+    const area = Object.keys(PORTAL_PAGE_PATHS).find(k => PORTAL_PAGE_PATHS[k].includes(clean));
+    if (!area) return next();
+    if (req.path !== clean) {
+      const query = req.originalUrl.indexOf('?');
+      return res.redirect(308, clean + (query < 0 ? '' : req.originalUrl.slice(query)));
+    }
+    const directory = area === 'admin' ? adminDir : path.join(adminDir, '..', 'account');
+    res.sendFile(path.join(directory, 'index.html'), { dotfiles: 'deny' });
+  });
+}
+
 export function mountStorefront(app, file = FILE, wellKnown = null) {
   mountLegal(app, undefined, wellKnown?.base);
   mountStoreAssets(app);
   mountProductImages(app);
   if (wellKnown) mountWellKnown(app, wellKnown);
   if (wellKnown?.base) mountSeo(app, { base: wellKnown.base, file });
-  app.get(STORE_PATHS, (_q, res, next) => {
+  const shell = (_q, res, next) => {
     let html; try { html = storefrontHtml(file); } catch { return next(); } // file not present in this build: fall through to the normal 404
     if (wellKnown?.base) html = seoHtml(html, wellKnown.base);
     res.set({ 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': STORE_CSP, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
     res.send(html);
+  };
+  app.get(STORE_PATHS.slice(0, 3), shell);
+  const cleanPages = new Set(STORE_PATHS.slice(3));
+  app.use((req, res, next) => {
+    if ((req.method === 'GET' || req.method === 'HEAD') && cleanPages.has(req.path.replace(/\/$/, ''))) return shell(req,res,next);
+    next();
   });
 }

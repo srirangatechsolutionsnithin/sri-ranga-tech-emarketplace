@@ -24,7 +24,7 @@ import { downloadFilename, documentDate, attachmentFilename } from './documents/
 import { requestContext, setActor } from './logging/context.js';
 import { createIntegrations } from './integrations/index.js';
 import { safeNext, homeFor } from './redirect.js';
-import { mountStorefront } from './storefront.js';
+import { mountStorefront, mountPortalPages } from './storefront.js';
 import { listPage, readList } from './listPagination.js';
 import { mountProductPages } from './productPages.js';
 import { productSpecifications } from './productSpecifications.js';
@@ -149,6 +149,8 @@ export function createApp() {
     res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' https://checkout.razorpay.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://cdn.razorpay.com; connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com; frame-src https://api.razorpay.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"); // Razorpay Checkout needs these hosts
     res.setHeader('Cache-Control', 'no-store'); next();
   }, express.static(path.join(ADMIN_DIR, '..', 'account'), { index: 'index.html', dotfiles: 'deny' }));
+
+  mountPortalPages(app, ADMIN_DIR);
 
   mountStorefront(app, undefined, { base: config.publicUrl, contact: `mailto:${config.supportEmail}` });
   const productUrls = mountProductPages(app, { pool, base: config.publicUrl });

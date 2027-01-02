@@ -28,7 +28,7 @@ async function page({ guest, server = [], workspace = {}, searchFail = false, rf
     if (p === '/rfqs' && m === 'POST') return rfq ? rfq(body) : J(201, { id: 'r1', number: 'SRTS-RFQ-2026-00001' });
     return J(200, { items: [] });
   };
-  w.eval(read('account/basket.js')); w.eval(read('account/account.js')); await wait(80);
+  w.eval(read('assets/store/page-routes.js')); w.eval(read('account/basket.js')); w.eval(read('account/account.js')); await wait(80);
   const $ = s => w.document.querySelector(s), open = async () => { w.document.querySelector('[data-tab="new"]').click(); await wait(150); };
   const map = list => Object.fromEntries(list.map(i => [i.sku, i.qty]));
   return { w, $, calls, open, server: () => map(stored), guest: () => JSON.parse(w.localStorage.getItem('sr_cart') || '{}'), text: () => $('#view').textContent };
@@ -82,7 +82,7 @@ test('RFQ failures and fake successes keep the basket and show an error', async 
 test('a guest basket changed in another tab never alters the account basket; the planning estimate lands in editable notes', async () => {
   const t = await page({ server: [{ sku: 'SKU-A', qty: 1 }] }); await t.open();
   t.w.localStorage.setItem('sr_cart', JSON.stringify({ 'SKU-A': 1, 'SKU-B': 3 })); t.w.dispatchEvent(new t.w.StorageEvent('storage', { key: 'sr_cart' })); await wait(300);
-  assert.doesNotMatch(t.text(), /AP B/); assert.deepEqual(t.server(), { 'SKU-A': 1 });
+  assert.doesNotMatch(t.$('#sel').textContent, /AP B/); assert.deepEqual(t.server(), { 'SKU-A': 1 });
   const p = await page({ workspace: { plan_note: { value: 'Wireless planning assistant: About 6 access points.', revision: 1 } } }); await p.open();
   assert.match(p.$('#nt').value, /Preliminary planning estimate \(not a confirmed specification\): Wireless planning assistant: About 6 access points\./);
   const g = await page(); g.w.localStorage.setItem('sr_plan', JSON.stringify({ text: 'Guest note: 4 cameras.' })); await g.open();

@@ -46,7 +46,8 @@ function screen({ can_write = true, adapt = r=>r, extra = [], pending = [], rece
       gallery_items:sv?[serviceApproval]:[approval],uploads:sv?[svFile]:[file]};
     return adapt(paginateAssetOverview(r,{view:p.view,page:p.page,pageSize:p.page_size,q:p.q,filter:p.filter}),path);
   };
-  vm.runInNewContext(code,{VIEWS:views,go(){},TABS:{},ROLE_TABS:{},$:elem, api,esc,when:String,toast(){}, document:{hidden:false,activeElement:null,getElementById:()=>null,querySelector:()=>null}, get tab(){return tab;},clearTimeout:id=>timers.delete(id),setTimeout:fn=>{timers.set(++nextTimer,fn);return nextTimer;},confirm:msg=>{prompts.push(msg);return allow;}});
+  let route = {}; const SRTSPageRoutes = {section:()=>route.section,workflow:()=>route.workflow,writePortal:(_area,_tab,next)=>{route={...route,...next};}};
+  vm.runInNewContext(code,{SRTSPageRoutes,VIEWS:views,go(){},TABS:{},ROLE_TABS:{},$:elem, api,esc,when:String,toast(){}, document:{hidden:false,activeElement:null,getElementById:()=>null,querySelector:()=>null}, get tab(){return tab;},clearTimeout:id=>timers.delete(id),setTimeout:fn=>{timers.set(++nextTimer,fn);return nextTimer;},confirm:msg=>{prompts.push(msg);return allow;}});
   const settle=()=>new Promise(resolve=>setImmediate(resolve));
   return {views,elem,buttons,tabs,reviews,posts,calls,prompts,settle,timers,get html(){return html;},get renders(){return renders;}, allow:v=>{allow=v;},leave:()=>{tab='overview';}, async select(v){tabs[v].click();await settle();}, async section(v){elem(v==='service'?'#as-services':'#as-products').click();await settle();}};
 }

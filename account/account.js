@@ -286,7 +286,7 @@ document.querySelectorAll('[data-form]').forEach(f => f.addEventListener('submit
   const controls = [...f.querySelectorAll('button'), ...document.querySelectorAll('#auth .tabs button')], disabled = controls.map(b => b.disabled);
   authBusy = true; controls.forEach(b => b.disabled = true); amsg('');
   try {
-    if (k === 'login') { const setupMfa = !!$('#customer-mfa-after-login')?.checked; const nx = setupMfa ? null : new URLSearchParams(location.search).get('next'); const r = await api('POST', '/auth/login', nx ? { ...v, next: nx } : v); f.reset(); setLoginMfa(false); if (r.redirect && new URL(r.redirect, location.origin).pathname !== location.pathname) { location.assign(r.redirect); return; } await boot(setupMfa, true); }
+    if (k === 'login') { const setupMfa = !!$('#customer-mfa-after-login')?.checked; const explicit = !setupMfa && new URLSearchParams(location.search).get('next'); const target = SRTSPageRoutes.readPortal('account'); const nx = explicit || (/^\/account\/[^/]+$/.test(location.pathname) ? SRTSPageRoutes.portalPath('account',target.tab,target) : null); const r = await api('POST', '/auth/login', nx ? { ...v, next: nx } : v); f.reset(); setLoginMfa(false); if (r.redirect && new URL(r.redirect, location.origin).pathname !== location.pathname) { location.assign(r.redirect); return; } await boot(setupMfa, true); }
     else if (k === 'register') { if (v.gstin) v.gstin = v.gstin.toUpperCase(); await api('POST', '/auth/register', { ...v, ...( $('#customer-mfa-register')?.checked ? { mfa_setup_requested: true } : {} ) }); f.reset(); amsg('Thanks. If this email can be registered, we have sent a verification link. Please open it, then sign in.', true); }
     else if (k === 'forgot') { await api('POST', '/auth/password-reset/request', v); amsg('If that email is registered, a reset link is on its way.', true); }
     else if (k === 'reset') { await api('POST', '/auth/password-reset/confirm', { token: location.hash.split('=')[1], password: v.password }); history.replaceState(null, '', location.pathname); showAuth('login'); amsg('Password updated. Please sign in.', true); }
@@ -305,9 +305,10 @@ async function boot(setupMfa = false, signedIn = false) {
     me = await api('GET', '/me');
     if (me.role !== 'customer') { location.replace('/admin/'); return; } // staff belong in the admin dashboard (same session, same origin)
     csrf = me.csrfToken; setLoginMfa(false); await loadWorkspace(); if (!me) return; $('#auth').hidden = true; $('#app').hidden = false; $('#who').textContent = me.organisation || me.email;
-    $('#nav').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-tab="${k}">${v}</button>`).join(''); if (sessionStorage.getItem('sr_next') === 'new') { sessionStorage.removeItem('sr_next'); tab = 'new'; }
-    const fromLink = decodeURIComponent(location.hash.slice(1)); if (fromLink && Object.hasOwn(TABS, fromLink)) { tab = fromLink; history.replaceState(null, '', location.pathname); } // a link such as /account/#orders (from an email or a notification) opens that tab once signed in
-    go(tab); window.askJoin?.();
+    $('#nav').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-tab="${k}">${v}</button>`).join(''); const requested = SRTSPageRoutes.readPortal('account');
+    try { if (sessionStorage.getItem('sr_next') === 'new') { sessionStorage.removeItem('sr_next'); if (!requested.legacy && location.pathname === '/account/') requested.tab = 'new'; } } catch { /* private mode */ }
+    tab = Object.hasOwn(TABS, requested.tab) ? requested.tab : 'home';
+    go(tab, { replace:true, section:requested.section, filter:'' }); window.askJoin?.();
     if (signedIn && !me.mfa_enabled && (setupMfa || me.mfa_setup_requested)) { const owner = me.id; await navChain; if (me?.id === owner && !document.querySelector('dialog[open]')) showCustomerMfa().catch(fail); }
   } catch { showAuth(); }
 }
@@ -317,30 +318,43 @@ async function start() {
   if (h.startsWith('#verify=')) { try { await api('POST', '/auth/verify-email', { token: h.slice(8) }); showAuth(); amsg('Email verified. You can sign in now.', true); } catch { showAuth(); amsg(ERR.invalid_token); } history.replaceState(null, '', location.pathname); return; }
   if (h.startsWith('#reset=')) { showAuth('reset'); return; }
   if (h.startsWith('#join=')) { const tok = h.slice(6); if (window.showJoin) await window.showJoin(tok); else await boot(); return; } // team.js has loaded before start()
-  if (h === '#new') { try { sessionStorage.setItem('sr_next', 'new'); } catch { /* private mode */ } history.replaceState(null, '', location.pathname); }
   await boot();
 }
 $('#dlg').addEventListener('cancel', e => { if (e.currentTarget.dataset.mfaConfirming) e.preventDefault(); });
 $('#dlg').addEventListener('click', e => { const d = e.currentTarget, r = d.getBoundingClientRect(); if (!d.dataset.mfaConfirming && e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close(); }); // click on the dim backdrop closes the dialog
 $('#out').onclick = async () => { await basketChain; if (basketDirty && !confirm('Your latest quote basket changes were not saved. Sign out anyway?')) return; try { await api('POST', '/auth/logout'); } catch (err) { if (err.message!=='unauthenticated') return toast('Could not sign out. Please retry.'); } showAuth(); };
-$('#nav').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); });
+$('#nav').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab, {}); });
 let navSeq = 0, navChain = Promise.resolve(); // screens are drawn one after another, so a slower, older tab can never overwrite a newer one (and a tab clicked past before it started is skipped)
-function go(t) { const same = tab === t && !!$('#view').children.length; tab = t; const mine = ++navSeq; document.querySelectorAll('#nav button').forEach(b => { const on = b.dataset.tab === t; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); }); if (!same) $('#view').innerHTML = '<p class="muted loading" role="status">Loading…</p>'; navChain = navChain.then(() => mine === navSeq ? VIEWS[t]() : null).catch(e => { if (mine === navSeq) $('#view').innerHTML = `<p class="err">Could not load: ${esc(e.message)}</p>`; }); }
+function go(t, routeOptions = {}) { if (!me || !Object.hasOwn(VIEWS, t) || ![...$('#nav').querySelectorAll('[data-tab]')].some(b => b.dataset.tab === t)) return; SRTSPageRoutes.writePortal('account', t, routeOptions); const same = tab === t && !!$('#view').children.length; tab = t; const mine = ++navSeq; document.querySelectorAll('#nav button').forEach(b => { const on = b.dataset.tab === t; b.classList.toggle('on', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); }); if (!same) $('#view').innerHTML = '<p class="muted loading" role="status">Loading…</p>'; navChain = navChain.then(() => mine === navSeq ? VIEWS[t]() : null).catch(e => { if (mine === navSeq) $('#view').innerHTML = `<p class="err">Could not load: ${esc(e.message)}</p>`; }); }
+// Back/Forward and legacy email/bookmark links use the same authorized view dispatcher.
+function routeFromHistory() {
+  if (!me || $('#app').hidden) return;
+  const route = SRTSPageRoutes.readPortal('account');
+  if (location.hash.includes('=') && !route.legacy) return;
+  const allowed = [...$('#nav').querySelectorAll('[data-tab]')].map(b => b.dataset.tab);
+  if (!allowed.length) return;
+  const target = allowed.includes(route.tab) ? route.tab : allowed[0];
+  go(target, { replace:true, section:target===route.tab?route.section:'', workflow:target===route.tab?route.workflow:'', filter:target===route.tab?route.filter:'' });
+}
+addEventListener('popstate', routeFromHistory);
+addEventListener('hashchange', () => { if (SRTSPageRoutes.readPortal('account').legacy) routeFromHistory(); });
 // Sub-tabs inside a view (e.g. New request / Tickets): a tablist under the page header; switching only swaps the panel. The chosen tab is remembered in SUB so a live refresh or a Back button returns to it.
 const SUB = {};
 function subTabs(key, host, tabs, html, after) {
-  const cur = tabs.some(t => t[0] === SUB[key]) ? SUB[key] : tabs[0][0], bar = document.createElement('div'), panel = document.createElement('div');
+  const requested = SRTSPageRoutes.section();
+  const cur = tabs.some(t => t[0] === requested) ? requested : tabs[0][0], bar = document.createElement('div'), panel = document.createElement('div');
   bar.className = 'subtabs'; bar.setAttribute('role', 'tablist'); panel.className = 'st-panel'; panel.setAttribute('role', 'tabpanel');
   bar.innerHTML = tabs.map(([k, label, n]) => `<button type="button" role="tab" id="st-${key}-${k}" data-st="${k}" aria-controls="st-${key}-p">${esc(label)}${n === undefined ? '' : `<span class="st-n">${esc(n)}</span>`}</button>`).join('');
   panel.id = `st-${key}-p`; host.replaceWith(bar); bar.after(panel);
-  const paint = (k, focus) => {
+  const paint = (k, focus, navigate = false) => {
+    if (navigate && key === tab) SRTSPageRoutes.writePortal('account', tab, {section:k});
     SUB[key] = k; bar.querySelectorAll('[role=tab]').forEach(b => { const on = b.dataset.st === k; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
     panel.setAttribute('aria-labelledby', `st-${key}-${k}`); panel.innerHTML = html(k); if (after) after(k, panel);
   };
-  bar.addEventListener('click', e => { const b = e.target.closest('[role=tab]'); if (b && b.dataset.st !== SUB[key]) paint(b.dataset.st); });
+  bar.addEventListener('click', e => { const b = e.target.closest('[role=tab]'); if (b && b.dataset.st !== SUB[key]) paint(b.dataset.st, false, true); });
   bar.addEventListener('keydown', e => {
     const i = tabs.findIndex(t => t[0] === SUB[key]), n = e.key === 'ArrowRight' ? (i + 1) % tabs.length : e.key === 'ArrowLeft' ? (i + tabs.length - 1) % tabs.length : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : -1;
-    if (n >= 0) { e.preventDefault(); paint(tabs[n][0], true); }
+    if (n >= 0) { e.preventDefault(); paint(tabs[n][0], true, true); }
   });
   paint(cur);
 }
