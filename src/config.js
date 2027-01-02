@@ -12,6 +12,7 @@ export const config = {
   extraGstBps: +(e.EXTRA_GST_BPS || 1800),
   authRateMax: +(e.AUTH_RATE_MAX || 10),
   apiRateMax: +(e.API_RATE_MAX || 300),
+  reauthRateMax: +(e.REAUTH_RATE_MAX || 30),
   razorpay: { keyId: e.RAZORPAY_KEY_ID, keySecret: e.RAZORPAY_KEY_SECRET, webhookSecret: e.RAZORPAY_WEBHOOK_SECRET, apiBase: (e.RAZORPAY_API_BASE || 'https://api.razorpay.com').replace(/\/$/, '') },
   uploadDir: e.UPLOAD_DIR || 'data/uploads',
   maxUploadBytes: +(e.MAX_UPLOAD_BYTES || 5 * 1024 * 1024),

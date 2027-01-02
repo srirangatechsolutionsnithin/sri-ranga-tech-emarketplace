@@ -51,8 +51,11 @@ for (const [file, location] of [
     // Exact directives preserve same-origin fallback, data images, local and
     // Google fonts, Formspree, and existing script/frame/base restrictions.
     assert.deepEqual(policyAt(config, location), storefront);
+    // Clean page URLs (/catalogue, /quote, ...) are served the same static storefront page from their own location, with the identical policy.
+    const all = config.split(/\r?\n/), pageRoutes = all.map((l, i) => [l.trim(), i]).filter(([l, i]) => /^location ~ \^\/\(\?:catalogue\|/.test(l) && /Content-Security-Policy/.test(all.slice(i, i + 8).join('\n').split(/^\s*}/m)[0])).map(([l]) => l.slice('location '.length, -2)); // proxied page routes (nginx-marketplace.conf) get their CSP from the application instead
+    for (const route of pageRoutes) assert.deepEqual(policyAt(config, route), storefront, 'page routes share the storefront CSP');
     const cdnHeaders = config.split(/\r?\n/).filter(line => /^\s*add_header\s+Content-Security-Policy\b/i.test(line) && line.includes(CDN));
-    assert.equal(cdnHeaders.length, 1, 'CDN permission must be scoped to the storefront CSP');
+    assert.equal(cdnHeaders.length, 1 + pageRoutes.length, 'CDN permission must be scoped to the storefront CSP (the home page and the storefront page routes only)');
   });
 
   test(file + ': OCR worker CSP stays isolated from the storefront and CDN', () => {
