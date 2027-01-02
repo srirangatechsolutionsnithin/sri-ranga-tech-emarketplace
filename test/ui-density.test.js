@@ -116,3 +116,11 @@ test('home benefits retain compact spacing; customer sign-in uses the actual sto
  for(const id of ['lf','lmsg']) assert.ok(admin.includes('id="'+id+'"'));
  assert.match(admin,/name="totp"[^>]*autocomplete="one-time-code"[^>]*disabled/);
 });
+
+test('account login network art scales with available width and viewport height without letterboxing',()=>{
+ const css=read('account/account.css');
+ assert.match(css,/#auth \.auth-art\{padding:clamp\(1\.5rem,3vw,2\.75rem\);padding-block:clamp\(1rem,3dvh,2\.75rem\)\}/);
+ assert.match(css,/#auth \.auth-network \.topo\{width:min\(100%,35rem,58dvh\);height:auto;max-height:none\}/);
+ assert.match(css,/@media\(max-width:63\.99rem\)\{\s*#auth \.auth-intro\{[^}]*\}[\s\S]*?#auth \.auth-network \.topo\{width:min\(100%,24rem\);height:auto\}/);
+ assert.doesNotMatch(css,/#auth \.auth-network \.topo\{[^}]*max-height:28dvh/);
+});

@@ -1995,18 +1995,19 @@ dialog.dv{max-width:min(54rem,calc(100% - 2rem))}
 #login.wrapc{padding:clamp(2rem,4vw,3rem) var(--gutter);gap:var(--sp-4)}
 #login.wrapc>p.muted{font-size:.82rem;max-width:100%}
 @media(min-width:64rem){
-  #auth .auth-art{padding:clamp(1.5rem,3vw,2.75rem)}
+  #auth .auth-art{padding:clamp(1.5rem,3vw,2.75rem);padding-block:clamp(1rem,3dvh,2.75rem)}
   #auth .auth-art h2{font-size:clamp(1.45rem,2vw,2rem);margin-bottom:var(--sp-4)}
   #auth .art-list{gap:var(--sp-1);margin-bottom:var(--sp-3)}
   #auth .auth-network{margin:var(--sp-4) auto 0}
-  #auth .auth-network .topo{width:min(100%,22rem);max-height:28dvh}
+  /* Bound width by the viewport and preserve the SVG aspect ratio. */
+  #auth .auth-network .topo{width:min(100%,35rem,58dvh);height:auto;max-height:none}
   #auth .login-col{padding:clamp(2rem,4vw,3rem) var(--gutter)}
 }
 @media(max-width:63.99rem){
   #auth .auth-intro{padding:3rem var(--gutter) var(--sp-4)}
   #auth .auth-art h2{font-size:1.12rem}
   #auth .login-col{padding:var(--sp-4) var(--gutter) var(--sp-6)}
-  #auth .auth-network .topo{width:min(100%,16rem)}
+  #auth .auth-network .topo{width:min(100%,24rem);height:auto}
 }
 @media(max-width:420px){
   #auth .login .tabs button{font-size:.76rem;padding:.24rem .12rem}
