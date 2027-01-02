@@ -2014,6 +2014,12 @@ dialog.dv{max-width:min(54rem,calc(100% - 2rem))}
   :is(#auth,#login) .login input:not([type=checkbox]){font-size:max(16px,.95rem)}
 }
 
+/* Mobile welcome header: reserve a complete control row and a spacing
+   token below it, including the device safe area used by the top buttons. */
+@media(max-width:63.99rem){
+  #auth .auth-intro{padding-top:calc(max(var(--sp-5),env(safe-area-inset-top,0px)) + max(2.125rem,var(--ui-control)) + var(--sp-6))}
+}
+
 /* Authenticator enrollment: one readable scan/manual pair and a separated
    verification action. QR stays black on white regardless of the theme. */
 dialog:has(>.mfa-setup){max-width:min(42rem,calc(100% - 2rem))}
